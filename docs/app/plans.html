@@ -337,6 +337,8 @@ function tabRules() {
       <p class="hint">الالتزام يُحسب من المهام المعلّمة «عليها درجة» في «المهام والأعمدة»: نصيب الطالب إذا علّم عليها، ونصيب المعلم إذا رصد فيها قيمة. الأيام التي ليس فيها مهام عليها درجة لا تُحسب.</p>
       <div><b class="small">تنفيذ الطالب</b> <span class="hint">هل يعلّم الطالب بنفسه على مهام يومه (حفظت، كررت، راجعت)؟</span>
       <div class="choices" style="margin-top:6px">${[['none', 'لا يوجد تنفيذ عند الطالب'], ['record_only', 'الطالب ينفّذ للمتابعة فقط، ولا يُحسب في الالتزام'], ['counts', 'الطالب ينفّذ، وتنفيذه يُحسب في الالتزام']].map(o => `<label><input type="radio" name="exec" value="${o[0]}"${P.student_execution === o[0] ? ' checked' : ''}>${o[1]}</label>`).join('')}</div></div>
+      ${P.student_execution !== 'none' ? `<div style="margin-top:8px"><b class="small">كيف ينفّذ الطالب؟</b>
+        <div class="choices" style="margin-top:6px">${[['check', 'علامة صح على كل مهمة', 'يضغط «تم» بجانب المهمة.'], ['values', 'يكتب ما نفّذه مثل المعلم', 'يكتب مثلًا «من حديث 5 إلى 9» أو عدد مرات التكرار، ويُملأ له الواجب تلقائيًا ليعدّله إن نفّذ أقل.']].map(([k, l, h]) => `<label><input type="radio" name="sIn" value="${k}"${(P.student_input || 'check') === k ? ' checked' : ''}>${l} <span class="hint">${h}</span></label>`).join('')}</div></div>` : ''}
       ${(P.student_execution === 'counts' && rec) ? `<div class="g2">
         <label class="f" for="wExec">نصيب الطالب من الالتزام <span class="hint">٪ عندما يعلّم على المهمة</span><input id="wExec" type="number" min="0" max="100" step="1" value="${P.execution_weight ?? ''}" placeholder="مثال: 20"></label>
         <label class="f" for="wRec">نصيب المعلم من الالتزام <span class="hint">٪ عندما يرصد المهمة، والمجموع 100</span><input id="wRec" type="number" min="0" max="100" step="1" value="${P.recitation_weight ?? ''}" placeholder="مثال: 80"></label>
@@ -381,6 +383,7 @@ function tabRules() {
   $$('[data-wd]').forEach(c => c.onchange = () => { P.workdays = $$('[data-wd]').filter(x => x.checked).map(x => +x.dataset.wd); markDirty(); });
   $$('[data-rd]').forEach(c => c.onchange = () => { P.recitation_days = $$('[data-rd]').filter(x => x.checked).map(x => +x.dataset.rd); markDirty(); });
   $$('[name=recMode]').forEach(r => r.onchange = () => { P.recitation_mode = r.value; if (r.value === 'none') P.recitation_weight = null; markDirty(); tabRules(); });
+  $$('[name=sIn]').forEach(r => r.onchange = () => { P.student_input = r.value; markDirty(); });
   $$('[name=exec]').forEach(r => r.onchange = () => { P.student_execution = r.value; if (r.value !== 'counts') P.execution_weight = null; markDirty(); tabRules(); });
   $('#wExec') && ($('#wExec').oninput = e => { P.execution_weight = numOrNull(e.target.value); markDirty(); weightMsg(); });
   $('#wRec') && ($('#wRec').oninput = e => { P.recitation_weight = numOrNull(e.target.value); markDirty(); weightMsg(); });
@@ -912,7 +915,7 @@ async function savePlan() {
   const btn = $('#savePlan'); btn.disabled = true; btn.textContent = 'جارٍ الحفظ…';
   try {
     const row = { name: P.name.trim(), description: P.description || null, book_name: P.book_name || null, audio_url: P.audio_url || null, book_url: P.book_url || null, whatsapp_url: P.whatsapp_url || null, extra_links: (P.extra_links || []).filter(l => (l.url || '').trim()).map(l => ({ label: (l.label || '').trim() || 'رابط', url: l.url.trim() })), status: P.status,
-      workdays: P.workdays, recitation_mode: P.recitation_mode, progress_by: progressBy(), recitation_days: P.recitation_days, student_execution: P.student_execution,
+      workdays: P.workdays, recitation_mode: P.recitation_mode, progress_by: progressBy(), recitation_days: P.recitation_days, student_execution: P.student_execution, student_input: P.student_input || 'check',
       execution_weight: P.execution_weight, recitation_weight: P.recitation_weight, score_rules: P.score_rules, discipline_rules: P.discipline_rules };
     let planId = P.id;
     if (planId) { const r = await db.from('program_plans').update(row).eq('id', planId); if (r.error) throw r.error; }

@@ -261,3 +261,15 @@ input:disabled,select:disabled{background:var(--track);color:var(--muted)}
 .tcard .thead .f{margin:0;min-width:140px}
 .tcard .tnum{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:#0F2F33;color:#CBB994;font-weight:700;align-self:center}
 .tcard .tact{margin-inline-start:auto;display:inline-flex;gap:4px;padding-bottom:2px}
+/* المسافة الآمنة أعلى الجوال (الساعة والنتوء) وأسفله (شريط الإيماءات) */
+.topbar{padding-top:max(7px,env(safe-area-inset-top,0px))}
+.tabbar{padding-bottom:max(6px,env(safe-area-inset-bottom,0px))}
+.tabbar a{padding:9px 2px 8px}
+.drawer{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+/* صندوق الإشعارات: نافذة منبثقة تحت رمز الجرس */
+.inbox-pop{position:fixed;z-index:60;width:min(380px,calc(100vw - 20px));max-height:min(70vh,560px);display:flex;flex-direction:column;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 14px 40px rgba(15,47,51,.25);overflow:hidden}
+.inbox-pop .ih{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-bottom:1px solid var(--soft-line);background:var(--bg)}
+.inbox-pop .ib{overflow-y:auto;padding:0 12px 6px}
+.inbox-pop::before{content:"";position:absolute;top:-7px;width:12px;height:12px;background:var(--bg);border-left:1px solid var(--line);border-top:1px solid var(--line);transform:rotate(45deg);left:var(--ax,20px)}
+.inbox-shade{position:fixed;inset:0;z-index:59}
+.inbox-pop .pillbtn{background:#fff;color:var(--primary);border:1px solid var(--line);opacity:1}

@@ -14,9 +14,9 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap">
-<link rel="stylesheet" href="app.css?v=20261128a">
+<link rel="stylesheet" href="app.css?v=20261129a">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=20261128a"></script>
+<script src="app.js?v=20261129a"></script>
 <style>
 /* تصميم الجوال أولًا: بطاقات مضغوطة، مهام اليوم في الأعلى، والتنقل أسفل الشاشة */
 body{font-size:14px;-webkit-tap-highlight-color:transparent}
@@ -108,7 +108,7 @@ if (asg) {
   P = p.data; cols = c.data || []; d.forEach(x => days[x.day_number] = x);
 }
 // المراحل والاختبارات: التوقف للاختبار يوقف تقدّم الخطة
-let STG = [], EXM = {}, ATT = [], PROG = new Set();
+let STG = [], EXM = {}, ATT = [], PROG = new Set(), DSTU = [], EXOPEN = {};
 if (asg) {
   await db.rpc('sync_stage_holds', { p_student: stu.id });
   const [h, sg, at] = await Promise.all([
@@ -117,8 +117,10 @@ if (asg) {
     db.from('exam_attempts').select('id, exam_id, attempt_no, status, score, passed, started_at, submitted_at, deadline_at').eq('student_id', stu.id).order('started_at', { ascending: false }).then(r => r.data || [])]);
   asg.holds = h; STG = sg; ATT = at;
   await A.loadTimeline([asg], stu.id);
+  DSTU = await A.fetchAll(() => db.rpc('day_states', { p_student: stu.id, p_plan: null }).order('dt'));
   if (sg.some(x => x.basis === 'execution')) { const { data: pr } = await db.from('plan_progress').select('plan_day_id, column_id').eq('student_id', stu.id); (pr || []).forEach(x => PROG.add(x.plan_day_id + '|' + x.column_id)); }
-  if (sg.length) { const { data: ex } = await db.from('exams').select('*').in('stage_id', sg.map(x => x.id)); (ex || []).forEach(e => EXM[e.stage_id] = e); }
+  if (sg.length) { const { data: ex } = await db.from('exams').select('*').in('stage_id', sg.map(x => x.id)); (ex || []).forEach(e => EXM[e.stage_id] = e);
+    for (const e of (ex || []).filter(e => (h || []).some(x => x.stage_id === e.stage_id && !x.hold_to))) { const { data: od } = await db.rpc('exam_open_date', { p_student: stu.id, p_exam: e.id }); if (od) EXOPEN[e.id] = od; } }
 }
 const planLive = P && P.status === 'active';
 const nDays = Object.keys(days).length;
@@ -164,6 +166,7 @@ function examCard(hold) {
   else if (cur) action = `<a class="btn block" href="#exam">أكمل الاختبار</a>`;
   else if (pend) action = '<p class="small">سلّمت الاختبار، وهو بانتظار التصحيح. يصلك إشعار بالنتيجة.</p>';
   else if (left <= 0) action = '<p class="small" style="color:var(--red)">انتهت محاولاتك، وأُحيل أمرك لإدارة البرنامج.</p>';
+  else if (EXOPEN[e.id] && TODAY < EXOPEN[e.id]) action = `<p class="small">يُفتح اختبارك يوم <b>${A.dayName(EXOPEN[e.id])} ${A.greg(EXOPEN[e.id])}</b>${(n => n > 0 ? ` (بعد ${n} ${n > 2 && n < 11 ? 'أيام' : 'يوم'})` : '')(A.daysBetween(TODAY, EXOPEN[e.id]))}. راجع ما حفظت استعدادًا له.</p>`;
   else if (waitUntil && TODAY < waitUntil) action = `<p class="small">يمكنك إعادة الاختبار من ${A.greg(waitUntil)}.</p>`;
   else action = `<a class="btn block" href="#exam">ابدأ الاختبار</a>`;
   return `<div class="card" style="--a:var(--gold);border:1px solid #CBB994"><h3 style="margin-bottom:6px">🎓 ${esc(e.title)}</h3>
@@ -172,15 +175,47 @@ function examCard(hold) {
     ${action}${hist}</div>`;
 }
 // مؤشر المراحل: كم باقٍ لإنهاء المرحلة الحالية (حسب أساسها في الخطة)، ونتائج ما سبقها
+const unitN = (n, u) => u === 'حديث' ? (n === 1 ? 'حديث' : n === 2 ? 'حديثان' : n >= 3 && n <= 10 ? 'أحاديث' : 'حديثًا') : u === 'صفحة' ? (n >= 3 && n <= 10 ? 'صفحات' : 'صفحة') : u;
+const TASK_N = { memo: 'الحفظ', link: 'الربط', review: 'المراجعة', repeat: 'التكرار', explain: 'الشرح', listen: 'السماع' };
+// بطاقة المراحل: «باقي 12 حديثًا من الحفظ لانتهاء المرحلة التمهيدية»، وتتحدّث مع كل تسميع
 function stageMeter() {
   if (!STG.length || !dayN) return '';
   const list = A.stageStatus({ P: { ...P, cols, days }, stages: STG, exams: EXM, attempts: ATT, assign: asg, recs, progress: PROG });
   if (!list.length) return '';
   const cur = list.find(x => x.state === 'progress' || x.state === 'done');
   const past = list.filter(x => x.state === 'passed');
-  return `<div class="card" style="padding:10px 12px;margin-bottom:10px">${cur ? `<div class="row small"><b>${esc(cur.st.name)}</b><span>${cur.state === 'done' ? 'أنهيتها، والاختبار قريب' : `باقي <b style="font-size:16px">${fmtNum(cur.remaining)}</b> ${esc(cur.unit)} لإنهائها`}</span></div>
-    <div style="height:8px;border-radius:6px;background:#eef2f2;margin-top:6px;overflow:hidden"><div style="height:100%;width:${cur.pct}%;background:linear-gradient(90deg,#CBB994,#0F2F33)"></div></div>` : ''}
+  const col = cur ? cols.find(c => c.id === cur.st.end_column_id) : null, tn = col ? (col.task === 'custom' ? col.task_label : TASK_N[col.task]) || col.header : '';
+  return `<div class="card" style="padding:10px 12px;margin-bottom:10px"><div class="row" style="margin-bottom:6px"><b>${ico('exam')} مراحل الخطة</b><span class="hint">${list.length} ${list.length > 2 && list.length < 11 ? 'مراحل' : 'مرحلة'}</span></div>
+    ${cur ? `<div class="small">${cur.state === 'done' ? `أنهيت <b>${esc(cur.st.name)}</b>، واختبارها قريب` : `باقي <b style="font-size:17px">${fmtNum(cur.remaining)}</b> ${esc(unitN(cur.remaining, cur.unit))}${tn ? ' من ' + esc(tn) : ''} لانتهاء <b>${esc(cur.st.name)}</b>`}</div>
+    <div style="height:9px;border-radius:6px;background:#eef2f2;margin-top:6px;overflow:hidden"><div style="height:100%;width:${cur.pct}%;background:linear-gradient(90deg,#CBB994,#0F2F33)"></div></div>
+    <div class="row hint" style="margin-top:3px"><span>من ${fmtNum(cur.from)}</span><span>${cur.pct}٪</span><span>إلى ${fmtNum(cur.to)}</span></div>` : ''}
     ${past.length ? `<div class="chipsm" style="margin-top:${cur ? 8 : 0}px">${past.map(x => `<span>✓ ${esc(x.st.name)}${x.best ? ' · ' + fmtNum(x.best.score, 1) + '٪' : ''}</span>`).join('')}</div>` : ''}</div>`;
+}
+// عدّاد الطريق إلى الختم: المنجز بالأخضر والباقي، والتاريخ المتوقع مقارنة بموعد الخطة
+function finishCard() {
+  if (!M.ach_total || !asg) return '';
+  const done = M.ach_total - (M.ach_left || 0), pct = Math.max(0, Math.min(100, Math.round(done / M.ach_total * 100)));
+  const wd = P.workdays || [0, 1, 2, 3, 4], expDay = (asg.start_day || 1) + (M.elapsed || 0) - 1, leftPlan = Math.max(0, nDays - expDay);
+  let pl = TODAY, n = leftPlan, g = 0; while (n > 0 && g++ < 4000) { pl = A.addDays(pl, 1); if (wd.includes(new Date(pl + 'T12:00:00Z').getUTCDay())) n--; }
+  const diff = M.fin?.date ? A.daysBetween(pl, M.fin.date) : null;
+  const pace = M.fin?.done ? '<span class="pill ok">ختمت الخطة</span>' : diff == null ? '' : diff > 0 ? `<span class="pill bad">متأخر عن الخطة ${diff} ${diff > 2 && diff < 11 ? 'أيام' : 'يومًا'}</span>` : diff < 0 ? `<span class="pill ok">متقدم على الخطة ${-diff} ${-diff > 2 && -diff < 11 ? 'أيام' : 'يومًا'}</span>` : '<span class="pill ok">على موعد الخطة</span>';
+  const u = (cols.find(c => c.is_progress)?.header.match(/(?:من|إلى)\s+([^\s\d]+)/) || [])[1] || '';
+  return `<div class="card" style="padding:10px 12px;margin-bottom:10px"><div class="row"><b>${ico('star')} الطريق إلى الختم</b>${pace}</div>
+    <div style="height:14px;border-radius:8px;background:#E6EDED;margin-top:8px;overflow:hidden;display:flex"><div style="width:${pct}%;background:var(--green)"></div></div>
+    <div class="row small" style="margin-top:4px"><span style="color:var(--green)">أنجزت <b>${fmtNum(done)}</b> ${esc(unitN(done, u))}</span><b>${pct}٪ من الخطة</b><span class="muted">باقي <b>${fmtNum(M.ach_left || 0)}</b></span></div>
+    <div class="row" style="margin-top:6px"><span class="small">الختم المتوقع بسرعتك الحالية</span><b>${A.finishText(M.fin)}</b></div>
+    <div class="row hint"><span>موعد الختم حسب الخطة</span><span>${leftPlan ? A.greg(pl) : '—'}</span></div></div>`;
+}
+// بطاقة جلسة التسميع: تظهر لمن أُسندت له غرفة، والزر حسب إعدادات الغرفة
+function sessionCard() {
+  if (!room) return '';
+  const DN = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+  const now = A.nowMakkahHM(), dn = A.DAYS[A.dowMakkah()], rd = (room.days || []), live = room.active && rd.includes(dn) && room.start_time && now >= room.start_time.slice(0, 5) && now <= (room.end_time || '23:59').slice(0, 5);
+  const show = room.meet_url && (live || room.outside_behavior !== 'hidden'), on = live || room.outside_behavior === 'always_visible';
+  return `<div class="card" style="padding:10px 12px;margin-bottom:10px;border-inline-start:4px solid var(--${live ? 'green' : 'blue'})"><div class="row"><b>${ico('room')} جلسة التسميع</b>${live ? '<span class="pill ok">الآن</span>' : ''}</div>
+    <div style="margin-top:4px"><b style="font-size:15px">${esc(room.name)}</b></div>
+    <div class="small muted">${rd.join('، ') || '—'} · ${(room.start_time || '').slice(0, 5)}${room.end_time ? ' – ' + room.end_time.slice(0, 5) : ''} بتوقيت مكة</div>
+    ${show ? `<a class="btn block${on ? '' : ' ghost'}" style="margin-top:8px" href="${esc(room.meet_url)}" target="_blank" rel="noopener"${on ? '' : ' aria-disabled="true" onclick="return false"'}>${on ? 'دخول غرفة التسميع' : 'تُفتح الساعة ' + (room.start_time || '').slice(0, 5)}</a>` : room.meet_url ? '' : '<p class="hint" style="margin-top:6px">لم يُضف رابط الغرفة بعد.</p>'}</div>`;
 }
 SECTIONS.exam = async el => {
   const hold = A.holdOn(asg, TODAY), e = hold && EXM[hold.stage_id];
@@ -251,7 +286,7 @@ SECTIONS.home = async el => {
       <div class="st" style="--c:var(--red)" title="أيام لم تُسمِّع فيها شيئًا من واجبك الأساسي${M.sb?.window ? ' في ' + M.sb.window : ''}"><b>${M.sb?.inWin ?? 0}</b><span>أيام التعثر</span></div>
     </div>` : ''}
     ${A.isMobile && (ps === 'default' || ps === 'needs-install') ? `<div class="notice blue"><span>${ps === 'needs-install' ? 'ثبّت التطبيق على جوالك لتصلك الإشعارات.' : 'فعّل الإشعارات لتصلك رسائل المعلم والإدارة.'}</span><button class="btn sm" id="enableBtn">${ps === 'needs-install' ? 'تثبيت' : 'تفعيل'}</button></div>` : ''}
-    ${hold ? '' : stageMeter()}
+    ${sessionCard()}${finishCard()}${hold ? '' : stageMeter()}
     <div class="h3row"><h3>مهام اليوم</h3><span>${!workToday || hold ? '' : `اليوم ${dayN} من ${nDays}${execN && canExec ? ` · أنجزت ${doneN} من ${execN}` : ''}`}</span></div>
     ${hold ? examCard(hold)
       : !P ? '<div class="empty">لم تُسند لك خطة بعد. تواصل مع إدارة البرنامج.</div>'
@@ -262,11 +297,24 @@ SECTIONS.home = async el => {
             <div><b>${esc(t.single?.value_type === 'bool' ? (t.single.header || t.name).trim() : t.name)}${degToday[t.key] != null ? ` <span class="pill gold" style="font-size:10px">${degToday[t.key]} درجة</span>` : ''}</b><span class="v">${isUrl ? `<a href="${esc(today.vals[t.single.id])}" target="_blank" rel="noopener">فتح الرابط</a>` : t.single?.value_type === 'bool' ? esc(A.taskAmount(t, today?.vals, cols) || 'مطلوب اليوم') : t.task === 'repeat' ? esc(v) + ' مرة' : esc(v)}</span>${A.taskDetails(t, today?.vals).map(([n, x]) => `<span class="v" style="display:block;font-size:12px">${esc(n)}: ${esc(x)}</span>`).join('')}</div></div>`; }).join('') || '<div class="empty">لا مهام في هذا اليوم.</div>'}
       ${canExec && execN ? `<p class="hint" style="margin:2px 4px 0">${P.student_execution === 'counts' ? 'علّم على المهمة بعد إنجازها، ويدخل تنفيذك في تقييمك.' : 'علّم على المهمة بعد إنجازها لمتابعة نفسك.'}</p>` : ''}
       ${A.isRecitationDay(P, TODAY) ? `<div class="notice gold">اليوم يوم تسميع${room ? ' في ' + esc(room.name) + ' الساعة ' + (room.start_time || '').slice(0, 5) + ' بتوقيت مكة' : ''}.</div>` : ''}`}
-    ${(() => { const L = `      ${room?.meet_url && room.outside_behavior !== 'hidden' || live ? `<a href="${esc(room.meet_url || '#')}" target="_blank" rel="noopener" ${live || room.outside_behavior === 'always_visible' ? '' : 'aria-disabled="true"'}>${ico('room')}${live || room.outside_behavior === 'always_visible' ? 'غرفة التسميع' : 'تُفتح ' + (room.start_time || '').slice(0, 5)}</a>` : ''}
+    ${(() => { const L = `      
       ${P?.audio_url ? `<a href="${esc(P.audio_url)}" target="_blank" rel="noopener">${ico('mic')}السماع</a>` : ''}${P?.book_url ? `<a href="${esc(P.book_url)}" target="_blank" rel="noopener">${ico('book')}الكتاب</a>` : ''}${P?.whatsapp_url ? `<a href="${esc(P.whatsapp_url)}" target="_blank" rel="noopener">${ico('users')}مجموعة البرنامج</a>` : ''}${(P?.extra_links || []).filter(l => /^https?:\/\//i.test(l.url || '')).map(l => `<a href="${esc(l.url)}" target="_blank" rel="noopener">${ico('book')}${esc(l.label || 'رابط')}</a>`).join('')}`; return L.trim() ? `<div class="h3row"><h3>روابط</h3></div><div class="links">${L}</div>` : ''; })()}`;
   $('#enableBtn', el) && ($('#enableBtn', el).onclick = () => A.pushState() === 'needs-install' ? A.installSheet() : A.pushSheet());
   $$('[data-tick]', el).forEach(b => b.onclick = async () => {
     const t = tasks.find(x => x.key === b.dataset.tick); const on = b.getAttribute('aria-pressed') === 'true';
+    // «يكتب ما نفّذه»: نافذة بقيم الواجب ليعدّلها إن نفّذ أقل
+    const inCols = t.cols.filter(c => c.value_type !== 'bool' && c.value_type !== 'url');
+    if (!on && P.student_input === 'values' && inCols.length) {
+      return A.drawer('ماذا نفّذت؟ ' + t.name, `<div class="stack">${inCols.map(c => `<label class="f">${esc(c.header)}<input data-v="${c.id}" type="${c.value_type === 'number' ? 'number' : 'text'}" ${c.value_type === 'number' ? 'step="0.5" inputmode="decimal"' : ''} value="${esc(today.vals?.[c.id] ?? '')}"></label>`).join('')}
+        <p class="hint">الواجب مكتوب لك، فعدّله إذا نفّذت أقل أو أكثر.</p><button class="btn block" id="svGo" type="button">حفظ</button></div>`, root => {
+        $('#svGo', root).onclick = async () => {
+          const vals = {}; $$('[data-v]', root).forEach(i => { if (i.value !== '') vals[i.dataset.v] = i.type === 'number' ? Number(i.value) : i.value; });
+          if (!Object.keys(vals).length) return toast('اكتب ما نفّذته', true);
+          const { error } = await db.from('plan_progress').insert({ student_id: stu.id, plan_day_id: today.id, column_id: t.key, vals }); if (error) return toast('لم يُحفظ: ' + error.message, true);
+          A.closeDrawer(); toast('أحسنت، سُجّل ما نفّذته'); route(true);
+        };
+      });
+    }
     b.disabled = true;
     const res = on ? await db.from('plan_progress').delete().eq('student_id', stu.id).eq('plan_day_id', today.id).in('column_id', t.cols.map(c => c.id))
       : await db.from('plan_progress').insert({ student_id: stu.id, plan_day_id: today.id, column_id: t.key });
@@ -279,14 +327,17 @@ SECTIONS.home = async el => {
 let logFilter = 'all', logShown = 15;
 SECTIONS.log = el => {
   const list = recs.filter(r => logFilter === 'all' || r.status === logFilter);
+  const dc = k => DSTU.filter(x => k.includes(x.state)).length;
+  const DSL = [['منجز', ['done'], 'green'], ['ناقص', ['partial'], 'amber'], ['متعثر', ['stumble', 'leave_over'], 'red'], ['متعثر معوَّض', ['stumble_madeup'], 'orange'], ['مستأذن', ['leave'], 'violet'], ['مستأذن معوَّض', ['leave_madeup'], 'violet']];
   const cnt = k => recs.filter(r => r.status === k).length;
   el.innerHTML = `<div class="stats3">
       <div class="st" style="--c:var(--green)"><b>${achDays}</b><span>أيام الحضور</span></div>
-      <div class="st" style="--c:var(--violet)"><b>${excDays}</b><span>أيام الاستئذان</span></div>
+      <div class="st" style="--c:var(--violet)"><b>${DSTU.length ? dc(['leave', 'leave_madeup', 'leave_over']) : excDays}</b><span>أيام الاستئذان</span></div>
       <div class="st" style="--c:var(--red)"><b>${M.stumbles ?? Math.max(0, base - achDays)}</b><span>أيام التعثر</span></div>
     </div>
-    <div class="seg" style="margin-bottom:10px">${[['all', 'الكل', recs.length], ['present', 'حاضر', cnt('present')], ['makeup', 'تعويض', cnt('makeup')], ['review_only', 'ربط ومراجعة', cnt('review_only')], ['excused', 'مستأذن', cnt('excused')]].filter(x => x[0] === 'all' || x[2]).map(([k, l, n]) => `<button type="button" data-f="${k}" aria-pressed="${logFilter === k}">${l} (${n})</button>`).join('')}</div>
-    ${list.slice(0, logShown).map(r => `<div class="rec"><div class="top"><b>${A.dayName(r.rec_date)} ${A.greg(r.rec_date)}</b>${statusPill(r.status)}</div>
+    ${DSTU.length ? `<div class="card" style="margin-bottom:10px;padding:8px 10px"><b class="small">أيامي في الخطة</b><div class="row" style="flex-wrap:wrap;gap:6px;margin-top:6px;justify-content:flex-start">${DSL.map(([l, k, c]) => `<span class="pill" style="background:color-mix(in srgb,var(--${c}) 14%,#fff);color:var(--${c})">${l} <b>${dc(k)}</b></span>`).join('')}</div><p class="hint" style="margin-top:4px">«ناقص» سمّعت أقل من واجبك، ويُضاف الباقي لواجبك القادم. «متعثر معوَّض» يوم فاتك وعوّضته.</p></div>` : ''}
+    <div class="seg" style="margin-bottom:10px">${[['all', 'الكل', recs.length], ['present', 'حاضر', cnt('present')], ['makeup', 'تعويض', cnt('makeup')], ['excused', 'مستأذن', cnt('excused')]].filter(x => x[0] === 'all' || x[2]).map(([k, l, n]) => `<button type="button" data-f="${k}" aria-pressed="${logFilter === k}">${l} (${n})</button>`).join('')}</div>
+    ${list.slice(0, logShown).map(r => `<div class="rec"><div class="top"><b>${A.dayName(r.rec_date)} ${A.greg(r.rec_date)}</b>${statusPill(r)}</div>
       <div class="sub">${r.memo_from ? `<span>الحفظ <b>${+r.memo_from}–${+r.memo_to}</b></span>` : ''}${r.score != null ? `<span>الدرجة <b>${fmtNum(r.score, 2)}</b></span>` : ''}${r.makes_up_date ? `<span>تعويض عن ${A.greg(r.makes_up_date)}</span>` : ''}</div>
       ${r.notes ? `<p class="note">ملاحظة المعلم: ${esc(r.notes)}</p>` : ''}</div>`).join('') || '<div class="empty">لا توجد سجلات</div>'}
     ${list.length > logShown ? `<button class="btn ghost block" id="more">عرض المزيد (${list.length - logShown})</button>` : ''}`;

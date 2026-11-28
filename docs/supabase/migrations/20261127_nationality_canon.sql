@@ -191,3 +191,8 @@ update public.plan_columns set graded = counts where graded = false and counts;
 -- notification_templates و notification_rule_log، والدوال release_scheduled_notifications (كل دقيقة) و run_notification_rules (كل ساعة)
 -- و fill_template و rule_matches و cancel_scheduled_notifications، والبريد عبر Google Apps Script: email_secret_create و email_status و email_claim و email_done
 -- انظر migrations: notifications_system, notifications_cancel_scheduled
+
+-- حالات اليوم الموحّدة: day_states_core / day_states (done ناقص partial، stumble، stumble_madeup، leave، leave_madeup، leave_over، hold، pending)
+-- «استدراك نقص» = تعويض بلا يوم (makes_up_date فارغ): يسدّ النقص ولا يُقدّم يوم الخطة (تعديل plan_timeline_core)
+-- exams.open_after_days/open_after_kind و exam_open_date وبوابة في start_exam، و plan_progress.vals و program_plans.student_input
+-- انظر migrations: day_states_catchup_exam_delay, day_states_align_tracks

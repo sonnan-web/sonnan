@@ -35,13 +35,16 @@
 
   const STATUS = {
     present: { label: 'حاضر', cls: 'ok', color: 'var(--green)' },
-    makeup: { label: 'تعويض', cls: 'gold', color: 'var(--gold)' },
+    makeup: { label: 'تعويض يوم', cls: 'gold', color: 'var(--gold)' },
+    catchup: { label: 'استدراك نقص', cls: 'gold', color: 'var(--orange)' },
     review_only: { label: 'ربط ومراجعة فقط', cls: 'info', color: 'var(--blue)' },
     excused: { label: 'مستأذن', cls: 'violet', color: 'var(--violet)' },
     absent: { label: 'غائب', cls: 'bad', color: 'var(--red)' },
     none: { label: 'لم يُرصد', cls: 'plain', color: 'var(--slate)' }
   };
-  const statusPill = s => { const x = STATUS[s] || STATUS.none; return `<span class="pill ${x.cls}">${x.label}</span>`; };
+  // r: حالة نصية أو سجل رصد (التعويض بلا يوم = استدراك نقص)
+  const recStatus = r => typeof r === 'string' ? r : r?.status === 'makeup' && !r.makes_up_date ? 'catchup' : r?.status;
+  const statusPill = s => { const x = STATUS[recStatus(s)] || STATUS.none; return `<span class="pill ${x.cls}">${x.label}</span>`; };
   const STU_STATUS = { active: ['منتظم', 'ok'], paused: ['موقوف', 'warn'], graduated: ['خاتم', 'info'], withdrawn: ['منسحب', 'bad'], dismissed: ['مفصول', 'bad'] };
 
   let toastT;
@@ -496,15 +499,27 @@
     refreshBell();
   }
   async function refreshBell() { const n = await unreadCount(); const b = $('#bellN'); if (b) { b.textContent = n > 99 ? '99+' : n; b.hidden = !n; } }
+  // صندوق الإشعارات: نافذة منبثقة تحت رمز الجرس، تُغلق بالضغط خارجها
   async function openInbox() {
+    if ($('#inboxPop')) { closeInbox(); return; }
     const uid = await myUid(); const { data } = await myInbox(db.from('notifications').select('*'), uid).order('created_at', { ascending: false }).limit(150);
-    drawer('الإشعارات', `<div class="row" style="justify-content:flex-end"><button class="btn ghost sm" id="inAll">تعليم الكل كمقروء</button></div>
-      <div class="card">${(data || []).map(n => `<div class="inbox-item${n.read_at ? ' read' : ''}" data-id="${n.id}"><span class="dot"></span><div><div class="row"><b>${esc(n.title)}</b><span class="small muted">${greg(n.created_at.slice(0, 10))}</span></div><p class="small" style="margin-top:3px;line-height:1.8">${linkify(n.body)}</p>${n.link ? `<a class="btn ghost sm" href="${esc(n.link)}" target="_blank" rel="noopener" style="margin-top:4px">فتح الرابط</a>` : ''}</div></div>`).join('') || '<div class="empty">لا توجد إشعارات</div>'}</div>`, root => {
-      const mark = async ids => { if (!ids.length) return; await db.from('notifications').update({ read_at: new Date().toISOString() }).in('id', ids); ids.forEach(id => $(`.inbox-item[data-id="${id}"]`, root)?.classList.add('read')); refreshBell(); };
-      $$('.inbox-item:not(.read)', root).forEach(i => i.onclick = () => mark([i.dataset.id]));
-      $('#inAll', root).onclick = () => mark((data || []).filter(n => !n.read_at).map(n => n.id));
-    });
+    const bell = $('#bellBtn'), r = bell ? bell.getBoundingClientRect() : { left: 10, bottom: 56, width: 0 };
+    const shade = document.createElement('div'); shade.className = 'inbox-shade'; shade.id = 'inboxShade'; shade.onclick = closeInbox;
+    const pop = document.createElement('div'); pop.className = 'inbox-pop'; pop.id = 'inboxPop'; pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', 'الإشعارات');
+    const w = Math.min(380, window.innerWidth - 20), left = Math.max(10, Math.min(r.left + r.width / 2 - 24, window.innerWidth - w - 10));
+    pop.style.top = (r.bottom + 10) + 'px'; pop.style.left = left + 'px'; pop.style.setProperty('--ax', Math.max(12, r.left + r.width / 2 - left - 6) + 'px');
+    pop.innerHTML = `<div class="ih"><b>الإشعارات</b><span class="row" style="gap:6px">${(data || []).some(n => !n.read_at) ? '<button class="pillbtn" type="button" id="inAll">تعليم الكل كمقروء</button>' : ''}<button class="pillbtn" type="button" id="inClose" aria-label="إغلاق">✕</button></span></div>
+      <div class="ib">${(data || []).map(n => `<div class="inbox-item${n.read_at ? ' read' : ''}" data-id="${n.id}"><span class="dot"></span><div style="min-width:0"><div class="row"><b>${esc(n.title)}</b><span class="small muted">${greg(n.created_at.slice(0, 10))}</span></div><p class="small" style="margin-top:3px;line-height:1.8">${linkify(n.body)}</p>${n.link ? `<a class="btn ghost sm" href="${esc(n.link)}" target="_blank" rel="noopener" style="margin-top:4px">فتح الرابط</a>` : ''}</div></div>`).join('') || '<div class="empty" style="margin:12px 0">لا توجد إشعارات</div>'}</div>`;
+    document.body.append(shade, pop);
+    const mark = async ids => { if (!ids.length) return; await db.from('notifications').update({ read_at: new Date().toISOString() }).in('id', ids); ids.forEach(id => $(`.inbox-item[data-id="${id}"]`, pop)?.classList.add('read')); refreshBell(); };
+    $$('.inbox-item:not(.read)', pop).forEach(i => i.onclick = e => { if (e.target.closest('a')) return; mark([i.dataset.id]); });
+    $('#inAll', pop) && ($('#inAll', pop).onclick = () => mark((data || []).filter(n => !n.read_at).map(n => n.id)));
+    $('#inClose', pop).onclick = closeInbox;
+    document.addEventListener('keydown', escInbox);
   }
+  const escInbox = e => { if (e.key === 'Escape') closeInbox(); };
+  function closeInbox() { $('#inboxPop')?.remove(); $('#inboxShade')?.remove(); document.removeEventListener('keydown', escInbox); }
+
 
   // ===== الملف الشخصي مع الصورة (للمعلم والطالب) =====
   const GENDERS = ['ذكر', 'أنثى'], ID_TYPES = ['هوية وطنية', 'إقامة', 'جواز سفر', 'أخرى'];
@@ -592,7 +607,7 @@
       const list = S.hist.slice(0, S.shown);
       ha.innerHTML = `<div class="card c-blue"><div class="head"><h3>آخر ما رُصد للطالب</h3><span class="hint">${S.hist.length ? S.hist.length + (S.hist.length >= 60 ? '+' : '') + ' سجل' : ''}</span></div>
         ${list.length ? list.map(r => `<div class="hist">
-          <div class="row"><b>${dayName(r.rec_date)} ${greg(r.rec_date)}</b>${statusPill(r.status)}</div>
+          <div class="row"><b>${dayName(r.rec_date)} ${greg(r.rec_date)}</b>${statusPill(r)}</div>
           <div class="small muted">${r.memo_from ? 'الحفظ: ' + +r.memo_from + '–' + +r.memo_to + ' · ' : ''}${r.score != null ? 'الدرجة: ' + fmtNum(r.score, 2) : ''}${r.makes_up_date ? ' · تعويض عن ' + greg(r.makes_up_date) : ''}${ctx.teacherName ? ' · ' + esc(ctx.teacherName(r.teacher_id) || '') : ''}${r.notes ? ' · ' + esc(r.notes) : ''}</div>
           ${ctx.canEdit(r) ? `<div class="row" style="justify-content:flex-start;gap:6px"><button class="btn ghost sm" data-edit="${r.id}" type="button">تعديل</button>${ctx.canDelete ? `<button class="btn danger sm" data-del="${r.id}" type="button">حذف</button>` : ''}</div>` : `<div class="hint">${esc(ctx.lockReason?.(r) || 'رصده معلم آخر')}</div>`}</div>`).join('') : '<div class="empty">لا يوجد رصد سابق</div>'}
         ${S.hist.length > S.shown ? `<button class="btn ghost block sm" id="rwMore" type="button" style="margin-top:8px">إظهار المزيد</button>` : ''}</div>`;
@@ -602,7 +617,7 @@
     }
     function startEdit(id) {
       const r = S.hist.find(x => x.id === id); if (!r) return;
-      S.editing = r; S.status = r.status; S.ded = JSON.parse(JSON.stringify(r.deductions || {}));
+      S.editing = r; S.status = r.status === 'makeup' && !r.makes_up_date ? 'catchup' : ['review_only', 'absent'].includes(r.status) ? 'present' : r.status; S.skip = new Set(); S.ded = JSON.parse(JSON.stringify(r.deductions || {}));
       // رصد قديم أخطاؤه للجلسة كلها: تُنسب لأول مهمة مقيّمة
       const g0 = ctx.P ? gradedTasks(ctx.P) : []; if (g0.length && !S.ded.tasks) S.ded = { tasks: Object.keys(S.ded).length ? { [g0[0].key]: S.ded } : {} };
       S.makeup = r.makes_up_date; S.draft = null; S.notes = null; S.teacherId = r.teacher_id || S.teacherId;
@@ -616,20 +631,31 @@
       const dayN = planDayFor(a, P, nDays, TODAY, true);
       const recDay = isRecitationDay(P, TODAY);
       const recDays = P.recitation_mode === 'daily' ? P.workdays : P.recitation_days;
-      const mkWin = P.discipline_rules?.makeup_within_days ?? 14;
-      const done = new Set(S.hist.filter(r => ['present', 'makeup', 'review_only', 'excused'].includes(r.status)).map(r => r.rec_date));
-      S.hist.filter(r => r.makes_up_date).forEach(r => done.add(r.makes_up_date));
+      const DR = P.discipline_rules || {}, mkWin = DR.makeup_within_days ?? 14, lvWin = DR.leave_makeup_days ?? null;
+      const recD = new Set(S.hist.filter(r => ['present', 'makeup', 'review_only'].includes(r.status)).map(r => r.rec_date)), madeUp = new Set(S.hist.filter(r => r.makes_up_date && r.id !== S.editing?.id).map(r => r.makes_up_date));
+      // أيام يمكن تعويضها: يوم تعثر خلال مهلة التعويض، ويوم استئذان خلال مهلة تعويض الاستئذان (أو مهلة التعويض إن لم تُحدَّد)
       const missed = [];
-      for (let i = 1, d = addDays(TODAY, -1); i <= Math.max(mkWin, 1) && d >= a.start_date; i++, d = addDays(d, -1)) if (isRecitationDay(P, d) && !done.has(d)) missed.push(d);
+      if (a.tl) a.tl.filter(r => r.dt < TODAY && !madeUp.has(r.dt) && isRecitationDay(P, r.dt)).forEach(r => { const age = daysBetween(r.dt, TODAY);
+        if (r.kind === 'leave' && age <= (lvWin ?? mkWin)) missed.push({ d: r.dt, kind: 'leave' });
+        else if (r.kind === 'work' && !recD.has(r.dt) && age <= mkWin) missed.push({ d: r.dt, kind: 'stumble' }); });
+      else for (let i = 1, d = addDays(TODAY, -1); i <= Math.max(mkWin, 1) && d >= a.start_date; i++, d = addDays(d, -1)) if (isRecitationDay(P, d) && !recD.has(d) && !madeUp.has(d)) missed.push({ d, kind: 'stumble' });
+      missed.sort((x, y) => x.d < y.d ? 1 : -1);
+      if (S.editing?.makes_up_date && !missed.some(m => m.d === S.editing.makes_up_date)) missed.unshift({ d: S.editing.makes_up_date, kind: 'stumble' });
+      const MK = { leave: 'استئذان', stumble: 'تعثر' };
       const ed = S.editing, st = S.status;
       const targetDayN = a.tl ? dayN : st === 'makeup' && S.makeup ? planDayFor(a, P, nDays, S.makeup) : dayN;
       const day = P.days[targetDayN];
-      const due = !ed ? dueRange(a, P, targetDayN, TODAY, true) : null;
+      const due0 = !ed ? dueRange(a, P, targetDayN, TODAY, true) : null;
+      // استدراك النقص: النطاق هو النقص المتراكم فقط (ما قبل واجب اليوم)
+      const debt = due0 && due0.carry > 0 ? { ...due0, to: due0.planFrom - 1, carry: 0 } : null;
+      const due = st === 'catchup' ? debt : due0;
+      S.skip ||= new Set();
       const vals = Object.assign({}, ed ? (ed.vals || {}) : (day?.vals || {}), due ? { [due.mc.id]: due.from, ...(due.mp ? { [due.mp.id]: due.to } : {}) } : {}, S.draft || {});
       const tTasks = groupTasks(P.cols, c => c.executor === 'teacher' || c.executor === 'both');
       const refTasks = groupTasks(P.cols, c => c.executor === 'info');
-      const showFields = ['present', 'makeup', 'review_only'].includes(st);
-      const reviewOnly = st === 'review_only';
+      S.skipCol = new Set(tTasks.filter(t => S.skip.has(t.key)).flatMap(t => t.cols.map(c => c.id)));
+      const showFields = ['present', 'makeup', 'catchup'].includes(st) && !(st === 'catchup' && !debt && !ed);
+      const reviewOnly = false;
       const R = P.score_rules || { max: 10, deductions: [] };
       // التقييم لكل مهمة معلّمة «في التقييم»؛ وإن لم تُعلَّم مهمة فالأخطاء للجلسة كلها
       const graded = gradedTasks(P), perTask = graded.length > 0;
@@ -643,6 +669,7 @@
       const field = c => {
         const v = vals[c.id];
         if (c.value_type === 'bool') return `<label class="chips"><label><input type="checkbox" data-c="${c.id}"${v ? ' checked' : ''}>${esc(c.header)}</label></label>`;
+        if (S.skipCol?.has(c.id)) return `<label class="f small">${esc(c.header)}<input type="text" value="لم يُسمَّع" disabled></label>`;
         return `<label class="f small">${esc(c.header)}<input data-c="${c.id}" type="${c.value_type === 'number' ? 'number' : 'text'}" ${c.value_type === 'number' ? 'step="0.5" inputmode="decimal"' : ''} value="${esc(v ?? '')}"></label>`;
       };
       fa.innerHTML = `<div class="card c-teal">
@@ -651,12 +678,14 @@
         ${holdOn(a, TODAY) ? '<div class="hintbox" style="margin-top:8px">الطالب متوقف بانتظار اختبار المرحلة، فلا يتقدّم في الخطة حتى يجتازه. يمكنك رصد المراجعة.</div>' : ''}
         ${ed ? `<div class="hintbox" style="margin-top:8px">تعدّل رصد يوم ${greg(ed.rec_date)}. يُحفظ التعديل سجلًا جديدًا ويبقى القديم في التاريخ. <button class="btn ghost sm" id="rwCancelEdit" type="button">إلغاء التعديل</button></div>` : ''}
         ${ctx.teachers ? `<label class="f" for="rwT" style="margin-top:10px">المعلم الذي سمّع<select id="rwT">${ctx.teachers.map(t => `<option value="${t.id}"${t.id === S.teacherId ? ' selected' : ''}>${esc(t.name)}</option>`).join('')}</select></label>` : ''}
-        <div style="margin-top:10px"><b class="small">حالة الطالب</b><div class="seg" style="margin-top:6px">${['present', 'makeup', 'review_only', 'excused', 'absent'].map(k => `<button type="button" data-st="${k}" aria-pressed="${st === k}">${STATUS[k].label}</button>`).join('')}</div></div>
-        ${st === 'makeup' ? `<label class="f" for="rwMk" style="margin-top:10px">تعويض عن يوم <span class="hint">أيام تسميع فاتته خلال ${mkWin} يومًا ولم تُعوَّض</span><select id="rwMk">${(ed?.makes_up_date && !missed.includes(ed.makes_up_date) ? [ed.makes_up_date] : []).concat(missed).map(d => `<option value="${d}"${S.makeup === d ? ' selected' : ''}>${dayName(d)} ${greg(d)}</option>`).join('') || '<option value="">لا توجد أيام فائتة</option>'}</select></label>` : ''}
+        <div style="margin-top:10px"><b class="small">حالة الطالب</b><div class="seg" style="margin-top:6px">${['present', 'makeup', 'catchup', 'excused'].map(k => `<button type="button" data-st="${k}" aria-pressed="${st === k}">${STATUS[k].label}</button>`).join('')}</div>
+          <div class="hint" style="margin-top:4px">${st === 'present' ? 'سمّع اليوم. إذا لم يُسمِّع مهمة اضغط «لم يُسمَّع» بجانبها، وإذا لم يُكمل المقدار اكتب ما سمّعه فقط.' : st === 'makeup' ? 'يعوّض يومًا فاته بتعثر أو استئذان، فيُلغى تعثر ذلك اليوم.' : st === 'catchup' ? 'يسدّ النقص المتراكم من أيام سمّع فيها أقل من المقدار. غير مرتبط بيوم، ولا يُقدّم يوم الخطة.' : 'استئذان لهذا اليوم: لا يُحسب تعثرًا.'} الطالب الذي لا يُرصد له شيء في يوم التسميع يُحسب متعثرًا تلقائيًا.</div></div>
+        ${st === 'catchup' && !ed ? (debt ? `<div class="notice" style="margin-top:8px">على الطالب نقص ${fmtNum(debt.to - debt.from + 1)} ${esc(debt.unit || '')}: من ${fmtNum(debt.from)} إلى ${fmtNum(debt.to)}.</div>` : '<div class="hintbox" style="margin-top:8px">لا يوجد على الطالب نقص متراكم الآن.</div>') : ''}
+        ${st === 'makeup' ? `<label class="f" for="rwMk" style="margin-top:10px">تعويض عن يوم <span class="hint">أيام التعثر خلال ${mkWin} يومًا${lvWin != null ? '، وأيام الاستئذان خلال ' + lvWin + ' يومًا' : ''}، ولم تُعوَّض</span><select id="rwMk">${missed.map(m => `<option value="${m.d}"${S.makeup === m.d ? ' selected' : ''}>${dayName(m.d)} ${greg(m.d)} (${MK[m.kind]})</option>`).join('') || '<option value="">لا توجد أيام فائتة</option>'}</select></label>` : ''}
         ${showFields ? `<div class="stack" style="margin-top:12px">
-          ${tTasks.filter(t => !reviewOnly || t.task !== 'memo').map(t => { const gi = graded.findIndex(g => g.key === t.key), det = taskDetails(t, day?.vals), dDeg = dayDegrees(P, day?.vals);
+          ${tTasks.filter(t => st !== 'catchup' || !due || t.cols.some(c => c.id === due.mc.id)).map(t => { const gi = graded.findIndex(g => g.key === t.key), det = taskDetails(t, day?.vals), dDeg = dayDegrees(P, day?.vals);
             const tParty = commitParties(P).t, deg = dDeg[t.key] == null ? null : Math.round(dDeg[t.key] * tParty);
-            return `<div class="task-f"><div class="row"><b>${esc(t.name)}${perTask ? (gi >= 0 ? ` <span class="pill violet">تقييم الضبط${graded.length > 1 ? ' ' + Math.round(gW[gi] * 100) + '٪' : ''}</span>` : '') : ''}${deg != null && tParty ? ` <span class="pill gold" title="رصدك لهذه المهمة يحسب للطالب في الالتزام">${deg} درجة</span>` : ''}${gi < 0 && deg == null ? ' <span class="pill plain">رصد فقط</span>' : ''}</b><span class="hint">المقرر: ${esc(fmtTaskVal(t, due ? { ...(day?.vals || {}), [due.mc.id]: due.from, ...(due.mp ? { [due.mp.id]: due.to } : {}) } : day?.vals) ?? '—')}</span></div>
+            return `<div class="task-f"><div class="row"><b>${esc(t.name)}${perTask ? (gi >= 0 ? ` <span class="pill violet">تقييم الضبط${graded.length > 1 ? ' ' + Math.round(gW[gi] * 100) + '٪' : ''}</span>` : '') : ''}${deg != null && tParty ? ` <span class="pill gold" title="رصدك لهذه المهمة يحسب للطالب في الالتزام">${deg} درجة</span>` : ''}${gi < 0 && deg == null ? ' <span class="pill plain">رصد فقط</span>' : ''}</b>${st !== 'catchup' ? `<label class="small" style="white-space:nowrap"><input type="checkbox" data-skip="${t.key}"${S.skip.has(t.key) ? ' checked' : ''}> لم يُسمَّع</label>` : ''}<span class="hint">المقرر: ${esc(fmtTaskVal(t, due ? { ...(day?.vals || {}), [due.mc.id]: due.from, ...(due.mp ? { [due.mp.id]: due.to } : {}) } : day?.vals) ?? '—')}</span></div>
               ${det.length ? `<div class="hint" style="margin:2px 0 4px">${det.map(([n, v]) => esc(n) + ': ' + esc(v)).join(' · ')}</div>` : ''}
               ${due && t.cols.some(c => c.id === due.mc.id) ? `${due.carry ? `<div class="notice" style="margin:4px 0;font-size:12px">أُضيف لواجب اليوم ${fmtNum(due.carry)} ${esc(due.unit || '')} لم تُسمَّع سابقًا: من ${fmtNum(due.from)} بدل ${fmtNum(due.planFrom)}</div>` : ''}<div id="rwShort" class="small" style="color:var(--red);margin:2px 0;display:none"></div>` : ''}
               <div class="g2">${t.cols.map(field).join('')}</div>${perTask && gi >= 0 && !reviewOnly && (R.deductions || []).length ? dedBox(t.key, 'أخطاء ' + esc(t.name)) : ''}</div>`; }).join('') || '<div class="hint">لا توجد أعمدة يرصدها المعلم في هذه الخطة.</div>'}
@@ -677,7 +706,8 @@
         const got = f != null && t != null && t >= f ? t - Math.max(f, due.from) + 1 : 0, need = due.to - due.from + 1, miss = Math.max(0, need - Math.max(0, got));
         box.style.display = f != null && miss > 0 ? '' : 'none'; box.textContent = `أقل من الواجب بـ ${fmtNum(miss)} ${due.unit || ''} (الواجب ${fmtNum(due.from)}–${fmtNum(due.to)}). يُضاف الباقي لواجبه القادم.`; };
       if (due) { $$(`[data-c="${due.mc.id}"]${due.mp ? `, [data-c="${due.mp.id}"]` : ''}`, fa).forEach(i => i.addEventListener('input', shortCheck)); shortCheck(); }
-      $$('[data-st]', fa).forEach(b => b.onclick = () => { keep(); S.status = b.dataset.st; if (S.status === 'makeup' && !S.makeup) { S.makeup = missed[0] || null; S.draft = null; } drawForm(); });
+      $$('[data-st]', fa).forEach(b => b.onclick = () => { keep(); S.status = b.dataset.st; S.draft = null; if (S.status === 'makeup' && !S.makeup) S.makeup = missed[0]?.d || null; drawForm(); });
+      $$('[data-skip]', fa).forEach(c => c.onchange = () => { keep(); c.checked ? S.skip.add(c.dataset.skip) : S.skip.delete(c.dataset.skip); drawForm(); });
       $('#rwMk', fa) && ($('#rwMk', fa).onchange = e => { S.makeup = e.target.value; S.draft = null; drawForm(); });
       $$('[data-d]', fa).forEach(b => b.onclick = () => { keep(); const k = b.dataset.d, t = b.dataset.t; const box = t ? (S.ded.tasks[t] ||= {}) : S.ded; box[k] = Math.max(0, (box[k] || 0) + +b.dataset.v); drawForm(); });
       $('#rwCancelEdit', fa) && ($('#rwCancelEdit', fa).onclick = () => { S.editing = null; S.ded = {}; S.status = 'present'; S.draft = null; S.notes = null; S.makeup = null; drawForm(); });
@@ -692,11 +722,13 @@
       $$('[data-c]', fa).forEach(i => { const c = P.cols.find(x => x.id === i.dataset.c); if (!c) return; if (c.value_type === 'bool') vals[c.id] = i.checked; else if (i.value !== '') vals[c.id] = c.value_type === 'number' ? Number(i.value) : i.value; });
       for (const c of P.cols.filter(c => c.range_role === 'start' && c.value_type === 'number')) { const e = P.cols.find(x => x.id === c.pair_column_id); if (e && vals[c.id] != null && vals[e.id] != null && vals[c.id] > vals[e.id]) return toast(`«${c.header}» أكبر من «${e.header}»`, true); }
       const mF = P.cols.find(c => c.task === 'memo' && c.range_role === 'start'), mT = P.cols.find(c => c.task === 'memo' && c.range_role === 'end');
-      const withScore = ['present', 'makeup'].includes(st);
+      const withScore = ['present', 'makeup', 'catchup'].includes(st);
+      if (st === 'catchup' && !Object.keys(vals).length) return toast('اكتب ما استدركه الطالب', true);
+      if (st !== 'excused' && !Object.keys(vals).some(k => vals[k] != null && vals[k] !== false)) return toast('لم تكتب شيئًا مما سمّعه. إذا لم يحضر فلا ترصد له شيئًا، ويُحسب متعثرًا تلقائيًا.', true);
       const row = {
         student_id: ctx.stu.id, teacher_id: S.teacherId, plan_id: P.id, plan_day_id: day?.id || null,
-        rec_date: ed ? ed.rec_date : TODAY, status: st, makes_up_date: st === 'makeup' ? S.makeup : null,
-        vals: ['present', 'makeup', 'review_only'].includes(st) ? vals : {}, deductions: withScore ? S.ded : {},
+        rec_date: ed ? ed.rec_date : TODAY, status: st === 'catchup' ? 'makeup' : st, makes_up_date: st === 'makeup' ? S.makeup : null,
+        vals: ['present', 'makeup', 'catchup'].includes(st) ? vals : {}, deductions: withScore ? S.ded : {},
         score: withScore ? score : null, errors_total: withScore ? (S.ded.tasks ? Object.values(S.ded.tasks).flatMap(o => Object.values(o)) : Object.values(S.ded)).reduce((x, y) => x + (+y || 0), 0) : null,
         memo_from: withScore && mF ? (vals[mF.id] ?? null) : null, memo_to: withScore && mT ? (vals[mT.id] ?? null) : null,
         notes: $('#rwNotes', fa).value.trim() || null, room_id: ctx.roomId || null, created_by: ctx.meId
@@ -709,7 +741,7 @@
         if (e2) toast('حُفظ الرصد الجديد لكن تعذّر ربطه بالقديم: ' + e2.message, true);
       }
       toast(ed ? 'حُفظ التعديل' : 'رُصدت الجلسة');
-      S.editing = null; S.ded = {}; S.draft = null; S.notes = null; S.status = 'present'; S.makeup = null;
+      S.editing = null; S.ded = {}; S.draft = null; S.notes = null; S.status = 'present'; S.makeup = null; S.skip = new Set();
       await loadHist(); drawForm(); drawHist();
       ctx.onSaved && ctx.onSaved();
     }
