@@ -14,9 +14,9 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap">
-<link rel="stylesheet" href="app.css?v=20261129e">
+<link rel="stylesheet" href="app.css?v=20261129f">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=20261129e"></script>
+<script src="app.js?v=20261129f"></script>
 <style>
 /* تصميم الجوال أولًا: بطاقات مضغوطة، مهام اليوم في الأعلى، والتنقل أسفل الشاشة */
 body{font-size:14px;-webkit-tap-highlight-color:transparent}
@@ -149,7 +149,7 @@ if (P && asg) {
   const r = (pc || [])[0]; if (r) { Object.assign(M, r); M.iltizam = r.iltizam == null ? null : Math.round(+r.iltizam); M.dabt = r.dabt == null ? null : Math.round(+r.dabt); M.ach = r.ach == null ? null : Math.round(+r.ach); M.fin = A.finishDate(r, P); M.sb = A.stumbleInfo(r, P); }
 }
 
-const TABS = [["home", "الرئيسية", "home"], ["log", "سجلّي", "book"], ["honor", "لوحة الشرف", "star"], ["leave", "الاستئذان", "leave"]];
+const TABS = [["home", "الرئيسية", "home"], ["log", "سجلّي", "book"], ["honor", "لوحة الشرف", "star"], ["leave", "الإجازة", "leave"]];
 const SECTIONS = {};
 const ico = (n) => svg(n);
 
@@ -329,11 +329,11 @@ let logFilter = 'all', logShown = 15;
 SECTIONS.log = el => {
   const list = recs.filter(r => logFilter === 'all' || r.status === logFilter);
   const dc = k => DSTU.filter(x => k.includes(x.state)).length;
-  const DSL = [['منجز', ['done'], 'green'], ['معوَّض', ['madeup'], 'amber'], ['مستأذن', ['leave'], 'violet'], ['متعثر', ['stumble'], 'red']];
+  const DSL = [['منجز', ['done'], 'green'], ['معوَّض', ['madeup'], 'amber'], ['مستأذن', ['leave'], 'violet'], ['إجازة', ['vacation'], 'blue'], ['متعثر', ['stumble'], 'red']];
   const cnt = k => recs.filter(r => r.status === k).length;
   el.innerHTML = `<div class="stats3">
       <div class="st" style="--c:var(--green)"><b>${achDays}</b><span>أيام الحضور</span></div>
-      <div class="st" style="--c:var(--violet)"><b>${DSTU.length ? dc(['leave']) : excDays}</b><span>أيام الاستئذان</span></div>
+      <div class="st" style="--c:var(--violet)"><b>${DSTU.length ? dc(['leave', 'vacation']) : excDays}</b><span>أيام الاستئذان والإجازة</span></div>
       <div class="st" style="--c:var(--red)"><b>${M.stumbles ?? Math.max(0, base - achDays)}</b><span>أيام التعثر</span></div>
     </div>
     ${DSTU.length ? `<div class="card" style="margin-bottom:10px;padding:8px 10px"><b class="small">أيامي في الخطة</b><div class="row" style="flex-wrap:wrap;gap:6px;margin-top:6px;justify-content:flex-start">${DSL.map(([l, k, c]) => `<span class="pill" style="background:color-mix(in srgb,var(--${c}) 14%,#fff);color:var(--${c})">${l} <b>${dc(k)}</b></span>`).join('')}</div><p class="hint" style="margin-top:4px">«معوَّض» يوم فاتك ثم عوّضته. وإذا سمّعت أقل من واجبك يُضاف الباقي لواجبك القادم.</p></div>` : ''}
@@ -364,14 +364,12 @@ SECTIONS.honor = async el => {
 };
 SECTIONS.leave = async el => {
   const { data } = await db.from('leave_requests').select('*').eq('student_id', stu.id).order('created_at', { ascending: false });
-  const DR = P ? A.discRules(P) : null, per = DR ? A.periodFor(DR, asg?.start_date, TODAY) : null, LI = per ? A.leaveInfo(asg, P, per) : null;
-  const lim = LI?.max, used = LI?.used || 0;
-  el.innerHTML = `<div class="h3row" style="margin-top:2px"><h3>طلب استئذان</h3>${lim != null ? `<span>استخدمت ${used} من ${lim} ${per.label === 'البرنامج كاملًا' ? 'في البرنامج' : 'في ' + esc(per.label)}${used > lim ? ' · الزائد يُحسب تعثرًا' : ''}</span>` : ''}</div>
+  el.innerHTML = `<div class="h3row" style="margin-top:2px"><h3>طلب إجازة</h3></div>
     <form class="card c-violet stack" id="lf">
       <div class="g2"><label class="f" for="lF">من<input id="lF" type="date" value="${TODAY}" min="${TODAY}" required></label><label class="f" for="lT">إلى<input id="lT" type="date" value="${TODAY}" min="${TODAY}" required></label></div>
       <label class="f" for="lR">السبب<select id="lR"><option>سفر</option><option>مرض</option><option>اختبارات دراسية</option><option>ظرف عائلي</option><option>أخرى</option></select></label>
       <label class="f" for="lD">تفاصيل <span class="hint">اختياري</span><textarea id="lD"></textarea></label>
-      <p class="hint">يصل طلبك لإدارة البرنامج، ويصلك إشعار بالقرار. الاستئذان المقبول لا يُحسب تعثرًا ما دام ضمن الحد.</p>
+      <p class="hint">يصل طلبك لإدارة البرنامج، ويصلك إشعار بالقرار. الإجازة المقبولة لا تُحسب تعثرًا ولا واجب فيها، وتتأخر نهاية خطتك بقدرها.</p>
       <button class="btn" type="submit">إرسال الطلب</button></form>
     <div class="section"><div class="card"><h3>طلباتي</h3>${(data || []).map(l => `<div class="row" style="border-bottom:1px dashed var(--soft-line);padding:7px 0"><span>${A.greg(l.date_from)}${l.date_to !== l.date_from ? ' – ' + A.greg(l.date_to) : ''} · ${esc(l.reason)}</span><span class="pill ${{ pending: 'warn', approved: 'ok', rejected: 'bad', cancelled: 'plain' }[l.status]}">${{ pending: 'قيد المراجعة', approved: 'مقبول', rejected: 'مرفوض', cancelled: 'ملغى' }[l.status]}</span></div>`).join('') || '<p class="muted small" style="margin-top:6px">لا توجد طلبات</p>'}</div></div>`;
   $('#lf').onsubmit = async e => {

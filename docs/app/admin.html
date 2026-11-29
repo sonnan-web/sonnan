@@ -14,10 +14,10 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap">
-<link rel="stylesheet" href="app.css?v=20261129e">
+<link rel="stylesheet" href="app.css?v=20261129f">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="app.js?v=20261129e"></script>
+<script src="app.js?v=20261129f"></script>
 <style>
 .plan-frame{width:100%;min-height:80vh;border:0;border-radius:12px;background:transparent}
 .cols-chart{display:flex;gap:3px;height:150px;align-items:stretch;overflow-x:auto;padding-bottom:2px}
@@ -58,7 +58,7 @@ $('#menuBtn').onclick = () => $('#side').classList.toggle('open');
 // ============ القائمة ============
 const NAV = [
   ['التشغيل اليومي', [['home', 'الرئيسية', 'home'], ['daily', 'المتابعة اليومية للتسميع', 'mic'], ['dexec', 'المتابعة اليومية للواجب', 'exam'], ['recs', 'سجل رصد المعلم', 'list'], ['srecs', 'سجل رصد الطالب', 'book']]],
-  ['الطلاب', [['students', 'الطلاب وملفاتهم', 'users'], ['leaves', 'الاستئذان', 'leave'], ['actions', 'إجراءات المشرف', 'bell'], ['exams', 'الاختبارات المرحلية', 'exam'], ['honor', 'لوحة الشرف', 'star']]],
+  ['الطلاب', [['students', 'الطلاب وملفاتهم', 'users'], ['leaves', 'الإجازات', 'leave'], ['actions', 'إجراءات المشرف', 'bell'], ['exams', 'الاختبارات المرحلية', 'exam'], ['honor', 'لوحة الشرف', 'star']]],
   ['البرامج', [['plans', 'خطط البرامج', 'plan'], ['discipline', 'نظام الانضباط', 'alert']]],
   ['المعلمون والفترات', [['teachers', 'المعلمون', 'teacher'], ['rooms', 'الفترات والغرف الصوتية', 'room']]],
   ['التواصل', [['notify', 'الإشعارات', 'bell']]],
@@ -300,7 +300,7 @@ async function followSection(el, kind) {
       return o;
     });
     const n = k => rows.filter(r => r.k === k).length;
-    kpi([['طلاب الخطة', rows.length, 'slate'], ['منجز', n('done'), 'green'], ['تعويض', n('madeup'), 'amber'], ['مستأذن', n('leave'), 'violet'], ['متعثر', n('stumble'), 'red'], ['لم يُرصد بعد', n('pending'), 'slate']]);
+    kpi([['طلاب الخطة', rows.length, 'slate'], ['منجز', n('done'), 'green'], ['تعويض', n('madeup'), 'amber'], ['مستأذن', n('leave'), 'violet'], ['إجازة', n('vacation'), 'blue'], ['متعثر', n('stumble'), 'red'], ['لم يُرصد بعد', n('pending'), 'slate']]);
     $('#fTitle').textContent = 'حالة التسميع لكل طالب';
     $('#fHint').textContent = !work ? 'هذا اليوم ليس من أيام الخطة.' : !recD ? 'هذا اليوم ليس من أيام التسميع في الخطة.' : 'اضغط على الطالب لملفه وتقاريره، و«رصد» لرصد طالب لم يُرصد.';
     const pill = Object.fromEntries(Object.entries(DAY_ST).map(([k, v]) => [k, v[1]])); pill.off = 'plain';
@@ -572,13 +572,13 @@ async function loadMetrics(force) {
 }
 // حالة كل يوم الموحّدة من قاعدة البيانات (منجز، ناقص، متعثر، متعثر معوَّض، مستأذن، مستأذن معوَّض…)
 const DAY_ST = { done: ['منجز', 'ok', '✓', '#1E8E5A', '#fff'], stumble: ['متعثر', 'bad', '✗', '#C8423B', '#fff'], leave: ['مستأذن', 'violet', 'س', '#7A5BB5', '#fff'],
-  madeup: ['معوَّض', 'gold', 'ع', '#C9A227', '#2a2200'], hold: ['توقف للاختبار', 'plain', '⏸', '#9AA7A8', '#fff'], pending: ['لم يُرصد بعد', 'plain', '…', '#E9EEF0', '#555'] };
+  madeup: ['معوَّض', 'gold', 'ع', '#C9A227', '#2a2200'], vacation: ['إجازة', 'info', 'إ', '#3C82C4', '#fff'], hold: ['توقف للاختبار', 'plain', '⏸', '#9AA7A8', '#fff'], pending: ['لم يُرصد بعد', 'plain', '…', '#E9EEF0', '#555'] };
 // عدد أيام كل حالة لكل طالب في مدة (تحسبه قاعدة البيانات، فلا تُنقل الأيام كلها)
 async function loadDayCounts(from, to) {
   const { data } = await db.rpc('day_state_counts', { p_from: from || null, p_to: to || null, p_plan: null });
   const m = {}; (data || []).forEach(r => ((m[r.student_id] ||= {})[r.state] = r.n)); return m;
 }
-const dcOf = (DC, sid) => { const x = DC[sid] || {}; return { done: x.done || 0, stumble: x.stumble || 0, leave: x.leave || 0, madeup: x.madeup || 0 }; };
+const dcOf = (DC, sid) => { const x = DC[sid] || {}; return { done: x.done || 0, stumble: x.stumble || 0, leave: x.leave || 0, madeup: x.madeup || 0, vacation: x.vacation || 0 }; };
 async function loadDayStates(force) {
   if (D.ds && !force && Date.now() - D.dsAt < 60000) return D.ds;
   const rows = await fetchAll(() => db.rpc('day_states', { p_student: null, p_plan: null }).order('student_id').order('dt'));
@@ -888,31 +888,52 @@ function setPassword(userId, name) {
 }
 // ============ الاستئذان ============
 SECTIONS.leaves = async el => {
-  const { data, error } = await db.from('leave_requests').select('*').order('created_at', { ascending: false }).limit(2000); if (error) throw error;
+  const [{ data, error }, { data: hol }] = await Promise.all([db.from('leave_requests').select('*').order('created_at', { ascending: false }).limit(2000), db.from('holidays').select('*').order('date_from', { ascending: false })]); if (error) throw error;
   const rows = data.map(l => { const s = D.studentById[l.student_id] || {}; return { l, name: s.name || '—', teacher: s.teacher || '—', from: l.date_from, to: l.date_to, days: A.daysBetween(l.date_from, l.date_to) + 1, reason: l.reason, details: l.details || '', st: { pending: 'بانتظار القرار', approved: 'مقبول', rejected: 'مرفوض', cancelled: 'ملغى' }[l.status] }; });
-  const month = TODAY.slice(0, 7);
-  // الاستئذان في مدة العدّ الحالية حسب ضوابط خطة الطالب (الزائد على الحد يُحسب تعثرًا)
-  const lvOf = s => { if (!s?.planObj || !s.assign) return null; const R = A.discRules(s.planObj), per = A.periodFor(R, refStartOf(s.planObj), TODAY); return { ...A.leaveInfo(s.assign, s.planObj, per), per }; };
-  el.innerHTML = `${secHead('الاستئذان', fmtNum(rows.filter(r => r.l.status === 'pending').length) + ' بانتظار القرار', 'violet', `<button class="btn gold sm" id="addLv">+ تسجيل استئذان</button>`)}
-    <div class="card c-violet" id="lCard"><div class="head"><h3>طلبات الاستئذان</h3><span class="hint">الاستئذان المقبول لا يُحسب تعثرًا ما دام ضمن الحد. الحد ومدته من «الانضباط والمتابعة» ← ضوابط الخطة، والزائد عليه يُحسب تعثرًا.</span></div><div id="lTbl"></div></div>`;
+  const scopeOf = h => h.student_ids?.length ? h.student_ids.map(id => D.studentById[id]?.name || '—').join('، ') : h.plan_id ? 'خطة: ' + (D.planById[h.plan_id]?.name || '—') : 'كل الخطط';
+  el.innerHTML = `${secHead('الإجازات', fmtNum(rows.filter(r => r.l.status === 'pending').length) + ' بانتظار القرار', 'violet', `<button class="btn ghost sm" id="addHol">+ إجازة عامة</button> <button class="btn gold sm" id="addLv">+ تسجيل إجازة لطالب</button>`)}
+    <div class="card c-blue" id="hCard"><div class="head"><h3>الإجازات العامة</h3><span class="hint">عيد أو عطلة يضيفها المشرف. أيامها ليست من أيام الخطة: لا تعثر فيها ولا واجب، ولا تتقدّم فيها الخطة.</span></div>
+      ${(hol || []).length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>الإجازة</th><th>من</th><th>إلى</th><th>الأيام</th><th>تشمل</th><th></th></tr></thead><tbody>${hol.map(h => `<tr><td>${esc(h.name)}</td><td>${A.greg(h.date_from)}</td><td>${A.greg(h.date_to)}</td><td>${fmtNum(A.daysBetween(h.date_from, h.date_to) + 1)}</td><td class="small">${esc(scopeOf(h))}</td><td><button class="btn danger sm" data-hdel="${h.id}">حذف</button></td></tr>`).join('')}</tbody></table></div>` : '<p class="muted small">لا توجد إجازات عامة.</p>'}</div>
+    <div class="card c-violet" id="lCard" style="margin-top:12px"><div class="head"><h3>طلبات إجازة الطلاب</h3><span class="hint">يطلبها الطالب من حسابه ويوافق عليها المشرف. الإجازة المقبولة لا تُحسب تعثرًا ولا تدخل في حد الاستئذان، وهي غير استئذان المعلم في الرصد.</span></div><div id="lTbl"></div></div>`;
   dataTable($('#lTbl'), { rows, sortKey: 'from', dir: -1, pageSize: 150, cols: [
     { key: 'name', label: 'الطالب' }, { key: 'teacher', label: 'المعلم', filter: true }, { key: 'from', label: 'من', html: r => A.greg(r.from) }, { key: 'to', label: 'إلى', html: r => A.greg(r.to) },
-    { key: 'days', label: 'الأيام', num: true }, { key: 'month', label: 'استئذانه في المدة', val: r => lvOf(D.studentById[r.l.student_id])?.used ?? 0, html: r => { const x = lvOf(D.studentById[r.l.student_id]); return !x ? '—' : x.max == null ? fmtNum(x.used) : `<span class="pill ${x.over ? 'bad' : x.used >= x.max ? 'warn' : 'ok'}" title="${esc(x.per.label)}">${x.used} من ${x.max}${x.over ? ' · تجاوز ' + x.over : ''}</span>`; } },
+    { key: 'days', label: 'الأيام', num: true },
     { key: 'reason', label: 'السبب' }, { key: 'details', label: 'التفاصيل' }, { key: 'st', label: 'الحالة', filter: true, html: r => leavePill(r.l.status) },
     { key: 'act', label: '', html: r => r.l.status === 'pending' ? `<button class="btn ok sm" data-ap="${r.l.id}">قبول</button> <button class="btn danger sm" data-rj="${r.l.id}">رفض</button>` : '' }],
     after: root => { $$('[data-ap]', root).forEach(b => b.onclick = () => decideLeave(b.dataset.ap, 'approved')); $$('[data-rj]', root).forEach(b => b.onclick = () => decideLeave(b.dataset.rj, 'rejected')); } });
   cardFull($('#lCard'));
-  $('#addLv').onclick = () => drawer('تسجيل استئذان لطالب', `<label class="f" for="lS">الطالب<select id="lS">${actives().sort((a, b) => a.name.localeCompare(b.name, 'ar')).map(s => opt(s.id, s.name)).join('')}</select></label>
+  const afterHol = () => { D.metrics = null; D.ds = null; D.loaded = false; route(); };
+  $$('[data-hdel]', el).forEach(b => b.onclick = async () => { if (!await confirmBox('حذف هذه الإجازة العامة؟ ستعود أيامها أيام خطة عادية.', 'حذف')) return; const { error } = await db.from('holidays').delete().eq('id', b.dataset.hdel); if (error) return toast(error.message, true); toast('حُذفت الإجازة'); afterHol(); });
+  $('#addHol').onclick = () => drawer('إجازة عامة', `<label class="f" for="hN">اسم الإجازة<input id="hN" type="text" placeholder="مثل: إجازة عيد الفطر"></label>
+    <div class="g2"><label class="f" for="hF">من<input id="hF" type="date" value="${TODAY}"></label><label class="f" for="hT">إلى<input id="hT" type="date" value="${TODAY}"></label></div>
+    <label class="f" for="hS">تشمل<select id="hS"><option value="all">كل الخطط</option><option value="plan">خطة محددة</option><option value="stu">طلابًا محددين</option></select></label>
+    <label class="f" for="hP" id="hPw" hidden>الخطة<select id="hP">${D.plans.map(p => opt(p.id, p.name)).join('')}</select></label>
+    <div id="hUw" hidden><label class="f" for="hQ">الطلاب <span class="hint" id="hCnt">0 محدد</span><input id="hQ" type="search" placeholder="ابحث بالاسم"></label>
+      <div id="hU" style="max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:6px">${actives().sort((a, b) => a.name.localeCompare(b.name, 'ar')).map(s => `<label class="row small" style="justify-content:flex-start;gap:6px;padding:3px 0" data-nm="${esc(s.name)}"><input type="checkbox" value="${s.id}"> ${esc(s.name)}</label>`).join('')}</div></div>
+    <p class="hint">أيام الإجازة العامة لا تُحسب أيام خطة: لا تعثر ولا واجب، وتتأخر نهاية الخطة بقدرها.</p>
+    <button class="btn" id="hGo">حفظ الإجازة</button>`, root => {
+    const sync = () => { const v = $('#hS', root).value; $('#hPw', root).hidden = v !== 'plan'; $('#hUw', root).hidden = v !== 'stu'; };
+    $('#hS', root).onchange = sync;
+    $('#hQ', root).oninput = e => { const q = e.target.value.trim(); $$('[data-nm]', root).forEach(l => l.hidden = q && !l.dataset.nm.includes(q)); };
+    $('#hU', root).onchange = () => $('#hCnt', root).textContent = $$('#hU input:checked', root).length + ' محدد';
+    $('#hGo', root).onclick = async () => {
+      const name = $('#hN', root).value.trim(), f = $('#hF', root).value, t = $('#hT', root).value, sc = $('#hS', root).value;
+      if (!name) return toast('اكتب اسم الإجازة', true); if (!f || !t || t < f) return toast('تاريخ النهاية يجب ألا يسبق البداية', true);
+      const ids = $$('#hU input:checked', root).map(i => i.value); if (sc === 'stu' && !ids.length) return toast('اختر طالبًا واحدًا على الأقل', true);
+      const { error } = await db.from('holidays').insert({ name, date_from: f, date_to: t, plan_id: sc === 'plan' ? $('#hP', root).value : null, student_ids: sc === 'stu' ? ids : null, created_by: me.id });
+      if (error) return toast(error.message, true); toast('حُفظت الإجازة'); closeDrawer(); afterHol(); };
+  });
+  $('#addLv').onclick = () => drawer('تسجيل إجازة لطالب', `<label class="f" for="lS">الطالب<select id="lS">${actives().sort((a, b) => a.name.localeCompare(b.name, 'ar')).map(s => opt(s.id, s.name)).join('')}</select></label>
     <div class="g2"><label class="f" for="lF">من<input id="lF" type="date" value="${TODAY}"></label><label class="f" for="lT">إلى<input id="lT" type="date" value="${TODAY}"></label></div>
-    <label class="f" for="lR">السبب<input id="lR" type="text" value="ظرف طارئ"></label><button class="btn" id="lGo">حفظ كاستئذان مقبول</button>`, root => {
-    $('#lGo', root).onclick = async () => { const { error } = await db.from('leave_requests').insert({ student_id: $('#lS', root).value, date_from: $('#lF', root).value, date_to: $('#lT', root).value, reason: $('#lR', root).value || 'استئذان', status: 'approved', decided_by: me.id, decided_at: new Date().toISOString() }); if (error) return toast(error.message, true); toast('سُجّل الاستئذان'); closeDrawer(); route(); };
+    <label class="f" for="lR">السبب<input id="lR" type="text" value="ظرف طارئ"></label><button class="btn" id="lGo">حفظ كإجازة مقبولة</button>`, root => {
+    $('#lGo', root).onclick = async () => { const { error } = await db.from('leave_requests').insert({ student_id: $('#lS', root).value, date_from: $('#lF', root).value, date_to: $('#lT', root).value, reason: $('#lR', root).value || 'إجازة', status: 'approved', decided_by: me.id, decided_at: new Date().toISOString() }); if (error) return toast(error.message, true); toast('سُجّلت الإجازة'); closeDrawer(); route(); };
   });
 };
 async function decideLeave(id, status) {
   const { data: l, error } = await db.from('leave_requests').update({ status, decided_by: me.id, decided_at: new Date().toISOString() }).eq('id', id).select('student_id, date_from, date_to').single();
   if (error) return toast(error.message, true);
   const s = D.studentById[l.student_id];
-  if (s) await notify([s.user_id], 'leave_decided', status === 'approved' ? 'قُبل طلب استئذانك' : 'رُفض طلب استئذانك', `طلب الاستئذان من ${A.greg(l.date_from)} إلى ${A.greg(l.date_to)}: ${status === 'approved' ? 'مقبول' : 'مرفوض'}.`, ['inbox', 'email', 'push'], 'leave:' + id);
+  if (s) await notify([s.user_id], 'leave_decided', status === 'approved' ? 'قُبل طلب إجازتك' : 'رُفض طلب إجازتك', `طلب الإجازة من ${A.greg(l.date_from)} إلى ${A.greg(l.date_to)}: ${status === 'approved' ? 'مقبول' : 'مرفوض'}.`, ['inbox', 'email', 'push'], 'leave:' + id);
   const { count } = await db.from('leave_requests').select('id', { count: 'exact', head: true }).eq('status', 'pending'); D.pendingLeaves = count || 0;
   toast(status === 'approved' ? 'قُبل الطلب وأُشعر الطالب' : 'رُفض الطلب وأُشعر الطالب'); route();
 }
@@ -1515,7 +1536,7 @@ SECTIONS.plans = async el => {
   const edit = SECTIONS.plans.edit, tab = SECTIONS.plans.tab; SECTIONS.plans.edit = null; SECTIONS.plans.tab = null;
   if (edit) {
     el.innerHTML = `${secHead(edit === 'new' ? 'خطة جديدة' : tab === 'assign' ? 'إضافة طلاب للخطة' : 'تعديل الخطة', 'التعديلات لا تؤثر على ما رُصد سابقًا', 'gold', `<button class="btn ghost sm" id="back">رجوع لقائمة الخطط</button>`)}
-      <iframe class="plan-frame" id="pf" src="plans.html?v=20261129e&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
+      <iframe class="plan-frame" id="pf" src="plans.html?v=20261129f&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#pf');
     const fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
@@ -1709,7 +1730,7 @@ function roomForm(r) {
 
 // ============ الإشعارات: إرسال مباشر أو مجدول، وأرشيف شامل مع التصدير، وقوالب يدوية وتلقائية، وربط البريد ============
 const NT = { tab: 'send', tpl: '', from: '', to: '' };
-const NKIND = { manual: 'رسالة', auto: 'قالب تلقائي', leave_decided: 'قرار استئذان', discipline_alert: 'تنبيه', discipline_warning: 'إنذار', discipline_dismissal: 'إحالة للفصل', discipline: 'انضباط', exam: 'اختبار', follow_up: 'إجراء مشرف' };
+const NKIND = { manual: 'رسالة', auto: 'قالب تلقائي', leave_decided: 'قرار إجازة', discipline_alert: 'تنبيه', discipline_warning: 'إنذار', discipline_dismissal: 'إحالة للفصل', discipline: 'انضباط', exam: 'اختبار', follow_up: 'إجراء مشرف' };
 const NCH = { inbox: 'داخل المنصة', push: 'إشعار الجوال', email: 'البريد' };
 const NST = { sent: ['وصل', 'ok'], queued: ['في الطريق', 'warn'], sending: ['يُرسل الآن', 'warn'], scheduled: ['مجدول', 'info'], failed: ['فشل', 'bad'], skipped: ['لا يوجد جهاز مفعّل', 'plain'], cancelled: ['أُلغي', 'plain'] };
 const TRIG = { manual: 'يدوي: تختاره عند الإرسال', stumbles: 'تلقائي: عند عدد أيام تعثر في المدة', stage_done: 'تلقائي: عند ختم مرحلة', achievement: 'تلقائي: عند بلوغ نسبة من الخطة', plan_done: 'تلقائي: عند ختم الخطة', inactive: 'تلقائي: عند الانقطاع عن التسميع' };
@@ -2168,7 +2189,7 @@ SECTIONS.summary = async el => {
     { key: 'avg', label: 'متوسط الدرجة', num: true, html: x => x.avg == null ? '—' : fmtNum(x.avg, 2) },
     { key: 'commit', label: 'الالتزام', num: true, html: x => pctHtml(x.commit) }, { key: 'dabt', label: 'الضبط', num: true, html: x => pctHtml(x.dabt) }, { key: 'ach', label: 'مستوى الإنجاز', num: true, html: x => pctHtml(x.ach) + (x.achDue ? ` <span class="hint">${x.achDays}/${x.achDue}</span>` : '') },
     { key: 'fin', label: 'الختم المتوقع', html: x => x.finT }, { ...n0('left'), label: 'الباقي حتى الختم' }, { key: 'exams', label: 'الاختبارات', num: true, html: x => x.exams ? `${x.examsPassed}/${x.exams} <span class="hint">مجتاز</span>` : '—' },
-    { ...n0('d_done'), label: 'منجز' }, { ...n0('d_madeup'), label: 'تعويض' }, { ...n0('d_leave'), label: 'مستأذن' },
+    { ...n0('d_done'), label: 'منجز' }, { ...n0('d_madeup'), label: 'تعويض' }, { ...n0('d_leave'), label: 'مستأذن' }, { ...n0('d_vacation'), label: 'إجازة' },
     { ...n0('recDays'), label: 'أيام التسميع' }, { ...n0('execDays'), label: 'أيام التنفيذ' }, { ...n0('excused'), label: 'الاستئذان' },
     { key: 'absent', label: 'أيام التعثر', num: true, html: x => x.absent ? `<b style="color:var(--red)">${x.absent}</b>` : '0' },
     { key: 'disc', label: 'الانضباط', filter: true, html: x => `<span class="pill ${x.discSev >= 3 ? 'bad' : x.discSev >= 2 ? 'bad' : x.discSev ? 'warn' : 'ok'}">${esc(x.disc)}</span>` },
@@ -2177,7 +2198,7 @@ SECTIONS.summary = async el => {
     ['الطالب', x => x.name], ['البريد', x => x.email], ['الخطة', x => x.program], ['المعلم', x => x.teacher], ['الفترة', x => x.room], ['الجنس', x => x.gender], ['الجنسية', x => x.nat],
     ['الحفظ', x => x.memo], ['الربط', x => x.link], ['المراجعة', x => x.review], ['التكرار', x => x.repeat], ['التسميع', x => x.recited], ['المحفوظ المسمَّع', x => x.memorized],
     ['متوسط الدرجة', x => x.avg == null ? null : +x.avg.toFixed(2)], ['نسبة التسميع ٪', x => x.recPct], ['نسبة التنفيذ ٪', x => x.exPct], ['الالتزام ٪', x => x.commit], ['الضبط ٪', x => x.dabt], ['مستوى الإنجاز ٪', x => x.ach], ['المنفّذ من المهمة الأساسية', x => x.achDays], ['المستحق من المهمة الأساسية', x => x.achDue], ['الختم المتوقع', x => x.fin || x.finT], ['الباقي حتى الختم', x => x.left], ['اختبارات', x => x.exams], ['اختبارات مجتازة', x => x.examsPassed],
-    ['منجز', x => x.d_done], ['تعويض', x => x.d_madeup], ['مستأذن', x => x.d_leave], ['متعثر', x => x.d_stumble],
+    ['منجز', x => x.d_done], ['تعويض', x => x.d_madeup], ['مستأذن', x => x.d_leave], ['إجازة', x => x.d_vacation], ['متعثر', x => x.d_stumble],
     ['أيام التسميع', x => x.recDays], ['أيام التنفيذ', x => x.execDays], ['الاستئذان', x => x.excused], ['أيام التعثر', x => x.absent], ['الانضباط', x => x.disc], ['آخر رصد', x => x.last]], tbl.getRows());
 };
 
@@ -2353,7 +2374,7 @@ async function renderCal(el, P, view, studs, title) {
   if (view === 'rec') await loadDayStates();
   const dates = datesBetween(first, last);
   const grid = studs.slice().sort((a, b) => a.name.localeCompare(b.name, 'ar')).map(s => ({ s, days: dates.map(d => dayState(s, P, d, ctx)) }));
-  const keys = view === 'rec' ? ['done', 'madeup', 'leave', 'stumble'] : ['full', 'none', 'excused'];
+  const keys = view === 'rec' ? ['done', 'madeup', 'leave', 'vacation', 'stumble'] : ['full', 'none', 'excused'];
   const tot = {}; grid.forEach(g => g.days.forEach(x => { if (x[key]) tot[x[key]] = (tot[x[key]] || 0) + 1; }));
   $('#fKpi').innerHTML = `<div class="cal-legend">${keys.map(k => `<span class="cal-lg"><i style="background:${K[k][2]};color:${K[k][3]}">${K[k][1]}</i>${K[k][0]} <b>${fmtNum(tot[k] || 0)}</b></span>`).join('')}</div>`;
   const okKeys = view === 'rec' ? ['done', 'madeup'] : ['full'], badKey = view === 'rec' ? 'stumble' : 'none';

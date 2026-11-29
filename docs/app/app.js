@@ -655,12 +655,12 @@
       // أيام يمكن تعويضها: يوم تعثر خلال مهلة التعويض، ويوم استئذان خلال مهلة تعويض الاستئذان (أو مهلة التعويض إن لم تُحدَّد)
       const missed = [];
       if (a.tl) a.tl.filter(r => r.dt < TODAY && !madeUp.has(r.dt) && isRecitationDay(P, r.dt)).forEach(r => { const age = daysBetween(r.dt, TODAY);
-        if (r.kind === 'leave' && age <= (lvWin ?? mkWin)) missed.push({ d: r.dt, kind: 'leave' });
+        if ((r.kind === 'leave' || r.kind === 'vacation') && age <= (lvWin ?? mkWin)) missed.push({ d: r.dt, kind: r.kind });
         else if (r.kind === 'work' && !recD.has(r.dt) && age <= mkWin) missed.push({ d: r.dt, kind: 'stumble' }); });
       else for (let i = 1, d = addDays(TODAY, -1); i <= Math.max(mkWin, 1) && d >= a.start_date; i++, d = addDays(d, -1)) if (isRecitationDay(P, d) && !recD.has(d) && !madeUp.has(d)) missed.push({ d, kind: 'stumble' });
       missed.sort((x, y) => x.d < y.d ? 1 : -1);
       if (S.editing?.makes_up_date && !missed.some(m => m.d === S.editing.makes_up_date)) missed.unshift({ d: S.editing.makes_up_date, kind: 'stumble' });
-      const MK = { leave: 'استئذان', stumble: 'تعثر' };
+      const MK = { leave: 'استئذان', vacation: 'إجازة', stumble: 'تعثر' };
       const ed = S.editing, st = S.status;
       const targetDayN = a.tl ? dayN : st === 'makeup' && S.makeup ? planDayFor(a, P, nDays, S.makeup) : dayN;
       const day = P.days[targetDayN];

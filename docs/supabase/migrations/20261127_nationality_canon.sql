@@ -208,3 +208,8 @@ update public.plan_columns set graded = counts where graded = false and counts;
 
 -- نظام الانضباط بمستويات تسميها: discipline_rules.levels = { recitation: [{name, every}], execution: [...] }
 -- المستوى الأول من أيام التعثر وكل مستوى من الذي قبله. discipline_events.level و label، و kind = L0, L1… (discipline_levels)
+
+-- الإجازات العامة: holidays(name, date_from, date_to, plan_id, student_ids) — plan_id و student_ids فارغان = كل الخطط (holidays_a_table)
+-- plan_timeline_compute يتخطى أيام الإجازة العامة كأنها ليست أيام خطة، وأيام طلب الإجازة المقبول kind = 'vacation' (holidays_b_compute)
+-- day_states_core: vacation → 'vacation' أو 'madeup' إن عُوّض. حد الاستئذان يعدّ kind = 'leave' (استئذان المعلم) فقط
+-- tl_touch_all على holidays يحدّث ذاكرة كل الطلاب عند أي تغيير (holidays_c_trigger)

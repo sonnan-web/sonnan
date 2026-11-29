@@ -6,9 +6,9 @@
 <title>ملف الطالب — منصة سنن</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap">
-<link rel="stylesheet" href="app.css?v=20261129e">
+<link rel="stylesheet" href="app.css?v=20261129f">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=20261129e"></script>
+<script src="app.js?v=20261129f"></script>
 <style>
 body{background:#DDE5E5}
 .toolbar{position:sticky;top:0;z-index:5;background:linear-gradient(110deg,var(--primary),var(--secondary));border-bottom:2px solid var(--gold);padding:8px max(16px,env(safe-area-inset-left,0px));display:flex;justify-content:space-between;align-items:center;gap:10px;color:#fff}
@@ -145,7 +145,7 @@ $('#sheet').innerHTML = `
   <section class="block"><h3>سجل رصد المعلمين (${recs.length})</h3><div class="tbl-wrap"><table><thead><tr><th>التاريخ</th><th>الحالة</th><th>الحفظ</th><th>الأخطاء</th><th>الدرجة</th><th>المعلم</th><th>ملاحظات</th></tr></thead><tbody>
     ${recs.map(r => `<tr><td>${A.dayName(r.rec_date)} ${A.greg(r.rec_date)}</td><td>${statusPill(r.status)}${r.makes_up_date ? '<br><span class="hint">عن ' + A.greg(r.makes_up_date) + '</span>' : ''}</td><td>${r.memo_from ? +r.memo_from + '–' + +r.memo_to : '—'}</td><td class="num">${r.errors_total ?? '—'}</td><td class="num">${r.score != null ? fmtNum(r.score, 2) : '—'}</td><td>${esc(tName[r.teacher_id] || '—')}</td><td style="white-space:normal">${esc(r.notes || '')}</td></tr>`).join('') || '<tr><td colspan="7" class="muted">لا يوجد</td></tr>'}</tbody></table></div></section>
 
-  ${lv.length ? `<section class="block"><h3>الاستئذانات (${lv.length})</h3><div class="tbl-wrap"><table><thead><tr><th>من</th><th>إلى</th><th>السبب</th><th>الحالة</th></tr></thead><tbody>${lv.map(l => `<tr><td>${A.greg(l.date_from)}</td><td>${A.greg(l.date_to)}</td><td>${esc(l.reason)}</td><td>${{ pending: 'بانتظار القرار', approved: 'مقبول', rejected: 'مرفوض', cancelled: 'ملغى' }[l.status]}</td></tr>`).join('')}</tbody></table></div></section>` : ''}
+  ${lv.length ? `<section class="block"><h3>طلبات الإجازة (${lv.length})</h3><div class="tbl-wrap"><table><thead><tr><th>من</th><th>إلى</th><th>السبب</th><th>الحالة</th></tr></thead><tbody>${lv.map(l => `<tr><td>${A.greg(l.date_from)}</td><td>${A.greg(l.date_to)}</td><td>${esc(l.reason)}</td><td>${{ pending: 'بانتظار القرار', approved: 'مقبول', rejected: 'مرفوض', cancelled: 'ملغى' }[l.status]}</td></tr>`).join('')}</tbody></table></div></section>` : ''}
   ${de.length || fa.length ? `<section class="block"><h3>الانضباط والمتابعة</h3>
     ${de.length ? `<div class="tbl-wrap"><table><thead><tr><th>التاريخ</th><th>النوع</th><th>السبب</th></tr></thead><tbody>${de.map(d => `<tr><td>${A.greg(d.event_date)}</td><td>${{ alert: 'تنبيه', warning: 'إنذار', dismissal: 'إحالة للفصل' }[d.kind]}</td><td style="white-space:normal">${esc(d.reason || '')}</td></tr>`).join('')}</tbody></table></div>` : ''}
     ${fa.length ? `<div class="tbl-wrap" style="margin-top:8px"><table><thead><tr><th>تاريخ الحالة</th><th>سبب التعثر</th><th>الإجراء</th><th>رد الطالب</th><th>الحالة</th></tr></thead><tbody>${fa.map(f => `<tr><td>${A.greg(f.case_date)}</td><td style="white-space:normal">${esc(f.reason || '')}</td><td style="white-space:normal">${esc(f.action_summary || '')}</td><td style="white-space:normal">${esc(f.student_reply || '')}</td><td>${esc(f.status)}</td></tr>`).join('')}</tbody></table></div>` : ''}</section>` : ''}
