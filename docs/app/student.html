@@ -14,9 +14,9 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap">
-<link rel="stylesheet" href="app.css?v=20261130c">
+<link rel="stylesheet" href="app.css?v=20261130e">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=20261130c"></script>
+<script src="app.js?v=20261130e"></script>
 <style>
 /* تصميم الجوال أولًا: بطاقات مضغوطة، مهام اليوم في الأعلى، والتنقل أسفل الشاشة */
 body{font-size:14px;-webkit-tap-highlight-color:transparent}
@@ -163,7 +163,7 @@ if (P && asg) {
   const r = (pc || [])[0]; if (r) { Object.assign(M, r); M.iltizam = r.iltizam == null ? null : Math.round(+r.iltizam); M.dabt = r.dabt == null ? null : Math.round(+r.dabt); M.ach = r.ach == null ? null : Math.round(+r.ach); M.fin = A.finishDate(r, P); M.sb = A.stumbleInfo(r, P); }
 }
 
-const TABS = [["home", "الرئيسية", "home"], ["log", "سجلّي", "book"], ["honor", "لوحة الشرف", "star"], ["leave", "الإجازة", "leave"]];
+const TABS = [["home", "الرئيسية", "home"], ["plan", "الخطة", "plan"], ["log", "سجلّي", "book"], ["honor", "لوحة الشرف", "star"], ["leave", "الإجازة", "leave"]];
 const SECTIONS = {};
 const ico = (n) => svg(n);
 
@@ -267,7 +267,10 @@ SECTIONS.exam = async el => {
   $('#exf', el).onsubmit = ev => { ev.preventDefault(); submit(false); };
   const timer = paper.deadline ? setInterval(() => { const ms = new Date(paper.deadline) - Date.now(); if (!$('#tmr')) return clearInterval(timer); if (ms <= 0) { $('#tmr').textContent = 'انتهى الوقت'; return submit(true); } const m = Math.floor(ms / 60000), sec = Math.floor(ms / 1000) % 60; $('#tmr').textContent = `${m}:${String(sec).padStart(2, '0')} متبقية`; }, 1000) : null;
 };
-SECTIONS.home = async el => {
+SECTIONS.home = el => dash(el, 'home');
+SECTIONS.plan = el => dash(el, 'plan');
+// الرئيسية والخطة تشتركان في الحساب، وتعرض كلٌّ جزءها
+async function dash(el, view) {
   let progress = new Set(), pvals = {};
   const vN = planLive && VDAY ? VDAY : dayN, isCur = vN === dayN, vDay = isCur ? today : days[vN], future = vN > dayN;
   // تاريخ اليوم المعروض: اليوم، أو من مسار الطالب للأيام السابقة، أو بعدّ أيام الخطة للقادمة
@@ -288,7 +291,7 @@ SECTIONS.home = async el => {
   const doneN = visTasks.filter(t => !viewOnly(t) && t.cols.some(c => progress.has(c.id))).length; // عدد ما علّم عليه اليوم
   const execN = visTasks.filter(t => !viewOnly(t)).length;
   const ps = A.pushState();
-  el.innerHTML = `
+  el.innerHTML = `${view === 'home' ? `
     <section class="hello"><div style="min-width:0">
         <div class="date">${A.dayName(TODAY)} · ${A.hijri(TODAY)}</div>
         <h2>السلام عليكم، ${esc(me.name.split(' ')[0])}</h2>
@@ -306,32 +309,35 @@ SECTIONS.home = async el => {
       <div class="st" style="--c:var(--red)" title="أيام لم تُسمِّع فيها شيئًا من واجبك الأساسي${M.sb?.window ? ' في ' + M.sb.window : ''}"><b>${M.sb?.inWin ?? 0}</b><span>أيام التعثر</span></div>
     ` : ''}</div>
     ${A.isMobile && (ps === 'default' || ps === 'needs-install') ? `<div class="notice blue"><span>${ps === 'needs-install' ? 'ثبّت التطبيق على جوالك لتصلك الإشعارات.' : 'فعّل الإشعارات لتصلك رسائل المعلم والإدارة.'}</span><button class="btn sm" id="enableBtn">${ps === 'needs-install' ? 'تثبيت' : 'تفعيل'}</button></div>` : ''}
-    ${sessionCard()}${finishCard()}${hold ? '' : stageMeter()}
-    <div class="h3row"><h3>${isCur ? 'مهام اليوم' : future ? 'مهام يوم قادم' : 'مهام يوم سابق'}</h3><span>${execN && canExec && !future && (isCur ? workToday && !hold : true) ? `أنجزت ${doneN} من ${execN}` : ''}</span></div>
+    ${sessionCard()}${finishCard()}
+    ${planLive ? `<a class="plancta" href="#plan"><div><b>${hold ? 'خطتك متوقفة حتى تختبر' : workToday ? 'مهام اليوم' : 'خطتك'}</b><span>${hold ? 'افتح الخطة لترى الاختبار' : workToday && execN && canExec ? `أنجزت ${doneN} من ${execN}` : `اليوم ${dayN} من ${nDays}`}</span></div><i>افتح الخطة ←</i></a>` : ''}` : ''}${view === 'plan' ? `
+    <div class="planhead"><div><b>${esc(P?.name || 'الخطة')}</b>${P?.book_name ? `<span>${esc(P.book_name)}</span>` : ''}</div>
+      ${execN && canExec && !future ? `<div class="pbar"><div class="row"><span>أنجزت ${doneN} من ${execN}</span><b>${Math.round(doneN / execN * 100)}٪</b></div><i><s style="width:${Math.round(doneN / execN * 100)}%"></s></i></div>` : ''}</div>
+    <div class="h3row"><h3>${isCur ? 'مهام اليوم' : future ? 'مهام يوم قادم' : 'مهام يوم سابق'}</h3><span></span></div>
     ${planLive && nDays ? `<div class="daynav"><button type="button" class="dbtn" data-dn="-1"${vN <= 1 ? ' disabled' : ''}>→ اليوم السابق</button><div class="dmid"><b>اليوم ${vN} من ${nDays}</b><span>${vDayDate ? A.dayName(vDayDate) + ' ' + A.greg(vDayDate) : ''}</span>${!isCur ? '<button type="button" class="dlink" data-dn="0">العودة لليوم</button>' : ''}</div><button type="button" class="dbtn" data-dn="1"${vN >= nDays ? ' disabled' : ''}>اليوم التالي ←</button></div>` : ''}
     ${future ? '<p class="hint" style="margin:0 4px 6px">للاطلاع فقط: لا يُعلَّم على يوم لم يأتِ بعد.</p>' : !isCur ? '<p class="hint" style="margin:0 4px 6px">يوم سابق: يمكنك تعليم ما أنجزته منه ولم تعلّمه.</p>' : ''}
     ${hold && isCur ? examCard(hold)
       : !P ? '<div class="empty">لم تُسند لك خطة بعد. تواصل مع إدارة البرنامج.</div>'
       : !planLive ? '<div class="empty">خطتك لم تُفعَّل بعد.</div>'
       : !workToday && isCur ? '<div class="empty">اليوم ليس من أيام الخطة. استرح وراجع ما سبق.</div>'
-      : `${DUE?.carry && isCur ? `<div class="notice gold" style="margin-bottom:6px">أُضيف لواجبك اليوم ${fmtNum(DUE.carry)} ${esc(DUE.unit || '')} لم تُسمِّعها بعد، فيبدأ واجبك من ${fmtNum(DUE.from)}.</div>` : ''}${visTasks.map(t => { const v = A.fmtTaskVal(t, vDay?.vals); const info = viewOnly(t); const can = canExec && !info && !future; const on = t.cols.some(c => progress.has(c.id)); const isUrl = t.single?.value_type === 'url';
+      : `${DUE?.carry && isCur ? `<div class="notice gold" style="margin-bottom:6px">أُضيف لواجبك اليوم ${fmtNum(DUE.carry)} ${esc(DUE.unit || '')} لم تُسمِّعها بعد، فيبدأ واجبك من ${fmtNum(DUE.from)}.</div>` : ''}${visTasks.map((t, ti) => { const tc = ['#2A8C8C', '#3C82C4', '#7B6CC4', '#C9A227', '#E07B4F', '#2F9E6E'][ti % 6]; const v = A.fmtTaskVal(t, vDay?.vals); const info = viewOnly(t); const can = canExec && !info && !future; const on = t.cols.some(c => progress.has(c.id)); const isUrl = t.single?.value_type === 'url';
           const gr = t.cols.some(c => c.graded);
           const inC = t.cols.filter(c => c.value_type !== 'bool' && c.value_type !== 'url');
           if (can && P.student_input === 'values' && inC.length) { const got = pvals[t.key] || {}, src = on ? got : (vDay.vals || {});
             const unitS = t.single ? (t.single.counter || t.task === 'repeat' ? 'مرة' : unitOf(t.single)) : '', unitR = t.from ? unitOf(t.from) : '';
             const numI = (c, val) => `<input data-v="${c.id}" type="${c.value_type === 'number' ? 'number' : 'text'}" ${c.value_type === 'number' ? 'step="0.5" inputmode="decimal"' : ''} value="${esc(val ?? '')}" aria-label="${esc(c.header)}">`;
             const gotTxt = t.from ? `${unitR ? 'من ' + esc(unitR) + ' ' : 'من '}${esc(got[t.from.id] ?? '—')} إلى ${esc(got[t.to.id] ?? '—')}` : t.single ? `${esc(got[t.single.id] ?? '—')}${unitS ? ' ' + esc(unitS) : ''}` : '';
-            return `<div class="task vtask${on ? ' done' : ''}${gr ? ' graded' : ''}"><div class="vhead"><b>${esc(t.name)}</b>${degToday[t.key] != null ? `<span class="pill gold" style="font-size:10px">${degToday[t.key]} درجة</span>` : ''}</div>
+            return `<div class="task vtask${on ? ' done' : ''}${gr ? ' graded' : ''}" style="--tc:${tc}"><div class="vhead"><b>${esc(t.name)}</b>${degToday[t.key] != null ? `<span class="pill gold" style="font-size:10px">${degToday[t.key]} درجة</span>` : ''}</div>
               ${on ? `<div class="vgot">✓ رصدت: ${gotTxt}</div>` : `<div class="vin" data-vt="${t.key}">${t.from ? `<div class="rng">${unitR ? `<span class="small">${esc(unitR)}</span>` : ''}<span class="hint">من</span>${numI(t.from, src[t.from.id])}<span class="hint">إلى</span>${numI(t.to, src[t.to.id])}</div>`
                 : t.single?.counter ? `<div class="rng"><span class="ctr"><button type="button" data-cnt="${t.single.id}" data-d="-1">−</button><input data-v="${t.single.id}" type="number" min="0" value="${esc(src[t.single.id] ?? 0)}"><button type="button" data-cnt="${t.single.id}" data-d="1">+</button></span><span class="hint">${esc(unitS)}</span></div>`
                 : `<div class="rng">${numI(t.single, src[t.single.id])}${unitS ? `<span class="hint">${esc(unitS)}</span>` : ''}</div>`}
                 <button type="button" class="btn block" data-sv="${t.key}">رصد الإنجاز</button></div>`}</div>`; }
-          return `<div class="task${on ? ' done' : ''}${gr ? ' graded' : ''}"${gr ? ' title="يُقيَّم ضبطك في هذه المهمة"' : ''}><button type="button" class="tick ${can ? (on ? 'on' : '') : 'none'}" ${can && !on ? `data-tick="${t.key}" aria-label="تم الإنجاز: ${esc(t.name)}"` : on ? `disabled aria-label="منجز: ${esc(t.name)}"` : 'disabled aria-hidden="true"'}>${on ? '✓' : ''}</button>
+          return `<div class="task${on ? ' done' : ''}${gr ? ' graded' : ''}" style="--tc:${tc}"${gr ? ' title="يُقيَّم ضبطك في هذه المهمة"' : ''}><button type="button" class="tick ${can ? (on ? 'on' : '') : 'none'}" ${can && !on ? `data-tick="${t.key}" aria-label="تم الإنجاز: ${esc(t.name)}"` : on ? `disabled aria-label="منجز: ${esc(t.name)}"` : 'disabled aria-hidden="true"'}>${on ? '✓' : ''}</button>
             <div><b>${esc(t.single?.value_type === 'bool' ? (t.single.header || t.name).trim() : t.name)}${degToday[t.key] != null ? ` <span class="pill gold" style="font-size:10px">${degToday[t.key]} درجة</span>` : ''}</b><span class="v">${isUrl ? `<a href="${esc(vDay.vals[t.single.id])}" target="_blank" rel="noopener">فتح الرابط</a>` : t.single?.value_type === 'bool' ? esc(A.taskAmount(t, vDay?.vals, cols) || 'مطلوب اليوم') : t.task === 'repeat' || t.single?.counter ? esc(v) + ' مرة' : esc(v)}</span>${A.taskDetails(t, vDay?.vals).map(([n, x]) => `<span class="v" style="display:block;font-size:12px">${esc(n)}: ${esc(x)}</span>`).join('')}</div></div>`; }).join('') || '<div class="empty">لا مهام في هذا اليوم.</div>'}
       ${canExec && execN ? `<p class="hint" style="margin:2px 4px 0">${P.student_execution === 'counts' ? (P.student_input === 'values' ? 'اكتب ما نفّذته ثم اضغط «رصد الإنجاز»' : 'علّم على المهمة بعد إنجازها') + '، ويدخل تنفيذك في تقييمك. لا يُلغى الرصد بعد حفظه، وأي خطأ يصححه المشرف.' : (P.student_input === 'values' ? 'اكتب ما نفّذته ثم اضغط «رصد الإنجاز» لمتابعة نفسك.' : 'علّم على المهمة بعد إنجازها لمتابعة نفسك.')}</p>` : ''}
       ${isCur && A.isRecitationDay(P, TODAY) ? `<div class="notice gold">اليوم يوم تسميع${room ? ' في ' + esc(room.name) + ' الساعة ' + (room.start_time || '').slice(0, 5) + ' بتوقيت مكة' : ''}.</div>` : ''}`}
-    ${(() => { const L = `      
-      ${P?.audio_url ? `<a href="${esc(P.audio_url)}" target="_blank" rel="noopener">${ico('mic')}السماع</a>` : ''}${P?.book_url ? `<a href="${esc(P.book_url)}" target="_blank" rel="noopener">${ico('book')}الكتاب</a>` : ''}${P?.whatsapp_url ? `<a href="${esc(P.whatsapp_url)}" target="_blank" rel="noopener">${ico('users')}مجموعة البرنامج</a>` : ''}${(P?.extra_links || []).filter(l => /^https?:\/\//i.test(l.url || '')).map(l => `<a href="${esc(l.url)}" target="_blank" rel="noopener">${ico('book')}${esc(l.label || 'رابط')}</a>`).join('')}`; return L.trim() ? `<div class="h3row"><h3>روابط</h3></div><div class="links">${L}</div>` : ''; })()}`;
+    ${hold ? '' : stageMeter()}${(() => { const L = `      
+      ${P?.audio_url ? `<a href="${esc(P.audio_url)}" target="_blank" rel="noopener">${ico('mic')}السماع</a>` : ''}${P?.book_url ? `<a href="${esc(P.book_url)}" target="_blank" rel="noopener">${ico('book')}الكتاب</a>` : ''}${P?.whatsapp_url ? `<a href="${esc(P.whatsapp_url)}" target="_blank" rel="noopener">${ico('users')}مجموعة البرنامج</a>` : ''}${(P?.extra_links || []).filter(l => /^https?:\/\//i.test(l.url || '')).map(l => `<a href="${esc(l.url)}" target="_blank" rel="noopener">${ico('book')}${esc(l.label || 'رابط')}</a>`).join('')}`; return L.trim() ? `<div class="h3row"><h3>روابط</h3></div><div class="links">${L}</div>` : ''; })()}` : ''}`;
   $('#enableBtn', el) && ($('#enableBtn', el).onclick = () => A.pushState() === 'needs-install' ? A.installSheet() : A.pushSheet());
   $$('[data-dn]', el).forEach(b => b.onclick = () => { const d = +b.dataset.dn; VDAY = d === 0 ? null : Math.min(nDays, Math.max(1, vN + d)); if (VDAY === dayN) VDAY = null; route(true); });
   $$('[data-cnt]', el).forEach(b => b.onclick = () => { const i = b.parentElement.querySelector('input'); i.value = Math.max(0, (+i.value || 0) + +b.dataset.d); });
@@ -394,19 +400,30 @@ SECTIONS.honor = async el => {
 };
 SECTIONS.leave = async el => {
   const { data } = await db.from('leave_requests').select('*').eq('student_id', stu.id).order('created_at', { ascending: false });
-  el.innerHTML = `<div class="h3row" style="margin-top:2px"><h3>طلب إجازة</h3></div>
-    <form class="card c-violet stack" id="lf">
-      <div class="g2"><label class="f" for="lF">من<input id="lF" type="date" value="${TODAY}" min="${TODAY}" required></label><label class="f" for="lT">إلى<input id="lT" type="date" value="${TODAY}" min="${TODAY}" required></label></div>
-      <label class="f" for="lR">السبب<select id="lR"><option>سفر</option><option>مرض</option><option>اختبارات دراسية</option><option>ظرف عائلي</option><option>أخرى</option></select></label>
-      <label class="f" for="lD">تفاصيل <span class="hint">اختياري</span><textarea id="lD"></textarea></label>
-      <p class="hint">يصل طلبك لإدارة البرنامج، ويصلك إشعار بالقرار. الإجازة المقبولة لا تُحسب تعثرًا ولا واجب فيها، وتتأخر نهاية خطتك بقدرها.</p>
-      <button class="btn" type="submit">إرسال الطلب</button></form>
-    <div class="section"><div class="card"><h3>طلباتي</h3>${(data || []).map(l => `<div class="row" style="border-bottom:1px dashed var(--soft-line);padding:7px 0"><span>${A.greg(l.date_from)}${l.date_to !== l.date_from ? ' – ' + A.greg(l.date_to) : ''} · ${esc(l.reason)}</span><span class="pill ${{ pending: 'warn', approved: 'ok', rejected: 'bad', cancelled: 'plain' }[l.status]}">${{ pending: 'قيد المراجعة', approved: 'مقبول', rejected: 'مرفوض', cancelled: 'ملغى' }[l.status]}</span></div>`).join('') || '<p class="muted small" style="margin-top:6px">لا توجد طلبات</p>'}</div></div>`;
+  const RS = [['سفر', '✈️'], ['مرض', '🩺'], ['اختبارات دراسية', '📚'], ['ظرف عائلي', '🏠'], ['أخرى', '✏️']];
+  const ST = { pending: ['قيد المراجعة', 'warn'], approved: ['مقبولة', 'ok'], rejected: ['مرفوضة', 'bad'], cancelled: ['ملغاة', 'plain'] };
+  const days = (f, t) => f && t && t >= f ? A.daysBetween(f, t) + 1 : 0, dTxt = n => n === 1 ? 'يوم واحد' : n === 2 ? 'يومان' : n > 2 && n < 11 ? n + ' أيام' : n + ' يومًا';
+  el.innerHTML = `<div class="lvhero"><b>طلب إجازة</b><span>يصل طلبك لإدارة البرنامج، ويصلك إشعار بالقرار. الإجازة المقبولة لا تُحسب تعثرًا ولا واجب فيها، وتتأخر نهاية خطتك بقدرها.</span></div>
+    <form class="card lvform" id="lf">
+      <div class="lvdates"><label for="lF"><span>من</span><input id="lF" type="date" value="${TODAY}" min="${TODAY}" required></label><i>←</i><label for="lT"><span>إلى</span><input id="lT" type="date" value="${TODAY}" min="${TODAY}" required></label></div>
+      <div class="lvcount" id="lN">${dTxt(1)}</div>
+      <b class="small">السبب</b>
+      <div class="lvreasons">${RS.map(([r, ic], i) => `<label><input type="radio" name="lR" value="${r}"${i === 0 ? ' checked' : ''}><span><em>${ic}</em>${r}</span></label>`).join('')}</div>
+      <label class="f" for="lD">تفاصيل <span class="hint">اختياري</span><textarea id="lD" rows="2" placeholder="اكتب ما يوضح طلبك"></textarea></label>
+      <button class="btn block" type="submit">إرسال الطلب</button></form>
+    <div class="h3row"><h3>طلباتي</h3><span>${(data || []).length ? (data || []).length + ' طلب' : ''}</span></div>
+    ${(data || []).map(l => { const n = days(l.date_from, l.date_to), st = ST[l.status] || ['', 'plain']; return `<div class="lvitem ${st[1]}">
+      <div class="lvd"><b>${A.greg(l.date_from).split(' ').slice(0, 2).join(' ')}</b><span>${dTxt(n)}</span></div>
+      <div class="lvt"><b>${esc(l.reason)}</b><span>${A.greg(l.date_from)}${l.date_to !== l.date_from ? ' – ' + A.greg(l.date_to) : ''}</span>${l.details ? `<span>${esc(l.details)}</span>` : ''}</div>
+      <span class="pill ${st[1]}">${st[0]}</span></div>`; }).join('') || '<div class="empty">لا توجد طلبات بعد.</div>'}`;
+  const upd = () => { const n = days($('#lF').value, $('#lT').value); $('#lN').textContent = n ? dTxt(n) : 'تاريخ النهاية قبل البداية'; $('#lN').classList.toggle('bad', !n); };
+  $('#lF').onchange = () => { if ($('#lT').value < $('#lF').value) $('#lT').value = $('#lF').value; $('#lT').min = $('#lF').value; upd(); };
+  $('#lT').onchange = upd;
   $('#lf').onsubmit = async e => {
     e.preventDefault();
     const f = $('#lF').value, t = $('#lT').value;
     if (!f || !t || t < f) return toast('تاريخ النهاية يجب ألا يسبق البداية', true);
-    const { error } = await db.from('leave_requests').insert({ student_id: stu.id, date_from: f, date_to: t, reason: $('#lR').value, details: $('#lD').value.trim() || null });
+    const { error } = await db.from('leave_requests').insert({ student_id: stu.id, date_from: f, date_to: t, reason: $('input[name=lR]:checked').value, details: $('#lD').value.trim() || null });
     if (error) return toast('لم يُرسل: ' + error.message, true);
     toast('أُرسل الطلب'); route(true);
   };

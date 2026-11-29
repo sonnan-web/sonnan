@@ -92,12 +92,12 @@
       st.last = rows;
       if (st.sortKey) { const c = opts.cols.find(c => c.key === st.sortKey) || { key: st.sortKey, num: true }; rows.sort((a, b) => { let x = valOf(c, a), y = valOf(c, b); if (x == null || x === '') return 1; if (y == null || y === '') return -1; return (c.num ? (x - y) : String(x).localeCompare(String(y), 'ar')) * st.dir; }); }
       const filterCols = opts.cols.filter(c => c.filter);
-      el.innerHTML = `<div class="tbl-tools">
+      el.innerHTML = `<div class="tbl-tools"${opts.noTools ? ' hidden' : ''}>
           <input type="search" placeholder="بحث…" value="${esc(st.q)}" data-q aria-label="بحث">
           ${filterCols.map(c => { const vals = [...new Set(opts.rows.map(r => valOf(c, r)).filter(v => v != null && v !== ''))].sort((a, b) => String(a).localeCompare(String(b), 'ar')); return `<select data-f="${c.key}" aria-label="${esc(c.label)}"><option value="">${esc(c.label)}: الكل</option>${vals.map(v => `<option value="${esc(v)}"${st.filters[c.key] === String(v) ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select>`; }).join('')}
           ${opts.tools || ''}
         </div>
-        <div class="tbl-wrap"><table><thead><tr>${opts.cols.map(c => `<th class="sortable${c.num ? ' num' : ''}" data-s="${c.key}">${esc(c.label)}${st.sortKey === c.key ? `<span class="arr">${st.dir > 0 ? '▲' : '▼'}</span>` : ''}</th>`).join('')}</tr></thead>
+        <div class="tbl-wrap"><table><thead>${opts.cols.some(c => c.group) ? `<tr class="grp-row">${opts.cols.reduce((a, c) => { const g = c.group || ''; if (a.length && a[a.length - 1].g === g) a[a.length - 1].n++; else a.push({ g, n: 1 }); return a; }, []).map(x => `<th colspan="${x.n}" class="${x.g ? 'tgrp' : ''}">${esc(x.g)}</th>`).join('')}</tr>` : ''}<tr>${opts.cols.map(c => `<th class="sortable${c.num ? ' num' : ''}" data-s="${c.key}">${esc(c.label)}${st.sortKey === c.key ? `<span class="arr">${st.dir > 0 ? '▲' : '▼'}</span>` : ''}</th>`).join('')}</tr></thead>
         <tbody>${rows.slice(0, st.shown).map((r, i) => `<tr${opts.onRow ? ' class="click"' : ''} data-i="${opts.rows.indexOf(r)}">${opts.cols.map(c => `<td class="${c.num ? 'num' : ''}">${c.html ? c.html(r) : esc(valOf(c, r) ?? '—')}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${opts.cols.length}" class="muted" style="text-align:center;padding:18px">لا توجد نتائج</td></tr>`}</tbody></table></div>
         <div class="tbl-foot"><span>${rows.length} من ${opts.rows.length}</span>${rows.length > st.shown ? `<button class="btn ghost sm" data-more>عرض المزيد</button>` : ''}</div>`;
       $('[data-q]', el).addEventListener('input', e => { st.q = e.target.value; const pos = e.target.selectionStart; draw(); const i = $('[data-q]', el); i.focus(); i.setSelectionRange(pos, pos); });
@@ -364,6 +364,14 @@
     return { rules: R, per, tracks, inWin: all.size, sev, label, pending: tracks.flatMap(t => t.pending) };
   }
   // جملة المثال لمستويات مسار
+  // لغة ألوان المستويات: من الأخف (أصفر) إلى الأشد (أحمر داكن) حسب ترتيب المستوى من عددها
+  const LV_SCALE = [[242, 201, 76], [224, 123, 79], [214, 69, 80], [142, 27, 42]];
+  function levelColor(i, n) {
+    const t = n > 1 ? Math.min(1, Math.max(0, i / (n - 1))) : 0, x = t * (LV_SCALE.length - 1), k = Math.min(LV_SCALE.length - 2, Math.floor(x)), f = x - k;
+    const c = LV_SCALE[k].map((v, j) => Math.round(v + (LV_SCALE[k + 1][j] - v) * f)), rgb = `rgb(${c.join(',')})`;
+    return { c: rgb, bg: `color-mix(in srgb,${rgb} 14%,#fff)`, bd: `color-mix(in srgb,${rgb} 45%,#fff)`, fg: t > .55 ? rgb : `color-mix(in srgb,${rgb} 70%,#3a2a00)` };
+  }
+  const levelPill = (i, n, text) => { const L = levelColor(i, n); return `<span class="pill" style="color:${L.fg};background:${L.bg};border-color:${L.bd}">${text}</span>`; };
   function ladderExample(levels) {
     if (!levels?.length) return '';
     let need = 1; const parts = [];
@@ -961,5 +969,5 @@
 
   window.App = { SUPABASE_URL, SUPABASE_KEY, exportXlsx, recordWidget, loadPlansFull, setupPWA, installSheet, pushSheet, enablePush, pushState, isIOS, isAndroid, isMobile, isStandalone, donut, tally, PALETTE, topIcons, refreshBell, openInbox, profileSection, ICON, db, $, $$, esc, norm, fmtNum, todayMakkah, nowMakkahHM, dowMakkah, addDays, daysBetween, hijri, greg, dayName, DAYS, workdaysBetween,
     STATUS, statusPill, STU_STATUS, toast, fetchAll, requireRole, homeOf, logout, dataTable, fullscreenBtn, drawer, closeDrawer, confirmBox,
-    linkify, unionCount, planDayFor, loadTimeline, tlAt, dueRange, holdOn, stageBounds, stageStatus, stagePanelHtml, preTaskFor, oralExam, formName, studentPanel, finishDate, finishText, stumbleInfo, discRules, periodFor, periodName, ladder, ladderExample, discStatus, leaveInfo, ordinal, BASIS, isRecitationDay, TASKS, taskName, groupTasks, fmtTaskVal, taskAmount, taskDetails, normWeights, taskWeight, gradeWeight, isViewOnly, gradedTasks, commitParties, commitTasks, dayDegrees, execTasks, dayExec, sessionScore, svg };
+    linkify, unionCount, planDayFor, loadTimeline, tlAt, dueRange, holdOn, stageBounds, stageStatus, stagePanelHtml, levelColor, levelPill, preTaskFor, oralExam, formName, studentPanel, finishDate, finishText, stumbleInfo, discRules, periodFor, periodName, ladder, ladderExample, discStatus, leaveInfo, ordinal, BASIS, isRecitationDay, TASKS, taskName, groupTasks, fmtTaskVal, taskAmount, taskDetails, normWeights, taskWeight, gradeWeight, isViewOnly, gradedTasks, commitParties, commitTasks, dayDegrees, execTasks, dayExec, sessionScore, svg };
 })();

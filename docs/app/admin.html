@@ -14,10 +14,10 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap">
-<link rel="stylesheet" href="app.css?v=20261130c">
+<link rel="stylesheet" href="app.css?v=20261130e">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="app.js?v=20261130c"></script>
+<script src="app.js?v=20261130e"></script>
 <style>
 .plan-frame{width:100%;min-height:80vh;border:0;border-radius:12px;background:transparent}
 .cols-chart{display:flex;gap:3px;height:150px;align-items:stretch;overflow-x:auto;padding-bottom:2px}
@@ -981,8 +981,9 @@ SECTIONS.discipline = async el => {
       <div class="grid">${withR.map(p => { const R = A.discRules(p), studs = actives().filter(s => s.assign?.plan_id === p.id), sts = studs.map(s => discOf(s, TR)).filter(Boolean);
         const due = {}; sts.forEach(x => x.tracks.forEach(t => { if (t.top >= 0) due[t.levels[t.top].name] = (due[t.levels[t.top].name] || 0) + 1; }));
         return `<div class="card span6 c-red"><div class="head"><h3>${esc(p.name)}</h3><button class="btn sm" data-dp="${p.id}" type="button">فتح</button></div>
-          <p class="small">مدة العدّ: <b>${A.periodName(R)}</b> · ${R.tracks.map(t => `${t.label}: ${t.levels.map(L => esc(L.name)).join(' ← ') || 'بلا مستويات'}`).join(' · ')}${R.leaveMax != null ? ` · حد الاستئذان ${R.leaveMax}` : ''}</p>
-          <div class="minis">${Object.entries(due).map(([n, c]) => mini(esc(n), fmtNum(c), 'orange', 'مستحق الآن')).join('')}${mini('متعثرون', fmtNum(sts.filter(x => x.inWin).length), 'red')}${mini('منتظمون', fmtNum(sts.filter(x => !x.inWin).length), 'green')}</div></div>`; }).join('') || '<div class="empty">لا توجد خطط لها ضوابط بعد. اضغط «إضافة ضوابط».</div>'}</div>
+          <p class="small">مدة العدّ: <b>${A.periodName(R)}</b> · ${R.tracks.map(t => `${t.label}: ${t.levels.map((L, i) => A.levelPill(i, t.levels.length, esc(L.name))).join(' ← ') || 'بلا مستويات'}`).join(' · ')}${R.leaveMax != null ? ` · حد الاستئذان ${R.leaveMax}` : ''}</p>
+          <div class="minis">${mini('متعثرون', fmtNum(sts.filter(x => x.inWin).length), 'red')}${mini('منتظمون', fmtNum(sts.filter(x => !x.inWin).length), 'green')}</div>
+          ${(per => R.tracks.filter(t => t.levels.length).map(t => levelDist(t, studs.map(s => dueFor(s, p, TR, per.from, per.to, t.key)))).join(''))(A.periodFor(R, refStartOf(p), TODAY, 0))}</div>`; }).join('') || '<div class="empty">لا توجد خطط لها ضوابط بعد. اضغط «إضافة ضوابط».</div>'}</div>
       ${without.length ? `<div class="hintbox" style="margin-top:10px">خطط بلا ضوابط: ${without.map(p => esc(p.name)).join('، ')}. لا يُحسب فيها تنبيه ولا إنذار حتى تضيف ضوابطها.</div>` : ''}
       ${foldHelp('كيف يعمل نظام الانضباط؟', DISC_HELP)}`;
     $$('[data-dp]', el).forEach(b => b.onclick = () => { DSC.plan = b.dataset.dp; route(); });
@@ -1078,7 +1079,7 @@ SECTIONS.exams = el => {
   EX.tab = 'stages';
   if (EX.edit) { const sid = EX.edit, tab = EX.editTab || 'settings'; EX.edit = null;
     el.innerHTML = `${secHead('محرر الاختبار', 'الإعدادات والأسئلة والاستيراد من الإكسل والمعاينة', 'amber', `<button class="btn ghost sm" id="back">‹ كل الاختبارات</button>`)}
-      <iframe class="plan-frame" id="ef" src="exam.html?v=20261130c&embed=1&stage=${encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
+      <iframe class="plan-frame" id="ef" src="exam.html?v=20261130e&embed=1&stage=${encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#ef'), fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
     f.onload = () => { fit(); try { new ResizeObserver(fit).observe(f.contentDocument.body); } catch (e) {} };
@@ -1117,28 +1118,25 @@ async function examPage(el) {
   return r;
 }
 function examStages(box, P, stages, X) {
-  const numCols = P.cols.filter(c => c.value_type === 'number' && !c.detail_of && c.range_role !== 'start');
-  const mainCols = P.cols.filter(c => !c.detail_of && c.range_role !== 'end' && c.value_type !== 'url');
   const colName = c => { const t = A.groupTasks(P.cols, () => true).find(t => t.cols.some(x => x.id === c.id)); return (t ? t.name + ' · ' : '') + String(c.header).trim(); };
-  const studs = actives().filter(s => s.assign?.plan_id === P.id);
-  box.innerHTML = `<div class="hintbox" style="margin-bottom:10px">المراحل تُضاف وتُعدَّل من «خطط البرامج» ← تعديل الخطة ← «٤. الاختبارات». هنا إعدادات اختبار كل مرحلة وبنك أسئلتها. تنتهي المرحلة عندما يبلغ الطالب بتنفيذه الفعلي (ما رُصد له في المهمة الأساسية) القيمة المحددة في «عمود النهاية»، لا بالتقويم. ويستمر بعدها (مثل أيام المراجعة) حتى يصل إلى يوم التوقف، فتتوقف خطته حتى يجتاز اختبار المرحلة. أيام التوقف لا تُحسب تعثرًا ولا تقدّمًا في الخطة.</div>
-    ${stages.map((st, i) => { const b = A.stageBounds(P, st), e = X.examByStage[st.id];
+  const timing = st => !st.hold_enabled ? 'يستمر دون توقف' : st.pre_mode === 'task' && +st.pre_days > 0 ? `مهمة قبل الاختبار ${st.pre_days} ${+st.pre_days > 2 && +st.pre_days < 11 ? 'أيام' : 'يومًا'} ثم يختبر` : 'يتوقف حتى يختبر';
+  box.innerHTML = `<div class="stcards">${stages.map((st, i) => { const b = A.stageBounds(P, st), e = X.examByStage[st.id], ec = P.cols.find(c => c.id === st.end_column_id);
       const onHold = (D.holds || []).filter(h => h.stage_id === st.id && !h.hold_to && D.studentById[h.student_id]).length, passed = (D.holds || []).filter(h => h.stage_id === st.id && h.hold_to).length;
-      return `<div class="tcard" style="margin-bottom:10px" data-st="${st.id}">
-        <div class="thead"><span class="tnum">${i + 1}</span><b style="align-self:center">${esc(st.name)}</b>
-          <span class="small muted" style="align-self:center">${A.BASIS[st.basis] || ''} · تنتهي عند ${esc(colName(P.cols.find(c => c.id === st.end_column_id) || { header: '—' }))} = ${st.end_value ?? '—'}${st.hold_enabled ? '' : ' · بلا توقف'}</span></div>
-        <div class="small" style="padding:0 4px">${b.end_day ? `تنتهي المرحلة في <b>اليوم ${b.end_day}</b> من الخطة، ${b.stop_day ? `ويتوقف الطالب قبل <b>اليوم ${b.stop_day}</b> حتى يجتاز الاختبار.` : 'ولا يوجد بعدها واجب جديد في عمود التوقف، فلا يتوقف الطالب.'}` : '<span style="color:var(--red)">لم أجد يومًا في الخطة يبلغ فيه عمود النهاية هذه القيمة. راجع العمود والقيمة.</span>'}
-          ${onHold || passed ? ` · <span class="pill warn">${onHold} بانتظار الاختبار</span> <span class="pill ok">${passed} اجتاز</span>` : ''}
-          <span class="hint"> · يُطبَّق التوقف على من يصل يوم التوقف من ${A.greg(st.active_from)}</span></div>
-        <div class="card" style="margin:6px 0 0;padding:8px 10px;--a:var(--amber)">${e ? `<div class="row"><b>${esc(e.title)}</b><span class="small">${e.mode === 'oral' ? 'يُختبر عند المعلم' : 'يُختبر عند الطالب'}${e.dist === 'forms' ? ' · نماذج متعددة' : ''} · النجاح ${+e.pass_score}٪ · ${e.max_attempts} محاولة${e.mode === 'online' ? ' · ' + (e.duration_min ? e.duration_min + ' دقيقة' : 'بلا وقت') : ''}${true ? ' · ' + (X.qCount[e.id] || 0) + ' سؤال' + (e.question_count ? ' (يُسحب ' + e.question_count + ')' : '') : ''}${e.active ? '' : ' · <span class="pill bad">موقوف</span>'}</span>
-            <span class="opts"><button class="btn sm" type="button" data-exset="${st.id}">إعدادات الاختبار</button>${true ? `<button class="btn sm gold" type="button" data-exq="${e.id}">الأسئلة (${X.qCount[e.id] || 0})</button>` : ''}</span></div>`
-          : `<div class="row"><span class="muted small">لا يوجد اختبار لهذه المرحلة.</span><button class="btn sm gold" type="button" data-exset="${st.id}">+ إنشاء اختبار المرحلة</button></div>`}</div>
-      </div>`; }).join('') || '<div class="empty">لا توجد مراحل لهذه الخطة بعد.</div>'}
-    <div class="row" style="justify-content:flex-start;gap:6px;margin-top:6px"><a class="btn gold" href="#plans">إضافة المراحل وتعديلها من «خطط البرامج» ← ٤. الاختبارات</a><span class="hint">${studs.length} طالبًا على هذه الخطة</span></div>`;
-  box.insertAdjacentHTML('beforeend', foldHelp('كيف تعمل الاختبارات؟', ['المراحل تُضاف من «خطط البرامج» ← تعديل الخطة ← «٤. الاختبارات»، وهنا اختبار كل مرحلة وأسئلته.',
-    '«يُختبر عند الطالب»: يختبر وحده من صفحته، ويُصحَّح تلقائيًا إلا الأسئلة المقالية.', '«يُختبر عند المعلم»: يظهر للمعلم في صفحته بأسئلته وإجاباتها الصحيحة، ويرصد صح أو خطأ لكل سؤال.',
-    '«بنك أسئلة»: يأخذ كل طالب عددًا من الأسئلة عشوائيًا.', '«نماذج متعددة»: يأخذ كل طالب نموذجًا عشوائيًا بتوزيع متوازن، وإذا أعاد يأخذ نموذجًا لم يختبره.',
-    'خلط الأسئلة والخيارات يجعل ترتيبها مختلفًا لكل طالب، فيصعب الغش.', 'الاستيراد من إكسل: ترفع الملف ثم تحدد عمود السؤال والإجابة الصحيحة وأعمدة الإجابات الخاطئة والدرجة.',
+      const bad = !b.end_day;
+      return `<div class="stcard${bad ? ' bad' : ''}">
+        <div class="sc-h"><span class="tnum">${i + 1}</span><div><b>${esc(st.name)}</b><span>${bad ? 'لم أجد يومًا في الخطة يبلغ فيه عمود النهاية هذه القيمة. راجعها من «خطط البرامج» ← «٤. الاختبارات».' : `تنتهي عند ${esc(ec ? colName(ec) : '—')} = ${st.end_value ?? '—'} · اليوم ${b.end_day} · ${timing(st)}`}</span></div>
+          <div class="sc-p">${onHold ? `<span class="pill warn">${onHold} بانتظار الاختبار</span>` : ''}${passed ? `<span class="pill ok">${passed} اجتاز</span>` : ''}</div></div>
+        <div class="sc-b">${e ? `<div class="sc-e"><b>${esc(e.title)}</b>${e.active ? '' : ' <span class="pill bad">غير مفعّل</span>'}
+            <div class="chipsm">${[e.mode === 'oral' ? 'عند المعلم' : 'عند الطالب', e.dist === 'forms' ? 'نماذج متعددة' : 'بنك أسئلة', `${X.qCount[e.id] || 0} سؤال${e.question_count && e.dist !== 'forms' ? ' (يُسحب ' + e.question_count + ')' : ''}`, `النجاح ${+e.pass_score}٪`, `${e.max_attempts} ${e.max_attempts > 2 ? 'محاولات' : 'محاولة'}`, ...(e.mode === 'online' ? [e.duration_min ? e.duration_min + ' دقيقة' : 'بلا وقت'] : [])].map(x => `<span>${x}</span>`).join('')}</div></div>
+            <div class="sc-a"><button class="btn sm" type="button" data-exset="${st.id}">الإعدادات</button><button class="btn sm gold" type="button" data-exq="${e.id}">الأسئلة (${X.qCount[e.id] || 0})</button></div>`
+          : `<div class="sc-e"><span class="muted">لا يوجد اختبار لهذه المرحلة بعد.</span></div><div class="sc-a"><button class="btn sm gold" type="button" data-exset="${st.id}">+ إنشاء الاختبار</button></div>`}</div>
+      </div>`; }).join('') || '<div class="empty">لا توجد مراحل لهذه الخطة بعد. أضفها من «خطط البرامج» ← «٤. الاختبارات».</div>'}</div>`;
+  box.insertAdjacentHTML('beforeend', foldHelp('كيف تعمل الاختبارات؟', ['المراحل تُضاف وتُعدَّل من «خطط البرامج» ← تعديل الخطة ← «٤. الاختبارات»، وهنا اختبار كل مرحلة وأسئلته.',
+    'تنتهي المرحلة عندما يبلغ الطالب بتنفيذه الفعلي (ما رُصد له في المهمة الأساسية) القيمة المحددة في عمود النهاية، لا بالتقويم.',
+    'بعد نهايتها: إما يتوقف حتى يختبر، أو ينفّذ مهمة محددة عددًا من أيام الخطة ثم يختبر، أو يستمر دون توقف، حسب إعداد المرحلة في الخطة.',
+    'أيام انتظار الاختبار لا تُحسب تعثرًا ولا تقدّمًا في الخطة، وأيام المهمة المحددة تُحسب حضورًا وتعثرًا.',
+    '«عند الطالب»: يختبر وحده من صفحته، ويُصحَّح تلقائيًا إلا الأسئلة المقالية. «عند المعلم»: يظهر للمعلم بأسئلته وإجاباتها، ويرصد صح أو خطأ لكل سؤال.',
+    '«بنك أسئلة»: يأخذ كل طالب عددًا من الأسئلة عشوائيًا. «نماذج متعددة»: يأخذ كل طالب نموذجًا بتوزيع متوازن، وإذا أعاد يأخذ نموذجًا لم يختبره.',
     'إذا لم يجتز الطالب بعد آخر محاولة، يُحال للمشرف في «درجات الاختبارات»، ويستطيع منحه محاولة جديدة.']));
   // محرر الاختبار صفحة كاملة مثل محرر الخطط
   $$('[data-exset]', box).forEach(b => b.onclick = () => { EX.edit = b.dataset.exset; EX.editTab = 'settings'; route(); });
@@ -1328,6 +1326,16 @@ async function actionsData() {
 }
 const KNOWN_ST = ['بانتظار رد الطالب', 'رد الطالب', 'لم يتم الاستجابة', 'أُغلق الإجراء', 'أغلقت الحالة', 'لم يتم التجاوب', 'متوقف', 'انسحب', 'مفصول', 'مفتوحة'];
 const help = (title, lines) => `<details class="hlp"><summary>${title}</summary><ul>${lines.map(l => `<li>${l}</li>`).join('')}</ul></details>`;
+// شريط توزيع المتعثرين حسب أعلى مستوى بلغه كل واحد (من الأخف للأشد)
+function levelDist(t, ds) {
+  const n = t.levels.length, cnt = Array(n).fill(0); let below = 0;
+  ds.forEach(d => { if (!d || !d.n) return; const top = d.l.top; if (top < 0) below++; else cnt[top]++; });
+  const total = below + cnt.reduce((a, b) => a + b, 0); if (!total) return `<div class="dist"><div class="hint">${esc(t.label)}: لا متعثرين</div></div>`;
+  const seg = [...(below ? [{ name: 'متعثر دون مستوى', v: below, c: '#C9D3D4' }] : []), ...cnt.map((v, i) => ({ name: t.levels[i].name, v, c: A.levelColor(i, n).c })).filter(x => x.v)];
+  return `<div class="dist"><div class="hint">${esc(t.label)}: توزيع ${fmtNum(total)} متعثرًا حسب أعلى مستوى بلغه</div>
+    <div class="bar">${seg.map(x => `<span style="flex:${x.v};background:${x.c}" title="${esc(x.name)}: ${x.v}"></span>`).join('')}</div>
+    <div class="lgd">${seg.map(x => `<span><i style="background:${x.c}"></i>${esc(x.name)} <b>${fmtNum(x.v)}</b></span>`).join('')}</div></div>`;
+}
 SECTIONS.actions = async el => {
   await loadRecs();
   const X = await actionsData(); ACX = X; X_openCache = X.fa;
@@ -1341,19 +1349,19 @@ SECTIONS.actions = async el => {
   const box = $('#acBody', el);
   if (AC.tab === 'log') return actionsLog(box, X);
   const P = AC.plan ? D.planById[AC.plan] : null;
-  // ===== مربعات الخطط =====
+  // ===== بطاقات الخطط =====
   if (!P) {
-    box.innerHTML = `<div class="grid">${plans.map(p => {
+    box.innerHTML = `<div class="pcards">${plans.map(p => {
       const R = A.discRules(p), per = A.periodFor(R, refStartOf(p), TODAY, 0), studs = actives().filter(s => s.assign?.plan_id === p.id);
-      const ds = studs.map(s => R.tracks.map(t => dueFor(s, p, TR, per.from, per.to, t.key)).filter(Boolean));
-      const due = {}; ds.flat().forEach(d => { if (d.pend) { const k = d.levels[d.pend.level].name + (R.tracks.length > 1 ? ' (' + d.label + ')' : ''); due[k] = (due[k] || 0) + 1; } });
-      const ids = new Set(studs.map(s => s.id)), cases = X.fa.filter(f => ids.has(f.student_id) && !f.closed_at);
-      const over = studs.filter(s => A.leaveInfo(s.assign, p, per).over).length;
-      return `<div class="card span6 c-orange" style="cursor:pointer" data-pl="${p.id}"><div class="head"><h3>${esc(p.name)}</h3><span class="pill plain">${esc(per.label)}</span></div>
-        <div class="minis">${mini('متعثرون', fmtNum(ds.filter(x => x.some(d => d.n)).length), 'red')}${Object.entries(due).map(([n, c]) => mini('مستحق: ' + esc(n), fmtNum(c), 'orange')).join('')}
-          ${mini('حالات مفتوحة', fmtNum(cases.length), 'blue', fmtNum(cases.filter(stale).length) + ' تحتاج تحديثًا')}${mini('تجاوز حد الاستئذان', fmtNum(over), 'violet')}${mini('طلاب الخطة', fmtNum(studs.length), 'slate')}</div>
-        <div class="row" style="justify-content:flex-end;margin-top:6px"><button class="btn sm" type="button">فتح الخطة ←</button></div></div>`; }).join('') || '<div class="empty">لا توجد خطط فيها طلاب.</div>'}</div>
-      ${help('ماذا تعني هذه المربعات؟', ['لكل خطة مربع بأعدادها في مدة العدّ الحالية كما حُدّدت في «نظام الانضباط» (كل شهر، أو كل عدد أيام، أو البرنامج كاملًا).', '«متعثرون»: من له يوم تعثر واحد على الأقل في المدة.', '«مستحق»: من بلغ مستوى من سُلّم الخطة (تنبيه، إنذار…) ولم يُتخذ له إجراء بعد.', '«حالات مفتوحة»: إجراءات لم تُغلق بعد، و«تحتاج تحديثًا» ما لم يُحدَّث منذ أمس.', 'اضغط على الخطة لترى طلابها وتتخذ الإجراء.'])}`;
+      const byT = R.tracks.map(t => ({ t, ds: studs.map(s => dueFor(s, p, TR, per.from, per.to, t.key)) }));
+      const stuckN = studs.filter((s, i) => byT.some(x => x.ds[i]?.n)).length;
+      const ids = new Set(studs.map(s => s.id)), cases = X.fa.filter(f => ids.has(f.student_id) && !f.closed_at), over = studs.filter(s => A.leaveInfo(s.assign, p, per).over).length;
+      return `<div class="pcard"><div class="pc-h"><b>${esc(p.name)}</b><span>مدة العدّ: ${esc(A.periodName(R))} · ${esc(per.label)}</span></div>
+        <div class="pc-n"><div><b style="color:var(--red)">${fmtNum(stuckN)}</b><span>متعثرون</span></div><div><b style="color:var(--orange)">${fmtNum(cases.length)}</b><span>حالات مفتوحة${cases.filter(stale).length ? ` · ${cases.filter(stale).length} تحتاج تحديثًا` : ''}</span></div>
+          <div><b style="color:var(--violet)">${fmtNum(over)}</b><span>تجاوز حد الاستئذان</span></div><div><b>${fmtNum(studs.length)}</b><span>طلاب الخطة</span></div></div>
+        ${byT.map(x => x.t.levels.length ? levelDist(x.t, x.ds) : '').join('')}
+        <button class="btn gold block" type="button" data-pl="${p.id}">عرض الطلاب واتخاذ الإجراء ←</button></div>`; }).join('') || '<div class="empty">لا توجد خطط فيها طلاب.</div>'}</div>
+      ${help('ماذا تعني هذه البطاقات؟', ['لكل خطة بطاقة بأعدادها في مدة العدّ الحالية كما حُدّدت في «نظام الانضباط».', '«متعثرون»: من له يوم تعثر واحد على الأقل في المدة.', 'الشريط الملوّن يقسم المتعثرين حسب أعلى مستوى بلغه كل واحد، من الأخف (أصفر) إلى الأشد (أحمر داكن)، فمجموع ألوانه = عدد المتعثرين.', '«حالات مفتوحة»: إجراءات لم تُغلق بعد، و«تحتاج تحديثًا» ما لم يُحدَّث منذ أمس.'])}`;
     $$('[data-pl]', box).forEach(c => c.onclick = () => { AC.plan = c.dataset.pl; AC.off = 0; AC.from = AC.to = ''; route(); });
     return;
   }
@@ -1362,94 +1370,94 @@ SECTIONS.actions = async el => {
   const clamp = d => d < per.from ? per.from : d > per.to ? per.to : d;
   const from = clamp(AC.from || per.from), to = clamp(AC.to || per.to);
   const studs = actives().filter(s => s.assign?.plan_id === P.id), ids = new Set(studs.map(s => s.id));
-  const recT = R.tracks.find(t => t.key === 'recitation'), exeT = R.tracks.find(t => t.key === 'execution');
+  const TT = R.tracks.filter(t => t.levels.length || t.key);
   const rows = studs.map(s => {
-    const dr = recT ? dueFor(s, P, TR, from, to, 'recitation') : null, de = exeT ? dueFor(s, P, TR, from, to, 'execution') : null;
-    const lv = A.leaveInfo(s.assign, P, { from, to }), m = X.pc[s.id], la = lastActionOf(s.id), open = X.fa.find(f => f.student_id === s.id && !f.closed_at);
-    return { s, dr, de, lv, la, open, name: s.name, teacher: s.teacher, nr: dr?.n ?? null, ne: de?.n ?? null, pr: dr?.pend?.label || '', pe: de?.pend?.label || '',
-      dueTxt: [dr?.pend && dr.pend.label + (exeT ? ' (التسميع)' : ''), de?.pend && de.pend.label + ' (التنفيذ)'].filter(Boolean).join(' · '),
-      ach: m?.ach == null ? null : Math.round(+m.ach), last: lastRecOf(s), laD: la ? (la.contact_date || la.created_at || '').slice(0, 10) : '' };
+    const o = { s, name: s.name, teacher: s.teacher };
+    TT.forEach(t => { const d = dueFor(s, P, TR, from, to, t.key); o['d_' + t.key] = d; o['n_' + t.key] = d?.n || 0; t.levels.forEach((L, i) => o[`L_${t.key}_${i}`] = d?.l.counts[i] || 0); o['top_' + t.key] = d?.l.top ?? -1; });
+    o.lv = A.leaveInfo(s.assign, P, { from, to }); o.lvU = o.lv.used; o.lvLeft = o.lv.max == null ? null : Math.max(0, o.lv.max - o.lv.used);
+    const m = X.pc[s.id]; o.ach = m?.ach == null ? null : Math.round(+m.ach); o.last = lastRecOf(s);
+    o.la = lastActionOf(s.id); o.laD = o.la ? (o.la.contact_date || o.la.created_at || '').slice(0, 10) : ''; o.open = X.fa.find(f => f.student_id === s.id && !f.closed_at);
+    return o;
   });
-  // مربعات الحالات في الأيام المختارة
   const cs = X.fa.filter(f => ids.has(f.student_id)), inR = d => d && d.slice(0, 10) >= from && d.slice(0, 10) <= to;
   const stCount = {}; X.fc.filter(c => cs.some(f => f.id === c.action_id) && inR(c.contact_date || c.created_at)).forEach(c => { if (c.status) stCount[c.status] = (stCount[c.status] || 0) + 1; });
-  const stuck = rows.filter(r => (r.nr || 0) + (r.ne || 0) > 0);
+  const stuck = rows.filter(r => TT.some(t => r['n_' + t.key]));
   const custom = Object.keys(stCount).filter(k => !KNOWN_ST.includes(k));
-  const lvlOpts = t => t ? t.levels.map((L, i) => L.name) : [];
-  box.innerHTML = `<div class="card" style="--a:var(--orange);margin-bottom:10px">
-      <div class="row" style="flex-wrap:wrap;gap:8px"><button class="btn ghost sm" id="acBack" type="button">‹ كل الخطط</button><b>${esc(P.name)}</b>
-        <span class="hint">مدة العدّ: ${esc(A.periodName(R))}</span></div>
-      <div class="row" style="flex-wrap:wrap;gap:8px;margin-top:8px;justify-content:flex-start">
-        ${R.period !== 'program' ? `<button class="btn ghost sm" id="pPrev" type="button"${per.canPrev === false ? ' disabled' : ''}>→ المدة السابقة</button>` : ''}
-        <b>${esc(per.label)}</b>
-        ${R.period !== 'program' ? `<button class="btn ghost sm" id="pNext" type="button"${AC.off >= 0 ? ' disabled' : ''}>المدة التالية ←</button>` : ''}
-        <label class="small">من <input type="date" id="pF" value="${from}" min="${per.from}" max="${per.to}" style="width:auto"></label>
-        <label class="small">إلى <input type="date" id="pT" value="${to}" min="${per.from}" max="${per.to}" style="width:auto"></label>
-        ${from !== per.from || to !== per.to ? '<button class="btn ghost sm" id="pAll" type="button">المدة كاملة</button>' : ''}</div>
-      ${help('المدة والتقويم', ['مدة العدّ من «نظام الانضباط» لهذه الخطة، ويبدأ العدّ من جديد في كل مدة.', 'بالسهمين تنتقل للمدة السابقة أو التالية.', 'بـ«من» و«إلى» تختار يومًا أو عدة أيام داخل المدة فقط، فتُحسب كل الأعداد أدناه والمستحق على هذه الأيام.'])}</div>
+  box.innerHTML = `<div class="acbar">
+      <button class="btn back-btn" id="acBack" type="button">→ كل الخطط</button><div class="acbar-t"><b>${esc(P.name)}</b><span>مدة العدّ: ${esc(A.periodName(R))}</span></div>
+      <div class="pgrp">${R.period !== 'program' ? `<button class="btn ghost sm" id="pPrev" type="button"${per.canPrev === false ? ' disabled' : ''}>→ السابقة</button>` : ''}<b>${esc(per.label)}</b>${R.period !== 'program' ? `<button class="btn ghost sm" id="pNext" type="button"${AC.off >= 0 ? ' disabled' : ''}>التالية ←</button>` : ''}</div>
+      <div class="pgrp"><label class="small">من <input type="date" id="pF" value="${from}" min="${per.from}" max="${per.to}"></label><label class="small">إلى <input type="date" id="pT" value="${to}" min="${per.from}" max="${per.to}"></label>${from !== per.from || to !== per.to ? '<button class="btn ghost sm" id="pAll" type="button">المدة كاملة</button>' : ''}</div></div>
     <div class="card" style="--a:var(--orange);margin-bottom:10px"><div class="minis">
-      ${mini('متعثرون الآن', fmtNum(stuck.length), 'red', fmtNum(stuck.filter(r => !r.open).length) + ' بلا حالة مفتوحة')}
+      ${mini('متعثرون', fmtNum(stuck.length), 'red', fmtNum(stuck.filter(r => !r.open).length) + ' بلا حالة مفتوحة')}
       ${mini('حالات مفتوحة', fmtNum(cs.filter(f => !f.closed_at).length), 'orange')}${mini('تحتاج تحديثًا', fmtNum(cs.filter(stale).length), 'violet', 'مفتوحة ولم تُحدَّث منذ أمس')}
       ${mini('بانتظار رد الطالب', fmtNum(stCount['بانتظار رد الطالب'] || 0), 'blue')}${mini('رد الطالب', fmtNum(stCount['رد الطالب'] || 0), 'teal')}
       ${mini('أُغلقت', fmtNum((stCount['أُغلق الإجراء'] || 0) + (stCount['أغلقت الحالة'] || 0)), 'green')}${mini('متوقف', fmtNum(stCount['متوقف'] || 0), 'amber')}${mini('انسحب', fmtNum(stCount['انسحب'] || 0), 'slate')}${mini('مفصول', fmtNum(stCount['مفصول'] || 0), 'red')}
       ${custom.map(k => mini(esc(k), fmtNum(stCount[k]), 'slate')).join('')}</div>
-      ${help('ماذا تعني المربعات؟', ['كل الأعداد في الأيام المختارة أعلاه.', '«متعثرون الآن»: من له يوم تعثر في التسميع أو التنفيذ، و«بلا حالة مفتوحة» من لم يُتخذ له إجراء.', '«تحتاج تحديثًا»: حالة مفتوحة لم يُسجَّل فيها إجراء منذ أمس.', 'مربعات الحالات (بانتظار رد الطالب، أُغلقت، انسحب…): عدد الإجراءات المسجّلة بهذه الحالة في الأيام المختارة، وأي حالة جديدة تكتبها بنفسك تظهر مربعًا.'])}</div>
+      ${TT.filter(t => t.levels.length).map(t => levelDist(t, rows.map(r => r['d_' + t.key]))).join('')}
+      ${help('كيف تُحسب الأعداد؟', ['كل الأعداد في الأيام المختارة أعلاه (المدة كاملة، أو ما اخترته منها بـ«من» و«إلى»).', 'أيام التعثر تُعدّ كلها في الأيام المختارة، لا المتتالية فقط: من لم ينفّذ 5 أيام ثم نفّذ يومًا ثم لم ينفّذ يومًا آخر، فتعثره 6 أيام.', 'عدد كل مستوى من سُلّم الخطة في «نظام الانضباط»: مثلًا كل 3 أيام تعثر = تنبيه، وكل 3 تنبيهات = إنذار.', 'مربعات الحالات: عدد الإجراءات المسجّلة بكل حالة في الأيام المختارة، وأي حالة جديدة تكتبها تظهر مربعًا.'])}</div>
     <div class="card c-orange" id="acCard"><div class="tbl-tools" style="margin:0 0 8px;flex-wrap:wrap">
         <input type="search" id="fQ" placeholder="بحث بالاسم أو المعلم" value="${esc(AC.q)}" style="width:200px">
         <select id="fTch" style="width:auto"><option value="">كل المعلمين</option>${[...new Set(studs.map(s => s.teacher))].sort().map(t => opt(t, t, AC.teacher === t)).join('')}</select>
-        ${recT ? `<select id="fDr" style="width:auto"><option value="">المستحق (التسميع): الكل</option><option value="-"${AC.dr === '-' ? ' selected' : ''}>لا شيء</option>${lvlOpts(recT).map(n => opt(n, n, AC.dr === n)).join('')}</select>` : ''}
-        ${exeT ? `<select id="fDe" style="width:auto"><option value="">المستحق (التنفيذ): الكل</option><option value="-"${AC.de === '-' ? ' selected' : ''}>لا شيء</option>${lvlOpts(exeT).map(n => opt(n, n, AC.de === n)).join('')}</select>` : ''}
+        ${TT.filter(t => t.levels.length).map(t => `<select data-fd="${t.key}" style="width:auto"><option value="">المستحق (${esc(t.label)}): الكل</option><option value="-1"${AC['d' + t.key] === '-1' ? ' selected' : ''}>لا شيء</option>${t.levels.map((L, i) => opt(String(i), L.name, AC['d' + t.key] === String(i))).join('')}</select>`).join('')}
         <select id="fLv" style="width:auto"><option value="">الاستئذان: الكل</option><option value="in"${AC.lv === 'in' ? ' selected' : ''}>ضمن الحد</option><option value="over"${AC.lv === 'over' ? ' selected' : ''}>تجاوز الحد</option></select>
         <button class="btn ghost sm" id="fExp" type="button">تصدير</button></div>
       <div id="acTbl"></div>
-      ${help('شرح الأعمدة', [recT ? '«تعثر بالتسميع»: أيام لم يُرصد فيها للطالب تسميع في الأيام المختارة.' : '', exeT ? '«تعثر بالتنفيذ»: أيام لم ينفّذ فيها الطالب واجبه في الأيام المختارة.' : '', '«الاستئذان»: أيام استئذان المعلم في الأيام المختارة من حد الخطة، وما زاد يُحسب تعثرًا.', '«الإجراء المستحق»: أعلى مستوى من سُلّم الخطة بلغه الطالب بتعثره في الأيام المختارة ولم يُتخذ له إجراء بعد.', '«آخر إجراء»: تاريخ آخر إجراء له وحالته.', '«مستوى الإنجاز»: ما نفّذه من المهمة الأساسية مقارنة بالمستحق حسب خطته.', 'اضغط على عنوان أي عمود للترتيب.'].filter(Boolean))}</div>`;
+      ${help('شرح الأعمدة', ['«أيام التعثر»: أيام لم يُرصد فيها شيء في هذا المسار ضمن الأيام المختارة.', 'أعمدة المستويات (تنبيهات، إنذارات…): كم بلغ الطالب من كل مستوى، ولونها يشتد كلما كان المستوى أشد.', '«حالة» آخر مستوى: هل بلغه الطالب (مستحق) أم لا.', '«الاستئذان»: أيام استئذان المعلم في الأيام المختارة، والمتبقي من حد الخطة، وحالته.', '«آخر إجراء»: تاريخ آخر إجراء له وحالته.', 'اضغط على عنوان أي عمود للترتيب، وعلى اسم الطالب لملفه.'])}</div>`;
   $('#acBack').onclick = () => { AC.plan = ''; route(); };
   $('#pPrev') && ($('#pPrev').onclick = () => { AC.off--; AC.from = AC.to = ''; route(); });
   $('#pNext') && ($('#pNext').onclick = () => { AC.off = Math.min(0, AC.off + 1); AC.from = AC.to = ''; route(); });
   $('#pF').onchange = e => { AC.from = e.target.value; if (AC.to && AC.to < AC.from) AC.to = AC.from; route(); };
   $('#pT').onchange = e => { AC.to = e.target.value; if (AC.from && AC.from > AC.to) AC.from = AC.to; route(); };
   $('#pAll') && ($('#pAll').onclick = () => { AC.from = AC.to = ''; route(); });
-  const lvName = d => d?.pend ? d.levels[d.pend.level].name : '-';
   const filtered = () => rows.filter(r => (!AC.q || (r.name + ' ' + r.teacher).includes(AC.q)) && (!AC.teacher || r.teacher === AC.teacher)
-    && (!AC.dr || lvName(r.dr) === AC.dr) && (!AC.de || lvName(r.de) === AC.de) && (!AC.lv || (AC.lv === 'over' ? r.lv.over > 0 : !r.lv.over)));
+    && TT.every(t => !AC['d' + t.key] || String(r['top_' + t.key]) === AC['d' + t.key]) && (!AC.lv || (AC.lv === 'over' ? r.lv.over > 0 : !r.lv.over)));
   const ctx = { P, from, to, TR };
-  const draw = () => dataTable($('#acTbl'), { rows: filtered(), sortKey: recT ? 'nr' : 'ne', dir: -1, pageSize: 300, onRow: r => studentFile(r.s.id), cols: [
-    { key: 'name', label: 'الطالب' }, { key: 'teacher', label: 'المعلم' },
-    ...(recT ? [{ key: 'nr', label: 'تعثر بالتسميع', num: true, html: r => r.nr ? `<b style="color:var(--red)">${r.nr}</b>` : '0' }] : []),
-    ...(exeT ? [{ key: 'ne', label: 'تعثر بالتنفيذ', num: true, html: r => r.ne ? `<b style="color:var(--red)">${r.ne}</b>` : '0' }] : []),
-    { key: 'lvU', label: 'الاستئذان', num: true, val: r => r.lv.used, html: r => r.lv.max == null ? fmtNum(r.lv.used) : `<span class="pill ${r.lv.over ? 'bad' : r.lv.used >= r.lv.max ? 'warn' : 'ok'}">${r.lv.used} من ${r.lv.max}</span>` },
-    { key: 'dueTxt', label: 'الإجراء المستحق', html: r => r.dueTxt ? `<span class="pill warn">${esc(r.dueTxt)}</span>` : '<span class="muted">—</span>' },
+  const lvCell = (t, i) => r => { const v = r[`L_${t.key}_${i}`]; if (!v) return '<span class="muted">0</span>'; const L = A.levelColor(i, t.levels.length); return `<b class="lvc" style="color:${L.fg};background:${L.bg};border-color:${L.bd}">${v}</b>`; };
+  const trackCols = TT.flatMap(t => { const n = t.levels.length, last = n > 1 ? t.levels[n - 1] : null;
+    return [{ key: 'n_' + t.key, group: t.label, label: 'أيام التعثر', num: true, html: r => r['n_' + t.key] ? `<b style="color:var(--red)">${r['n_' + t.key]}</b>` : '0' },
+      ...t.levels.slice(0, last ? n - 1 : n).map((L, i) => ({ key: `L_${t.key}_${i}`, group: t.label, label: L.name, num: true, html: lvCell(t, i) })),
+      ...(last ? [{ key: `L_${t.key}_${n - 1}`, group: t.label, label: 'حالة ' + last.name, val: r => r[`L_${t.key}_${n - 1}`] ? 'مستحق' : 'غير مستحق', html: r => r[`L_${t.key}_${n - 1}`] ? A.levelPill(n - 1, n, (/^مستحق/.test(last.name) ? '' : 'مستحق: ') + esc(last.name)) : '<span class="muted small">غير مستحق</span>' }] : [])]; });
+  const draw = () => dataTable($('#acTbl'), { noTools: true, rows: filtered(), sortKey: TT[0] ? 'n_' + TT[0].key : 'name', dir: -1, pageSize: 300, onRow: r => studentFile(r.s.id), cols: [
+    { key: 'name', label: 'الطالب' }, { key: 'teacher', label: 'المعلم' }, ...trackCols,
+    { key: 'lvU', group: 'الاستئذان', label: 'في المدة', num: true }, { key: 'lvLeft', group: 'الاستئذان', label: 'المتبقي', num: true, html: r => r.lvLeft == null ? '—' : fmtNum(r.lvLeft) },
+    { key: 'lvS', group: 'الاستئذان', label: 'الحالة', val: r => r.lv.over ? 'تجاوز الحد' : 'ضمن الحد', html: r => r.lv.max == null ? '—' : r.lv.over ? '<span class="pill bad">تجاوز الحد</span>' : '<span class="pill ok">ضمن الحد</span>' },
     { key: 'laD', label: 'آخر إجراء', html: r => r.la ? `${A.greg(r.laD)}<div class="hint">${esc(r.la.status || '')}</div>` : '<span class="muted">—</span>' },
-    { key: 'ach', label: 'مستوى الإنجاز', num: true, html: r => r.ach == null ? '—' : r.ach + '٪' },
+    { key: 'ach', label: 'الإنجاز', num: true, html: r => r.ach == null ? '—' : r.ach + '٪' },
     { key: 'last', label: 'آخر رصد', html: r => r.last ? A.greg(r.last) : '—' },
-    { key: 'act', label: '', html: r => `<button class="btn sm ${r.dueTxt ? 'gold' : 'ghost'}" type="button" data-take="${r.s.id}">اتخاذ إجراء</button>` }],
+    { key: 'act', label: '', html: r => `<button class="btn sm ${TT.some(t => r['d_' + t.key]?.pend) ? 'gold' : 'ghost'}" type="button" data-take="${r.s.id}">اتخاذ إجراء</button>` }],
     after: root => $$('[data-take]', root).forEach(b => b.onclick = e => { e.stopPropagation(); actionPopup(D.studentById[b.dataset.take], ctx); }) });
   draw();
   $('#fQ').oninput = e => { AC.q = e.target.value.trim(); draw(); };
-  [['fTch', 'teacher'], ['fDr', 'dr'], ['fDe', 'de'], ['fLv', 'lv']].forEach(([id, k]) => $('#' + id) && ($('#' + id).onchange = e => { AC[k] = e.target.value; draw(); }));
-  $('#fExp').onclick = () => A.exportXlsx('إجراءات المشرف - ' + P.name + ' - ' + from + ' إلى ' + to, 'الطلاب', [['الطالب', r => r.name], ['المعلم', r => r.teacher], ...(recT ? [['تعثر بالتسميع', r => r.nr]] : []), ...(exeT ? [['تعثر بالتنفيذ', r => r.ne]] : []), ['الاستئذان', r => r.lv.used], ['الإجراء المستحق', r => r.dueTxt], ['آخر إجراء', r => r.laD], ['مستوى الإنجاز', r => r.ach], ['آخر رصد', r => r.last]], filtered());
+  $('#fTch').onchange = e => { AC.teacher = e.target.value; draw(); };
+  $('#fLv').onchange = e => { AC.lv = e.target.value; draw(); };
+  $$('[data-fd]').forEach(s => s.onchange = e => { AC['d' + s.dataset.fd] = e.target.value; draw(); });
+  $('#fExp').onclick = () => A.exportXlsx('إجراءات المشرف - ' + P.name + ' - ' + from + ' إلى ' + to, 'الطلاب', [['الطالب', r => r.name], ['المعلم', r => r.teacher],
+    ...TT.flatMap(t => [[t.label + ' · أيام التعثر', r => r['n_' + t.key]], ...t.levels.map((L, i) => [t.label + ' · ' + L.name, r => r[`L_${t.key}_${i}`]])]),
+    ['الاستئذان في المدة', r => r.lvU], ['المتبقي من الحد', r => r.lvLeft], ['حالة الاستئذان', r => r.lv.max == null ? '' : r.lv.over ? 'تجاوز الحد' : 'ضمن الحد'], ['آخر إجراء', r => r.laD], ['الإنجاز', r => r.ach], ['آخر رصد', r => r.last]], filtered());
   cardFull($('#acCard'));
 };
-// سجل الإجراءات: كل إجراء صف مستقل
+// سجل الإجراءات: بأعمدة ورقة «سجل إجراءات المشرف» وترتيبها، وكل إجراء صف
 function actionsLog(box, X) {
   const caseById = Object.fromEntries(X.fa.map(f => [f.id, f]));
   const rows = [
-    ...X.fc.map(c => { const f = caseById[c.action_id] || {}, s = D.studentById[f.student_id] || {}; return { c, f, s, date: (c.contact_date || c.created_at || '').slice(0, 10), name: s.name || '—', teacher: s.teacher || '—', reason: c.reason || f.reason || '', status: c.status || f.status || '', method: c.method || '', reply: c.reply || '', summary: c.summary || '' }; }),
-    ...X.fa.filter(f => f.contact_date).map(f => { const s = D.studentById[f.student_id] || {}; return { f, s, date: f.contact_date, name: s.name || '—', teacher: s.teacher || '—', reason: f.reason || '', status: f.status || '', method: f.contact_method || '', reply: f.student_reply || '', summary: f.action_summary || '' }; })];
+    ...X.fc.map(c => { const f = caseById[c.action_id] || {}, s = D.studentById[f.student_id] || {}; return { c, f, s, caseDate: f.case_date || '', date: (c.contact_date || c.created_at || '').slice(0, 10), name: s.name || '—', teacher: s.teacher || '—', reason: c.reason || f.reason || '', status: c.status || f.status || '', method: c.method || '', reply: c.reply || '', summary: c.summary || '' }; }),
+    ...X.fa.filter(f => f.contact_date).map(f => { const s = D.studentById[f.student_id] || {}; return { f, s, caseDate: f.case_date || '', date: f.contact_date, name: s.name || '—', teacher: s.teacher || '—', reason: f.reason || '', status: f.status || '', method: f.contact_method || '', reply: f.student_reply || '', summary: f.action_summary || '' }; })];
   const sts = [...new Set(rows.map(r => r.status).filter(Boolean))];
-  box.innerHTML = `<div class="card c-orange" id="lgCard"><div class="head"><h3>سجل الإجراءات</h3><span class="hint">كل إجراء صف مستقل بتاريخه وسببه وحالته</span></div>
+  box.innerHTML = `<div class="card c-orange" id="lgCard"><div class="head"><h3>سجل الإجراءات</h3><span class="hint">كل إجراء صف مستقل</span></div>
     <div class="tbl-tools" style="margin:0 0 8px;flex-wrap:wrap"><input type="search" id="lgQ" placeholder="اسم الطالب" value="${esc(AC.lq || '')}" style="width:200px">
-      <select id="lgS" style="width:auto"><option value="">الحالة: الكل</option>${sts.map(k => opt(k, k, AC.status === k)).join('')}</select><button class="btn ghost sm" id="lgExp" type="button">تصدير</button></div>
-    <div id="lgTbl"></div>${help('عن السجل', ['كل مرة تتخذ فيها إجراء يُضاف صف هنا، ولا تُجمع إجراءات الطالب في صف واحد.', 'اضغط على الصف لتفاصيل حالة الطالب وسجل تواصله كاملًا.'])}</div>`;
+      <select id="lgS" style="width:auto"><option value="">حالة الإجراء: الكل</option>${sts.map(k => opt(k, k, AC.status === k)).join('')}</select><button class="btn ghost sm" id="lgExp" type="button">تصدير</button></div>
+    <div id="lgTbl"></div>${help('عن السجل', ['كل مرة تتخذ فيها إجراء يُضاف صف هنا.', '«تاريخ الحالة»: يوم فُتحت متابعة الطالب، و«تاريخ التواصل»: يوم هذا الإجراء.', 'اضغط على الصف لتفاصيل حالة الطالب وسجل تواصله كاملًا.'])}</div>`;
   const list = () => rows.filter(r => (!AC.lq || r.name.includes(AC.lq)) && (!AC.status || r.status === AC.status));
-  const draw = () => dataTable($('#lgTbl'), { rows: list(), sortKey: 'date', dir: -1, pageSize: 300, onRow: r => caseDrawer({ f: r.f, s: r.s }), cols: [
-    { key: 'date', label: 'تاريخ الإجراء', html: r => r.date ? A.greg(r.date) : '—' }, { key: 'name', label: 'اسم الطالب' }, { key: 'reason', label: 'السبب', html: r => `<span class="small">${esc(r.reason)}</span>` },
-    { key: 'status', label: 'الحالة', html: r => `<span class="pill ${CASE_ST[r.status] || 'plain'}">${esc(r.status || '—')}</span>` }, { key: 'method', label: 'التواصل' },
-    { key: 'reply', label: 'رد الطالب', html: r => r.reply ? `<span class="small">${esc(r.reply.slice(0, 80))}${r.reply.length > 80 ? '…' : ''}</span>` : '<span class="muted">—</span>' }] });
+  const cut = (t, n) => t ? `<span class="small">${esc(t.slice(0, n))}${t.length > n ? '…' : ''}</span>` : '<span class="muted">—</span>';
+  const draw = () => dataTable($('#lgTbl'), { noTools: true, rows: list(), sortKey: 'date', dir: -1, pageSize: 300, onRow: r => caseDrawer({ f: r.f, s: r.s }), cols: [
+    { key: 'caseDate', label: 'تاريخ الحالة', html: r => r.caseDate ? A.greg(r.caseDate) : '—' }, { key: 'name', label: 'اسم الطالب' }, { key: 'reason', label: 'سبب التعثر', html: r => cut(r.reason, 90) },
+    { key: 'date', label: 'تاريخ التواصل', html: r => r.date ? A.greg(r.date) : '—' }, { key: 'method', label: 'طريقة التواصل' },
+    { key: 'summary', label: 'خلاصة إجراء المشرف', html: r => cut(r.summary, 90) }, { key: 'reply', label: 'خلاصة رد الطالب', html: r => cut(r.reply, 90) },
+    { key: 'status', label: 'حالة الإجراء', html: r => `<span class="pill ${CASE_ST[r.status] || 'plain'}">${esc(r.status || '—')}</span>` }] });
   draw();
   $('#lgQ').oninput = e => { AC.lq = e.target.value.trim(); draw(); };
   $('#lgS').onchange = e => { AC.status = e.target.value; draw(); };
-  $('#lgExp').onclick = () => A.exportXlsx('سجل الإجراءات - ' + TODAY, 'الإجراءات', [['تاريخ الإجراء', r => r.date], ['اسم الطالب', r => r.name], ['المعلم', r => r.teacher], ['السبب', r => r.reason], ['الحالة', r => r.status], ['التواصل', r => r.method], ['خلاصة المشرف', r => r.summary], ['رد الطالب', r => r.reply]], list());
+  $('#lgExp').onclick = () => A.exportXlsx('سجل إجراءات المشرف - ' + TODAY, 'سجل إجراءات المشرف', [['تاريخ الحالة', r => r.caseDate], ['اسم الطالب', r => r.name], ['سبب التعثر', r => r.reason], ['تاريخ التواصل', r => r.date], ['طريقة التواصل', r => r.method], ['خلاصة اجراء المشرف', r => r.summary], ['خلاصة رد الطالب', r => r.reply], ['حالة الإجراء', r => r.status]], list());
   cardFull($('#lgCard'));
 }
 let X_openCache = [];
@@ -1523,7 +1531,7 @@ SECTIONS.plans = async el => {
   const edit = SECTIONS.plans.edit, tab = SECTIONS.plans.tab; SECTIONS.plans.edit = null; SECTIONS.plans.tab = null;
   if (edit) {
     el.innerHTML = `${secHead(edit === 'new' ? 'خطة جديدة' : tab === 'assign' ? 'إضافة طلاب للخطة' : 'تعديل الخطة', 'التعديلات لا تؤثر على ما رُصد سابقًا', 'gold', `<button class="btn ghost sm" id="back">رجوع لقائمة الخطط</button>`)}
-      <iframe class="plan-frame" id="pf" src="plans.html?v=20261130c&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
+      <iframe class="plan-frame" id="pf" src="plans.html?v=20261130e&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#pf');
     const fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
