@@ -222,3 +222,9 @@ update public.plan_columns set graded = counts where graded = false and counts;
 -- exam_paper يعرض الخيارات بترتيب المحاولة، والإجابات للمعلم والمشرف فقط. grade_attempt_auto يرد رقم الخيار لأصله قبل التصحيح
 -- plan_timeline_compute: أول pre_days يوم من التوقف kind = 'pretask' (تُحسب حضورًا وتعثرًا ولا تُقدّم يوم الخطة)، وtrack_stumbles_core يعدّها في التسميع
 -- exam_open_date: يُفتح الاختبار بعد أيام المهمة المحددة
+
+-- حالة الطالب (student_status_a…e):
+-- plan_assignments.summary: ملخص الخطة يُحفظ تلقائيًا عند إنهائها (trigger pa_end_summary → plan_summary)
+-- holidays.kind: 'holiday' أو 'pause' (إيقاف طالب) أو 'pause_void' (إيقاف أُلغي أثره)
+-- plan_columns.counter: عمود رقمي يظهر عدّادًا (+ و −) — نوع «تكرار»
+-- pause_student: الحالة paused وإيقاف بلا نهاية، فأيامه ليست أيام خطة. restore_student: يُغلق الإيقاف، أو يعيد المنسحب/المفصول وخطته ودخوله وتُحسب فترة غيابه إيقافًا

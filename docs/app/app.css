@@ -283,3 +283,5 @@ input:disabled,select:disabled{background:var(--track);color:var(--muted)}
 .rng-rows>.f{margin:0}
 .task-f.graded{border-inline-start:3px solid var(--violet);background:color-mix(in srgb,var(--violet) 5%,#fff)}
 .task.graded{border-inline-start:3px solid var(--violet)}
+
+.ctr{display:inline-flex;align-items:center;gap:4px}.ctr button{width:34px;height:34px;border-radius:50%;border:1px solid var(--line);background:#fff;font-size:18px;font-weight:800;color:var(--primary);cursor:pointer}.ctr input{width:70px;text-align:center}

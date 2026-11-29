@@ -756,6 +756,7 @@
         const v = vals[c.id];
         if (c.value_type === 'bool') return `<label class="chips"><label><input type="checkbox" data-c="${c.id}"${v ? ' checked' : ''}>${esc(c.header)}</label></label>`;
         if (S.skipCol?.has(c.id)) return `<label class="f small">${esc(c.header)}<input type="text" value="لم ينفّذ" disabled></label>`;
+        if (c.counter) return `<div class="f small"><span>${esc(c.header)}</span><span class="ctr"><button type="button" data-cnt="${c.id}" data-v="-1" aria-label="إنقاص">−</button><input data-c="${c.id}" type="number" min="0" inputmode="numeric" value="${esc(v ?? 0)}" aria-label="${esc(c.header)}"><button type="button" data-cnt="${c.id}" data-v="1" aria-label="زيادة">+</button></span></div>`;
         return `<label class="f small">${esc(c.header)}<input data-c="${c.id}" type="${c.value_type === 'number' ? 'number' : 'text'}" ${c.value_type === 'number' ? 'step="0.5" inputmode="decimal"' : ''} value="${esc(v ?? '')}"></label>`;
       };
       fa.innerHTML = `<div class="card c-teal">
@@ -795,6 +796,7 @@
       if (due) { $$(`[data-c="${due.mc.id}"]${due.mp ? `, [data-c="${due.mp.id}"]` : ''}`, fa).forEach(i => i.addEventListener('input', shortCheck)); shortCheck(); }
       $$('[data-st]', fa).forEach(b => b.onclick = () => { keep(); S.status = b.dataset.st; S.draft = null; if (S.status === 'makeup' && !S.makeup) S.makeup = missed[0]?.d || null; drawForm(); });
       $$('[data-skip]', fa).forEach(c => c.onchange = () => { keep(); c.checked ? S.skip.add(c.dataset.skip) : S.skip.delete(c.dataset.skip); drawForm(); });
+      $$('[data-cnt]', fa).forEach(b => b.onclick = () => { const i = $(`[data-c="${b.dataset.cnt}"]`, fa); i.value = Math.max(0, (+i.value || 0) + +b.dataset.v); i.dispatchEvent(new Event('input', { bubbles: true })); });
       $('#rwMk', fa) && ($('#rwMk', fa).onchange = e => { S.makeup = e.target.value; S.draft = null; drawForm(); });
       $$('[data-d]', fa).forEach(b => b.onclick = () => { keep(); const k = b.dataset.d, t = b.dataset.t; const box = t ? (S.ded.tasks[t] ||= {}) : S.ded; box[k] = Math.max(0, (box[k] || 0) + +b.dataset.v); drawForm(); });
       $('#rwCancelEdit', fa) && ($('#rwCancelEdit', fa).onclick = () => { S.editing = null; S.ded = {}; S.status = 'present'; S.draft = null; S.notes = null; S.makeup = null; drawForm(); });
