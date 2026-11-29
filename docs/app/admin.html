@@ -14,10 +14,10 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap">
-<link rel="stylesheet" href="app.css?v=20261130g">
+<link rel="stylesheet" href="app.css?v=20261130h">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="app.js?v=20261130g"></script>
+<script src="app.js?v=20261130h"></script>
 <style>
 .plan-frame{width:100%;min-height:80vh;border:0;border-radius:12px;background:transparent}
 .cols-chart{display:flex;gap:3px;height:150px;align-items:stretch;overflow-x:auto;padding-bottom:2px}
@@ -1081,7 +1081,7 @@ SECTIONS.exams = el => {
   EX.tab = 'stages';
   if (EX.edit) { const sid = EX.edit, tab = EX.editTab || 'settings'; EX.edit = null;
     el.innerHTML = `${secHead('محرر الاختبار', 'الإعدادات والأسئلة والاستيراد من الإكسل والمعاينة', 'amber', `<button class="btn ghost sm" id="back">‹ كل الاختبارات</button>`)}
-      <iframe class="plan-frame" id="ef" src="exam.html?v=20261130g&embed=1&stage=${encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
+      <iframe class="plan-frame" id="ef" src="exam.html?v=20261130h&embed=1&stage=${encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#ef'), fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
     f.onload = () => { fit(); try { new ResizeObserver(fit).observe(f.contentDocument.body); } catch (e) {} };
@@ -1271,7 +1271,7 @@ async function actionPopup(s, ctx) {
     <label class="f">السبب<textarea id="apR" rows="2">${esc(reasonOf(defKeys))}</textarea></label>
     <p class="hint" style="margin-top:-6px">يُكتب تلقائيًا: أيام التعثر في الأيام المختارة (${esc(rng)}) لكل مسار اخترته، والمستحق من سُلّم الخطة في «نظام الانضباط». المستوى الذي سبق اتخاذ إجراء له لا يتكرر، ويُذكر ما استجد بعد آخر إجراء. يمكنك تعديله.</p>
     <div class="g2"><label class="f">كيف تم التواصل<select id="apM">${METHODS.map(m => opt(m, m)).join('')}</select></label><label class="f">تاريخ الإجراء<input id="apD" type="date" value="${TODAY}"></label></div>
-    <label class="f">خلاصة إجراء المشرف<textarea id="apA" rows="3" placeholder="مثال: أرسلت له رسالة أسأله عن سبب الانقطاع"></textarea></label>
+    <label class="f"><span id="apAl">خلاصة إجراء المشرف</span><textarea id="apA" rows="3" placeholder="مثال: أرسلت له رسالة أسأله عن سبب الانقطاع"></textarea><span class="hint" id="apAh"></span></label>
     <div><b class="small">حالة الإجراء</b><div class="seg" style="margin-top:6px;flex-wrap:wrap">${[...ACT_ST, 'أُغلق الإجراء', 'أخرى'].map((k, i) => `<button type="button" data-st="${k}" aria-pressed="${i === 0}">${k}</button>`).join('')}</div>
       <div class="seg" style="margin-top:6px;flex-wrap:wrap"><span class="hint" style="align-self:center;padding:0 6px">تُطبَّق على الطالب في كل المنصة:</span>${Object.keys(STU_APPLY).map(k => `<button type="button" data-st="${k}">${k}</button>`).join('')}</div>
       <input id="apO" type="text" placeholder="اكتب حالة الإجراء" style="margin-top:6px" hidden></div>
@@ -1290,12 +1290,21 @@ async function actionPopup(s, ctx) {
       $('#apO', root).hidden = st !== 'أخرى'; $('#apPw', root).hidden = st !== 'رد الطالب'; $('#apXw', root).hidden = !STU_APPLY[st]; $('#apXh', root).hidden = !STU_APPLY[st];
       if (STU_APPLY[st]) { $('#apXl', root).textContent = 'سبب ' + (st === 'متوقف' ? 'الإيقاف' : st === 'انسحب' ? 'الانسحاب' : 'الفصل'); $('#apXh', root).textContent = XH[st]; }
       if (st === 'أخرى') $('#apO', root).focus(); if (st === 'رد الطالب') $('#apP', root).focus(); });
+    // إشعار المنصة والبريد: نص الرسالة هو ما يصل للطالب، ويُملأ بنص جاهز يمكن تعديله
+    const SENDS = m => m === 'إشعار في المنصة' || m === 'بريد إلكتروني';
+    const syncMsg = () => { const m = $('#apM', root).value, a = $('#apA', root);
+      $('#apAl', root).textContent = SENDS(m) ? 'الرسالة التي تصل للطالب' : 'خلاصة إجراء المشرف';
+      $('#apAh', root).textContent = SENDS(m) ? (m === 'بريد إلكتروني' ? 'تصل بالبريد وفي صندوق المنصة.' : 'تصل في صندوق المنصة وإشعار الجوال.') + ' يمكنك تعديل النص.' : '';
+      if (SENDS(m) && !a.value.trim()) a.value = msgTpl(s, $('#apR', root).value); };
+    $('#apM', root).onchange = syncMsg;
     $('#apWa', root) && ($('#apWa', root).onclick = e => { e.preventDefault(); const l = waLink(s.phone, msgTpl(s, $('#apR', root).value)); if (l) window.open(l, '_blank', 'noopener'); $('#apM', root).value = 'واتساب'; });
     $('#apGo', root).onclick = async () => {
       const status = st === 'أخرى' ? $('#apO', root).value.trim() : st; if (!status) return toast('اكتب حالة الإجراء', true);
       const reply = $('#apP', root).value.trim(), decision = $('#apX', root).value.trim();
       if (st === 'رد الطالب' && !reply) return toast('اكتب رد الطالب', true);
       if (STU_APPLY[st] && !decision) return toast('اكتب سبب القرار', true);
+      const mth0 = $('#apM', root).value;
+      if (SENDS(mth0)) { if (!$('#apA', root).value.trim()) return toast('اكتب الرسالة التي تصل للطالب في الخانة المخصصة لها', true); if (!s.user_id) return toast('لا يوجد حساب للطالب لإرسال الإشعار', true); }
       if (STU_APPLY[st] && !await applyStudentStatus(s, st, decision)) return;
       const reasonV = $('#apR', root).value.trim(), method = $('#apM', root).value, date = $('#apD', root).value || TODAY, summary = [$('#apA', root).value.trim(), decision ? 'سبب القرار: ' + decision : ''].filter(Boolean).join('\n'), trk = keys();
       const closes = status === 'أُغلق الإجراء' || !!STU_APPLY[status];
@@ -1305,8 +1314,9 @@ async function actionPopup(s, ctx) {
       await db.from('follow_up_actions').update({ status, ...(closes ? { closed_at: new Date().toISOString(), outcome: decision || summary || null } : {}) }).eq('id', caseId);
       // يُسجَّل المستوى المستحق كي لا يُستحق مرة ثانية في المدة نفسها
       for (const d of dues.filter(d => trk.includes(d.key) && d.pend)) await db.from('discipline_events').insert({ student_id: s.id, plan_id: P.id, kind: d.pend.kind, level: d.pend.level, label: d.pend.label, track: d.key, seq: d.pend.seq, event_date: date, reason: reasonV, details: { stumble_dates: d.dates, from, to, action: caseId }, created_by: me.id });
-      if ((method === 'إشعار في المنصة' || method === 'بريد إلكتروني') && summary && s.user_id) notify([s.user_id], 'follow_up', 'رسالة من إدارة البرنامج', $('#apA', root).value.trim() || summary, method === 'بريد إلكتروني' ? ['email', 'inbox'] : ['inbox', 'push'], null, { action: caseId }).catch(() => {});
-      toast(STU_APPLY[status] ? 'سُجّل الإجراء وطُبّقت الحالة على الطالب' : 'سُجّل الإجراء'); closeDrawer(); D.tracks = null; if (STU_APPLY[status]) await loadCore(); route();
+      let nErr = null;
+      if (SENDS(method)) { try { await notify([s.user_id], 'follow_up', 'رسالة من إدارة البرنامج', $('#apA', root).value.trim(), method === 'بريد إلكتروني' ? ['email', 'inbox'] : ['inbox', 'push'], null, { action: caseId }); } catch (e) { nErr = e.message || String(e); } }
+      toast(nErr ? 'سُجّل الإجراء لكن تعذّر إرسال الإشعار: ' + nErr : STU_APPLY[status] ? 'سُجّل الإجراء وطُبّقت الحالة على الطالب' : SENDS(method) ? 'سُجّل الإجراء وأُرسل الإشعار للطالب' : 'سُجّل الإجراء', !!nErr); closeDrawer(); D.tracks = null; if (STU_APPLY[status]) await loadCore(); route();
     };
   });
 }
@@ -1388,6 +1398,11 @@ SECTIONS.actions = async el => {
       <div class="pgrp"><label class="small">من <input type="date" id="pF" value="${from}" min="${per.from}" max="${per.to}"></label><label class="small">إلى <input type="date" id="pT" value="${to}" min="${per.from}" max="${per.to}"></label>${from !== per.from || to !== per.to ? '<button class="btn ghost sm" id="pAll" type="button">المدة كاملة</button>' : ''}</div></div>
     <div class="card" style="--a:var(--orange);margin-bottom:10px">
       ${TT.map(t => { const c = topCounts(t, rows.map(r => r['d_' + t.key])); return `<div class="pc-row"><b>${esc(t.label)}</b><div class="lvchips">${t.levels.map((L, i) => `<button type="button" class="lvchip click${AC.lvl && AC.lvl[0] === t.key && AC.lvl[1] === i ? ' on' : ''}" data-lv="${t.key}|${i}" style="${chipStyle(i, t.levels.length)}" title="اضغط لعرض الطلاب">${esc(L.name)} <b>${fmtNum(c[i])}</b></button>`).join('')}</div></div>`; }).join('') || '<p class="hint">لم تُحدَّد ضوابط هذه الخطة بعد.</p>'}
+      ${(() => { const ids = new Set(studs.map(x => x.id)), cs = X.fa.filter(f => ids.has(f.student_id)), inR = d => d && d.slice(0, 10) >= from && d.slice(0, 10) <= to, cnt = {};
+        X.fc.filter(c => cs.some(f => f.id === c.action_id) && inR(c.contact_date || c.created_at)).forEach(c => { if (c.status) cnt[c.status] = (cnt[c.status] || 0) + 1; });
+        const HIDE = ['بانتظار رد الطالب', 'مفتوحة'], MERGE = { 'أغلقت الحالة': 'أُغلق الإجراء' }, m = {}; Object.entries(cnt).forEach(([k, v]) => { const n = MERGE[k] || k; if (!HIDE.includes(n)) m[n] = (m[n] || 0) + v; });
+        const order = ['أُغلق الإجراء', 'رد الطالب', 'متوقف', 'انسحب', 'مفصول'], keys = [...order.filter(k => k in m || true), ...Object.keys(m).filter(k => !order.includes(k))];
+        return `<div class="pc-row"><b>الإجراءات في الأيام المختارة</b><div class="lvchips">${keys.map(k => `<span class="stchip">${esc(k)} <b>${fmtNum(m[k] || 0)}</b></span>`).join('')}</div></div>`; })()}
       ${help('كيف تقرأ هذه المربعات؟', ['كل مربع مستوى من «نظام الانضباط» لهذه الخطة، وفيه عدد الطلاب الذين بلغوه كأعلى مستوى لهم في الأيام المختارة.', 'اضغط على مربع لعرض الطلاب الذين بلغوه فقط، واضغط عليه ثانية لإلغاء التصفية.', 'مسار التسميع على المعلم، ومسار التنفيذ على الطالب، ولا يظهر إلا ما في خطة الطلاب.', 'الحالة تُفتح مع الطالب وتبقى مفتوحة وهو يرد، حتى تغلقها بـ«أُغلق الإجراء» أو بقرار على الطالب.'])}</div>
     <div class="card c-orange" id="acCard"><div class="tbl-tools" style="margin:0 0 8px;flex-wrap:wrap">
         <input type="search" id="fQ" placeholder="بحث بالاسم أو المعلم" value="${esc(AC.q)}" style="width:200px">
@@ -1523,7 +1538,7 @@ SECTIONS.plans = async el => {
   const edit = SECTIONS.plans.edit, tab = SECTIONS.plans.tab; SECTIONS.plans.edit = null; SECTIONS.plans.tab = null;
   if (edit) {
     el.innerHTML = `${secHead(edit === 'new' ? 'خطة جديدة' : tab === 'assign' ? 'إضافة طلاب للخطة' : 'تعديل الخطة', 'التعديلات لا تؤثر على ما رُصد سابقًا', 'gold', `<button class="btn ghost sm" id="back">رجوع لقائمة الخطط</button>`)}
-      <iframe class="plan-frame" id="pf" src="plans.html?v=20261130g&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
+      <iframe class="plan-frame" id="pf" src="plans.html?v=20261130h&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#pf');
     const fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
