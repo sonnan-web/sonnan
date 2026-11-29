@@ -6,9 +6,9 @@
 <title>ملف الطالب — منصة سنن</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap">
-<link rel="stylesheet" href="app.css?v=20261129i">
+<link rel="stylesheet" href="app.css?v=20261129j">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=20261129i"></script>
+<script src="app.js?v=20261129j"></script>
 <style>
 body{background:#DDE5E5}
 .toolbar{position:sticky;top:0;z-index:5;background:linear-gradient(110deg,var(--primary),var(--secondary));border-bottom:2px solid var(--gold);padding:8px max(16px,env(safe-area-inset-left,0px));display:flex;justify-content:space-between;align-items:center;gap:10px;color:#fff}
@@ -78,6 +78,20 @@ const [u, priv, prog, asg, ra, recs, lv, de, fa, ex, teachers, users] = await Pr
   db.from('users').select('id, name').eq('role', 'teacher').then(r => r.data || [])
 ]);
 const tName = Object.fromEntries(teachers.map(t => [t.id, users.find(x => x.id === t.user_id)?.name || '—']));
+// الخطط السابقة (في لوحة التحكم والطباعة فقط): ملخص محفوظ عند إنهاء كل خطة، وما نُفّذ من كل مهمة من سجلاتها
+const ended = asg.filter(a => a.ended_at);
+const endedCols = ended.length ? await db.from('plan_columns').select('*').in('plan_id', ended.map(a => a.plan_id)).order('seq').then(r => r.data || []) : [];
+const DSN = { done: 'منجز', madeup: 'معوَّض', leave: 'مستأذن', vacation: 'إجازة', stumble: 'متعثر' };
+const prevPlans = ended.map(a => {
+  const cs = endedCols.filter(c => c.plan_id === a.plan_id), unitOf = c => ((String(c?.header || '').match(/(?:من|إلى)\s+([^\s\d]+)/) || [])[1] || '');
+  const src = recs.filter(r => r.plan_id === a.plan_id && ['present', 'makeup', 'review_only'].includes(r.status)).map(r => r.vals || {});
+  const tasks = A.groupTasks(cs, c => c.executor !== 'none' && c.value_type !== 'url').map(t => {
+    if (t.from) return [t.name, A.unionCount(src.map(v => [v[t.from.id], v[t.to.id]].map(x => x == null || x === '' || isNaN(+x) ? null : +x)).filter(([x, y]) => x != null && y != null)), unitOf(t.from)];
+    if (t.single?.value_type === 'number') return [t.name, src.reduce((x, v) => x + (+v[t.single.id] || 0), 0), t.single.counter || t.task === 'repeat' ? 'مرة' : unitOf(t.single)];
+    return [t.name, src.filter(v => v[t.single?.id] != null && v[t.single?.id] !== '' && v[t.single?.id] !== false).length, 'يوم'];
+  }).filter(x => x[1] > 0);
+  return { a, sm: a.summary || {}, tasks };
+});
 const cur = asg.find(a => !a.ended_at); const P = cur?.program_plans;
 if (cur) { cur.holds = (await db.from('stage_holds').select('*').eq('student_id', cur.student_id)).data || []; await A.loadTimeline([cur], cur.student_id); }
 const rooms = ra.map(x => x.audio_rooms).filter(Boolean);
@@ -145,6 +159,14 @@ $('#sheet').innerHTML = `
   <section class="block"><h3>سجل رصد المعلمين (${recs.length})</h3><div class="tbl-wrap"><table><thead><tr><th>التاريخ</th><th>الحالة</th><th>الحفظ</th><th>الأخطاء</th><th>الدرجة</th><th>المعلم</th><th>ملاحظات</th></tr></thead><tbody>
     ${recs.map(r => `<tr><td>${A.dayName(r.rec_date)} ${A.greg(r.rec_date)}</td><td>${statusPill(r.status)}${r.makes_up_date ? '<br><span class="hint">عن ' + A.greg(r.makes_up_date) + '</span>' : ''}</td><td>${r.memo_from ? +r.memo_from + '–' + +r.memo_to : '—'}</td><td class="num">${r.errors_total ?? '—'}</td><td class="num">${r.score != null ? fmtNum(r.score, 2) : '—'}</td><td>${esc(tName[r.teacher_id] || '—')}</td><td style="white-space:normal">${esc(r.notes || '')}</td></tr>`).join('') || '<tr><td colspan="7" class="muted">لا يوجد</td></tr>'}</tbody></table></div></section>
 
+  ${prevPlans.length ? `<section class="block"><h3>الخطط السابقة (${prevPlans.length})</h3>${prevPlans.map(({ a, sm, tasks }) => { const m = sm.metrics || {}; return `<div style="margin-bottom:10px">
+    <p><b>${esc(a.program_plans?.name || '—')}</b> · من ${A.greg(a.start_date)} إلى ${A.greg(a.ended_at.slice(0, 10))}${sm.plan_day ? ` · بلغ اليوم ${sm.plan_day}` : ''}</p>
+    <div class="tbl-wrap"><table><tbody>
+      <tr><th>الإنجاز</th><td>${m.ach == null ? '—' : Math.round(+m.ach) + '٪'}</td><th>الالتزام</th><td>${m.iltizam == null ? '—' : Math.round(+m.iltizam) + '٪'}</td><th>الضبط</th><td>${m.dabt == null ? '—' : Math.round(+m.dabt) + '٪'}</td></tr>
+      <tr><th>أيام الخطة</th><td colspan="5">${Object.entries(DSN).map(([k, l]) => `${l} ${(sm.days || {})[k] || 0}`).join(' · ')}</td></tr>
+      ${tasks.length ? `<tr><th>ما نُفّذ</th><td colspan="5">${tasks.map(([n, v, u]) => `${esc(n)} ${A.fmtNum ? A.fmtNum(v, 1) : v}${u ? ' ' + esc(u) : ''}`).join(' · ')}</td></tr>` : ''}
+      ${(sm.exams || []).length ? `<tr><th>الاختبارات</th><td colspan="5">${sm.exams.map(x => `${esc(x.stage)}: ${x.score == null ? '—' : x.score + '٪'} ${x.passed ? '(اجتاز)' : '(لم يجتز)'}`).join(' · ')}</td></tr>` : ''}
+    </tbody></table></div>${!a.summary ? '<p class="hint">انتهت هذه الخطة قبل حفظ الملخصات، فتظهر منها ما نُفّذ فقط.</p>' : ''}</div>`; }).join('')}</section>` : ''}
   ${lv.length ? `<section class="block"><h3>طلبات الإجازة (${lv.length})</h3><div class="tbl-wrap"><table><thead><tr><th>من</th><th>إلى</th><th>السبب</th><th>الحالة</th></tr></thead><tbody>${lv.map(l => `<tr><td>${A.greg(l.date_from)}</td><td>${A.greg(l.date_to)}</td><td>${esc(l.reason)}</td><td>${{ pending: 'بانتظار القرار', approved: 'مقبول', rejected: 'مرفوض', cancelled: 'ملغى' }[l.status]}</td></tr>`).join('')}</tbody></table></div></section>` : ''}
   ${de.length || fa.length ? `<section class="block"><h3>الانضباط والمتابعة</h3>
     ${de.length ? `<div class="tbl-wrap"><table><thead><tr><th>التاريخ</th><th>النوع</th><th>السبب</th></tr></thead><tbody>${de.map(d => `<tr><td>${A.greg(d.event_date)}</td><td>${{ alert: 'تنبيه', warning: 'إنذار', dismissal: 'إحالة للفصل' }[d.kind]}</td><td style="white-space:normal">${esc(d.reason || '')}</td></tr>`).join('')}</tbody></table></div>` : ''}

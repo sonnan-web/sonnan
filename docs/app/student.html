@@ -14,9 +14,9 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap">
-<link rel="stylesheet" href="app.css?v=20261129i">
+<link rel="stylesheet" href="app.css?v=20261129j">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=20261129i"></script>
+<script src="app.js?v=20261129j"></script>
 <style>
 /* تصميم الجوال أولًا: بطاقات مضغوطة، مهام اليوم في الأعلى، والتنقل أسفل الشاشة */
 body{font-size:14px;-webkit-tap-highlight-color:transparent}
@@ -141,6 +141,20 @@ const pct = base ? Math.min(100, Math.round(achDays / base * 100)) : null;
 const scores = recs.filter(r => r.score != null).map(r => +r.score);
 const avg = scores.length ? scores.reduce((a, b) => a + b, 0) / scores.length : null;
 const memorized = +memR.data || 0;
+const unitOf = c => ((String(c?.header || '').match(/(?:من|إلى)\s+([^\s\d]+)/) || [])[1] || '');
+function taskStats() {
+  if (!P) return [];
+  const T = A.groupTasks(cols, c => c.executor !== 'none' && c.value_type !== 'url'), mine = recs.filter(r => (!r.plan_id || r.plan_id === asg?.plan_id) && ['present', 'makeup', 'review_only'].includes(r.status));
+  const src = P.recitation_mode !== 'none' ? mine.map(r => r.vals || {}) : Object.values(days).filter(d => cols.some(c => PROG.has(d.id + '|' + c.id))).map(d => d.vals || {});
+  return T.map(t => {
+    let n = 0, unit = '';
+    if (t.from) { n = A.unionCount(src.map(v => [v[t.from.id], v[t.to.id]].map(x => x == null || x === '' || isNaN(+x) ? null : +x)).filter(([a, b]) => a != null && b != null)); unit = unitOf(t.from); }
+    else if (t.single?.value_type === 'number') { n = src.reduce((a, v) => a + (+v[t.single.id] || 0), 0); unit = t.single.counter || t.task === 'repeat' ? 'مرة' : unitOf(t.single); }
+    else if (t.single) { n = src.filter(v => v[t.single.id] != null && v[t.single.id] !== '' && v[t.single.id] !== false).length; unit = 'يوم'; }
+    return { name: t.name, n, unit };
+  }).filter(x => x.n > 0);
+}
+let VDAY = null; // يوم الخطة المعروض في «مهام اليوم» (السابق والتالي)
 
 // الالتزام والضبط: من قاعدة البيانات بنفس حساب لوحة الشرف (حسب قواعد الخطة ودرجات المهام)
 const M = { dabt: null, iltizam: null, days: 0 };
@@ -254,18 +268,19 @@ SECTIONS.exam = async el => {
   const timer = paper.deadline ? setInterval(() => { const ms = new Date(paper.deadline) - Date.now(); if (!$('#tmr')) return clearInterval(timer); if (ms <= 0) { $('#tmr').textContent = 'انتهى الوقت'; return submit(true); } const m = Math.floor(ms / 60000), sec = Math.floor(ms / 1000) % 60; $('#tmr').textContent = `${m}:${String(sec).padStart(2, '0')} متبقية`; }, 1000) : null;
 };
 SECTIONS.home = async el => {
-  let progress = new Set();
-  if (planLive && today) { const { data } = await db.from('plan_progress').select('column_id').eq('student_id', stu.id).eq('plan_day_id', today.id); progress = new Set((data || []).map(x => x.column_id)); }
+  let progress = new Set(), pvals = {};
+  const vN = planLive && VDAY ? VDAY : dayN, isCur = vN === dayN, vDay = isCur ? today : days[vN], future = vN > dayN;
+  if (planLive && vDay) { const { data } = await db.from('plan_progress').select('column_id, vals').eq('student_id', stu.id).eq('plan_day_id', vDay.id); (data || []).forEach(x => { progress.add(x.column_id); if (x.vals) pvals[x.column_id] = x.vals; }); }
   const canExec = planLive && P.student_execution !== 'none';
   const tasks = planLive ? A.groupTasks(cols, c => ['student', 'both', 'info'].includes(c.executor)) : [];
   const now = A.nowMakkahHM(), dn = A.DAYS[A.dowMakkah()];
   const live = room && room.active && (room.days || []).includes(dn) && room.start_time && now >= room.start_time.slice(0, 5) && now <= (room.end_time || '23:59').slice(0, 5);
   const workToday = planLive && A.workdaysBetween(TODAY, TODAY, wd);
   const hold = planLive ? A.holdOn(asg, TODAY) : null;
-  const visTasks = tasks.filter(t => A.fmtTaskVal(t, today?.vals) != null);
+  const visTasks = tasks.filter(t => A.fmtTaskVal(t, vDay?.vals) != null);
   // درجة المهمة تظهر للطالب فقط إذا كان تعليمه يُحسب في الالتزام، وتظهر بنصيبه هو (درجة المهمة × نصيب الطالب)
   const stuShare = planLive ? A.commitParties(P).s : 0;
-  const degToday = planLive && today && stuShare > 0 ? Object.fromEntries(Object.entries(A.dayDegrees({ ...P, cols }, today.vals)).map(([k, v]) => [k, Math.round(v * stuShare)])) : {};
+  const degToday = planLive && vDay && stuShare > 0 ? Object.fromEntries(Object.entries(A.dayDegrees({ ...P, cols }, vDay.vals)).map(([k, v]) => [k, Math.round(v * stuShare)])) : {};
   // الرابط والعمود «للعرض فقط» معلومة بلا علامة إنجاز
   const viewOnly = t => t.executor === 'info' || t.single?.value_type === 'url';
   const doneN = visTasks.filter(t => !viewOnly(t) && t.cols.some(c => progress.has(c.id))).length; // عدد ما علّم عليه اليوم
@@ -280,52 +295,57 @@ SECTIONS.home = async el => {
       <div class="ring" style="--p:${M.iltizam || 0}" aria-label="الالتزام"><div><span><b>${M.iltizam == null ? '—' : M.iltizam + '٪'}</b><br><small>الالتزام</small></span></div></div>
     </section>
     <div class="stats3">
-      <div class="st" style="--c:var(--green)"><b>${fmtNum(memorized, 1)}</b><span>حديثًا محفوظًا</span></div>
+    ${(L => L.length ? `${L.map((x, i) => `<div class="st" style="--c:var(--${['green', 'teal', 'violet', 'gold', 'blue', 'orange'][i % 6]})"><b>${fmtNum(x.n, 1)}</b><span>${esc(x.name)}${x.unit ? ' · ' + esc(x.unit) : ''}</span></div>`).join('')}` : '')(taskStats())}
       <div class="st" style="--c:var(--blue)" title="متوسط درجات التسميع${avg == null ? '' : ': ' + fmtNum(avg, 2)}"><b>${M.dabt == null ? '—' : M.dabt + '٪'}</b><span>الضبط</span></div>
       <div class="st" style="--c:var(--violet)"><b>${fmtNum(recs.filter(r => ['present', 'makeup'].includes(r.status)).length)}</b><span>جلسة تسميع</span></div>
-    </div>
-    ${M.ach != null ? `<div class="stats3">
+
+    ${M.ach != null ? `
       <div class="st" style="--c:var(--teal)" title="ما سمّعته من المهمة الأساسية مقارنة بالمستحق حسب خطتك حتى أمس"><b>${M.ach}٪</b><span>مستوى الإنجاز</span></div>
-      <div class="st" style="--c:var(--gold)" title="بسرعتك الحالية"><b style="font-size:14px">${A.finishText(M.fin)}</b><span>الختم المتوقع</span></div>
       <div class="st" style="--c:var(--red)" title="أيام لم تُسمِّع فيها شيئًا من واجبك الأساسي${M.sb?.window ? ' في ' + M.sb.window : ''}"><b>${M.sb?.inWin ?? 0}</b><span>أيام التعثر</span></div>
-    </div>` : ''}
+    ` : ''}</div>
     ${A.isMobile && (ps === 'default' || ps === 'needs-install') ? `<div class="notice blue"><span>${ps === 'needs-install' ? 'ثبّت التطبيق على جوالك لتصلك الإشعارات.' : 'فعّل الإشعارات لتصلك رسائل المعلم والإدارة.'}</span><button class="btn sm" id="enableBtn">${ps === 'needs-install' ? 'تثبيت' : 'تفعيل'}</button></div>` : ''}
     ${sessionCard()}${finishCard()}${hold ? '' : stageMeter()}
-    <div class="h3row"><h3>مهام اليوم</h3><span>${!workToday || hold ? '' : `اليوم ${dayN} من ${nDays}${execN && canExec ? ` · أنجزت ${doneN} من ${execN}` : ''}`}</span></div>
-    ${hold ? examCard(hold)
+    <div class="h3row"><h3>${isCur ? 'مهام اليوم' : future ? 'مهام يوم قادم' : 'مهام يوم سابق'}</h3><span>${planLive && nDays ? `<span class="dnav"><button type="button" class="pillbtn" data-dn="-1"${vN <= 1 ? ' disabled' : ''} aria-label="اليوم السابق">→</button> اليوم ${vN} من ${nDays} <button type="button" class="pillbtn" data-dn="1"${vN >= nDays ? ' disabled' : ''} aria-label="اليوم التالي">←</button></span>` : ''}${execN && canExec && !future && (isCur ? workToday && !hold : true) ? ` · أنجزت ${doneN} من ${execN}` : ''}${!isCur ? ` · <button type="button" class="pillbtn" data-dn="0">اليوم</button>` : ''}</span></div>
+    ${future ? '<p class="hint" style="margin:0 4px 6px">للاطلاع فقط: لا يُعلَّم على يوم لم يأتِ بعد.</p>' : !isCur ? '<p class="hint" style="margin:0 4px 6px">يوم سابق: يمكنك تعليم ما أنجزته منه ولم تعلّمه.</p>' : ''}
+    ${hold && isCur ? examCard(hold)
       : !P ? '<div class="empty">لم تُسند لك خطة بعد. تواصل مع إدارة البرنامج.</div>'
       : !planLive ? '<div class="empty">خطتك لم تُفعَّل بعد.</div>'
-      : !workToday ? '<div class="empty">اليوم ليس من أيام الخطة. استرح وراجع ما حفظت.</div>'
-      : `${DUE?.carry ? `<div class="notice gold" style="margin-bottom:6px">أُضيف لواجبك اليوم ${fmtNum(DUE.carry)} ${esc(DUE.unit || '')} لم تُسمِّعها بعد، فيبدأ واجبك من ${fmtNum(DUE.from)}.</div>` : ''}${visTasks.map(t => { const v = A.fmtTaskVal(t, today?.vals); const info = viewOnly(t); const can = canExec && !info; const on = t.cols.some(c => progress.has(c.id)); const isUrl = t.single?.value_type === 'url';
+      : !workToday && isCur ? '<div class="empty">اليوم ليس من أيام الخطة. استرح وراجع ما سبق.</div>'
+      : `${DUE?.carry && isCur ? `<div class="notice gold" style="margin-bottom:6px">أُضيف لواجبك اليوم ${fmtNum(DUE.carry)} ${esc(DUE.unit || '')} لم تُسمِّعها بعد، فيبدأ واجبك من ${fmtNum(DUE.from)}.</div>` : ''}${visTasks.map(t => { const v = A.fmtTaskVal(t, vDay?.vals); const info = viewOnly(t); const can = canExec && !info && !future; const on = t.cols.some(c => progress.has(c.id)); const isUrl = t.single?.value_type === 'url';
           const gr = t.cols.some(c => c.graded);
-          return `<div class="task${on ? ' done' : ''}${gr ? ' graded' : ''}"${gr ? ' title="يُقيَّم ضبطك في هذه المهمة"' : ''}><button type="button" class="tick ${can ? (on ? 'on' : '') : 'none'}" ${can ? `data-tick="${t.key}" aria-pressed="${on}" aria-label="${on ? 'إلغاء الإنجاز' : 'تم الإنجاز'}: ${esc(t.name)}"` : 'disabled aria-hidden="true"'}>${on ? '✓' : ''}</button>
-            <div><b>${esc(t.single?.value_type === 'bool' ? (t.single.header || t.name).trim() : t.name)}${degToday[t.key] != null ? ` <span class="pill gold" style="font-size:10px">${degToday[t.key]} درجة</span>` : ''}</b><span class="v">${isUrl ? `<a href="${esc(today.vals[t.single.id])}" target="_blank" rel="noopener">فتح الرابط</a>` : t.single?.value_type === 'bool' ? esc(A.taskAmount(t, today?.vals, cols) || 'مطلوب اليوم') : t.task === 'repeat' ? esc(v) + ' مرة' : esc(v)}</span>${A.taskDetails(t, today?.vals).map(([n, x]) => `<span class="v" style="display:block;font-size:12px">${esc(n)}: ${esc(x)}</span>`).join('')}</div></div>`; }).join('') || '<div class="empty">لا مهام في هذا اليوم.</div>'}
-      ${canExec && execN ? `<p class="hint" style="margin:2px 4px 0">${P.student_execution === 'counts' ? 'علّم على المهمة بعد إنجازها، ويدخل تنفيذك في تقييمك.' : 'علّم على المهمة بعد إنجازها لمتابعة نفسك.'}</p>` : ''}
-      ${A.isRecitationDay(P, TODAY) ? `<div class="notice gold">اليوم يوم تسميع${room ? ' في ' + esc(room.name) + ' الساعة ' + (room.start_time || '').slice(0, 5) + ' بتوقيت مكة' : ''}.</div>` : ''}`}
+          const inC = t.cols.filter(c => c.value_type !== 'bool' && c.value_type !== 'url');
+          if (can && P.student_input === 'values' && inC.length) { const got = pvals[t.key] || {};
+            return `<div class="task${on ? ' done' : ''}${gr ? ' graded' : ''}" style="display:block"><div class="row"><b>${esc(t.name)}${degToday[t.key] != null ? ` <span class="pill gold" style="font-size:10px">${degToday[t.key]} درجة</span>` : ''}</b><span class="v">${esc(v)}</span></div>
+              <div class="row" style="gap:6px;justify-content:flex-start;flex-wrap:wrap;margin-top:6px" data-vt="${t.key}">${inC.map(c => { const val = on ? (got[c.id] ?? '') : (vDay.vals?.[c.id] ?? ''); return c.counter
+                ? `<span class="small">${esc(c.header)}</span><span class="ctr"><button type="button" data-cnt="${c.id}" data-d="-1"${on ? ' disabled' : ''}>−</button><input data-v="${c.id}" type="number" min="0" value="${esc(val || 0)}"${on ? ' disabled' : ''}><button type="button" data-cnt="${c.id}" data-d="1"${on ? ' disabled' : ''}>+</button></span>`
+                : `<label class="small">${esc(c.header)} <input data-v="${c.id}" type="${c.value_type === 'number' ? 'number' : 'text'}" ${c.value_type === 'number' ? 'step="0.5" inputmode="decimal"' : ''} value="${esc(val)}" style="width:90px"${on ? ' disabled' : ''}></label>`; }).join('')}
+                ${on ? '<span class="pill ok">رُصد ✓</span>' : `<button type="button" class="btn sm" data-sv="${t.key}">رصد الإنجاز</button>`}</div></div>`; }
+          return `<div class="task${on ? ' done' : ''}${gr ? ' graded' : ''}"${gr ? ' title="يُقيَّم ضبطك في هذه المهمة"' : ''}><button type="button" class="tick ${can ? (on ? 'on' : '') : 'none'}" ${can && !on ? `data-tick="${t.key}" aria-label="تم الإنجاز: ${esc(t.name)}"` : on ? `disabled aria-label="منجز: ${esc(t.name)}"` : 'disabled aria-hidden="true"'}>${on ? '✓' : ''}</button>
+            <div><b>${esc(t.single?.value_type === 'bool' ? (t.single.header || t.name).trim() : t.name)}${degToday[t.key] != null ? ` <span class="pill gold" style="font-size:10px">${degToday[t.key]} درجة</span>` : ''}</b><span class="v">${isUrl ? `<a href="${esc(vDay.vals[t.single.id])}" target="_blank" rel="noopener">فتح الرابط</a>` : t.single?.value_type === 'bool' ? esc(A.taskAmount(t, vDay?.vals, cols) || 'مطلوب اليوم') : t.task === 'repeat' || t.single?.counter ? esc(v) + ' مرة' : esc(v)}</span>${A.taskDetails(t, vDay?.vals).map(([n, x]) => `<span class="v" style="display:block;font-size:12px">${esc(n)}: ${esc(x)}</span>`).join('')}</div></div>`; }).join('') || '<div class="empty">لا مهام في هذا اليوم.</div>'}
+      ${canExec && execN ? `<p class="hint" style="margin:2px 4px 0">${P.student_execution === 'counts' ? (P.student_input === 'values' ? 'اكتب ما نفّذته ثم اضغط «رصد الإنجاز»' : 'علّم على المهمة بعد إنجازها') + '، ويدخل تنفيذك في تقييمك. لا يُلغى الرصد بعد حفظه، وأي خطأ يصححه المشرف.' : (P.student_input === 'values' ? 'اكتب ما نفّذته ثم اضغط «رصد الإنجاز» لمتابعة نفسك.' : 'علّم على المهمة بعد إنجازها لمتابعة نفسك.')}</p>` : ''}
+      ${isCur && A.isRecitationDay(P, TODAY) ? `<div class="notice gold">اليوم يوم تسميع${room ? ' في ' + esc(room.name) + ' الساعة ' + (room.start_time || '').slice(0, 5) + ' بتوقيت مكة' : ''}.</div>` : ''}`}
     ${(() => { const L = `      
       ${P?.audio_url ? `<a href="${esc(P.audio_url)}" target="_blank" rel="noopener">${ico('mic')}السماع</a>` : ''}${P?.book_url ? `<a href="${esc(P.book_url)}" target="_blank" rel="noopener">${ico('book')}الكتاب</a>` : ''}${P?.whatsapp_url ? `<a href="${esc(P.whatsapp_url)}" target="_blank" rel="noopener">${ico('users')}مجموعة البرنامج</a>` : ''}${(P?.extra_links || []).filter(l => /^https?:\/\//i.test(l.url || '')).map(l => `<a href="${esc(l.url)}" target="_blank" rel="noopener">${ico('book')}${esc(l.label || 'رابط')}</a>`).join('')}`; return L.trim() ? `<div class="h3row"><h3>روابط</h3></div><div class="links">${L}</div>` : ''; })()}`;
   $('#enableBtn', el) && ($('#enableBtn', el).onclick = () => A.pushState() === 'needs-install' ? A.installSheet() : A.pushSheet());
+  $$('[data-dn]', el).forEach(b => b.onclick = () => { const d = +b.dataset.dn; VDAY = d === 0 ? null : Math.min(nDays, Math.max(1, vN + d)); if (VDAY === dayN) VDAY = null; route(true); });
+  $$('[data-cnt]', el).forEach(b => b.onclick = () => { const i = b.parentElement.querySelector('input'); i.value = Math.max(0, (+i.value || 0) + +b.dataset.d); });
+  // علامة الإنجاز: تُوضع ولا تُلغى
   $$('[data-tick]', el).forEach(b => b.onclick = async () => {
-    const t = tasks.find(x => x.key === b.dataset.tick); const on = b.getAttribute('aria-pressed') === 'true';
-    // «يكتب ما نفّذه»: نافذة بقيم الواجب ليعدّلها إن نفّذ أقل
-    const inCols = t.cols.filter(c => c.value_type !== 'bool' && c.value_type !== 'url');
-    if (!on && P.student_input === 'values' && inCols.length) {
-      return A.drawer('ماذا نفّذت؟ ' + t.name, `<div class="stack">${inCols.map(c => `<label class="f">${esc(c.header)}<input data-v="${c.id}" type="${c.value_type === 'number' ? 'number' : 'text'}" ${c.value_type === 'number' ? 'step="0.5" inputmode="decimal"' : ''} value="${esc(today.vals?.[c.id] ?? '')}"></label>`).join('')}
-        <p class="hint">الواجب مكتوب لك، فعدّله إذا نفّذت أقل أو أكثر.</p><button class="btn block" id="svGo" type="button">حفظ</button></div>`, root => {
-        $('#svGo', root).onclick = async () => {
-          const vals = {}; $$('[data-v]', root).forEach(i => { if (i.value !== '') vals[i.dataset.v] = i.type === 'number' ? Number(i.value) : i.value; });
-          if (!Object.keys(vals).length) return toast('اكتب ما نفّذته', true);
-          const { error } = await db.from('plan_progress').insert({ student_id: stu.id, plan_day_id: today.id, column_id: t.key, vals }); if (error) return toast('لم يُحفظ: ' + error.message, true);
-          A.closeDrawer(); toast('أحسنت، سُجّل ما نفّذته'); route(true);
-        };
-      });
-    }
+    const t = tasks.find(x => x.key === b.dataset.tick); if (!t || !vDay) return;
     b.disabled = true;
-    const res = on ? await db.from('plan_progress').delete().eq('student_id', stu.id).eq('plan_day_id', today.id).in('column_id', t.cols.map(c => c.id))
-      : await db.from('plan_progress').insert({ student_id: stu.id, plan_day_id: today.id, column_id: t.key });
+    const res = await db.from('plan_progress').insert({ student_id: stu.id, plan_day_id: vDay.id, column_id: t.key });
     if (res.error) { b.disabled = false; return toast('لم يُحفظ: ' + res.error.message, true); }
     if (navigator.vibrate) try { navigator.vibrate(15); } catch (e) {}
-    toast(on ? 'أُلغي الإنجاز' : 'أحسنت، سُجّل الإنجاز'); route(true);
+    toast('أحسنت، سُجّل الإنجاز'); route(true);
+  });
+  // «يكتب ما نفّذه»: القيم مكتوبة في البطاقة، و«رصد الإنجاز» يحفظها ويقفلها
+  $$('[data-sv]', el).forEach(b => b.onclick = async () => {
+    const t = tasks.find(x => x.key === b.dataset.sv), box = el.querySelector(`[data-vt="${b.dataset.sv}"]`); if (!t || !box || !vDay) return;
+    const vals = {}; box.querySelectorAll('[data-v]').forEach(i => { if (i.value !== '') vals[i.dataset.v] = i.type === 'number' ? Number(i.value) : i.value; });
+    if (!Object.keys(vals).length) return toast('اكتب ما نفّذته', true);
+    b.disabled = true;
+    const { error } = await db.from('plan_progress').insert({ student_id: stu.id, plan_day_id: vDay.id, column_id: t.key, vals }); if (error) { b.disabled = false; return toast('لم يُحفظ: ' + error.message, true); }
+    toast('أحسنت، سُجّل ما نفّذته'); route(true);
   });
 };
 
