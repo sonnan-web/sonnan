@@ -14,9 +14,15 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap">
-<link rel="stylesheet" href="app.css?v=20261130p">
+<script>
+/* تحديث تلقائي: إذا نُشرت نسخة أحدث تُعاد الصفحة مرة واحدة لتحمّلها (لا تبقى نسخة قديمة مخزّنة) */
+document.addEventListener('DOMContentLoaded', function () { try { var l = document.querySelector('link[href*="app.css"]'), cur = l && (l.getAttribute('href').match(/v=([^&]+)/) || [])[1]; if (!cur) return;
+  fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
+    var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
+</script>
+<link rel="stylesheet" href="app.css?v=20261130q">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=20261130p"></script>
+<script src="app.js?v=20261130q"></script>
 <style>
 .wrap{max-width:1200px;margin:0 auto;padding:12px max(14px,env(safe-area-inset-left,0px)) calc(90px + env(safe-area-inset-bottom,0px))}
 .room-card{border:1px solid var(--line);border-radius:12px;background:#fff;overflow:hidden}

@@ -14,10 +14,16 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap">
-<link rel="stylesheet" href="app.css?v=20261130p">
+<script>
+/* تحديث تلقائي: إذا نُشرت نسخة أحدث تُعاد الصفحة مرة واحدة لتحمّلها (لا تبقى نسخة قديمة مخزّنة) */
+document.addEventListener('DOMContentLoaded', function () { try { var l = document.querySelector('link[href*="app.css"]'), cur = l && (l.getAttribute('href').match(/v=([^&]+)/) || [])[1]; if (!cur) return;
+  fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
+    var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
+</script>
+<link rel="stylesheet" href="app.css?v=20261130q">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="app.js?v=20261130p"></script>
+<script src="app.js?v=20261130q"></script>
 <style>
 .plan-frame{width:100%;min-height:80vh;border:0;border-radius:12px;background:transparent}
 .cols-chart{display:flex;gap:3px;height:150px;align-items:stretch;overflow-x:auto;padding-bottom:2px}
@@ -479,31 +485,37 @@ async function recsSection(el, kind) {
   const tasks = A.groupTasks(P.cols, c => c.executor === 'student' || c.executor === 'both');
   $('#rTitle').textContent = 'سجل رصد الطالب';
   if (P.student_execution === 'none' || !tasks.length) { $('#rHint').textContent = ''; $('#rTbl').innerHTML = '<div class="empty">هذه الخطة بلا تنفيذ عند الطالب، فلا يوجد سجل رصد للطالب.</div>'; $('#rExport').disabled = true; return; }
-  $('#rHint').textContent = 'كل صف يوم من الخطة علّم فيه الطالب على مهامه. ✓ أنجزها، و✗ لم يعلّم عليها.';
-  const prog = await fetchAll(() => db.from('plan_progress').select('id, student_id, plan_day_id, column_id, done_at, plan_days!inner(plan_id, day_number)').eq('plan_days.plan_id', P.id).gte('done_at', st.from + 'T00:00:00+03:00').lte('done_at', st.to + 'T23:59:59+03:00').order('id'));
-  const g = {};
-  prog.forEach(x => { const k = x.student_id + '|' + x.plan_day_id; const o = g[k] ||= { student_id: x.student_id, plan_day_id: x.plan_day_id, day: x.plan_days.day_number, date: x.done_at.slice(0, 10), cols: new Set(), ids: [] }; o.cols.add(x.column_id); o.ids.push(x.id); if (x.done_at.slice(0, 10) > o.date) o.date = x.done_at.slice(0, 10); });
+  $('#rHint').textContent = 'كل صف يوم من الخطة. ✓ أنجز المهمة (ومعها ما كتبه إن كتب شيئًا)، و✗ لم يعلّم عليها. الأيام التي لم يعلّم فيها شيئًا تظهر بـ✗ لكل مهامها.';
+  const prog = await fetchAll(() => db.from('plan_progress').select('id, student_id, plan_day_id, column_id, vals, done_at, plan_days!inner(plan_id, day_number)').eq('plan_days.plan_id', P.id).gte('done_at', st.from + 'T00:00:00+03:00').order('id'));
+  const g = {}, hasAny = new Set();
+  prog.forEach(x => { hasAny.add(x.student_id + '|' + x.plan_day_id); const d0 = x.done_at.slice(0, 10); if (d0 > st.to) return;
+    const k = x.student_id + '|' + x.plan_day_id; const o = g[k] ||= { student_id: x.student_id, plan_day_id: x.plan_day_id, day: x.plan_days.day_number, date: d0, cols: new Set(), ids: [], vals: {} }; o.cols.add(x.column_id); o.ids.push(x.id); if (x.vals) Object.assign(o.vals, x.vals); if (d0 > o.date) o.date = d0; });
+  // أيام الخطة التي مضت في المدة ولم يعلّم الطالب فيها شيئًا: صف بكل مهامها ✗
+  Object.values(D.assignByStudent || {}).forEach(a => { if (a.plan_id !== P.id || !a.tl) return; const stu = D.studentById[a.student_id]; if (!stu || stu.status !== 'active' || stu.is_archived) return;
+    a.tl.forEach(r => { if (!['work', 'pretask'].includes(r.kind) || r.dt < st.from || r.dt > st.to || r.dt >= TODAY) return; const pd = P.days[r.day_n]; if (!pd) return; const k = a.student_id + '|' + pd.id;
+      if (g[k] || hasAny.has(k)) return; g[k] = { student_id: a.student_id, plan_day_id: pd.id, day: r.day_n, date: r.dt, cols: new Set(), ids: [], vals: {}, empty: true }; }); });
   const rows = Object.values(g).map(o => {
     const s = D.studentById[o.student_id] || {};
     const dayVals = P.days[o.day]?.vals || {};
     const r = { o, date: o.date, name: s.name || '—', email: s.email || '', teacher: s.teacher || '—', room: s.room || '—', day: o.day };
     let done = 0, need = 0;
-    tasks.forEach(t => { const req = A.fmtTaskVal(t, dayVals) != null; const ok = t.cols.some(c => o.cols.has(c.id)); r['t_' + t.key] = !req ? '' : ok ? '✓' : '✗'; if (req) { need++; if (ok) done++; } });
+    tasks.forEach(t => { const req = A.fmtTaskVal(t, dayVals) != null; const ok = t.cols.some(c => o.cols.has(c.id)); r['t_' + t.key] = !req ? '' : ok ? '✓' : '✗';
+      const wrote = ok && t.cols.some(c => o.vals[c.id] != null && o.vals[c.id] !== '') ? cellVal(t, o.vals) : ''; r['w_' + t.key] = wrote; if (req) { need++; if (ok) done++; } });
     r.pct = need ? Math.round(done / need * 100) : null;
     return r;
   });
   const tbl = dataTable($('#rTbl'), { rows, sortKey: 'date', dir: -1, pageSize: 200, cols: [
-    { key: 'date', label: 'تاريخ التعليم', html: x => A.greg(x.date) }, { key: 'name', label: 'الطالب' }, { key: 'teacher', label: 'المعلم', filter: true }, { key: 'room', label: 'الفترة', filter: true },
+    { key: 'date', label: 'التاريخ', html: x => A.greg(x.date) }, { key: 'name', label: 'الطالب' }, { key: 'teacher', label: 'المعلم', filter: true }, { key: 'room', label: 'الفترة', filter: true },
     { key: 'day', label: 'يوم الخطة', num: true },
-    ...tasks.map(t => ({ key: 't_' + t.key, label: t.name, filter: true, html: x => x['t_' + t.key] === '✓' ? '<b style="color:var(--green)">✓</b>' : x['t_' + t.key] === '✗' ? '<b style="color:var(--red)">✗</b>' : '<span class="muted">—</span>' })),
+    ...tasks.map(t => ({ key: 't_' + t.key, label: t.name, filter: true, html: x => x['t_' + t.key] === '✓' ? `<b style="color:var(--green)">✓</b>${x['w_' + t.key] ? ` <span class="small">${esc(x['w_' + t.key])}</span>` : ''}` : x['t_' + t.key] === '✗' ? '<b style="color:var(--red)">✗</b>' : '<span class="muted">—</span>' })),
     { key: 'pct', label: 'الإنجاز', num: true, html: x => x.pct == null ? '—' : x.pct + '٪' },
-    { key: 'act', label: 'خيارات', html: x => `<span class="opts"><button class="btn sm" data-pe="${x.o.student_id}|${x.o.plan_day_id}">تعديل</button><button class="btn danger sm" data-pd="${x.o.student_id}|${x.o.plan_day_id}">حذف</button></span>` }],
+    { key: 'act', label: 'خيارات', html: x => `<span class="opts"><button class="btn sm" data-pe="${x.o.student_id}|${x.o.plan_day_id}">${x.o.empty ? 'رصد' : 'تعديل'}</button>${x.o.empty ? '' : `<button class="btn danger sm" data-pd="${x.o.student_id}|${x.o.plan_day_id}">حذف</button>`}</span>` }],
     after: root => {
       $$('[data-pe]', root).forEach(b => b.onclick = () => editProgress(P, tasks, rows.find(r => r.o.student_id + '|' + r.o.plan_day_id === b.dataset.pe)));
       $$('[data-pd]', root).forEach(b => b.onclick = async () => { const r = rows.find(x => x.o.student_id + '|' + x.o.plan_day_id === b.dataset.pd); if (!await confirmBox(`حذف تعليم «${r.name}» على مهام اليوم ${r.day} من الخطة؟`, 'حذف')) return; const { error } = await db.from('plan_progress').delete().in('id', r.o.ids); if (error) return toast(error.message, true); toast('حُذف'); route(); });
     } });
   $('#rExport').onclick = () => A.exportXlsx(`سجل رصد الطالب - ${P.name} - ${st.from} إلى ${st.to}`, 'سجل رصد الطالب',
-    [['تاريخ التعليم', x => x.date], ['الطالب', x => x.name], ['البريد', x => x.email], ['المعلم', x => x.teacher], ['الفترة', x => x.room], ['يوم الخطة', x => x.day], ...tasks.map(t => [t.name, x => x['t_' + t.key]]), ['الإنجاز ٪', x => x.pct]], tbl.getRows());
+    [['تاريخ التعليم', x => x.date], ['الطالب', x => x.name], ['البريد', x => x.email], ['المعلم', x => x.teacher], ['الفترة', x => x.room], ['يوم الخطة', x => x.day], ...tasks.map(t => [t.name, x => x['t_' + t.key] + (x['w_' + t.key] ? ' ' + x['w_' + t.key] : '')]), ['الإنجاز ٪', x => x.pct]], tbl.getRows());
 }
 function editProgress(P, tasks, r) {
   const dayVals = P.days[r.day]?.vals || {};
@@ -1081,7 +1093,7 @@ SECTIONS.exams = el => {
   EX.tab = 'stages';
   if (EX.edit) { const sid = EX.edit, tab = EX.editTab || 'settings'; EX.edit = null;
     el.innerHTML = `${secHead('محرر الاختبار', 'الإعدادات والأسئلة والاستيراد من الإكسل والمعاينة', 'amber', `<button class="btn ghost sm" id="back">‹ كل الاختبارات</button>`)}
-      <iframe class="plan-frame" id="ef" src="exam.html?v=20261130p&embed=1&stage=${encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
+      <iframe class="plan-frame" id="ef" src="exam.html?v=20261130q&embed=1&stage=${encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#ef'), fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
     f.onload = () => { fit(); try { new ResizeObserver(fit).observe(f.contentDocument.body); } catch (e) {} };
@@ -1615,7 +1627,7 @@ SECTIONS.plans = async el => {
   const edit = SECTIONS.plans.edit, tab = SECTIONS.plans.tab; SECTIONS.plans.edit = null; SECTIONS.plans.tab = null;
   if (edit) {
     el.innerHTML = `${secHead(edit === 'new' ? 'خطة جديدة' : tab === 'assign' ? 'إضافة طلاب للخطة' : 'تعديل الخطة', 'التعديلات لا تؤثر على ما رُصد سابقًا', 'gold', `<button class="btn ghost sm" id="back">رجوع لقائمة الخطط</button>`)}
-      <iframe class="plan-frame" id="pf" src="plans.html?v=20261130p&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
+      <iframe class="plan-frame" id="pf" src="plans.html?v=20261130q&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#pf');
     const fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
