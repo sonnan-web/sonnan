@@ -196,3 +196,10 @@ update public.plan_columns set graded = counts where graded = false and counts;
 -- «استدراك نقص» = تعويض بلا يوم (makes_up_date فارغ): يسدّ النقص ولا يُقدّم يوم الخطة (تعديل plan_timeline_core)
 -- exams.open_after_days/open_after_kind و exam_open_date وبوابة في start_exam، و plan_progress.vals و program_plans.student_input
 -- انظر migrations: day_states_catchup_exam_delay, day_states_align_tracks
+
+-- السرعة: student_cache (مسار كل طالب tl ومقاييسه metrics في سطر واحد يُحدَّث مكانه، بلا حذف)
+-- plan_timeline_compute / plan_metrics_compute = الحساب الفعلي؛ plan_timeline_core و plan_metrics (بلا مدة) تقرأ من student_cache
+-- refresh_student_cache يُستدعى بمشغّلات tl_touch_students / tl_touch_plan على الرصد والتعليم والإجازات والتوقفات والإسناد والطلاب والخطط وأعمدتها وأيامها،
+-- و refresh_stale_timelines كل ساعة (cron refresh-timelines). day_state_counts للأعداد في مدة. فهارس perf_indexes.
+-- sync_stage_holds: المرحلة المضافة لخطة جارية لا توقف من تجاوزها قبل إضافتها (stage_holds_only_after_stage_added)
+-- timeline_cache / timeline_meta / metrics_cache: جداول من محاولة سابقة لم تعد مستخدمة

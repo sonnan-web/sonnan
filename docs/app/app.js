@@ -51,17 +51,16 @@
   function toast(msg, bad) { let t = $('#toast'); if (!t) { t = document.createElement('div'); t.id = 'toast'; document.body.appendChild(t); } t.textContent = msg; t.className = 'toast' + (bad ? ' bad' : ''); t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 3400); }
 
   // جلب كل الصفوف رغم حد الألف صف
+  // جلب كل الصفوف: الصفحة الأولى، ثم الصفحات التالية خمسًا خمسًا بالتوازي (بدل واحدة بعد واحدة)
   async function fetchAll(build, size = 1000) {
-    let out = [], from = 0;
-    for (;;) {
-      const { data, error } = await build().range(from, from + size - 1);
-      if (error) throw error;
-      out = out.concat(data || []);
-      if (!data || data.length < size) break;
-      from += size;
+    const first = await build().range(0, size - 1); if (first.error) throw first.error;
+    let out = first.data || []; if (out.length < size) return out;
+    for (let from = size; ; from += 5 * size) {
+      const batch = await Promise.all([0, 1, 2, 3, 4].map(i => build().range(from + i * size, from + (i + 1) * size - 1)));
+      for (const r of batch) { if (r.error) throw r.error; out = out.concat(r.data || []); if (!r.data || r.data.length < size) return out; }
     }
-    return out;
   }
+
 
   // التحقق من الدخول والدور
   async function requireRole(roles) {
@@ -762,7 +761,7 @@
     const [p, c, d] = await Promise.all([
       db.from('program_plans').select('*').in('id', planIds),
       db.from('plan_columns').select('*').in('plan_id', planIds).order('seq'),
-      fetchAll(() => db.from('plan_days').select('id, plan_id, day_number, vals').in('plan_id', planIds))
+      fetchAll(() => db.from('plan_days').select('id, plan_id, day_number, vals').in('plan_id', planIds).order('id'))
     ]);
     (p.data || []).forEach(x => PLANS[x.id] = { ...x, cols: [], days: {} });
     (c.data || []).forEach(x => PLANS[x.plan_id]?.cols.push(x));

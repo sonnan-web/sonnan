@@ -14,9 +14,9 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap">
-<link rel="stylesheet" href="app.css?v=20261129a">
+<link rel="stylesheet" href="app.css?v=20261129c">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=20261129a"></script>
+<script src="app.js?v=20261129c"></script>
 <style>
 /* تصميم الجوال أولًا: بطاقات مضغوطة، مهام اليوم في الأعلى، والتنقل أسفل الشاشة */
 body{font-size:14px;-webkit-tap-highlight-color:transparent}
@@ -104,7 +104,7 @@ if (teacherR.data) { const { data: tu } = await db.from('users').select('name').
 const room = ra[0] ? (await db.from('audio_rooms').select('*').eq('id', ra[0].room_id).maybeSingle()).data : null;
 let P = null, cols = [], days = {};
 if (asg) {
-  const [p, c, d] = await Promise.all([db.from('program_plans').select('*').eq('id', asg.plan_id).maybeSingle(), db.from('plan_columns').select('*').eq('plan_id', asg.plan_id).order('seq'), A.fetchAll(() => db.from('plan_days').select('id, day_number, vals').eq('plan_id', asg.plan_id))]);
+  const [p, c, d] = await Promise.all([db.from('program_plans').select('*').eq('id', asg.plan_id).maybeSingle(), db.from('plan_columns').select('*').eq('plan_id', asg.plan_id).order('seq'), A.fetchAll(() => db.from('plan_days').select('id, day_number, vals').eq('plan_id', asg.plan_id).order('id'))]);
   P = p.data; cols = c.data || []; d.forEach(x => days[x.day_number] = x);
 }
 // المراحل والاختبارات: التوقف للاختبار يوقف تقدّم الخطة

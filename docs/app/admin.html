@@ -14,10 +14,10 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap">
-<link rel="stylesheet" href="app.css?v=20261129a">
+<link rel="stylesheet" href="app.css?v=20261129c">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="app.js?v=20261129a"></script>
+<script src="app.js?v=20261129c"></script>
 <style>
 .plan-frame{width:100%;min-height:80vh;border:0;border-radius:12px;background:transparent}
 .cols-chart{display:flex;gap:3px;height:150px;align-items:stretch;overflow-x:auto;padding-bottom:2px}
@@ -74,16 +74,16 @@ function drawNav(cur) {
 const D = { loaded: false };
 async function loadCore() {
   const [users, students, teachers, rooms, ra, plans, pa, leaves, programs, holds] = await Promise.all([
-    fetchAll(() => db.from('users').select('id, name, email, role, phone, created_at')),
-    fetchAll(() => db.from('students').select('*')),
+    fetchAll(() => db.from('users').select('id, name, email, role, phone, created_at').order('id')),
+    fetchAll(() => db.from('students').select('*').order('id')),
     db.from('teachers').select('*').then(r => r.data || []),
     db.from('audio_rooms').select('*').order('sort').then(r => r.data || []),
-    fetchAll(() => db.from('room_assignments').select('*')),
+    fetchAll(() => db.from('room_assignments').select('*').order('id')),
     db.from('program_plans').select('*').order('created_at').then(r => r.data || []),
-    fetchAll(() => db.from('plan_assignments').select('*').is('ended_at', null)),
+    fetchAll(() => db.from('plan_assignments').select('*').is('ended_at', null).order('id')),
     db.from('leave_requests').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
     db.from('programs').select('*').order('name').then(r => r.data || []),
-    fetchAll(() => db.from('stage_holds').select('*'))
+    fetchAll(() => db.from('stage_holds').select('*').order('id'))
   ]);
   D.programs = programs; D.programById = Object.fromEntries(programs.map(p => [p.id, p]));
   D.users = users; D.userById = Object.fromEntries(users.map(u => [u.id, u]));
@@ -105,7 +105,7 @@ async function loadCore() {
 }
 async function loadRecs(force) {
   if (D.recs && !force) return D.recs;
-  D.recs = await fetchAll(() => db.from('plan_recitations').select('id, student_id, teacher_id, rec_date, status, score, memo_from, memo_to, errors_total, notes, room_id, plan_id, vals, deductions, makes_up_date, created_at').is('superseded_by', null).order('rec_date', { ascending: false }));
+  D.recs = await fetchAll(() => db.from('plan_recitations').select('id, student_id, teacher_id, rec_date, status, score, memo_from, memo_to, errors_total, notes, room_id, plan_id, vals, deductions, makes_up_date, created_at').is('superseded_by', null).order('rec_date', { ascending: false }).order('id'));
   D.recsByStudent = {};
   D.recs.forEach(r => (D.recsByStudent[r.student_id] ||= []).push(r));
   return D.recs;
@@ -178,13 +178,11 @@ const planOpts = sel => D.plans.filter(p => p.status !== 'archived').map(p => op
 
 // ============ الرئيسية ============
 SECTIONS.home = async el => {
-  await loadRecs();
+  // كل ما تحتاجه الرئيسية بالتوازي
+  const [, { data: warns }, MX, TR] = await Promise.all([loadRecs(), db.from('discipline_events').select('id, kind').eq('status', 'active').gte('event_date', A.addDays(TODAY, -30)), loadMetrics(), loadTracks()]);
   const act = actives();
   const todayRecs = D.recs.filter(r => r.rec_date === TODAY);
   const todayStu = new Set(todayRecs.map(r => r.student_id));
-  const { data: warns } = await db.from('discipline_events').select('id, kind').eq('status', 'active').gte('event_date', A.addDays(TODAY, -30));
-  // المتعثرون بنفس تعريف «الانضباط» و«إجراءات المشرف»: أيام تعثر في نافذة الاحتساب حسب قواعد الخطة
-  const [MX, TR] = await Promise.all([loadMetrics(), loadTracks()]);
   const stale = act.filter(s => s.assign).map(s => ({ s, l: lastRecOf(s), sb: discOf(s, TR, MX[s.id]) })).filter(x => x.sb.inWin).sort((a, b) => b.sb.sev - a.sb.sev || b.sb.inWin - a.sb.inWin);
   const recToday = act.filter(s => s.planObj && s.planObj.recitation_mode !== 'none' && A.isRecitationDay(s.planObj, TODAY) && !A.holdOn(s.assign, TODAY));
   const stats = act.map(s => ({ s, st: statsOf(s) }));
@@ -220,13 +218,11 @@ async function planProgress(planId) {
   if (PROG_CACHE[planId]) return PROG_CACHE[planId];
   const P = PLANS_FULL[planId];
   const dayOf = {}; Object.values(P.days).forEach(d => dayOf[d.id] = d.day_number);
-  const ids = actives().filter(s => s.assign?.plan_id === planId).map(s => s.id);
+  const act = new Set(actives().filter(s => s.assign?.plan_id === planId).map(s => s.id));
   const by = {};
-  // دفعات من الطلاب حتى لا يطول الطلب
-  for (let i = 0; i < ids.length; i += 60) {
-    const rows = await fetchAll(() => db.from('plan_progress').select('student_id, plan_day_id, column_id').in('student_id', ids.slice(i, i + 60)));
-    rows.forEach(x => { const dn = dayOf[x.plan_day_id]; if (dn == null) return; ((by[x.student_id] ||= {})[dn] ||= new Set()).add(x.column_id); });
-  }
+  // كل تعليمات الخطة في طلب واحد مقسّم صفحات متوازية
+  const rows = await fetchAll(() => db.from('plan_progress').select('student_id, plan_day_id, column_id, plan_days!inner(plan_id)').eq('plan_days.plan_id', planId).order('id'));
+  rows.forEach(x => { if (!act.has(x.student_id)) return; const dn = dayOf[x.plan_day_id]; if (dn == null) return; ((by[x.student_id] ||= {})[dn] ||= new Set()).add(x.column_id); });
   return (PROG_CACHE[planId] = by);
 }
 const isWork = (P, d) => (P.workdays || []).includes(new Date(d + 'T12:00:00Z').getUTCDay());
@@ -487,7 +483,7 @@ async function recsSection(el, kind) {
   $('#rTitle').textContent = 'سجل رصد الطالب';
   if (P.student_execution === 'none' || !tasks.length) { $('#rHint').textContent = ''; $('#rTbl').innerHTML = '<div class="empty">هذه الخطة بلا تنفيذ عند الطالب، فلا يوجد سجل رصد للطالب.</div>'; $('#rExport').disabled = true; return; }
   $('#rHint').textContent = 'كل صف يوم من الخطة علّم فيه الطالب على مهامه. ✓ أنجزها، و✗ لم يعلّم عليها.';
-  const prog = await fetchAll(() => db.from('plan_progress').select('id, student_id, plan_day_id, column_id, done_at, plan_days!inner(plan_id, day_number)').eq('plan_days.plan_id', P.id).gte('done_at', st.from + 'T00:00:00+03:00').lte('done_at', st.to + 'T23:59:59+03:00'));
+  const prog = await fetchAll(() => db.from('plan_progress').select('id, student_id, plan_day_id, column_id, done_at, plan_days!inner(plan_id, day_number)').eq('plan_days.plan_id', P.id).gte('done_at', st.from + 'T00:00:00+03:00').lte('done_at', st.to + 'T23:59:59+03:00').order('id'));
   const g = {};
   prog.forEach(x => { const k = x.student_id + '|' + x.plan_day_id; const o = g[k] ||= { student_id: x.student_id, plan_day_id: x.plan_day_id, day: x.plan_days.day_number, date: x.done_at.slice(0, 10), cols: new Set(), ids: [] }; o.cols.add(x.column_id); o.ids.push(x.id); if (x.done_at.slice(0, 10) > o.date) o.date = x.done_at.slice(0, 10); });
   const rows = Object.values(g).map(o => {
@@ -579,6 +575,12 @@ async function loadMetrics(force) {
 const DAY_ST = { done: ['منجز', 'ok', '✓', '#1E8E5A', '#fff'], partial: ['ناقص', 'warn', '◐', '#E0A526', '#2a2200'], stumble: ['متعثر', 'bad', '✗', '#C8423B', '#fff'], stumble_madeup: ['متعثر معوَّض', 'gold', 'ع', '#C9A227', '#2a2200'],
   leave: ['مستأذن', 'violet', 'س', '#7A5BB5', '#fff'], leave_madeup: ['مستأذن معوَّض', 'violet', 'سع', '#A38FD6', '#fff'], leave_over: ['استئذان فوق الحد', 'bad', 'س!', '#B0457A', '#fff'], hold: ['توقف للاختبار', 'plain', '⏸', '#9AA7A8', '#fff'], pending: ['لم يُرصد بعد', 'plain', '…', '#E9EEF0', '#555'] };
 const dsCount = (DS, sid, from, to) => { const o = { done: 0, partial: 0, stumble: 0, stumble_madeup: 0, leave: 0, leave_madeup: 0 }; Object.entries(DS[sid] || {}).forEach(([d, k]) => { if (d < from || d > to) return; if (k === 'leave_over') o.stumble++; else if (k in o) o[k]++; }); return o; };
+// عدد أيام كل حالة لكل طالب في مدة (تحسبه قاعدة البيانات، فلا تُنقل الأيام كلها)
+async function loadDayCounts(from, to) {
+  const { data } = await db.rpc('day_state_counts', { p_from: from || null, p_to: to || null, p_plan: null });
+  const m = {}; (data || []).forEach(r => ((m[r.student_id] ||= {})[r.state] = r.n)); return m;
+}
+const dcOf = (DC, sid) => { const x = DC[sid] || {}; return { done: x.done || 0, partial: x.partial || 0, stumble: (x.stumble || 0) + (x.leave_over || 0), stumble_madeup: x.stumble_madeup || 0, leave: x.leave || 0, leave_madeup: x.leave_madeup || 0 }; };
 async function loadDayStates(force) {
   if (D.ds && !force && Date.now() - D.dsAt < 60000) return D.ds;
   const rows = await fetchAll(() => db.rpc('day_states', { p_student: null, p_plan: null }).order('student_id').order('dt'));
@@ -590,8 +592,8 @@ async function loadPlanData(force) {
   if (D.planCols && !force) return;
   const [c, d, p] = await Promise.all([
     fetchAll(() => db.from('plan_columns').select('*').order('seq')),
-    fetchAll(() => db.from('plan_days').select('id, plan_id, day_number, vals')),
-    fetchAll(() => db.from('plan_progress').select('student_id, plan_day_id, column_id'))
+    fetchAll(() => db.from('plan_days').select('id, plan_id, day_number, vals').order('id')),
+    fetchAll(() => db.from('plan_progress').select('student_id, plan_day_id, column_id').order('id'))
   ]);
   D.planCols = {}; c.forEach(x => (D.planCols[x.plan_id] ||= []).push(x));
   D.planDays = {}; d.forEach(x => ((D.planDays[x.plan_id] ||= {})[x.day_number] = x));
@@ -623,7 +625,7 @@ function evalOf(s, st, ex) {
 // أزرار جدول الطلاب: [المفتاح، الرمز، الوصف، اللون]
 const STU_ACTS = [['edit', 'edit', 'تعديل بيانات الطالب'], ['cal', 'calendar', 'التقويم الشهري: التسميع والتنفيذ لكل يوم'], ['file', 'file', 'الملف الرسمي القابل للطباعة'], ['pw', 'key', 'تغيير كلمة المرور'], ['arch', 'archive', 'أرشفة الطالب', 'danger'], ['restore', 'restore', 'استعادة الطالب من الأرشيف', 'ok']];
 SECTIONS.students = async el => {
-  await Promise.all([loadRecs(), loadPlanData()]);
+  await loadRecs();
   const showArch = SECTIONS.students.arch || false;
   const list = D.students.filter(s => showArch ? s.is_archived : !s.is_archived);
   // الالتزام من قاعدة البيانات (نفس حساب صفحة الطالب ولوحة الشرف)
@@ -937,7 +939,7 @@ const TRACK_NAME = { recitation: 'التسميع', execution: 'التنفيذ' }
 async function loadTracks(force) {
   if (D.tracks && !force && Date.now() - D.tracksAt < 60000) return D.tracks;
   const [rows, ev] = await Promise.all([
-    fetchAll(() => db.rpc('track_stumbles', { p_plan: null, p_student: null }).order('student_id').order('dt')),
+    fetchAll(() => db.rpc('track_stumbles', { p_plan: null, p_student: null }).order('student_id').order('dt').order('track')),
     fetchAll(() => db.from('discipline_events').select('*').order('event_date', { ascending: false }))]);
   const by = {}; rows.forEach(r => ((by[r.student_id] ||= {})[r.track] ||= []).push(r.dt));
   const evBy = {}; ev.forEach(e => (evBy[e.student_id] ||= []).push(e));
@@ -1071,16 +1073,16 @@ async function examData() {
     db.from('plan_stages').select('*').order('seq').then(r => r.data || []),
     db.from('exams').select('*').then(r => r.data || []),
     fetchAll(() => db.from('exam_attempts').select('id, exam_id, student_id, attempt_no, started_at, submitted_at, status, score, passed, notes, graded_at').order('started_at', { ascending: false })),
-    fetchAll(() => db.from('exam_questions').select('exam_id'))
+    fetchAll(() => db.from('exam_questions').select('exam_id').order('id'))
   ]);
   const qCount = {}; qc.forEach(q => qCount[q.exam_id] = (qCount[q.exam_id] || 0) + 1);
   return { stages: st, exams: ex, examByStage: Object.fromEntries(ex.map(e => [e.stage_id, e])), attempts: att, qCount };
 }
 SECTIONS.exams = async el => {
+  // تحديث التوقفات ثم إعادة تحميلها وحدها (لا كل بيانات اللوحة)
   await db.rpc('sync_stage_holds', { p_student: null });
-  await loadCore();
-  const PL = await plansFull();
-  const X = await examData();
+  const [holdsNow, PL, X] = await Promise.all([fetchAll(() => db.from('stage_holds').select('*').order('id')), plansFull(), examData()]);
+  D.holds = holdsNow; Object.values(D.assignByStudent || {}).forEach(a => a.holds = holdsNow.filter(h => h.student_id === a.student_id));
   const usable = D.plans.filter(p => p.status !== 'archived');
   if (!EX.plan || !PL[EX.plan]) EX.plan = (usable.find(p => p.status === 'active') || usable[0])?.id || '';
   const P = PL[EX.plan];
@@ -1498,14 +1500,14 @@ SECTIONS.plans = async el => {
   const edit = SECTIONS.plans.edit, tab = SECTIONS.plans.tab; SECTIONS.plans.edit = null; SECTIONS.plans.tab = null;
   if (edit) {
     el.innerHTML = `${secHead(edit === 'new' ? 'خطة جديدة' : tab === 'assign' ? 'إضافة طلاب للخطة' : 'تعديل الخطة', 'التعديلات لا تؤثر على ما رُصد سابقًا', 'gold', `<button class="btn ghost sm" id="back">رجوع لقائمة الخطط</button>`)}
-      <iframe class="plan-frame" id="pf" src="plans.html?v=20261129a&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
+      <iframe class="plan-frame" id="pf" src="plans.html?v=20261129c&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#pf');
     const fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
     f.onload = () => { fit(); try { new ResizeObserver(fit).observe(f.contentDocument.body); } catch (e) {} };
     return;
   }
-  const [{ data: cols }, { data: days }] = await Promise.all([db.from('plan_columns').select('plan_id'), fetchAll(() => db.from('plan_days').select('plan_id')).then(d => ({ data: d }))]);
+  const [{ data: cols }, { data: days }] = await Promise.all([db.from('plan_columns').select('plan_id'), fetchAll(() => db.from('plan_days').select('plan_id').order('id')).then(d => ({ data: d }))]);
   const cnt = (arr, id) => (arr || []).filter(x => x.plan_id === id).length;
   const rows = D.plans.map(p => ({ p, name: p.name, book: p.book_name || '', status: { draft: 'مسودة', active: 'مفعّلة', archived: 'مؤرشفة' }[p.status], rec: { daily: 'يومي', days: 'أيام محددة: ' + (p.recitation_days || []).map(i => A.DAYS[i]).join('، '), none: 'بلا تسميع' }[p.recitation_mode], exec: { none: 'لا يوجد', record_only: 'للمتابعة', counts: 'يدخل في التقييم' }[p.student_execution], cols: cnt(cols, p.id), days: cnt(days, p.id), students: D.students.filter(s => s.assign?.plan_id === p.id).length }));
   el.innerHTML = `${secHead('خطط البرامج', 'الخطة هي طريقة البرنامج: أعمدتها وأيام التسميع وقواعد الانضباط', 'gold', `<button class="btn gold sm" id="newPlan">+ إضافة خطة</button>`)}
@@ -1794,7 +1796,7 @@ async function ntSend(box) {
 async function ntArchive(box) {
   const [rows, { data: tpls }, cases] = await Promise.all([
     fetchAll(() => db.from('notifications').select('id, recipient_user_id, channel, kind, title, body, link, status, error, created_by, created_at, sent_at, read_at, scheduled_at, batch_id, template_id, action_id').order('created_at', { ascending: false })),
-    db.from('notification_templates').select('id, name'), fetchAll(() => db.from('follow_up_actions').select('id, student_id, case_date, status'))]);
+    db.from('notification_templates').select('id, name'), fetchAll(() => db.from('follow_up_actions').select('id, student_id, case_date, status').order('id'))]);
   if (!box.isConnected) return;
   const tplName = Object.fromEntries((tpls || []).map(t => [t.id, t.name])), caseById = Object.fromEntries(cases.map(c => [c.id, c]));
   const who = id => D.userById[id]?.name || '—', roleOf = id => D.students.some(s => s.user_id === id) ? 'طالب' : D.teachers.some(t => t.user_id === id) ? 'معلم' : (D.userById[id]?.role === 'admin' ? 'مشرف' : '—');
@@ -2015,8 +2017,8 @@ SECTIONS.reports = async el => {
     </div>
     <div class="sec-h" style="--c:var(--green)"><b>إنجاز الطلاب</b><span>اضغط على العنوان للترتيب، وعلى الطالب لفتح ملفه</span></div>
     <div class="card c-green" id="achCard"><div class="head"><h3>جدول الإنجاز</h3></div><div id="achTbl"></div></div></div>`;
-  const DSr = await loadDayStates();
-  dataTable($('#achTbl'), { rows: per.map(x => { const c = dsCount(DSr, x.s.id, st.from, st.to); return { s: x.s, name: x.s.name, teacher: x.s.teacher, room: x.s.room, expected: x.st.expected, ach: c.done + c.partial + c.stumble_madeup, present: c.done, makeup: c.stumble_madeup, review: c.partial, excused: c.leave + c.leave_madeup, absent: c.stumble, pct: x.st.pct, avg: x.st.avg, mem: x.st.memorized, last: x.st.last }; }), sortKey: 'pct', dir: -1, pageSize: 300, onRow: r => studentFile(r.s.id), cols: [
+  const DCr = await loadDayCounts(st.from, st.to);
+  dataTable($('#achTbl'), { rows: per.map(x => { const c = dcOf(DCr, x.s.id); return { s: x.s, name: x.s.name, teacher: x.s.teacher, room: x.s.room, expected: x.st.expected, ach: c.done + c.partial + c.stumble_madeup, present: c.done, makeup: c.stumble_madeup, review: c.partial, excused: c.leave + c.leave_madeup, absent: c.stumble, pct: x.st.pct, avg: x.st.avg, mem: x.st.memorized, last: x.st.last }; }), sortKey: 'pct', dir: -1, pageSize: 300, onRow: r => studentFile(r.s.id), cols: [
     { key: 'name', label: 'الطالب' }, { key: 'teacher', label: 'المعلم', filter: true }, { key: 'room', label: 'الفترة', filter: true }, { key: 'expected', label: 'أيام الخطة', num: true }, { key: 'ach', label: 'أيام الحضور', num: true },
     { key: 'present', label: 'منجز', num: true }, { key: 'review', label: 'ناقص', num: true }, { key: 'makeup', label: 'متعثر معوَّض', num: true }, { key: 'excused', label: 'مستأذن', num: true }, { key: 'absent', label: 'متعثر', num: true, html: r => r.absent ? `<b style="color:var(--red)">${r.absent}</b>` : '0' },
     { key: 'pct', label: 'مستوى الإنجاز', num: true, html: r => r.pct == null ? '—' : `<b style="color:${pctColor(r.pct)}">${r.pct}٪</b>` },
@@ -2039,7 +2041,7 @@ const SUM_ST = { preset: 'all', from: '', to: TODAY, plan: '', teacher: '', room
 const rangeLen = (a, b) => (a == null || b == null || a === '' || b === '' || a === false || b === false || !+a || !+b) ? 0 : Math.abs(+b - +a) + 1;
 SECTIONS.summary = async el => {
   await loadRecs();
-  const PL = await plansFull(), DSsum = await loadDayStates();
+  const PL = await plansFull();
   const st = SUM_ST;
   const first = D.recs.length ? D.recs[D.recs.length - 1].rec_date : TODAY;
   if (st.preset === 'all') { st.from = first; st.to = TODAY; }
@@ -2047,6 +2049,7 @@ SECTIONS.summary = async el => {
   else if (st.preset === '30') { st.from = A.addDays(TODAY, -29); st.to = TODAY; }
   else if (st.preset === 'week') { st.from = A.addDays(TODAY, -A.dowMakkah()); st.to = TODAY; }
   const from = st.from, to = [st.to, TODAY].sort()[0];
+  const DCsum = await loadDayCounts(from, to);
   const uniq = k => [...new Set(D.students.map(s => s[k]).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ar'));
   const studs = actives().filter(s => s.assign && PL[s.assign.plan_id] && (!st.plan || s.assign.plan_id === st.plan) && (!st.teacher || s.teacher_id === st.teacher) && (!st.room || D.roomOfStudent[s.id] === st.room) && (!st.nat || s.nationality === st.nat));
   el.innerHTML = `${secHead('التقرير الإجمالي للطلاب', A.greg(from) + ' – ' + A.greg(to), 'gold', `<button class="btn ghost sm" id="sExport">تصدير إلى إكسل</button>`)}
@@ -2114,7 +2117,7 @@ SECTIONS.summary = async el => {
     o.memorized = A.unionCount(got.filter(r => r.status !== 'review_only').map(r => [r.memo_from == null ? null : +r.memo_from, r.memo_to == null ? null : +r.memo_to]));
     const ss = statsOf(s, from, to);
     o.recDays = ss.achDays; o.absent = hasRec ? ss.absences : 0; o.ach = hasRec ? ss.pct : null;
-    Object.assign(o, Object.fromEntries(Object.entries(dsCount(DSsum, s.id, from, to)).map(([k, v]) => ['d_' + k, v])));
+    Object.assign(o, Object.fromEntries(Object.entries(dcOf(DCsum, s.id)).map(([k, v]) => ['d_' + k, v])));
     o.excused = new Set([...rs.filter(r => r.status === 'excused').map(r => r.rec_date), ...excE]).size;
     o.execDays = hasExec ? execDays : null;
     o.avg = ss.avg;
@@ -2127,7 +2130,7 @@ SECTIONS.summary = async el => {
     return o;
   });
   // الالتزام والضبط من قاعدة البيانات (نفس حساب صفحة الطالب ولوحة الشرف)
-  const pcs = {}; for (const id of planIds) { const { data } = await db.rpc('plan_metrics', { p_plan: id, p_from: from, p_to: to, p_student: null }); (data || []).forEach(r => pcs[r.student_id] = r); }
+  const pcs = {}; (await Promise.all(planIds.map(id => db.rpc('plan_metrics', { p_plan: id, p_from: from, p_to: to, p_student: null })))).forEach(({ data }) => (data || []).forEach(r => pcs[r.student_id] = r));
   const MX = await loadMetrics(), TRk = await loadTracks();
   if (!el.isConnected) return;
   // الإنجاز والتعثر في الفترة، والختم المتوقع وحالة الانضباط من كل مدة الطالب
@@ -2135,7 +2138,7 @@ SECTIONS.summary = async el => {
     if (r?.ach != null) o.ach = Math.round(+r.ach); o.achDays = r?.ach_days ?? null; o.achDue = r?.ach_due ?? null; o.absent = r?.stumbles ?? o.absent;
     const f = g && P ? A.finishDate(g, P) : null; o.fin = f?.date || null; o.finT = A.finishText(f); o.left = g?.ach_left ?? null;
     const sb = g && P ? discOf(o.s, TRk, g) : null; o.disc = sb ? sb.label : '—'; o.discSev = sb?.sev || 0; });
-  const exA = await fetchAll(() => db.from('exam_attempts').select('student_id, passed, status, submitted_at').eq('status', 'graded'));
+  const exA = await fetchAll(() => db.from('exam_attempts').select('student_id, passed, status, submitted_at').eq('status', 'graded').order('id'));
   rows.forEach(o => { const m = exA.filter(a => a.student_id === o.s.id && (a.submitted_at || '').slice(0, 10) >= from && (a.submitted_at || '').slice(0, 10) <= to); o.exams = m.length; o.examsPassed = m.filter(a => a.passed).length; });
   const sum = k => rows.reduce((a, r) => a + (r[k] || 0), 0);
   const avgOf = k => { const v = rows.map(r => r[k]).filter(x => x != null); return v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length) : null; };
