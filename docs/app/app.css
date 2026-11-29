@@ -267,7 +267,9 @@ input:disabled,select:disabled{background:var(--track);color:var(--muted)}
 .topbar{padding-top:max(7px,env(safe-area-inset-top,0px))}
 .tabbar{padding-bottom:max(6px,env(safe-area-inset-bottom,0px))}
 .tabbar a{padding:9px 2px 8px}
-.drawer{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+.drawer{padding-bottom:env(safe-area-inset-bottom,0px)}
+/* رأس النافذة يغطي المنطقة الآمنة أعلى الشاشة، فلا يظهر المحتوى المتمرر فوقه */
+.drawer .dh{padding-top:calc(12px + env(safe-area-inset-top,0px))}
 /* صندوق الإشعارات: نافذة منبثقة تحت رمز الجرس */
 .inbox-pop{position:fixed;z-index:60;width:min(380px,calc(100vw - 20px));max-height:min(70vh,560px);display:flex;flex-direction:column;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 14px 40px rgba(15,47,51,.25);overflow:hidden}
 .inbox-pop .ih{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-bottom:1px solid var(--soft-line);background:var(--bg)}
