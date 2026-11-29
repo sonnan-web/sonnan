@@ -20,9 +20,9 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261130t">
+<link rel="stylesheet" href="app.css?v=20261130u">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=20261130t"></script>
+<script src="app.js?v=20261130u"></script>
 <style>
 /* تصميم الجوال أولًا: بطاقات مضغوطة، مهام اليوم في الأعلى، والتنقل أسفل الشاشة */
 body{font-size:14px;-webkit-tap-highlight-color:transparent}
@@ -351,7 +351,7 @@ async function dash(el, view) {
   $$('[data-tick]', el).forEach(b => b.onclick = async () => {
     const t = tasks.find(x => x.key === b.dataset.tick); if (!t || !vDay) return;
     b.disabled = true;
-    const res = await db.from('plan_progress').insert({ student_id: stu.id, plan_day_id: vDay.id, column_id: t.key });
+    const res = await withAuth(() => db.from('plan_progress').insert({ student_id: stu.id, plan_day_id: vDay.id, column_id: t.key }));
     if (res.error) { b.disabled = false; return toast('لم يُحفظ: ' + res.error.message, true); }
     if (navigator.vibrate) try { navigator.vibrate(15); } catch (e) {}
     toast('أحسنت، سُجّل الإنجاز'); route(true);
@@ -362,11 +362,21 @@ async function dash(el, view) {
     const vals = {}; box.querySelectorAll('[data-v]').forEach(i => { if (i.value !== '') vals[i.dataset.v] = i.type === 'number' ? Number(i.value) : i.value; });
     if (!Object.keys(vals).length) return toast('اكتب ما نفّذته', true);
     b.disabled = true;
-    const { error } = await db.from('plan_progress').insert({ student_id: stu.id, plan_day_id: vDay.id, column_id: t.key, vals }); if (error) { b.disabled = false; return toast('لم يُحفظ: ' + error.message, true); }
+    const { error } = await withAuth(() => db.from('plan_progress').insert({ student_id: stu.id, plan_day_id: vDay.id, column_id: t.key, vals })); if (error) { b.disabled = false; return toast('لم يُحفظ: ' + error.message, true); }
     toast('أحسنت، سُجّل ما نفّذته'); route(true);
   });
 };
 
+// الكتابة بعد انتهاء جلسة الدخول على الجوال: تُجدَّد الجلسة وتُعاد المحاولة مرة، وإلا تُطلب إعادة الدخول
+async function withAuth(fn) {
+  let res = await fn();
+  if (res.error && /row-level security|JWT|not authorized|401/i.test(res.error.message || '')) {
+    const r = await db.auth.refreshSession().catch(() => ({ error: true }));
+    if (r.error || !r.data?.session) { toast('انتهت جلسة الدخول. سجّل الدخول من جديد', true); setTimeout(() => { location.href = 'index.html'; }, 1800); return { error: { message: 'انتهت جلسة الدخول' } }; }
+    res = await fn();
+  }
+  return res;
+}
 let logFilter = 'all', logShown = 15;
 SECTIONS.log = el => {
   const list = recs.filter(r => logFilter === 'all' || r.status === logFilter);
@@ -429,7 +439,7 @@ SECTIONS.leave = async el => {
     e.preventDefault();
     const f = $('#lF').value, t = $('#lT').value;
     if (!f || !t || t < f) return toast('تاريخ النهاية يجب ألا يسبق البداية', true);
-    const { error } = await db.from('leave_requests').insert({ student_id: stu.id, date_from: f, date_to: t, reason: $('input[name=lR]:checked').value, details: $('#lD').value.trim() || null });
+    const { error } = await withAuth(() => db.from('leave_requests').insert({ student_id: stu.id, date_from: f, date_to: t, reason: $('input[name=lR]:checked').value, details: $('#lD').value.trim() || null }));
     if (error) return toast('لم يُرسل: ' + error.message, true);
     toast('أُرسل الطلب'); route(true);
   };
