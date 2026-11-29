@@ -213,3 +213,12 @@ update public.plan_columns set graded = counts where graded = false and counts;
 -- plan_timeline_compute يتخطى أيام الإجازة العامة كأنها ليست أيام خطة، وأيام طلب الإجازة المقبول kind = 'vacation' (holidays_b_compute)
 -- day_states_core: vacation → 'vacation' أو 'madeup' إن عُوّض. حد الاستئذان يعدّ kind = 'leave' (استئذان المعلم) فقط
 -- tl_touch_all على holidays يحدّث ذاكرة كل الطلاب عند أي تغيير (holidays_c_trigger)
+
+-- الاختبارات (exams_forms_a…f):
+-- plan_stages: pre_mode ('stop' | 'task')، pre_task (أول عمود في المهمة)، pre_from، pre_to، pre_days — مهمة محددة قبل الاختبار
+-- exams: dist ('bank' | 'forms')، opt_shuffle، points_mode ('auto' | 'manual'). exam_questions.form = رقم النموذج (1 = أ)
+-- exam_attempts: form، opt_order { qid: [ترتيب الخيارات الأصلي كما ظهر] }، taken_by (المعلم في الاختبار عنده)
+-- exam_make_attempt: نموذج لم يختبره الطالب والأقل استعمالًا، وخلط الأسئلة والخيارات. start_exam للطالب، start_oral_exam للمعلم والمشرف
+-- exam_paper يعرض الخيارات بترتيب المحاولة، والإجابات للمعلم والمشرف فقط. grade_attempt_auto يرد رقم الخيار لأصله قبل التصحيح
+-- plan_timeline_compute: أول pre_days يوم من التوقف kind = 'pretask' (تُحسب حضورًا وتعثرًا ولا تُقدّم يوم الخطة)، وtrack_stumbles_core يعدّها في التسميع
+-- exam_open_date: يُفتح الاختبار بعد أيام المهمة المحددة

@@ -247,6 +247,48 @@
     });
     return out;
   }
+  // مهمة ما قبل الاختبار: المرحلة تطلب تنفيذ مهمة محددة عددًا من الأيام بعد إتمامها، يوزَّع نطاقها على الأيام
+  // stages: مراحل الخطة. تُرجع { st, i, n, from, to, colId } لليوم d، أو null
+  function preTaskFor(a, stages, d) {
+    const row = (a?.tl || []).find(r => r.dt === d);
+    if (!row || !['pretask', 'leave', 'vacation'].includes(row.kind)) return null;
+    const h = (a.holds || []).find(h => h.hold_from <= d && (!h.hold_to || d < h.hold_to)); if (!h) return null;
+    const st = (stages || []).find(x => x.id === h.stage_id); if (!st || st.pre_mode !== 'task' || !st.pre_task || !(+st.pre_days > 0)) return null;
+    const i = (a.tl || []).filter(r => r.dt >= h.hold_from && r.dt <= d).length, n = +st.pre_days; if (i > n) return null;
+    const sorted = (stages || []).slice().sort((x, y) => x.seq - y.seq), prev = sorted[sorted.indexOf(st) - 1];
+    const from = st.pre_from != null ? +st.pre_from : prev?.end_value != null ? +prev.end_value + 1 : 1, to = st.pre_to != null ? +st.pre_to : +st.end_value;
+    const chunk = Math.max(1, Math.ceil((to - from + 1) / n)), f = from + (i - 1) * chunk;
+    return { st, i, n, from: Math.min(f, to), to: Math.min(to, f + chunk - 1), colId: st.pre_task, kind: row.kind };
+  }
+  // الاختبار عند المعلم: يرى الأسئلة وإجاباتها الصحيحة، ويرصد صح أو خطأ لكل سؤال فتُحسب الدرجة
+  async function oralExam(stu, exam, onDone) {
+    const { data: paper, error } = await db.rpc('start_oral_exam', { p_exam: exam.id, p_student: stu.id });
+    if (error) return toast(error.message, true);
+    const qs = paper.questions || [], mk = {};
+    Object.entries(paper.marks || {}).forEach(([k, v]) => mk[k] = v);
+    const ansTxt = q => q.kind === 'mcq' ? (q.options || [])[q.answer] : q.kind === 'tf' ? (q.answer === true ? 'صح' : q.answer === false ? 'خطأ' : '') : q.answer;
+    drawer(`${paper.title}: ${stu.name}`, `<div class="stack">
+      <div class="hintbox">المحاولة ${paper.attempt_no} من ${paper.max_attempts}${paper.form ? ' · النموذج ' + formName(paper.form) : ''} · النجاح من ${+paper.pass_score}٪. اسأل الطالب، ثم اختر «صح» أو «خطأ» لكل سؤال.</div>
+      ${qs.map((q, i) => `<div class="hist" data-q="${q.id}"><b>${i + 1}. ${esc(q.text)}</b> <span class="hint">(${+q.points} درجة)</span>
+        ${q.kind === 'mcq' ? `<div class="small">${(q.options || []).map((o, k) => `<span style="${k === q.answer ? 'color:var(--green);font-weight:700' : ''}">${k === q.answer ? '✓ ' : ''}${esc(o)}</span>`).join(' · ')}</div>` : ansTxt(q) ? `<div class="small" style="color:var(--green);font-weight:700">الإجابة: ${esc(ansTxt(q))}</div>` : '<div class="small muted">إجابة مفتوحة يقدّرها المعلم</div>'}
+        <div class="seg" style="margin-top:6px"><button type="button" data-ok="1" aria-pressed="${mk[q.id] != null && +mk[q.id] > 0}">صح</button><button type="button" data-ok="0" aria-pressed="${mk[q.id] != null && +mk[q.id] === 0}">خطأ</button></div></div>`).join('') || '<div class="empty">لا توجد أسئلة في هذا الاختبار.</div>'}
+      <div class="row"><span>الدرجة</span><b id="oxS">—</b></div>
+      <label class="f">ملاحظات<textarea id="oxN"></textarea></label>
+      <button class="btn" id="oxGo" type="button">اعتماد النتيجة</button></div>`, root => {
+      const total = qs.reduce((x, q) => x + (+q.points || 0), 0);
+      const upd = () => { const got = qs.reduce((x, q) => x + (+mk[q.id] || 0), 0); $('#oxS', root).textContent = Object.keys(mk).length ? fmtNum(total ? got / total * 100 : 0, 1) + '٪' : '—'; };
+      $$('[data-q]', root).forEach(box => $$('[data-ok]', box).forEach(b => b.onclick = () => { const q = qs.find(x => x.id === box.dataset.q); mk[q.id] = b.dataset.ok === '1' ? +q.points : 0; $$('[data-ok]', box).forEach(x => x.setAttribute('aria-pressed', x === b)); upd(); }));
+      upd();
+      $('#oxGo', root).onclick = async () => {
+        if (qs.some(q => mk[q.id] == null)) return toast('اختر صح أو خطأ لكل سؤال', true);
+        const { error } = await db.rpc('grade_attempt', { p_attempt: paper.attempt, p_marks: mk, p_notes: $('#oxN', root).value.trim() || null }); if (error) return toast(error.message, true);
+        const { data: r2 } = await db.from('exam_attempts').select('score, passed').eq('id', paper.attempt).single();
+        if (stu.user_id && r2) await db.from('notifications').insert({ recipient_user_id: stu.user_id, channel: 'in_app', kind: 'exam', title: r2.passed ? 'اجتزت ' + paper.title : 'نتيجة ' + paper.title, body: `درجتك ${fmtNum(r2.score, 1)}٪. ${r2.passed ? 'استُؤنفت خطتك، وتظهر مهامك من جديد.' : 'لم تجتز هذه المرة.'}`, status: 'sent', sent_at: new Date().toISOString() }).then(() => {}, () => {});
+        toast(r2?.passed ? 'اجتاز الطالب، واستُؤنفت خطته' : 'سُجّلت النتيجة: غير مجتاز'); closeDrawer(); onDone && onDone();
+      };
+    });
+  }
+  const formName = n => ['أ', 'ب', 'ج', 'د', 'هـ', 'و', 'ز', 'ح', 'ط', 'ي'][n - 1] || String(n);
   const BASIS = { plan: 'حسب التنفيذ الفعلي', recitation: 'حسب ما سمّعه للمعلم', execution: 'حسب ما نفّذه الطالب' };
   // الختم المتوقع بسرعة الطالب الفعلية: أيام الإنجاز الباقية ÷ (أيام منجزة لكل يوم خطة مضى)
   function finishDate(m, P) {
@@ -364,6 +406,7 @@
     const list = stageStatus({ P, stages, exams, attempts, assign: { ...assign, holds }, recs: rc || [], progress });
     const m = (pc || [])[0] || { iltizam: null, dabt: null };
     box.innerHTML = stagePanelHtml(list, m, P);
+    $$('[data-oral]', box).forEach(b => b.onclick = () => { const x = list.find(y => y.e?.id === b.dataset.oral); if (x) oralExam(stu, x.e, () => studentPanel(box, stu, assign, P)); });
   }
   // لوحة مراحل الطالب (للمعلم والمشرف عند اختياره للرصد)
   function stagePanelHtml(list, commit, P) {
@@ -372,6 +415,7 @@
     return `<div class="card" style="--a:var(--gold);padding:10px 12px;margin-bottom:10px">
       ${commit ? `<div class="row small" style="margin-bottom:${list.length ? 6 : 0}px;flex-wrap:wrap;gap:4px 12px"><span>الالتزام التراكمي <b style="font-size:15px">${commit.iltizam == null ? '—' : Math.round(+commit.iltizam) + '٪'}</b></span><span>الضبط <b style="font-size:15px">${commit.dabt == null ? '—' : Math.round(+commit.dabt) + '٪'}</b></span>${commit.ach != null ? `<span title="${commit.ach_days} من ${commit.ach_due} مستحق حتى أمس">الإنجاز <b style="font-size:15px">${Math.round(+commit.ach)}٪</b></span>` : ''}${fin ? `<span>الختم المتوقع <b>${finishText(fin)}</b></span>` : ''}${sb && sb.inWin ? `<span class="pill ${sb.sev >= 3 ? 'bad' : 'warn'}">${sb.label} · ${sb.inWin} يوم تعثر${sb.window ? ' في ' + sb.window : ''}</span>` : ''}</div>` : ''}
       ${list.map(x => `<div style="padding:5px 0;border-top:1px dashed var(--line,#e5e5e5)"><div class="row small"><b>${esc(x.st.name)}</b><span>${x.state === 'progress' ? `باقي <b>${fmtNum(x.remaining)}</b> ${esc(x.unit)}` : `<span class="pill ${S[x.state][1]}">${S[x.state][0]}</span>`}${x.best ? ` · الاختبار <b>${fmtNum(x.best.score, 1)}٪</b>${x.state !== 'passed' ? ` (${x.tries} من ${x.e.max_attempts})` : ''}` : ''}</span></div>
+        ${x.state === 'hold' && x.e?.mode === 'oral' ? `<div class="row" style="margin-top:4px;justify-content:flex-start;gap:6px"><button class="btn sm gold" type="button" data-oral="${x.e.id}">اختبار الطالب الآن</button><span class="hint">يُختبر عندك: تظهر لك الأسئلة وإجاباتها</span></div>` : ''}
         ${x.state === 'progress' ? `<div style="height:6px;border-radius:5px;background:#eef2f2;margin-top:4px;overflow:hidden"><div style="height:100%;width:${x.pct}%;background:linear-gradient(90deg,#CBB994,#0F2F33)"></div></div>` : ''}</div>`).join('')}</div>`;
   }
   const isRecitationDay = (plan, iso) => { if (!plan || plan.recitation_mode === 'none') return false; const d = new Date(iso + 'T12:00:00Z').getUTCDay(); return plan.recitation_mode === 'daily' ? plan.workdays.includes(d) : plan.recitation_days.includes(d); };
@@ -621,6 +665,10 @@
     async function loadHist() {
       const { data } = await db.from('plan_recitations').select('*').eq('student_id', ctx.stu.id).is('superseded_by', null).order('rec_date', { ascending: false }).order('created_at', { ascending: false }).limit(60);
       S.hist = data || [];
+      // مهمة ما قبل الاختبار اليوم
+      S.pre = null;
+      const a = ctx.assign;
+      if (a?.tl?.some(r => r.dt === TODAY && r.kind === 'pretask')) { const { data: sts } = await db.from('plan_stages').select('*').eq('plan_id', a.plan_id); S.pre = preTaskFor(a, sts || [], TODAY); }
     }
     function drawHist() {
       const list = S.hist.slice(0, S.shown);
@@ -656,7 +704,7 @@
       const missed = [];
       if (a.tl) a.tl.filter(r => r.dt < TODAY && !madeUp.has(r.dt) && isRecitationDay(P, r.dt)).forEach(r => { const age = daysBetween(r.dt, TODAY);
         if ((r.kind === 'leave' || r.kind === 'vacation') && age <= (lvWin ?? mkWin)) missed.push({ d: r.dt, kind: r.kind });
-        else if (r.kind === 'work' && !recD.has(r.dt) && age <= mkWin) missed.push({ d: r.dt, kind: 'stumble' }); });
+        else if ((r.kind === 'work' || r.kind === 'pretask') && !recD.has(r.dt) && age <= mkWin) missed.push({ d: r.dt, kind: 'stumble' }); });
       else for (let i = 1, d = addDays(TODAY, -1); i <= Math.max(mkWin, 1) && d >= a.start_date; i++, d = addDays(d, -1)) if (isRecitationDay(P, d) && !recD.has(d) && !madeUp.has(d)) missed.push({ d, kind: 'stumble' });
       missed.sort((x, y) => x.d < y.d ? 1 : -1);
       if (S.editing?.makes_up_date && !missed.some(m => m.d === S.editing.makes_up_date)) missed.unshift({ d: S.editing.makes_up_date, kind: 'stumble' });
@@ -664,13 +712,17 @@
       const ed = S.editing, st = S.status;
       const targetDayN = a.tl ? dayN : st === 'makeup' && S.makeup ? planDayFor(a, P, nDays, S.makeup) : dayN;
       const day = P.days[targetDayN];
-      const due0 = !ed ? dueRange(a, P, targetDayN, TODAY, true) : null;
+      const pre = !ed ? S.pre : null;
+      const due0 = !ed && !pre ? dueRange(a, P, targetDayN, TODAY, true) : null;
       // استدراك النقص: النطاق هو النقص المتراكم فقط (ما قبل واجب اليوم)
       const debt = due0 && due0.carry > 0 ? { ...due0, to: due0.planFrom - 1, carry: 0 } : null;
       const due = st === 'catchup' ? debt : due0;
       S.skip ||= new Set();
       const vals = Object.assign({}, ed ? (ed.vals || {}) : (day?.vals || {}), due ? { [due.mc.id]: due.from, ...(due.mp ? { [due.mp.id]: due.to } : {}) } : {}, S.draft || {});
-      const tTasks = groupTasks(P.cols, c => c.executor === 'teacher' || c.executor === 'both');
+      const tTasks0 = groupTasks(P.cols, c => c.executor === 'teacher' || c.executor === 'both');
+      const preT = pre ? groupTasks(P.cols, () => true).find(t => t.cols.some(c => c.id === pre.colId)) : null;
+      const tTasks = preT ? [preT] : tTasks0;
+      if (preT && !S.draft) { if (preT.from) { vals[preT.from.id] = pre.from; vals[preT.to.id] = pre.to; } else if (preT.single) vals[preT.single.id] = pre.to; }
       const refTasks = groupTasks(P.cols, c => c.executor === 'info');
       S.skipCol = new Set(tTasks.filter(t => S.skip.has(t.key)).flatMap(t => t.cols.map(c => c.id)));
       const showFields = ['present', 'makeup', 'catchup'].includes(st) && !(st === 'catchup' && !debt && !ed);
@@ -709,7 +761,8 @@
       fa.innerHTML = `<div class="card c-teal">
         <div class="row"><div><h2>${esc(stu.name)}</h2><p class="small muted">${esc(P.name)}${ctx.roomName ? ' · الفترة: ' + esc(ctx.roomName) : ''}</p></div>
           <div style="text-align:left"><span class="pill gold">اليوم ${dayN} من الخطة</span><div class="hint" style="margin-top:3px">${recDay ? 'اليوم يوم تسميع' : 'اليوم ليس من أيام التسميع (' + recDays.map(i => DAYS[i]).join('، ') + ')'}</div></div></div>
-        ${holdOn(a, TODAY) ? '<div class="hintbox" style="margin-top:8px">الطالب متوقف بانتظار اختبار المرحلة، فلا يتقدّم في الخطة حتى يجتازه. يمكنك رصد المراجعة.</div>' : ''}
+        ${pre ? `<div class="notice" style="margin-top:8px">قبل اختبار «${esc(pre.st.name)}»: اليوم ${pre.i} من ${pre.n}. المطلوب: <b>${esc(preT?.name || 'المهمة')}</b> من ${fmtNum(pre.from)} إلى ${fmtNum(pre.to)}. هذه الأيام تُحسب حضورًا وتعثرًا، ولا تُقدّم يوم الخطة.</div>`
+          : holdOn(a, TODAY) ? '<div class="hintbox" style="margin-top:8px">الطالب متوقف بانتظار اختبار المرحلة، فلا يتقدّم في الخطة حتى يجتازه.</div>' : ''}
         ${ed ? `<div class="hintbox" style="margin-top:8px">تعدّل رصد يوم ${greg(ed.rec_date)}. يُحفظ التعديل سجلًا جديدًا ويبقى القديم في التاريخ. <button class="btn ghost sm" id="rwCancelEdit" type="button">إلغاء التعديل</button></div>` : ''}
         ${ctx.teachers ? `<label class="f" for="rwT" style="margin-top:10px">المعلم الذي سمّع<select id="rwT">${ctx.teachers.map(t => `<option value="${t.id}"${t.id === S.teacherId ? ' selected' : ''}>${esc(t.name)}</option>`).join('')}</select></label>` : ''}
         <div style="margin-top:10px"><b class="small">حالة الطالب</b><div class="seg" style="margin-top:6px">${['present', 'makeup', 'catchup', 'excused'].map(k => `<button type="button" data-st="${k}" aria-pressed="${st === k}">${STATUS[k].label}</button>`).join('')}</div>
@@ -906,5 +959,5 @@
 
   window.App = { SUPABASE_URL, SUPABASE_KEY, exportXlsx, recordWidget, loadPlansFull, setupPWA, installSheet, pushSheet, enablePush, pushState, isIOS, isAndroid, isMobile, isStandalone, donut, tally, PALETTE, topIcons, refreshBell, openInbox, profileSection, ICON, db, $, $$, esc, norm, fmtNum, todayMakkah, nowMakkahHM, dowMakkah, addDays, daysBetween, hijri, greg, dayName, DAYS, workdaysBetween,
     STATUS, statusPill, STU_STATUS, toast, fetchAll, requireRole, homeOf, logout, dataTable, fullscreenBtn, drawer, closeDrawer, confirmBox,
-    linkify, unionCount, planDayFor, loadTimeline, tlAt, dueRange, holdOn, stageBounds, stageStatus, stagePanelHtml, studentPanel, finishDate, finishText, stumbleInfo, discRules, periodFor, periodName, ladder, ladderExample, discStatus, leaveInfo, ordinal, BASIS, isRecitationDay, TASKS, taskName, groupTasks, fmtTaskVal, taskAmount, taskDetails, normWeights, taskWeight, gradeWeight, isViewOnly, gradedTasks, commitParties, commitTasks, dayDegrees, execTasks, dayExec, sessionScore, svg };
+    linkify, unionCount, planDayFor, loadTimeline, tlAt, dueRange, holdOn, stageBounds, stageStatus, stagePanelHtml, preTaskFor, oralExam, formName, studentPanel, finishDate, finishText, stumbleInfo, discRules, periodFor, periodName, ladder, ladderExample, discStatus, leaveInfo, ordinal, BASIS, isRecitationDay, TASKS, taskName, groupTasks, fmtTaskVal, taskAmount, taskDetails, normWeights, taskWeight, gradeWeight, isViewOnly, gradedTasks, commitParties, commitTasks, dayDegrees, execTasks, dayExec, sessionScore, svg };
 })();

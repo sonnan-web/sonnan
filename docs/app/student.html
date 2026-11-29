@@ -14,9 +14,9 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap">
-<link rel="stylesheet" href="app.css?v=20261129f">
+<link rel="stylesheet" href="app.css?v=20261129g">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=20261129f"></script>
+<script src="app.js?v=20261129g"></script>
 <style>
 /* تصميم الجوال أولًا: بطاقات مضغوطة، مهام اليوم في الأعلى، والتنقل أسفل الشاشة */
 body{font-size:14px;-webkit-tap-highlight-color:transparent}
@@ -162,7 +162,9 @@ function examCard(hold) {
   const waitUntil = last && last.status === 'graded' && !last.passed ? A.addDays((last.submitted_at || last.started_at).slice(0, 10), e.retry_wait_days) : null;
   const hist = mine.filter(a => a.status === 'graded').map(a => `<div class="row small" style="padding:4px 0;border-top:1px dashed var(--soft-line)"><span>المحاولة ${a.attempt_no}</span><span><b>${a.score == null ? '—' : fmtNum(a.score, 1) + '٪'}</b> ${a.passed ? '<span class="pill ok">مجتاز</span>' : '<span class="pill bad">غير مجتاز</span>'}</span></div>`).join('');
   let action;
-  if (e.mode === 'oral') action = '<p class="small">اختبار شفهي: يختبرك معلمك ويُرصد نتيجتك. تواصل معه لتحديد الموعد.</p>';
+  const pre = A.preTaskFor(asg, STG, TODAY);
+  if (pre) action = '<p class="small">بعد أيام المهمة المطلوبة قبل الاختبار يُفتح لك الاختبار.</p>';
+  else if (e.mode === 'oral') action = '<p class="small">يُختبر هذا الاختبار عند معلمك: يسألك ويرصد نتيجتك. تواصل معه لتحديد الموعد.</p>';
   else if (cur) action = `<a class="btn block" href="#exam">أكمل الاختبار</a>`;
   else if (pend) action = '<p class="small">سلّمت الاختبار، وهو بانتظار التصحيح. يصلك إشعار بالنتيجة.</p>';
   else if (left <= 0) action = '<p class="small" style="color:var(--red)">انتهت محاولاتك، وأُحيل أمرك لإدارة البرنامج.</p>';
@@ -170,7 +172,9 @@ function examCard(hold) {
   else if (waitUntil && TODAY < waitUntil) action = `<p class="small">يمكنك إعادة الاختبار من ${A.greg(waitUntil)}.</p>`;
   else action = `<a class="btn block" href="#exam">ابدأ الاختبار</a>`;
   return `<div class="card" style="--a:var(--gold);border:1px solid #CBB994"><h3 style="margin-bottom:6px">🎓 ${esc(e.title)}</h3>
-    <p class="small">أكملت <b>${esc(st?.name || 'المرحلة')}</b>، وتوقفت خطتك حتى تجتاز اختبارها. أيام الانتظار لا تُحسب عليك.</p>
+    ${pre ? `<p class="small">أكملت <b>${esc(st?.name || 'المرحلة')}</b>. قبل اختبارها تنفّذ مهمة محددة ${pre.n} ${pre.n > 2 && pre.n < 11 ? 'أيام' : 'يومًا'}، وهذه الأيام تُحسب حضورًا وتعثرًا.</p>
+      <div class="task graded" style="margin:8px 0"><span class="tick none"></span><div><b>${esc((A.groupTasks(cols, () => true).find(t => t.cols.some(c => c.id === pre.colId)) || {}).name || 'المهمة')}</b><span class="v">من ${fmtNum(pre.from)} إلى ${fmtNum(pre.to)} · اليوم ${pre.i} من ${pre.n}</span></div></div>`
+      : `<p class="small">أكملت <b>${esc(st?.name || 'المرحلة')}</b>، وتوقفت خطتك حتى تجتاز اختبارها. أيام الانتظار لا تُحسب عليك.</p>`}
     <div class="chipsm" style="margin:6px 0">${e.mode === 'online' ? `<span>${e.duration_min ? e.duration_min + ' دقيقة' : 'بلا وقت محدد'}</span>` : ''}<span>النجاح ${+e.pass_score}٪</span><span>المحاولات ${mine.length} من ${e.max_attempts}</span></div>
     ${action}${hist}</div>`;
 }
