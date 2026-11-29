@@ -665,10 +665,25 @@
       const dedBox = (key, title) => `<div class="card" style="--a:var(--violet);margin-top:8px;padding:8px 12px"><b>${title}</b>
           ${R.deductions.map(d => { const n = key ? ((S.ded.tasks[key] || {})[d.key] || 0) : (S.ded[d.key] || 0); return `<div class="ded"><span>${esc(d.label || 'خطأ')} <span class="hint">(−${d.value})</span></span><span class="ctl"><button type="button" data-d="${esc(d.key)}"${key ? ` data-t="${key}"` : ''} data-v="-1" aria-label="إنقاص">−</button><b>${n}</b><button type="button" data-d="${esc(d.key)}"${key ? ` data-t="${key}"` : ''} data-v="1" aria-label="زيادة">+</button></span></div>`; }).join('')}
           ${key ? `<div class="row" style="margin-top:6px"><span>درجة المهمة</span><span class="score">${fmtNum(tScore(key), 2)} <span class="hint">من ${R.max}</span></span></div>` : ''}</div>`;
+      // كل نطاق في سطر: «حديث: من [ ] إلى [ ]»، والأعمدة المفردة بعده
+      const rangeRows = t => {
+        const used = new Set(), out = [];
+        t.cols.forEach(c => {
+          if (used.has(c.id)) return;
+          const e = c.range_role === 'start' && c.pair_column_id ? t.cols.find(x => x.id === c.pair_column_id) : null;
+          if (e && !S.skipCol?.has(c.id)) {
+            used.add(c.id); used.add(e.id);
+            const lbl = (c.header.replace(/(^|\s)من(\s|$)/, ' ').replace(/\s+/g, ' ').trim()) || c.header;
+            const inp = x => `<input data-c="${x.id}" type="${x.value_type === 'number' ? 'number' : 'text'}" ${x.value_type === 'number' ? 'step="0.5" inputmode="decimal"' : ''} value="${esc(vals[x.id] ?? '')}" aria-label="${esc(x.header)}">`;
+            out.push(`<div class="rng"><span class="small">${esc(lbl)}</span><span class="hint">من</span>${inp(c)}<span class="hint">إلى</span>${inp(e)}</div>`);
+          } else { used.add(c.id); out.push(field(c)); }
+        });
+        return out.join('');
+      };
       const field = c => {
         const v = vals[c.id];
         if (c.value_type === 'bool') return `<label class="chips"><label><input type="checkbox" data-c="${c.id}"${v ? ' checked' : ''}>${esc(c.header)}</label></label>`;
-        if (S.skipCol?.has(c.id)) return `<label class="f small">${esc(c.header)}<input type="text" value="لم يُسمَّع" disabled></label>`;
+        if (S.skipCol?.has(c.id)) return `<label class="f small">${esc(c.header)}<input type="text" value="لم ينفّذ" disabled></label>`;
         return `<label class="f small">${esc(c.header)}<input data-c="${c.id}" type="${c.value_type === 'number' ? 'number' : 'text'}" ${c.value_type === 'number' ? 'step="0.5" inputmode="decimal"' : ''} value="${esc(v ?? '')}"></label>`;
       };
       fa.innerHTML = `<div class="card c-teal">
@@ -678,16 +693,16 @@
         ${ed ? `<div class="hintbox" style="margin-top:8px">تعدّل رصد يوم ${greg(ed.rec_date)}. يُحفظ التعديل سجلًا جديدًا ويبقى القديم في التاريخ. <button class="btn ghost sm" id="rwCancelEdit" type="button">إلغاء التعديل</button></div>` : ''}
         ${ctx.teachers ? `<label class="f" for="rwT" style="margin-top:10px">المعلم الذي سمّع<select id="rwT">${ctx.teachers.map(t => `<option value="${t.id}"${t.id === S.teacherId ? ' selected' : ''}>${esc(t.name)}</option>`).join('')}</select></label>` : ''}
         <div style="margin-top:10px"><b class="small">حالة الطالب</b><div class="seg" style="margin-top:6px">${['present', 'makeup', 'catchup', 'excused'].map(k => `<button type="button" data-st="${k}" aria-pressed="${st === k}">${STATUS[k].label}</button>`).join('')}</div>
-          <div class="hint" style="margin-top:4px">${st === 'present' ? 'سمّع اليوم. إذا لم يُسمِّع مهمة اضغط «لم يُسمَّع» بجانبها، وإذا لم يُكمل المقدار اكتب ما سمّعه فقط.' : st === 'makeup' ? 'يعوّض يومًا فاته بتعثر أو استئذان، فيُلغى تعثر ذلك اليوم.' : st === 'catchup' ? 'يسدّ النقص المتراكم من أيام سمّع فيها أقل من المقدار. غير مرتبط بيوم، ولا يُقدّم يوم الخطة.' : 'استئذان لهذا اليوم: لا يُحسب تعثرًا.'} الطالب الذي لا يُرصد له شيء في يوم التسميع يُحسب متعثرًا تلقائيًا.</div></div>
+          <div class="hint" style="margin-top:4px">${st === 'present' ? 'سمّع اليوم. إذا لم ينفّذ مهمة اضغط «لم ينفّذ» بجانبها، وإذا لم يُكمل المقدار اكتب ما سمّعه فقط.' : st === 'makeup' ? 'يعوّض يومًا فاته بتعثر أو استئذان، فيُلغى تعثر ذلك اليوم.' : st === 'catchup' ? 'يسدّ النقص المتراكم من أيام سمّع فيها أقل من المقدار. غير مرتبط بيوم، ولا يُقدّم يوم الخطة.' : 'استئذان لهذا اليوم: لا يُحسب تعثرًا.'} الطالب الذي لا يُرصد له شيء في يوم التسميع يُحسب متعثرًا تلقائيًا.</div></div>
         ${st === 'catchup' && !ed ? (debt ? `<div class="notice" style="margin-top:8px">على الطالب نقص ${fmtNum(debt.to - debt.from + 1)} ${esc(debt.unit || '')}: من ${fmtNum(debt.from)} إلى ${fmtNum(debt.to)}.</div>` : '<div class="hintbox" style="margin-top:8px">لا يوجد على الطالب نقص متراكم الآن.</div>') : ''}
         ${st === 'makeup' ? `<label class="f" for="rwMk" style="margin-top:10px">تعويض عن يوم <span class="hint">أيام التعثر خلال ${mkWin} يومًا${lvWin != null ? '، وأيام الاستئذان خلال ' + lvWin + ' يومًا' : ''}، ولم تُعوَّض</span><select id="rwMk">${missed.map(m => `<option value="${m.d}"${S.makeup === m.d ? ' selected' : ''}>${dayName(m.d)} ${greg(m.d)} (${MK[m.kind]})</option>`).join('') || '<option value="">لا توجد أيام فائتة</option>'}</select></label>` : ''}
         ${showFields ? `<div class="stack" style="margin-top:12px">
           ${tTasks.filter(t => st !== 'catchup' || !due || t.cols.some(c => c.id === due.mc.id)).map(t => { const gi = graded.findIndex(g => g.key === t.key), det = taskDetails(t, day?.vals), dDeg = dayDegrees(P, day?.vals);
             const tParty = commitParties(P).t, deg = dDeg[t.key] == null ? null : Math.round(dDeg[t.key] * tParty);
-            return `<div class="task-f"><div class="row"><b>${esc(t.name)}${perTask ? (gi >= 0 ? ` <span class="pill violet">تقييم الضبط${graded.length > 1 ? ' ' + Math.round(gW[gi] * 100) + '٪' : ''}</span>` : '') : ''}${deg != null && tParty ? ` <span class="pill gold" title="رصدك لهذه المهمة يحسب للطالب في الالتزام">${deg} درجة</span>` : ''}${gi < 0 && deg == null ? ' <span class="pill plain">رصد فقط</span>' : ''}</b>${st !== 'catchup' ? `<label class="small" style="white-space:nowrap"><input type="checkbox" data-skip="${t.key}"${S.skip.has(t.key) ? ' checked' : ''}> لم يُسمَّع</label>` : ''}<span class="hint">المقرر: ${esc(fmtTaskVal(t, due ? { ...(day?.vals || {}), [due.mc.id]: due.from, ...(due.mp ? { [due.mp.id]: due.to } : {}) } : day?.vals) ?? '—')}</span></div>
+            return `<div class="task-f${gi >= 0 ? ' graded' : ''}"${gi >= 0 ? ' title="الضبط مقترن بهذه المهمة"' : ''}><div class="row"><b>${esc(t.name)}${perTask ? (gi >= 0 ? ` <span class="pill violet">تقييم الضبط${graded.length > 1 ? ' ' + Math.round(gW[gi] * 100) + '٪' : ''}</span>` : '') : ''}${deg != null && tParty ? ` <span class="pill gold" title="رصدك لهذه المهمة يحسب للطالب في الالتزام">${deg} درجة</span>` : ''}${gi < 0 && deg == null ? ' <span class="pill plain">رصد فقط</span>' : ''}</b>${st !== 'catchup' ? `<label class="small" style="white-space:nowrap"><input type="checkbox" data-skip="${t.key}"${S.skip.has(t.key) ? ' checked' : ''}> لم ينفّذ</label>` : ''}<span class="hint">المقرر: ${esc(fmtTaskVal(t, due ? { ...(day?.vals || {}), [due.mc.id]: due.from, ...(due.mp ? { [due.mp.id]: due.to } : {}) } : day?.vals) ?? '—')}</span></div>
               ${det.length ? `<div class="hint" style="margin:2px 0 4px">${det.map(([n, v]) => esc(n) + ': ' + esc(v)).join(' · ')}</div>` : ''}
               ${due && t.cols.some(c => c.id === due.mc.id) ? `${due.carry ? `<div class="notice" style="margin:4px 0;font-size:12px">أُضيف لواجب اليوم ${fmtNum(due.carry)} ${esc(due.unit || '')} لم تُسمَّع سابقًا: من ${fmtNum(due.from)} بدل ${fmtNum(due.planFrom)}</div>` : ''}<div id="rwShort" class="small" style="color:var(--red);margin:2px 0;display:none"></div>` : ''}
-              <div class="g2">${t.cols.map(field).join('')}</div>${perTask && gi >= 0 && !reviewOnly && (R.deductions || []).length ? dedBox(t.key, 'أخطاء ' + esc(t.name)) : ''}</div>`; }).join('') || '<div class="hint">لا توجد أعمدة يرصدها المعلم في هذه الخطة.</div>'}
+              <div class="rng-rows">${rangeRows(t)}</div>${perTask && gi >= 0 && !reviewOnly && (R.deductions || []).length ? dedBox(t.key, 'أخطاء ' + esc(t.name)) : ''}</div>`; }).join('') || '<div class="hint">لا توجد أعمدة يرصدها المعلم في هذه الخطة.</div>'}
           ${refTasks.map(t => { const v = fmtTaskVal(t, day?.vals); return v == null ? '' : `<div class="task-f ref"><b>${esc(t.name)} <span class="hint">للعرض</span></b><span class="small">${t.cols[0].value_type === 'url' ? `<a href="${esc(day.vals[t.cols[0].id])}" target="_blank" rel="noopener">فتح الرابط</a>` : esc(v)}</span></div>`; }).join('')}
         </div>
         ${!reviewOnly && (R.deductions || []).length ? (perTask

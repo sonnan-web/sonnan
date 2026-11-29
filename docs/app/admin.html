@@ -14,10 +14,10 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap">
-<link rel="stylesheet" href="app.css?v=20261129c">
+<link rel="stylesheet" href="app.css?v=20261129d">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="app.js?v=20261129c"></script>
+<script src="app.js?v=20261129d"></script>
 <style>
 .plan-frame{width:100%;min-height:80vh;border:0;border-radius:12px;background:transparent}
 .cols-chart{display:flex;gap:3px;height:150px;align-items:stretch;overflow-x:auto;padding-bottom:2px}
@@ -283,7 +283,7 @@ async function followSection(el, kind) {
   const TRf = await loadTracks(), tk = isR ? 'recitation' : 'execution', hasTk = A.discRules(P).tracks.some(t => t.key === tk), refS = refStartOf(P), dCache = {};
   const dsc = s => dCache[s.id] ||= A.discStatus(P, refS, TRf.by[s.id] || {}, TRf.evBy[s.id], 0).tracks.find(t => t.key === tk);
   const discCol = { key: '_disc', label: 'الانضباط (' + (isR ? 'التسميع' : 'التنفيذ') + ')', filter: true, val: r => dsc(r.s)?.label || '', html: r => { const x = dsc(r.s); return x ? sevPill(x.sev, x.label) + (x.n ? `<div class="hint">${x.n} تعثر في المدة</div>` : '') : '—'; } };
-  const dtA = (box, o) => dataTable(box, { ...o, cols: [...o.cols, ...(hasTk ? [discCol] : []), actCol] });
+  const dtA = (box, o) => dataTable(box, { ...o, cols: [...o.cols, actCol] });
   $('#fTbl').addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b) actionPopup(D.studentById[b.dataset.act], isR ? 'rec' : 'exec', P); });
 
   if (isR && FOL.mode === 'day') {
@@ -300,7 +300,7 @@ async function followSection(el, kind) {
       return o;
     });
     const n = k => rows.filter(r => r.k === k).length;
-    kpi([['طلاب الخطة', rows.length, 'slate'], ['منجز', n('done'), 'green'], ['ناقص', n('partial'), 'amber'], ['مستأذن', n('leave') + n('leave_madeup'), 'violet'], ['متعثر', n('stumble') + n('leave_over'), 'red'], ['متعثر معوَّض', n('stumble_madeup'), 'orange'], ['لم يُرصد بعد', n('pending'), 'slate']]);
+    kpi([['طلاب الخطة', rows.length, 'slate'], ['منجز', n('done'), 'green'], ['تعويض', n('madeup'), 'amber'], ['مستأذن', n('leave'), 'violet'], ['متعثر', n('stumble'), 'red'], ['لم يُرصد بعد', n('pending'), 'slate']]);
     $('#fTitle').textContent = 'حالة التسميع لكل طالب';
     $('#fHint').textContent = !work ? 'هذا اليوم ليس من أيام الخطة.' : !recD ? 'هذا اليوم ليس من أيام التسميع في الخطة.' : 'اضغط على الطالب لملفه وتقاريره، و«رصد» لرصد طالب لم يُرصد.';
     const pill = Object.fromEntries(Object.entries(DAY_ST).map(([k, v]) => [k, v[1]])); pill.off = 'plain';
@@ -323,23 +323,22 @@ async function followSection(el, kind) {
       const my = dates.filter(d => d >= start);
       const rs = (D.recsByStudent[s.id] || []).filter(r => r.plan_id === P.id && r.rec_date >= from && r.rec_date <= to);
       const day = st => new Set(rs.filter(r => st.includes(r.status)).map(r => r.rec_date));
-      const ds = my.map(d => DSr[s.id]?.[d]).filter(Boolean), c = k => ds.filter(x => k.includes(x)).length;
-      const done = c(['done']), part = c(['partial']), sm = c(['stumble_madeup']), lv = c(['leave', 'leave_madeup']), behind = c(['stumble', 'leave_over']);
-      const baseN = done + part + sm + behind;
-      const pct = baseN > 0 ? Math.round((done + part + sm) / baseN * 100) : null;
-      return { ...base(s), days: my.length, done, partial: part, makeup: sm, excused: lv, behind, pct, follow: behind ? 'متعثر' : 'منتظم', last: (D.recsByStudent[s.id] || [])[0]?.rec_date || null };
+      const ds = my.map(d => DSr[s.id]?.[d]).filter(Boolean), c = k => ds.filter(x => x === k).length;
+      const done = c('done'), sm = c('madeup'), lv = c('leave'), behind = c('stumble');
+      const baseN = done + sm + behind;
+      const pct = baseN > 0 ? Math.round((done + sm) / baseN * 100) : null;
+      return { ...base(s), days: my.length, done, makeup: sm, excused: lv, behind, pct, last: (D.recsByStudent[s.id] || [])[0]?.rec_date || null };
     });
     const sum = k => rows.reduce((a, r) => a + r[k], 0);
-    kpi([['طلاب الخطة', rows.length, 'slate'], ['أيام التسميع في الفترة', dates.length, 'teal'], ['منجز', sum('done'), 'green'], ['ناقص', sum('partial'), 'amber'], ['متعثر معوَّض', sum('makeup'), 'orange'], ['مستأذن', sum('excused'), 'violet'], ['متعثر', sum('behind'), 'red']]);
+    kpi([['طلاب الخطة', rows.length, 'slate'], ['أيام التسميع في الفترة', dates.length, 'teal'], ['منجز', sum('done'), 'green'], ['تعويض', sum('makeup'), 'amber'], ['مستأذن', sum('excused'), 'violet'], ['متعثر', sum('behind'), 'red']]);
     $('#fTitle').textContent = 'متابعة التسميع للفترة';
-    $('#fHint').textContent = `${A.greg(from)} – ${A.greg(to)} · «متعثر» يوم تسميع لم يُرصد فيه شيء (بلا استئذان ولا تعويض)، و«ناقص» سمّع أقل من الواجب`;
+    $('#fHint').textContent = `${A.greg(from)} – ${A.greg(to)} · «متعثر» يوم تسميع لم يُرصد فيه شيء، بلا استئذان ولا تعويض. «تعويض» يوم فاته ثم عوّضه`;
     const fp = { 'منتظم': 'ok', 'متعثر': 'bad' };
     tbl = dtA($('#fTbl'), { rows, sortKey: 'behind', dir: -1, pageSize: 300, onRow: r => studentFile(r.s.id), cols: [
       { key: 'name', label: 'الطالب' }, { key: 'teacher', label: 'المعلم', filter: true }, { key: 'room', label: 'الفترة', filter: true },
-      { key: 'days', label: 'أيام التسميع', num: true }, { key: 'done', label: 'منجز', num: true }, { key: 'partial', label: 'ناقص', num: true }, { key: 'makeup', label: 'متعثر معوَّض', num: true }, { key: 'excused', label: 'مستأذن', num: true },
-      { key: 'behind', label: 'متعثر', num: true, html: x => x.behind ? `<b style="color:var(--red)">${x.behind}</b>` : '0' }, { key: 'pct', label: 'نسبة الإنجاز', num: true, html: x => pctHtml(x.pct) },
-      { key: 'follow', label: 'المتابعة', filter: true, html: x => `<span class="pill ${fp[x.follow]}">${x.follow}</span>` }, { key: 'last', label: 'آخر رصد', html: x => x.last ? A.greg(x.last) : '—' }] });
-    expCols = [['الطالب', x => x.name], ['البريد', x => x.email], ['المعلم', x => x.teacher], ['الفترة', x => x.room], ['أيام التسميع', x => x.days], ['منجز', x => x.done], ['ناقص', x => x.partial], ['متعثر معوَّض', x => x.makeup], ['مستأذن', x => x.excused], ['متعثر', x => x.behind], ['نسبة الإنجاز ٪', x => x.pct], ['المتابعة', x => x.follow], ['آخر رصد', x => x.last]];
+      { key: 'days', label: 'أيام التسميع', num: true }, { key: 'done', label: 'منجز', num: true }, { key: 'makeup', label: 'تعويض', num: true }, { key: 'excused', label: 'مستأذن', num: true },
+      { key: 'behind', label: 'متعثر', num: true, html: x => x.behind ? `<b style="color:var(--red)">${x.behind}</b>` : '0' }, { key: 'pct', label: 'نسبة الإنجاز', num: true, html: x => pctHtml(x.pct) }, { key: 'last', label: 'آخر رصد', html: x => x.last ? A.greg(x.last) : '—' }] });
+    expCols = [['الطالب', x => x.name], ['البريد', x => x.email], ['المعلم', x => x.teacher], ['الفترة', x => x.room], ['أيام التسميع', x => x.days], ['منجز', x => x.done], ['تعويض', x => x.makeup], ['مستأذن', x => x.excused], ['متعثر', x => x.behind], ['نسبة الإنجاز ٪', x => x.pct], ['المتابعة', x => x.follow], ['آخر رصد', x => x.last]];
   }
 
   else if (FOL.mode === 'day') {
@@ -353,13 +352,14 @@ async function followSection(el, kind) {
       tasksE.forEach(t => { const req = A.fmtTaskVal(t, dv) != null; const d = t.cols.some(c => done.has(c.id)); o['t_' + t.key] = !req ? '' : d ? '✓' : '✗'; if (req) { need++; if (d) ok++; } });
       const wx = A.dayExec(eTasks, dv, done); o.pct = wx ? Math.round(wx.ratio * 100) : null; // النسبة بأوزان الأعمدة
       o.k = !work ? 'off' : leaveOn(s.id, day) ? 'excused' : !need ? 'off' : ok === need ? 'full' : ok ? 'part' : 'none';
-      o.state = { off: 'لا واجب', excused: 'مستأذن', full: 'أنجز الواجب', part: 'أنجز جزءًا', none: 'لم ينفّذ' }[o.k];
+      if (o.k === 'part') o.k = 'none';
+      o.state = { off: 'لا واجب', excused: 'مستأذن', full: 'مكتمل', none: 'لم يكتمل' }[o.k];
       return o;
     });
     const n = k => rows.filter(r => r.k === k).length;
-    kpi([['طلاب الخطة', rows.length, 'slate'], ['أنجز الواجب', n('full'), 'green'], ['أنجز جزءًا', n('part'), 'amber'], ['لم ينفّذ', n('none'), 'red'], ['مستأذن', n('excused'), 'violet']]);
+    kpi([['طلاب الخطة', rows.length, 'slate'], ['مكتمل', n('full'), 'green'], ['لم يكتمل', n('none'), 'red'], ['مستأذن', n('excused'), 'violet']]);
     $('#fTitle').textContent = 'تنفيذ الواجب لكل طالب';
-    $('#fHint').textContent = work ? 'الواجب = مهام يوم الخطة التي يعلّم عليها الطالب. ✓ أنجزها، ✗ لم يعلّم عليها.' : 'هذا اليوم ليس من أيام الخطة.';
+    $('#fHint').textContent = work ? 'الواجب = مهام يوم الخطة التي يعلّم عليها الطالب. يكون «مكتملًا» حين ينفّذ كل مهامه، ولو أكملها في يوم لاحق.' : 'هذا اليوم ليس من أيام الخطة.';
     const pill = { full: 'ok', part: 'warn', none: 'bad', excused: 'violet', off: 'plain' };
     tbl = dtA($('#fTbl'), { rows, sortKey: 'state', pageSize: 300, onRow: r => studentFile(r.s.id), cols: [
       { key: 'name', label: 'الطالب' }, { key: 'teacher', label: 'المعلم', filter: true }, { key: 'room', label: 'الفترة', filter: true }, { key: 'pday', label: 'يوم الخطة', num: true },
@@ -382,22 +382,21 @@ async function followSection(el, kind) {
         let n = 0, k = 0; tasksE.forEach(t => { if (A.fmtTaskVal(t, dv) == null) return; n++; if (t.cols.some(c => done.has(c.id))) k++; });
         if (!n) return;
         const wx = A.dayExec(eTasks, dv, done); if (wx) { need++; ok += wx.ratio; }
-        if (k === n) { full++; cur = 0; } else { k ? part++ : none++; cur++; streak = Math.max(streak, cur); }
+        if (k === n) { full++; cur = 0; } else { none++; cur++; streak = Math.max(streak, cur); }
       });
-      const days = full + part + none;
-      return { ...base(s), days, full, part, none, exc, pct: need ? Math.round(ok / need * 100) : null, streak, follow: none >= 3 && !full ? 'لا ينفّذ' : streak >= 3 ? 'متقطع' : 'منتظم' };
+      const days = full + none;
+      return { ...base(s), days, full, none, exc, pct: need ? Math.round(ok / need * 100) : null, streak };
     });
     const sum = k => rows.reduce((a, r) => a + r[k], 0);
-    kpi([['طلاب الخطة', rows.length, 'slate'], ['أيام الخطة في الفترة', dates.length, 'teal'], ['أيام مكتملة', sum('full'), 'green'], ['أيام جزئية', sum('part'), 'amber'], ['أيام بلا تنفيذ', sum('none'), 'red'], ['أيام استئذان', sum('exc'), 'violet']]);
+    kpi([['طلاب الخطة', rows.length, 'slate'], ['أيام الخطة في الفترة', dates.length, 'teal'], ['أيام مكتملة', sum('full'), 'green'], ['لم يكتمل', sum('none'), 'red'], ['أيام استئذان', sum('exc'), 'violet']]);
     $('#fTitle').textContent = 'متابعة الواجب للفترة';
     $('#fHint').textContent = `${A.greg(from)} – ${A.greg(to)} · حتى أمس`;
     const fp = { 'منتظم': 'ok', 'متقطع': 'warn', 'لا ينفّذ': 'bad' };
     tbl = dtA($('#fTbl'), { rows, sortKey: 'pct', dir: 1, pageSize: 300, onRow: r => studentFile(r.s.id), cols: [
       { key: 'name', label: 'الطالب' }, { key: 'teacher', label: 'المعلم', filter: true }, { key: 'room', label: 'الفترة', filter: true },
-      { key: 'days', label: 'أيام الواجب', num: true }, { key: 'full', label: 'مكتمل', num: true }, { key: 'part', label: 'جزئي', num: true }, { key: 'none', label: 'لم ينفّذ', num: true, html: x => x.none ? `<b style="color:var(--red)">${x.none}</b>` : '0' }, { key: 'exc', label: 'مستأذن', num: true },
-      { key: 'streak', label: 'أطول انقطاع', num: true, html: x => x.streak ? x.streak + ' يوم' : '—' }, { key: 'pct', label: 'نسبة التنفيذ', num: true, html: x => pctHtml(x.pct) },
-      { key: 'follow', label: 'المتابعة', filter: true, html: x => `<span class="pill ${fp[x.follow]}">${x.follow}</span>` }] });
-    expCols = [['الطالب', x => x.name], ['البريد', x => x.email], ['المعلم', x => x.teacher], ['الفترة', x => x.room], ['أيام الواجب', x => x.days], ['مكتمل', x => x.full], ['جزئي', x => x.part], ['لم ينفّذ', x => x.none], ['مستأذن', x => x.exc], ['أطول انقطاع', x => x.streak], ['نسبة التنفيذ ٪', x => x.pct], ['المتابعة', x => x.follow]];
+      { key: 'days', label: 'أيام الواجب', num: true }, { key: 'full', label: 'مكتمل', num: true }, { key: 'none', label: 'لم يكتمل', num: true, html: x => x.none ? `<b style="color:var(--red)">${x.none}</b>` : '0' }, { key: 'exc', label: 'مستأذن', num: true },
+      { key: 'streak', label: 'أطول انقطاع', title: 'أكبر عدد أيام خطة متتالية لم يكتمل فيها واجبه', num: true, html: x => x.streak ? x.streak + ' يوم' : '—' }, { key: 'pct', label: 'نسبة التنفيذ', num: true, html: x => pctHtml(x.pct) }] });
+    expCols = [['الطالب', x => x.name], ['البريد', x => x.email], ['المعلم', x => x.teacher], ['الفترة', x => x.room], ['أيام الواجب', x => x.days], ['مكتمل', x => x.full], ['لم يكتمل', x => x.none], ['مستأذن', x => x.exc], ['أطول انقطاع', x => x.streak], ['نسبة التنفيذ ٪', x => x.pct]];
   }
   $('#fExport').onclick = () => A.exportXlsx(`${title} - ${P.name} - ${FOL.mode === 'day' ? day : from + ' إلى ' + to}`, title, expCols, tbl.getRows());
 }
@@ -572,15 +571,14 @@ async function loadMetrics(force) {
   return D.metrics;
 }
 // حالة كل يوم الموحّدة من قاعدة البيانات (منجز، ناقص، متعثر، متعثر معوَّض، مستأذن، مستأذن معوَّض…)
-const DAY_ST = { done: ['منجز', 'ok', '✓', '#1E8E5A', '#fff'], partial: ['ناقص', 'warn', '◐', '#E0A526', '#2a2200'], stumble: ['متعثر', 'bad', '✗', '#C8423B', '#fff'], stumble_madeup: ['متعثر معوَّض', 'gold', 'ع', '#C9A227', '#2a2200'],
-  leave: ['مستأذن', 'violet', 'س', '#7A5BB5', '#fff'], leave_madeup: ['مستأذن معوَّض', 'violet', 'سع', '#A38FD6', '#fff'], leave_over: ['استئذان فوق الحد', 'bad', 'س!', '#B0457A', '#fff'], hold: ['توقف للاختبار', 'plain', '⏸', '#9AA7A8', '#fff'], pending: ['لم يُرصد بعد', 'plain', '…', '#E9EEF0', '#555'] };
-const dsCount = (DS, sid, from, to) => { const o = { done: 0, partial: 0, stumble: 0, stumble_madeup: 0, leave: 0, leave_madeup: 0 }; Object.entries(DS[sid] || {}).forEach(([d, k]) => { if (d < from || d > to) return; if (k === 'leave_over') o.stumble++; else if (k in o) o[k]++; }); return o; };
+const DAY_ST = { done: ['منجز', 'ok', '✓', '#1E8E5A', '#fff'], stumble: ['متعثر', 'bad', '✗', '#C8423B', '#fff'], leave: ['مستأذن', 'violet', 'س', '#7A5BB5', '#fff'],
+  madeup: ['معوَّض', 'gold', 'ع', '#C9A227', '#2a2200'], hold: ['توقف للاختبار', 'plain', '⏸', '#9AA7A8', '#fff'], pending: ['لم يُرصد بعد', 'plain', '…', '#E9EEF0', '#555'] };
 // عدد أيام كل حالة لكل طالب في مدة (تحسبه قاعدة البيانات، فلا تُنقل الأيام كلها)
 async function loadDayCounts(from, to) {
   const { data } = await db.rpc('day_state_counts', { p_from: from || null, p_to: to || null, p_plan: null });
   const m = {}; (data || []).forEach(r => ((m[r.student_id] ||= {})[r.state] = r.n)); return m;
 }
-const dcOf = (DC, sid) => { const x = DC[sid] || {}; return { done: x.done || 0, partial: x.partial || 0, stumble: (x.stumble || 0) + (x.leave_over || 0), stumble_madeup: x.stumble_madeup || 0, leave: x.leave || 0, leave_madeup: x.leave_madeup || 0 }; };
+const dcOf = (DC, sid) => { const x = DC[sid] || {}; return { done: x.done || 0, stumble: x.stumble || 0, leave: x.leave || 0, madeup: x.madeup || 0 }; };
 async function loadDayStates(force) {
   if (D.ds && !force && Date.now() - D.dsAt < 60000) return D.ds;
   const rows = await fetchAll(() => db.rpc('day_states', { p_student: null, p_plan: null }).order('student_id').order('dt'));
@@ -1500,7 +1498,7 @@ SECTIONS.plans = async el => {
   const edit = SECTIONS.plans.edit, tab = SECTIONS.plans.tab; SECTIONS.plans.edit = null; SECTIONS.plans.tab = null;
   if (edit) {
     el.innerHTML = `${secHead(edit === 'new' ? 'خطة جديدة' : tab === 'assign' ? 'إضافة طلاب للخطة' : 'تعديل الخطة', 'التعديلات لا تؤثر على ما رُصد سابقًا', 'gold', `<button class="btn ghost sm" id="back">رجوع لقائمة الخطط</button>`)}
-      <iframe class="plan-frame" id="pf" src="plans.html?v=20261129c&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
+      <iframe class="plan-frame" id="pf" src="plans.html?v=20261129d&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#pf');
     const fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
@@ -2018,9 +2016,9 @@ SECTIONS.reports = async el => {
     <div class="sec-h" style="--c:var(--green)"><b>إنجاز الطلاب</b><span>اضغط على العنوان للترتيب، وعلى الطالب لفتح ملفه</span></div>
     <div class="card c-green" id="achCard"><div class="head"><h3>جدول الإنجاز</h3></div><div id="achTbl"></div></div></div>`;
   const DCr = await loadDayCounts(st.from, st.to);
-  dataTable($('#achTbl'), { rows: per.map(x => { const c = dcOf(DCr, x.s.id); return { s: x.s, name: x.s.name, teacher: x.s.teacher, room: x.s.room, expected: x.st.expected, ach: c.done + c.partial + c.stumble_madeup, present: c.done, makeup: c.stumble_madeup, review: c.partial, excused: c.leave + c.leave_madeup, absent: c.stumble, pct: x.st.pct, avg: x.st.avg, mem: x.st.memorized, last: x.st.last }; }), sortKey: 'pct', dir: -1, pageSize: 300, onRow: r => studentFile(r.s.id), cols: [
+  dataTable($('#achTbl'), { rows: per.map(x => { const c = dcOf(DCr, x.s.id); return { s: x.s, name: x.s.name, teacher: x.s.teacher, room: x.s.room, expected: x.st.expected, ach: c.done + c.madeup, present: c.done, makeup: c.madeup, excused: c.leave, absent: c.stumble, pct: x.st.pct, avg: x.st.avg, mem: x.st.memorized, last: x.st.last }; }), sortKey: 'pct', dir: -1, pageSize: 300, onRow: r => studentFile(r.s.id), cols: [
     { key: 'name', label: 'الطالب' }, { key: 'teacher', label: 'المعلم', filter: true }, { key: 'room', label: 'الفترة', filter: true }, { key: 'expected', label: 'أيام الخطة', num: true }, { key: 'ach', label: 'أيام الحضور', num: true },
-    { key: 'present', label: 'منجز', num: true }, { key: 'review', label: 'ناقص', num: true }, { key: 'makeup', label: 'متعثر معوَّض', num: true }, { key: 'excused', label: 'مستأذن', num: true }, { key: 'absent', label: 'متعثر', num: true, html: r => r.absent ? `<b style="color:var(--red)">${r.absent}</b>` : '0' },
+    { key: 'present', label: 'منجز', num: true }, { key: 'makeup', label: 'تعويض', num: true }, { key: 'excused', label: 'مستأذن', num: true }, { key: 'absent', label: 'متعثر', num: true, html: r => r.absent ? `<b style="color:var(--red)">${r.absent}</b>` : '0' },
     { key: 'pct', label: 'مستوى الإنجاز', num: true, html: r => r.pct == null ? '—' : `<b style="color:${pctColor(r.pct)}">${r.pct}٪</b>` },
     { key: 'avg', label: 'متوسط الدرجة', num: true, html: r => r.avg == null ? '—' : fmtNum(r.avg, 2) }, { key: 'mem', label: 'المحفوظ', num: true, html: r => fmtNum(r.mem, 1) }, { key: 'last', label: 'آخر رصد', html: r => r.last ? A.greg(r.last) : '—' }] });
   $$('#repRoot .card').forEach(cardFull);
@@ -2153,7 +2151,7 @@ SECTIONS.summary = async el => {
     { key: 'avg', label: 'متوسط الدرجة', num: true, html: x => x.avg == null ? '—' : fmtNum(x.avg, 2) },
     { key: 'commit', label: 'الالتزام', num: true, html: x => pctHtml(x.commit) }, { key: 'dabt', label: 'الضبط', num: true, html: x => pctHtml(x.dabt) }, { key: 'ach', label: 'مستوى الإنجاز', num: true, html: x => pctHtml(x.ach) + (x.achDue ? ` <span class="hint">${x.achDays}/${x.achDue}</span>` : '') },
     { key: 'fin', label: 'الختم المتوقع', html: x => x.finT }, { ...n0('left'), label: 'الباقي حتى الختم' }, { key: 'exams', label: 'الاختبارات', num: true, html: x => x.exams ? `${x.examsPassed}/${x.exams} <span class="hint">مجتاز</span>` : '—' },
-    { ...n0('d_done'), label: 'منجز' }, { ...n0('d_partial'), label: 'ناقص' }, { ...n0('d_stumble_madeup'), label: 'متعثر معوَّض' }, { ...n0('d_leave'), label: 'مستأذن' }, { ...n0('d_leave_madeup'), label: 'مستأذن معوَّض' },
+    { ...n0('d_done'), label: 'منجز' }, { ...n0('d_madeup'), label: 'تعويض' }, { ...n0('d_leave'), label: 'مستأذن' },
     { ...n0('recDays'), label: 'أيام التسميع' }, { ...n0('execDays'), label: 'أيام التنفيذ' }, { ...n0('excused'), label: 'الاستئذان' },
     { key: 'absent', label: 'أيام التعثر', num: true, html: x => x.absent ? `<b style="color:var(--red)">${x.absent}</b>` : '0' },
     { key: 'disc', label: 'الانضباط', filter: true, html: x => `<span class="pill ${x.discSev >= 3 ? 'bad' : x.discSev >= 2 ? 'bad' : x.discSev ? 'warn' : 'ok'}">${esc(x.disc)}</span>` },
@@ -2162,7 +2160,7 @@ SECTIONS.summary = async el => {
     ['الطالب', x => x.name], ['البريد', x => x.email], ['الخطة', x => x.program], ['المعلم', x => x.teacher], ['الفترة', x => x.room], ['الجنس', x => x.gender], ['الجنسية', x => x.nat],
     ['الحفظ', x => x.memo], ['الربط', x => x.link], ['المراجعة', x => x.review], ['التكرار', x => x.repeat], ['التسميع', x => x.recited], ['المحفوظ المسمَّع', x => x.memorized],
     ['متوسط الدرجة', x => x.avg == null ? null : +x.avg.toFixed(2)], ['نسبة التسميع ٪', x => x.recPct], ['نسبة التنفيذ ٪', x => x.exPct], ['الالتزام ٪', x => x.commit], ['الضبط ٪', x => x.dabt], ['مستوى الإنجاز ٪', x => x.ach], ['المنفّذ من المهمة الأساسية', x => x.achDays], ['المستحق من المهمة الأساسية', x => x.achDue], ['الختم المتوقع', x => x.fin || x.finT], ['الباقي حتى الختم', x => x.left], ['اختبارات', x => x.exams], ['اختبارات مجتازة', x => x.examsPassed],
-    ['منجز', x => x.d_done], ['ناقص', x => x.d_partial], ['متعثر', x => x.d_stumble], ['متعثر معوَّض', x => x.d_stumble_madeup], ['مستأذن', x => x.d_leave], ['مستأذن معوَّض', x => x.d_leave_madeup],
+    ['منجز', x => x.d_done], ['تعويض', x => x.d_madeup], ['مستأذن', x => x.d_leave], ['متعثر', x => x.d_stumble],
     ['أيام التسميع', x => x.recDays], ['أيام التنفيذ', x => x.execDays], ['الاستئذان', x => x.excused], ['أيام التعثر', x => x.absent], ['الانضباط', x => x.disc], ['آخر رصد', x => x.last]], tbl.getRows());
 };
 
@@ -2295,7 +2293,7 @@ function teacherSessions(r, from, to) {
 
 // ============ تقويم الإنجاز: صف لكل طالب وعمود لكل يوم (التسميع والتنفيذ) ============
 const REC_K = { ...Object.fromEntries(Object.entries(DAY_ST).map(([k, v]) => [k, [v[0], v[2], v[3], v[4]]])), open: ['اليوم، لم يُرصد بعد', '…', '#E9EEF0', '#555'], future: ['', '', 'transparent', '#555'], off: ['', '', 'transparent', '#555'] };
-const EXE_K = { full: ['أنجز الواجب', '✓', '#1E8E5A', '#fff'], part: ['أنجز جزءًا', '◐', '#E0A526', '#2a2200'], none: ['لم ينفّذ', '✗', '#C8423B', '#fff'], excused: ['مستأذن', 'س', '#7A5BB5', '#fff'], open: ['اليوم', '…', '#E9EEF0', '#555'], off: ['لا واجب', '', 'transparent', ''], future: ['قادم', '', 'transparent', ''] };
+const EXE_K = { full: ['مكتمل', '✓', '#1E8E5A', '#fff'], part: ['أنجز جزءًا', '◐', '#E0A526', '#2a2200'], none: ['لم يكتمل', '✗', '#C8423B', '#fff'], excused: ['مستأذن', 'س', '#7A5BB5', '#fff'], open: ['اليوم', '…', '#E9EEF0', '#555'], off: ['لا واجب', '', 'transparent', ''], future: ['قادم', '', 'transparent', ''] };
 // حالة طالب في يوم: للتسميع وللتنفيذ
 function dayState(s, P, d, ctx) {
   const out = {};
@@ -2317,7 +2315,7 @@ function dayState(s, P, d, ctx) {
       const dn = A.planDayFor(s.assign, P, ctx.nDays, d), dv = P.days[dn]?.vals || {}, done = ctx.prog[s.id]?.[dn] || new Set();
       let n = 0, k = 0; const items = [];
       ctx.tasksE.forEach(t => { const v = A.fmtTaskVal(t, dv); if (v == null) return; n++; const ok = t.cols.some(c => done.has(c.id)); if (ok) k++; items.push([t.name, v, ok]); });
-      out.exe = !n ? 'off' : k === n ? 'full' : k ? 'part' : d === TODAY ? 'open' : 'none';
+      out.exe = !n ? 'off' : k === n ? 'full' : d === TODAY ? 'open' : 'none';
       out.items = items; out.pday = dn;
     }
   }
@@ -2338,15 +2336,15 @@ async function renderCal(el, P, view, studs, title) {
   if (view === 'rec') await loadDayStates();
   const dates = datesBetween(first, last);
   const grid = studs.slice().sort((a, b) => a.name.localeCompare(b.name, 'ar')).map(s => ({ s, days: dates.map(d => dayState(s, P, d, ctx)) }));
-  const keys = view === 'rec' ? ['done', 'partial', 'stumble_madeup', 'leave', 'leave_madeup', 'stumble', 'leave_over'] : ['full', 'part', 'none', 'excused'];
+  const keys = view === 'rec' ? ['done', 'madeup', 'leave', 'stumble'] : ['full', 'none', 'excused'];
   const tot = {}; grid.forEach(g => g.days.forEach(x => { if (x[key]) tot[x[key]] = (tot[x[key]] || 0) + 1; }));
   $('#fKpi').innerHTML = `<div class="cal-legend">${keys.map(k => `<span class="cal-lg"><i style="background:${K[k][2]};color:${K[k][3]}">${K[k][1]}</i>${K[k][0]} <b>${fmtNum(tot[k] || 0)}</b></span>`).join('')}</div>`;
-  const okKeys = view === 'rec' ? ['done', 'partial', 'stumble_madeup'] : ['full'], badKey = view === 'rec' ? 'stumble' : 'none';
+  const okKeys = view === 'rec' ? ['done', 'madeup'] : ['full'], badKey = view === 'rec' ? 'stumble' : 'none';
   const draw = () => {
     const t = norm($('#fQ')?.value || '');
     const rows = grid.map((g, i) => [g, i]).filter(([g]) => !t || norm(g.s.name).includes(t));
     $('#fTbl').innerHTML = rows.length ? `<div class="tbl-wrap" style="max-height:70vh"><table class="cal-t"><thead><tr><th class="cal-n">الطالب</th>${dates.map(d => `<th class="${d === TODAY ? 'today' : ''}${isWork(P, d) ? '' : ' wk'}" title="${A.dayName(d)} ${A.greg(d)} · ${A.hijri(d)}">${A.dayName(d).replace('ال', '').slice(0, 2)}<br>${+d.slice(8)}</th>`).join('')}
-      <th class="num" title="${view === 'rec' ? 'أيام التسميع المنجزة: منجز + ناقص + متعثر معوَّض' : 'أيام الواجب المكتملة'}">${view === 'rec' ? 'منجز' : 'مكتمل'}</th><th class="num" title="${K[badKey][0]}">${K[badKey][1]}</th></tr></thead><tbody>
+      <th class="num" title="${view === 'rec' ? 'أيام التسميع المنجزة: منجز + معوَّض' : 'أيام الواجب المكتملة'}">${view === 'rec' ? 'منجز' : 'مكتمل'}</th><th class="num" title="${K[badKey][0]}">${K[badKey][1]}</th></tr></thead><tbody>
       ${rows.map(([g, i]) => `<tr><td class="cal-n"><a href="#" data-sc="${i}">${esc(g.s.name)}</a><div class="hint">${esc(g.s.teacher)} · ${esc(g.s.room)}</div></td>${g.days.map((x, di) => { const k = x[key] ? K[x[key]] : null; return `<td class="cal-c" data-c="${i}|${di}" title="${k ? esc(k[0]) : ''}"><span style="${k && k[1] ? `background:${k[2]};color:${k[3]}` : ''}">${k ? k[1] : ''}</span></td>`; }).join('')}
         <td class="num"><b style="color:var(--green)">${g.days.filter(x => okKeys.includes(x[key])).length}</b></td><td class="num">${(n => n ? `<b style="color:var(--red)">${n}</b>` : '0')(g.days.filter(x => x[key] === badKey).length)}</td><td><button class="btn sm ghost" type="button" data-act="${g.s.id}">رصد إجراء</button></td></tr>`).join('')}
       </tbody></table></div><div class="tbl-foot">${rows.length} طالبًا</div>` : '<div class="empty">لا يوجد طلاب</div>';

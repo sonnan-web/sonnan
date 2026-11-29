@@ -273,3 +273,11 @@ input:disabled,select:disabled{background:var(--track);color:var(--muted)}
 .inbox-pop::before{content:"";position:absolute;top:-7px;width:12px;height:12px;background:var(--bg);border-left:1px solid var(--line);border-top:1px solid var(--line);transform:rotate(45deg);left:var(--ax,20px)}
 .inbox-shade{position:fixed;inset:0;z-index:59}
 .inbox-pop .pillbtn{background:#fff;color:var(--primary);border:1px solid var(--line);opacity:1}
+/* الرصد: النطاق في سطر واحد، والمهمة المقيّمة بالضبط مميزة بخفة */
+.rng-rows{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:6px 12px;margin-top:4px}
+.rng{display:flex;align-items:center;gap:6px}
+.rng>.small{min-width:48px;font-weight:700}
+.rng input{flex:1;min-width:0;padding:6px 8px}
+.rng-rows>.f{margin:0}
+.task-f.graded{border-inline-start:3px solid var(--violet);background:color-mix(in srgb,var(--violet) 5%,#fff)}
+.task.graded{border-inline-start:3px solid var(--violet)}

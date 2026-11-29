@@ -203,3 +203,5 @@ update public.plan_columns set graded = counts where graded = false and counts;
 -- و refresh_stale_timelines كل ساعة (cron refresh-timelines). day_state_counts للأعداد في مدة. فهارس perf_indexes.
 -- sync_stage_holds: المرحلة المضافة لخطة جارية لا توقف من تجاوزها قبل إضافتها (stage_holds_only_after_stage_added)
 -- timeline_cache / timeline_meta / metrics_cache: جداول من محاولة سابقة لم تعد مستخدمة
+
+-- حالات اليوم الأربع في day_states_core: done (يشمل الناقص)، stumble (يشمل الاستئذان فوق الحد)، leave، madeup، ومعها hold و pending (day_states_four)
