@@ -14,10 +14,10 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap">
-<link rel="stylesheet" href="app.css?v=20261130h">
+<link rel="stylesheet" href="app.css?v=20261130i">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="app.js?v=20261130h"></script>
+<script src="app.js?v=20261130i"></script>
 <style>
 .plan-frame{width:100%;min-height:80vh;border:0;border-radius:12px;background:transparent}
 .cols-chart{display:flex;gap:3px;height:150px;align-items:stretch;overflow-x:auto;padding-bottom:2px}
@@ -1081,7 +1081,7 @@ SECTIONS.exams = el => {
   EX.tab = 'stages';
   if (EX.edit) { const sid = EX.edit, tab = EX.editTab || 'settings'; EX.edit = null;
     el.innerHTML = `${secHead('محرر الاختبار', 'الإعدادات والأسئلة والاستيراد من الإكسل والمعاينة', 'amber', `<button class="btn ghost sm" id="back">‹ كل الاختبارات</button>`)}
-      <iframe class="plan-frame" id="ef" src="exam.html?v=20261130h&embed=1&stage=${encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
+      <iframe class="plan-frame" id="ef" src="exam.html?v=20261130i&embed=1&stage=${encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#ef'), fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
     f.onload = () => { fit(); try { new ResizeObserver(fit).observe(f.contentDocument.body); } catch (e) {} };
@@ -1322,7 +1322,7 @@ async function actionPopup(s, ctx) {
 }
 // ============ إجراءات المشرف ============
 // المتعثرون (يكتشفهم النظام)، وحالات المتابعة بسجل تواصل لكل حالة، وسجل كل الإشعارات والرسائل
-const AC = { tab: 'stuck', plan: '', off: 0, from: '', to: '', q: '', teacher: '', lvl: null, lv: '', status: '', lq: '' };
+const AC = { tab: 'stuck', plan: '', off: 0, from: '', to: '', q: '', teacher: '', lvl: null, lv: '', stF: '', status: '', lq: '' };
 const CASE_ST = { 'متوقف': 'warn', 'مفتوحة': 'warn', 'بانتظار رد الطالب': 'info', 'رد الطالب': 'violet', 'لم يتم الاستجابة': 'warn', 'أغلقت الحالة': 'ok', 'لم يتم التجاوب': 'bad', 'انسحب': 'plain', 'مفصول': 'bad' };
 const OPEN_ST = ['مفتوحة', 'بانتظار رد الطالب'];
 const METHODS = ['واتساب', 'إشعار في المنصة', 'بريد إلكتروني', 'اتصال', 'لقاء'];
@@ -1371,11 +1371,12 @@ SECTIONS.actions = async el => {
       const ids = new Set(studs.map(s => s.id)), cases = X.fa.filter(f => ids.has(f.student_id) && !f.closed_at), over = studs.filter(s => A.leaveInfo(s.assign, p, per).over).length;
       return `<div class="pcard"><div class="pc-h"><b>${esc(p.name)}</b><span>مدة العدّ: ${esc(A.periodName(R))} · ${esc(per.label)}</span></div>
         <div class="pc-t">${R.tracks.filter(t => t.levels.length).map(t => { const c = topCounts(t, studs.map(s => dueFor(s, p, TR, per.from, per.to, t.key)));
-          return `<div class="pc-row"><b>${esc(t.label)}</b><div class="lvchips">${t.levels.map((L, i) => `<span class="lvchip" style="${chipStyle(i, t.levels.length)}">${esc(L.name)} <b>${fmtNum(c[i])}</b></span>`).join('')}</div></div>`; }).join('') || '<p class="hint" style="padding:6px 14px">لم تُحدَّد ضوابط هذه الخطة بعد.</p>'}</div>
-        <div class="pc-n two"><div><b style="color:var(--orange)">${fmtNum(cases.length)}</b><span>حالات مفتوحة</span></div><div><b style="color:var(--violet)">${fmtNum(over)}</b><span>تجاوزوا حد الاستئذان</span></div></div>
+          return `<div class="pc-row"><b>${esc(t.label)}</b><div class="lvchips">${t.levels.map((L, i) => `<button type="button" class="lvchip click" data-pl="${p.id}" data-lvl="${t.key}|${i}" style="${chipStyle(i, t.levels.length)}" title="اضغط لعرض الطلاب">${esc(L.name)} <b>${fmtNum(c[i])}</b></button>`).join('')}</div></div>`; }).join('') || '<p class="hint" style="padding:6px 14px">لم تُحدَّد ضوابط هذه الخطة بعد.</p>'}</div>
+        <div class="pc-t"><div class="pc-row"><b>الاستئذان</b><div class="lvchips"><button type="button" class="lvchip click" data-pl="${p.id}" data-over="1" style="color:#4B3F8F;background:color-mix(in srgb,var(--violet) 10%,#fff);border-color:color-mix(in srgb,var(--violet) 40%,#fff)" title="اضغط لعرض الطلاب">تجاوز حد الاستئذان <b>${fmtNum(over)}</b></button></div></div></div>
+        <div class="pc-n two"><div><b style="color:var(--orange)">${fmtNum(cases.length)}</b><span>حالات مفتوحة</span></div><div></div></div>
         <button class="btn gold block" type="button" data-pl="${p.id}">عرض الطلاب واتخاذ الإجراء ←</button></div>`; }).join('') || '<div class="empty">لا توجد خطط فيها طلاب.</div>'}</div>
       ${help('ماذا تعني هذه البطاقات؟', ['لكل مسار في الخطة (التسميع، التنفيذ) المستويات التي وضعتها في «نظام الانضباط»، وبجانب كل مستوى عدد من بلغه كأعلى مستوى له في مدة العدّ الحالية.', '«حالات مفتوحة»: متابعات لم تُغلق بعد؛ تُفتح مع الطالب وتبقى مفتوحة وهو يرد، حتى تغلقها بإجراء إغلاق.', '«تجاوزوا حد الاستئذان»: من زاد استئذانه على الحد المحدد في الخطة.'])}`;
-    $$('[data-pl]', box).forEach(c => c.onclick = () => { AC.plan = c.dataset.pl; AC.off = 0; AC.from = AC.to = ''; AC.lvl = null; route(); });
+    $$('[data-pl]', box).forEach(c => c.onclick = () => { AC.plan = c.dataset.pl; AC.off = 0; AC.from = AC.to = ''; AC.lvl = c.dataset.lvl ? [c.dataset.lvl.split('|')[0], +c.dataset.lvl.split('|')[1]] : null; AC.lv = c.dataset.over ? 'over' : ''; AC.stF = ''; route(); });
     return;
   }
   // ===== داخل الخطة =====
@@ -1384,11 +1385,16 @@ SECTIONS.actions = async el => {
   const from = clamp(AC.from || per.from), to = clamp(AC.to || per.to);
   const studs = actives().filter(s => s.assign?.plan_id === P.id);
   const TT = R.tracks.filter(t => t.levels.length);
+  // حالات الإجراءات المسجّلة في الأيام المختارة: لكل حالة عددها، ومن سُجّلت له
+  const MERGE = { 'أغلقت الحالة': 'أُغلق الإجراء' }, HIDE = ['بانتظار رد الطالب', 'مفتوحة'], stM = {}, stByStu = {}, caseOf = Object.fromEntries(X.fa.map(f => [f.id, f.student_id]));
+  X.fc.forEach(c => { const sid = caseOf[c.action_id], d = (c.contact_date || c.created_at || '').slice(0, 10); if (!sid || !c.status || d < from || d > to || !studs.some(x => x.id === sid)) return;
+    const n = MERGE[c.status] || c.status; if (HIDE.includes(n)) return; stM[n] = (stM[n] || 0) + 1; (stByStu[sid] ||= new Set()).add(n); });
   const rows = studs.map(s => {
     const o = { s, name: s.name, teacher: s.teacher };
     TT.forEach(t => { const d = dueFor(s, P, TR, from, to, t.key); o['d_' + t.key] = d; o['n_' + t.key] = d?.n || 0; t.levels.forEach((L, i) => o[`L_${t.key}_${i}`] = d?.l.counts[i] || 0); o['top_' + t.key] = d?.n ? d.l.top : -1; });
     o.lv = A.leaveInfo(s.assign, P, { from, to }); o.lvU = o.lv.used;
     const m = X.pc[s.id]; o.ach = m?.ach == null ? null : Math.round(+m.ach); o.last = lastRecOf(s);
+    o.sts = stByStu[s.id] || new Set();
     o.la = lastActionOf(s.id); o.laD = o.la ? (o.la.contact_date || o.la.created_at || '').slice(0, 10) : '';
     return o;
   });
@@ -1398,12 +1404,10 @@ SECTIONS.actions = async el => {
       <div class="pgrp"><label class="small">من <input type="date" id="pF" value="${from}" min="${per.from}" max="${per.to}"></label><label class="small">إلى <input type="date" id="pT" value="${to}" min="${per.from}" max="${per.to}"></label>${from !== per.from || to !== per.to ? '<button class="btn ghost sm" id="pAll" type="button">المدة كاملة</button>' : ''}</div></div>
     <div class="card" style="--a:var(--orange);margin-bottom:10px">
       ${TT.map(t => { const c = topCounts(t, rows.map(r => r['d_' + t.key])); return `<div class="pc-row"><b>${esc(t.label)}</b><div class="lvchips">${t.levels.map((L, i) => `<button type="button" class="lvchip click${AC.lvl && AC.lvl[0] === t.key && AC.lvl[1] === i ? ' on' : ''}" data-lv="${t.key}|${i}" style="${chipStyle(i, t.levels.length)}" title="اضغط لعرض الطلاب">${esc(L.name)} <b>${fmtNum(c[i])}</b></button>`).join('')}</div></div>`; }).join('') || '<p class="hint">لم تُحدَّد ضوابط هذه الخطة بعد.</p>'}
-      ${(() => { const ids = new Set(studs.map(x => x.id)), cs = X.fa.filter(f => ids.has(f.student_id)), inR = d => d && d.slice(0, 10) >= from && d.slice(0, 10) <= to, cnt = {};
-        X.fc.filter(c => cs.some(f => f.id === c.action_id) && inR(c.contact_date || c.created_at)).forEach(c => { if (c.status) cnt[c.status] = (cnt[c.status] || 0) + 1; });
-        const HIDE = ['بانتظار رد الطالب', 'مفتوحة'], MERGE = { 'أغلقت الحالة': 'أُغلق الإجراء' }, m = {}; Object.entries(cnt).forEach(([k, v]) => { const n = MERGE[k] || k; if (!HIDE.includes(n)) m[n] = (m[n] || 0) + v; });
-        const order = ['أُغلق الإجراء', 'رد الطالب', 'متوقف', 'انسحب', 'مفصول'], keys = [...order.filter(k => k in m || true), ...Object.keys(m).filter(k => !order.includes(k))];
-        return `<div class="pc-row"><b>الإجراءات في الأيام المختارة</b><div class="lvchips">${keys.map(k => `<span class="stchip">${esc(k)} <b>${fmtNum(m[k] || 0)}</b></span>`).join('')}</div></div>`; })()}
-      ${help('كيف تقرأ هذه المربعات؟', ['كل مربع مستوى من «نظام الانضباط» لهذه الخطة، وفيه عدد الطلاب الذين بلغوه كأعلى مستوى لهم في الأيام المختارة.', 'اضغط على مربع لعرض الطلاب الذين بلغوه فقط، واضغط عليه ثانية لإلغاء التصفية.', 'مسار التسميع على المعلم، ومسار التنفيذ على الطالب، ولا يظهر إلا ما في خطة الطلاب.', 'الحالة تُفتح مع الطالب وتبقى مفتوحة وهو يرد، حتى تغلقها بـ«أُغلق الإجراء» أو بقرار على الطالب.'])}</div>
+      <div class="pc-row"><b>الاستئذان</b><div class="lvchips"><button type="button" class="lvchip click${AC.lv === 'over' ? ' on' : ''}" data-over="1" style="color:#4B3F8F;background:color-mix(in srgb,var(--violet) 10%,#fff);border-color:color-mix(in srgb,var(--violet) 40%,#fff)" title="اضغط لعرض الطلاب">تجاوز حد الاستئذان <b>${fmtNum(rows.filter(r => r.lv.over > 0).length)}</b></button></div></div>
+      ${(() => { const order = ['أُغلق الإجراء', 'رد الطالب', 'متوقف', 'انسحب', 'مفصول'], keys = [...order, ...Object.keys(stM).filter(k => !order.includes(k))];
+        return `<div class="pc-row"><b>الإجراءات في الأيام المختارة</b><div class="lvchips">${keys.map(k => `<button type="button" class="stchip click${AC.stF === k ? ' on' : ''}" data-st="${esc(k)}" title="اضغط لعرض الطلاب">${esc(k)} <b>${fmtNum(stM[k] || 0)}</b></button>`).join('')}</div></div>`; })()}
+      ${help('كيف تقرأ هذه المربعات؟', ['كل مربع مستوى من «نظام الانضباط» لهذه الخطة، وفيه عدد الطلاب الذين بلغوه كأعلى مستوى لهم في الأيام المختارة.', 'اضغط على مربع لعرض الطلاب الذين بلغوه فقط، واضغط عليه ثانية لإلغاء التصفية.', 'مسار التسميع على المعلم، ومسار التنفيذ على الطالب، ولا يظهر إلا ما في خطة الطلاب.', '«تجاوز حد الاستئذان» و«الإجراءات في الأيام المختارة» أزرار أيضًا: تعرض الطلاب الذين تجاوزوا الحد، أو الذين سُجّل لهم إجراء بهذه الحالة في الأيام المختارة.', 'الحالة تُفتح مع الطالب وتبقى مفتوحة وهو يرد، حتى تغلقها بـ«أُغلق الإجراء» أو بقرار على الطالب.'])}</div>
     <div class="card c-orange" id="acCard"><div class="tbl-tools" style="margin:0 0 8px;flex-wrap:wrap">
         <input type="search" id="fQ" placeholder="بحث بالاسم أو المعلم" value="${esc(AC.q)}" style="width:200px">
         <select id="fTch" style="width:auto"><option value="">كل المعلمين</option>${[...new Set(studs.map(s => s.teacher))].sort().map(t => opt(t, t, AC.teacher === t)).join('')}</select>
@@ -1418,7 +1422,7 @@ SECTIONS.actions = async el => {
   $('#pT').onchange = e => { AC.to = e.target.value; if (AC.from && AC.from > AC.to) AC.from = AC.to; route(); };
   $('#pAll') && ($('#pAll').onclick = () => { AC.from = AC.to = ''; route(); });
   const filtered = () => rows.filter(r => (!AC.q || (r.name + ' ' + r.teacher).includes(AC.q)) && (!AC.teacher || r.teacher === AC.teacher)
-    && (!AC.lvl || r['top_' + AC.lvl[0]] === AC.lvl[1]) && (!AC.lv || (AC.lv === 'over' ? r.lv.over > 0 : !r.lv.over)));
+    && (!AC.lvl || r['top_' + AC.lvl[0]] === AC.lvl[1]) && (!AC.stF || r.sts.has(AC.stF)) && (!AC.lv || (AC.lv === 'over' ? r.lv.over > 0 : !r.lv.over)));
   const ctx = { P, from, to, TR };
   const lvCell = (t, i) => r => { const v = r[`L_${t.key}_${i}`]; if (!v) return '<span class="muted">0</span>'; const L = A.levelColor(i, t.levels.length); return `<b class="lvc" style="color:${L.fg};background:${L.bg};border-color:${L.bd}">${v}</b>`; };
   const trackCols = TT.flatMap(t => { const n = t.levels.length, last = n > 1 ? t.levels[n - 1] : null;
@@ -1436,7 +1440,9 @@ SECTIONS.actions = async el => {
   $$('[data-lv]', box).forEach(b => b.onclick = () => { const [k, i] = b.dataset.lv.split('|'); AC.lvl = AC.lvl && AC.lvl[0] === k && AC.lvl[1] === +i ? null : [k, +i]; AC.keep = true; route(true); });
   $('#fQ').oninput = e => { AC.q = e.target.value.trim(); draw(); };
   $('#fTch').onchange = e => { AC.teacher = e.target.value; draw(); };
-  $('#fLv').onchange = e => { AC.lv = e.target.value; draw(); };
+  $('#fLv').onchange = e => { AC.lv = e.target.value; AC.keep = true; route(true); };
+  $$('[data-over]', box).forEach(b => b.onclick = () => { AC.lv = AC.lv === 'over' ? '' : 'over'; AC.keep = true; route(true); });
+  $$('[data-st]', box).forEach(b => b.onclick = () => { AC.stF = AC.stF === b.dataset.st ? '' : b.dataset.st; AC.keep = true; route(true); });
   $('#fExp').onclick = () => A.exportXlsx('إجراءات المشرف - ' + P.name + ' - ' + from + ' إلى ' + to, 'الطلاب', [['الطالب', r => r.name], ['المعلم', r => r.teacher],
     ...TT.flatMap(t => t.levels.map((L, i) => [t.label + ' · ' + L.name, r => r[`L_${t.key}_${i}`]])),
     ['الاستئذان في المدة', r => r.lvU], ['حد الاستئذان', r => r.lv.max ?? ''], ['آخر إجراء', r => r.laD], ['الإنجاز', r => r.ach], ['آخر رصد', r => r.last]], filtered());
@@ -1538,7 +1544,7 @@ SECTIONS.plans = async el => {
   const edit = SECTIONS.plans.edit, tab = SECTIONS.plans.tab; SECTIONS.plans.edit = null; SECTIONS.plans.tab = null;
   if (edit) {
     el.innerHTML = `${secHead(edit === 'new' ? 'خطة جديدة' : tab === 'assign' ? 'إضافة طلاب للخطة' : 'تعديل الخطة', 'التعديلات لا تؤثر على ما رُصد سابقًا', 'gold', `<button class="btn ghost sm" id="back">رجوع لقائمة الخطط</button>`)}
-      <iframe class="plan-frame" id="pf" src="plans.html?v=20261130h&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
+      <iframe class="plan-frame" id="pf" src="plans.html?v=20261130i&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#pf');
     const fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
