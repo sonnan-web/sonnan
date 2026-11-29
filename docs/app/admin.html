@@ -14,10 +14,10 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap">
-<link rel="stylesheet" href="app.css?v=20261130a">
+<link rel="stylesheet" href="app.css?v=20261130b">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="app.js?v=20261130a"></script>
+<script src="app.js?v=20261130b"></script>
 <style>
 .plan-frame{width:100%;min-height:80vh;border:0;border-radius:12px;background:transparent}
 .cols-chart{display:flex;gap:3px;height:150px;align-items:stretch;overflow-x:auto;padding-bottom:2px}
@@ -278,14 +278,11 @@ async function followSection(el, kind) {
   const pctColor = v => v == null ? '' : v >= 90 ? 'var(--green)' : v >= 70 ? 'var(--teal)' : v >= 50 ? '#9A6A08' : 'var(--red)';
   const pctHtml = v => v == null ? '—' : `<b style="color:${pctColor(v)}">${v}٪</b>`;
   let tbl, expCols;
-  // زر «رصد إجراء» آخر كل صف
-  const actCol = { key: '_ac', label: '', html: r => `<button class="btn sm ghost" type="button" data-act="${r.s.id}">رصد إجراء</button>` };
   // حالة الانضباط لمسار هذه المتابعة (التسميع أو التنفيذ) في مدة العدّ الحالية
   const TRf = await loadTracks(), tk = isR ? 'recitation' : 'execution', hasTk = A.discRules(P).tracks.some(t => t.key === tk), refS = refStartOf(P), dCache = {};
   const dsc = s => dCache[s.id] ||= A.discStatus(P, refS, TRf.by[s.id] || {}, TRf.evBy[s.id], 0).tracks.find(t => t.key === tk);
   const discCol = { key: '_disc', label: 'الانضباط (' + (isR ? 'التسميع' : 'التنفيذ') + ')', filter: true, val: r => dsc(r.s)?.label || '', html: r => { const x = dsc(r.s); return x ? sevPill(x.sev, x.label) + (x.n ? `<div class="hint">${x.n} تعثر في المدة</div>` : '') : '—'; } };
-  const dtA = (box, o) => dataTable(box, { ...o, cols: [...o.cols, actCol] });
-  $('#fTbl').addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b) actionPopup(D.studentById[b.dataset.act], isR ? 'rec' : 'exec', P); });
+  const dtA = (box, o) => dataTable(box, o);
 
   if (isR && FOL.mode === 'day') {
     // ===== التسميع: يوم واحد =====
@@ -988,50 +985,14 @@ SECTIONS.discipline = async el => {
           <div class="minis">${Object.entries(due).map(([n, c]) => mini(esc(n), fmtNum(c), 'orange', 'مستحق الآن')).join('')}${mini('متعثرون', fmtNum(sts.filter(x => x.inWin).length), 'red')}${mini('منتظمون', fmtNum(sts.filter(x => !x.inWin).length), 'green')}</div></div>`; }).join('') || '<div class="empty">لا توجد خطط لها ضوابط بعد. اضغط «إضافة ضوابط».</div>'}</div>
       ${without.length ? `<div class="hintbox" style="margin-top:10px">خطط بلا ضوابط: ${without.map(p => esc(p.name)).join('، ')}. لا يُحسب فيها تنبيه ولا إنذار حتى تضيف ضوابطها.</div>` : ''}
       ${foldHelp('كيف يعمل نظام الانضباط؟', DISC_HELP)}`;
-    $$('[data-dp]', el).forEach(b => b.onclick = () => { DSC.plan = b.dataset.dp; DSC.off = 0; DSC.tab = 'students'; route(); });
+    $$('[data-dp]', el).forEach(b => b.onclick = () => { DSC.plan = b.dataset.dp; route(); });
     $('#dAdd').onclick = () => drawer('إضافة ضوابط لخطة', without.length ? `<p class="small">اختر الخطة التي تريد إضافة ضوابطها:</p><div class="stack">${without.map(p => `<button class="btn ghost block" data-np="${p.id}" type="button">${esc(p.name)}</button>`).join('')}</div>` : '<div class="empty">كل الخطط التي عليها طلاب لها ضوابط. لتعديلها افتح الخطة ← «الضوابط».</div>', root => {
       $$('[data-np]', root).forEach(b => b.onclick = () => { closeDrawer(); DSC.plan = b.dataset.np; DSC.off = 0; DSC.tab = 'rules'; route(); }); });
     return;
   }
-  const R = A.discRules(P), per = A.periodFor(R, refStartOf(P), TODAY, DSC.off);
-  const perLbl = R.period === 'days' ? (DSC.off ? `المدة ${DSC.off < 0 ? 'السابقة ' + (-DSC.off) : ''} لكل طالب` : 'المدة الحالية لكل طالب') : per.label;
-  el.innerHTML = `${secHead('نظام الانضباط: ' + P.name, 'مدة العدّ ' + A.periodName(R), 'red', `<button class="btn ghost sm" id="dBack" type="button">‹ كل الخطط</button>`)}
-    <div class="card" style="--a:var(--red);margin-bottom:10px"><div class="row" style="flex-wrap:wrap;gap:8px">
-      <div class="seg">${[['students', 'الطلاب'], ['rules', 'الضوابط']].map(([k, l]) => `<button type="button" data-dt="${k}" aria-pressed="${DSC.tab === k}">${l}</button>`).join('')}</div>
-      ${DSC.tab === 'students' && R.period !== 'program' ? `<div class="row" style="gap:6px"><button class="btn ghost sm" id="dPrev" type="button">‹ المدة السابقة</button><b>${esc(perLbl)}</b><button class="btn ghost sm" id="dNext" type="button"${DSC.off < 0 ? '' : ' disabled'}>التالية ›</button></div>` : ''}
-    </div></div><div id="dBody"></div>`;
+  el.innerHTML = `${secHead('نظام الانضباط: ' + P.name, 'مدة العدّ ' + A.periodName(A.discRules(P)), 'red', `<button class="btn ghost sm" id="dBack" type="button">‹ كل الخطط</button>`)}<div id="dBody"></div>`;
   $('#dBack').onclick = () => { DSC.plan = ''; route(); };
-  $$('[data-dt]', el).forEach(b => b.onclick = () => { DSC.tab = b.dataset.dt; route(); });
-  $('#dPrev') && ($('#dPrev').onclick = () => { DSC.off--; route(); });
-  $('#dNext') && ($('#dNext').onclick = () => { DSC.off = Math.min(0, DSC.off + 1); route(); });
-  if (DSC.tab === 'rules') return discRulesForm($('#dBody'), P);
-  if (!hasRules(P)) { $('#dBody').innerHTML = '<div class="hintbox">لم تُضف ضوابط هذه الخطة بعد. افتح «الضوابط» وحدّد المستويات.</div>'; return; }
-  const studs = actives().filter(s => s.assign?.plan_id === P.id);
-  const rows = studs.map(s => {
-    const st = A.discStatus(P, s.assign.start_date, TR.by[s.id] || {}, TR.evBy[s.id], DSC.off), lv = A.leaveInfo(s.assign, P, st.per);
-    const o = { s, st, lv, name: s.name, teacher: s.teacher, room: s.room, sev: st.sev, last: lastRecOf(s), n: st.inWin };
-    st.tracks.forEach(t => { o['n_' + t.key] = t.n; o['l_' + t.key] = t.label; });
-    return o;
-  });
-  const due = {}; rows.forEach(r => r.st.tracks.forEach(t => { if (t.top >= 0) due[t.levels[t.top].name] = (due[t.levels[t.top].name] || 0) + 1; }));
-  $('#dBody').innerHTML = `<div class="card" style="--a:var(--red);margin-bottom:10px"><div class="minis">${Object.entries(due).map(([n, c]) => mini(esc(n), fmtNum(c), 'orange', 'مستحق')).join('')}${mini('متعثر دون مستوى', fmtNum(rows.filter(r => r.sev === 1).length), 'slate')}${mini('منتظمون', fmtNum(rows.filter(r => !r.sev).length), 'green')}${mini('تجاوزوا حد الاستئذان', fmtNum(rows.filter(r => r.lv.over).length), 'violet')}</div></div>
-    <div class="card c-red" id="dCard"><div class="head"><h3>الطلاب في ${esc(perLbl)}</h3><span class="hint">المطالب بالتنفيذ: ${R.tracks.map(t => `${t.label} على ${t.who}`).join('، ') || '—'}. «المستحق» يحسبه النظام، و«صدر» ما اعتمدته وأُرسل للطالب.</span></div><div id="dTbl"></div></div>
-    ${foldHelp('كيف يعمل نظام الانضباط؟', DISC_HELP)}`;
-  const trackCols = R.tracks.filter(t => t.configured).flatMap(t => [
-    { key: 'n_' + t.key, label: 'تعثر ' + t.label, num: true, html: r => r['n_' + t.key] ? `<b style="color:var(--red)">${r['n_' + t.key]}</b>` : '0' },
-    { key: 'l_' + t.key, label: 'المستحق (' + t.label + ')', filter: true, html: r => { const x = r.st.tracks.find(y => y.key === t.key); return sevPill(x.sev, x.label) + (x.issued ? `<div class="hint">صدر: ${esc(x.issued)}</div>` : ''); } }]);
-  dataTable($('#dTbl'), { rows, sortKey: 'sev', dir: -1, pageSize: 300, onRow: r => studentFile(r.s.id), cols: [
-    { key: 'name', label: 'الطالب' }, { key: 'teacher', label: 'المعلم', filter: true }, { key: 'room', label: 'الفترة', filter: true },
-    ...trackCols,
-    { key: 'lv', label: 'الاستئذان', val: r => r.lv.over ? 'تجاوز الحد' : 'ضمن الحد', filter: true, html: r => r.lv.max == null ? fmtNum(r.lv.used) : r.lv.over ? `<span class="pill bad">${r.lv.used} من ${r.lv.max} · تجاوز ${r.lv.over}</span>` : `<span class="pill ok">${r.lv.used} من ${r.lv.max}</span>` },
-    { key: 'last', label: 'آخر رصد', html: r => r.last ? A.greg(r.last) : '—' },
-    { key: 'act', label: 'الإجراء', html: r => `<span class="row" style="gap:4px;flex-wrap:wrap">${DSC.off === 0 ? r.st.pending.map((p, i) => `<button class="btn ${p.level ? 'danger' : 'ghost'} sm" type="button" data-iss="${r.s.id}|${i}">إصدار ${esc(p.label)}${R.tracks.length > 1 ? ' (' + TRACK_NAME[p.track] + ')' : ''}</button>`).join('') : ''}<button class="btn gold sm" type="button" data-take="${r.s.id}">اتخاذ إجراء</button></span>` }],
-    after: root => {
-      $$('[data-iss]', root).forEach(b => b.onclick = e => { e.stopPropagation(); const [sid, i] = b.dataset.iss.split('|'); const r = rows.find(x => x.s.id === sid); issueEvent(r.s, P, r.st.pending[+i], r.st); });
-      $$('[data-take]', root).forEach(b => b.onclick = e => { e.stopPropagation(); const r = rows.find(x => x.s.id === b.dataset.take); const t = r.st.tracks.filter(x => x.n).sort((a, b) => b.sev - a.sev)[0];
-        actionPopup(r.s, t?.key === 'execution' ? 'exec' : 'rec', P, r.n ? `${r.st.label}: ${r.n} ${r.n > 2 && r.n < 11 ? 'أيام' : 'يوم'} تعثر في ${r.st.per.label}${r.lv.over ? `، وتجاوز حد الاستئذان بـ ${r.lv.over}` : ''}` : ''); });
-    } });
-  cardFull($('#dCard'));
+  return discRulesForm($('#dBody'), P);
 };
 // ضوابط الخطة: مدة العدّ، ومستويات كل مسار بأسمائك، والاستئذان والتعويض
 function discRulesForm(box, P) {
@@ -1389,150 +1350,230 @@ async function restoreStudent(s) {
   const { error } = await db.rpc('restore_student', { p_student: s.id }); if (error) return toast(error.message, true);
   toast('أُعيد للانتظام'); D.metrics = null; await loadCore(); route();
 }
-async function actionPopup(s, kind, P, reasonGiven) {
+// التعثر والمستحق لطالب في مسار، في أيام محددة: عدد أيام التعثر، وأعلى مستوى بلغه ولم يُتخذ له إجراء
+const LEG_KIND = { alert: 0, warning: 1, dismissal: 2 };
+function dueFor(s, P, TR, from, to, track) {
+  const t = A.discRules(P).tracks.find(x => x.key === track); if (!t) return null;
+  const dates = (TR.by[s.id]?.[track] || []).filter(d => d >= from && d <= to);
+  const l = A.ladder(dates.length, t.levels);
+  const ev = (TR.evBy[s.id] || []).filter(e => (e.track || 'recitation') === track && e.status !== 'revoked' && e.event_date >= from && e.event_date <= to);
+  const lvOf = e => e.level != null ? e.level : /^L\d+$/.test(e.kind) ? +e.kind.slice(1) : LEG_KIND[e.kind] ?? 0;
+  const issuedAt = i => Math.max(0, ...ev.filter(e => lvOf(e) === i).map(e => e.seq || 1));
+  let pend = null;
+  for (let i = l.counts.length - 1; i >= 0; i--) if (l.counts[i] > issuedAt(i)) { const last = t.levels.length > 1 && i === t.levels.length - 1; pend = { kind: 'L' + i, level: i, seq: l.counts[i], label: last ? t.levels[i].name : t.levels[i].name + ' ' + A.ordinal(l.counts[i]), track }; break; }
+  return { key: track, label: t.label, n: dates.length, dates, l, pend, levels: t.levels };
+}
+const daysTxt = n => n === 1 ? 'يومًا واحدًا' : n === 2 ? 'يومين' : n > 2 && n < 11 ? n + ' أيام' : n + ' يومًا';
+// آخر إجراء للطالب (من سجل الإجراءات)
+let ACX = { fa: [], fc: [] };
+const lastActionOf = sid => { const cs = ACX.fa.filter(f => f.student_id === sid).map(f => f.id); const c = ACX.fc.filter(x => cs.includes(x.action_id)).sort((a, b) => (b.contact_date || b.created_at || '').localeCompare(a.contact_date || a.created_at || ''))[0]; return c || null; };
+// نافذة «اتخاذ إجراء»: الوحيدة في المنصة، تُفتح من «إجراءات المشرف»
+// ctx = { P, from, to, TR }
+async function actionPopup(s, ctx) {
   if (!s) return;
-  let reason = reasonGiven || '';
-  if (reason) { /* السبب من نظام التنبيهات */ }
-  else if (kind === 'rec') {
-    const last = (D.recsByStudent[s.id] || []).find(r => ACH.includes(r.status))?.rec_date;
-    reason = last ? `منقطع عن التسميع منذ ${A.daysBetween(last, TODAY)} يومًا (آخر تسميع ${A.greg(last)})` : `لم يُسمّع منذ بدايته في ${A.greg(s.assign?.start_date || s.join_date)}`;
-  } else if (P && s.assign) {
-    const prog = await planProgress(P.id), nDays = Object.keys(P.days).length, tasks = A.groupTasks(P.cols, c => c.executor === 'student' || c.executor === 'both').filter(t => !A.isViewOnly(t));
-    let n = 0, d = A.addDays(TODAY, -1), g = 0, lastDone = null;
-    while (g++ < 120 && d >= s.assign.start_date) {
-      if (isWork(P, d) && !A.holdOn(s.assign, d)) { const dn = A.planDayFor(s.assign, P, nDays, d), dv = P.days[dn]?.vals || {}, done = prog[s.id]?.[dn] || new Set();
-        const req = tasks.filter(t => A.fmtTaskVal(t, dv) != null); if (req.length) { if (req.some(t => t.cols.some(c => done.has(c.id)))) { lastDone = d; break; } n++; } }
-      d = A.addDays(d, -1);
-    }
-    reason = n ? `لم ينفّذ الواجب ${n} ${n > 2 && n < 11 ? 'أيام' : 'يومًا'}${lastDone ? ` (آخر تنفيذ ${A.greg(lastDone)})` : ''}` : 'متأخر في تنفيذ الواجب';
-  }
+  const P = ctx?.P || s.planObj, TR = ctx?.TR || await loadTracks(), R = P ? A.discRules(P) : { tracks: [] };
+  const per0 = P ? A.periodFor(R, refStartOf(P), TODAY, 0) : { from: TODAY, to: TODAY };
+  const from = ctx?.from || per0.from, to = ctx?.to || per0.to;
+  const dues = R.tracks.map(t => dueFor(s, P, TR, from, to, t.key)).filter(Boolean);
+  const last = lastActionOf(s.id), lastD = last ? (last.contact_date || last.created_at || '').slice(0, 10) : null;
   const { data: open } = await db.from('follow_up_actions').select('*').eq('student_id', s.id).is('closed_at', null).order('case_date', { ascending: false }).limit(1);
   const cur = (open || [])[0];
-  drawer('رصد إجراء: ' + s.name, `<div class="stack">
-    ${cur ? `<div class="hintbox">للطالب حالة مفتوحة منذ ${A.greg(cur.case_date)} (${esc(cur.reason || '')})، فيُضاف هذا الإجراء إليها.</div>` : ''}
-    <div class="card" style="padding:8px 12px"><b>${esc(s.name)}</b><div class="hint">${esc(s.teacher)} · ${esc(s.room)} · ${esc(s.plan)}${s.phone ? ` · <span dir="ltr">${esc(s.phone)}</span>` : ''}</div></div>
-    <label class="f">السبب<input id="apR" type="text" value="${esc(reason)}"></label>
+  const lv = P && s.assign ? A.leaveInfo(s.assign, P, { from, to }) : null;
+  const rng = from === to ? A.greg(from) : `من ${A.greg(from)} إلى ${A.greg(to)}`;
+  const reasonOf = keys => {
+    const parts = dues.filter(d => keys.includes(d.key)).map(d => {
+      const fresh = lastD ? d.dates.filter(x => x > lastD).length : null;
+      return `تعثر ${daysTxt(d.n)} في ${d.label}${fresh != null && fresh < d.n ? (fresh ? ` (منها ${daysTxt(fresh)} بعد آخر إجراء ${A.greg(lastD)})` : ` (لا جديد بعد آخر إجراء ${A.greg(lastD)})`) : ''}${d.pend ? ` · المستحق: ${d.pend.label}` : ''}`; });
+    return (parts.join('، ') || 'لا تعثر في الأيام المختارة') + ` · ${rng}${lv?.over ? ` · تجاوز حد الاستئذان بـ${lv.over}` : ''}`;
+  };
+  const defKeys = dues.filter(d => d.n).map(d => d.key); if (!defKeys.length && dues[0]) defKeys.push(dues[0].key);
+  drawer('اتخاذ إجراء: ' + s.name, `<div class="stack">
+    <div class="card" style="padding:8px 12px"><b>${esc(s.name)}</b><div class="hint">${esc(s.teacher)} · ${esc(s.plan)}${s.phone ? ` · <span dir="ltr">${esc(s.phone)}</span>` : ''}</div>
+      ${last ? `<div class="hint">آخر إجراء: ${A.greg(lastD)} · ${esc(last.status || '')}</div>` : ''}${cur ? `<div class="hint">له حالة مفتوحة منذ ${A.greg(cur.case_date)}، فيُضاف هذا الإجراء إليها.</div>` : ''}</div>
+    ${dues.length ? `<div><b class="small">الإجراء بسبب</b><div class="chips" style="margin-top:6px">${dues.map(d => `<label><input type="checkbox" data-trk="${d.key}"${defKeys.includes(d.key) ? ' checked' : ''}> ${esc(d.label)} <span class="hint">(${d.n} تعثر)</span></label>`).join('')}</div></div>` : ''}
+    <label class="f">السبب<textarea id="apR" rows="2">${esc(reasonOf(defKeys))}</textarea></label>
+    <p class="hint" style="margin-top:-6px">يُكتب تلقائيًا: أيام التعثر في الأيام المختارة (${esc(rng)}) لكل مسار اخترته، والمستحق من سُلّم الخطة في «نظام الانضباط». المستوى الذي سبق اتخاذ إجراء له لا يتكرر، ويُذكر ما استجد بعد آخر إجراء. يمكنك تعديله.</p>
     <div class="g2"><label class="f">كيف تم التواصل<select id="apM">${METHODS.map(m => opt(m, m)).join('')}</select></label><label class="f">تاريخ الإجراء<input id="apD" type="date" value="${TODAY}"></label></div>
     <label class="f">خلاصة إجراء المشرف<textarea id="apA" rows="3" placeholder="مثال: أرسلت له رسالة أسأله عن سبب الانقطاع"></textarea></label>
-    <label class="f">رد الطالب<textarea id="apP" rows="2" placeholder="اتركه فارغًا إن لم يرد بعد"></textarea></label>
-    <div><b class="small">حالة الإجراء</b><div class="seg" id="apS" style="margin-top:6px;flex-wrap:wrap">${[...ACT_ST, 'أخرى'].map((k, i) => `<button type="button" data-st="${k}" aria-pressed="${i === 0}">${k}</button>`).join('')}</div>
-      <div class="seg" style="margin-top:6px;flex-wrap:wrap"><span class="hint" style="align-self:center;padding:0 6px">تُطبَّق على الطالب:</span>${Object.keys(STU_APPLY).map(k => `<button type="button" data-st="${k}">${k}</button>`).join('')}</div>
+    <div><b class="small">حالة الإجراء</b><div class="seg" style="margin-top:6px;flex-wrap:wrap">${[...ACT_ST, 'أُغلق الإجراء', 'أخرى'].map((k, i) => `<button type="button" data-st="${k}" aria-pressed="${i === 0}">${k}</button>`).join('')}</div>
+      <div class="seg" style="margin-top:6px;flex-wrap:wrap"><span class="hint" style="align-self:center;padding:0 6px">تُطبَّق على الطالب في كل المنصة:</span>${Object.keys(STU_APPLY).map(k => `<button type="button" data-st="${k}">${k}</button>`).join('')}</div>
       <input id="apO" type="text" placeholder="اكتب حالة الإجراء" style="margin-top:6px" hidden></div>
+    <label class="f" id="apPw" hidden>رد الطالب <span class="hint">مطلوب</span><textarea id="apP" rows="3" placeholder="اكتب ما ردّ به الطالب"></textarea></label>
+    <label class="f" id="apXw" hidden><span id="apXl">سبب القرار</span> <span class="hint">مطلوب، ويُكتب في ملف الطالب</span><textarea id="apX" rows="3"></textarea></label>
+    <p class="hint" id="apXh" hidden></p>
     ${s.phone ? `<a class="btn ghost" id="apWa" target="_blank" rel="noopener" href="#">فتح محادثة واتساب برسالة جاهزة</a>` : ''}
     <button class="btn" id="apGo" type="button">تسجيل الإجراء</button>
-    <p class="hint">يظهر في «إجراءات المشرف ← سجل الإجراءات» حتى تغلقه، فراجعه وحدّثه.</p></div>`, root => {
-    let st = ACT_ST[0];
-    $$('[data-st]', root).forEach(b => b.onclick = () => { st = b.dataset.st; $$('[data-st]', root).forEach(x => x.setAttribute('aria-pressed', x === b)); $('#apO', root).hidden = st !== 'أخرى'; if (st === 'أخرى') $('#apO', root).focus(); });
+    <p class="hint">يُسجَّل صفًا مستقلًا في «سجل الإجراءات». «أُغلق الإجراء» يُغلق حالة الطالب المفتوحة.</p></div>`, root => {
+    let st = ACT_ST[0], edited = false;
+    const keys = () => $$('[data-trk]:checked', root).map(x => x.dataset.trk);
+    $('#apR', root).oninput = () => edited = true;
+    $$('[data-trk]', root).forEach(x => x.onchange = () => { if (!edited) $('#apR', root).value = reasonOf(keys()); });
+    const XH = { 'متوقف': 'تتجمد خطته: لا تعثر ولا واجب، ويختفي من المتابعة والرصد ولوحة الشرف، ويبقى دخوله. يُعاد بـ«إعادة للانتظام».', 'انسحب': 'تُنهى خطته ويُحفظ ملخصها، ويُزال من الغرف، ويُمنع دخوله، وتبقى سجلاته.', 'مفصول': 'تُنهى خطته ويُحفظ ملخصها، ويُزال من الغرف، ويُمنع دخوله، وتبقى سجلاته.' };
+    $$('[data-st]', root).forEach(b => b.onclick = () => { st = b.dataset.st; $$('[data-st]', root).forEach(x => x.setAttribute('aria-pressed', x === b));
+      $('#apO', root).hidden = st !== 'أخرى'; $('#apPw', root).hidden = st !== 'رد الطالب'; $('#apXw', root).hidden = !STU_APPLY[st]; $('#apXh', root).hidden = !STU_APPLY[st];
+      if (STU_APPLY[st]) { $('#apXl', root).textContent = 'سبب ' + (st === 'متوقف' ? 'الإيقاف' : st === 'انسحب' ? 'الانسحاب' : 'الفصل'); $('#apXh', root).textContent = XH[st]; }
+      if (st === 'أخرى') $('#apO', root).focus(); if (st === 'رد الطالب') $('#apP', root).focus(); });
     $('#apWa', root) && ($('#apWa', root).onclick = e => { e.preventDefault(); const l = waLink(s.phone, msgTpl(s, $('#apR', root).value)); if (l) window.open(l, '_blank', 'noopener'); $('#apM', root).value = 'واتساب'; });
     $('#apGo', root).onclick = async () => {
       const status = st === 'أخرى' ? $('#apO', root).value.trim() : st; if (!status) return toast('اكتب حالة الإجراء', true);
-      if (STU_APPLY[status] && !await applyStudentStatus(s, status, $('#apR', root).value.trim())) return;
-      const reasonV = $('#apR', root).value.trim(), method = $('#apM', root).value, date = $('#apD', root).value || TODAY, summary = $('#apA', root).value.trim(), reply = $('#apP', root).value.trim();
+      const reply = $('#apP', root).value.trim(), decision = $('#apX', root).value.trim();
+      if (st === 'رد الطالب' && !reply) return toast('اكتب رد الطالب', true);
+      if (STU_APPLY[st] && !decision) return toast('اكتب سبب القرار', true);
+      if (STU_APPLY[st] && !await applyStudentStatus(s, st, decision)) return;
+      const reasonV = $('#apR', root).value.trim(), method = $('#apM', root).value, date = $('#apD', root).value || TODAY, summary = [$('#apA', root).value.trim(), decision ? 'سبب القرار: ' + decision : ''].filter(Boolean).join('\n'), trk = keys();
+      const closes = status === 'أُغلق الإجراء' || !!STU_APPLY[status];
       let caseId = cur?.id;
-      if (!caseId) { const { data, error } = await db.from('follow_up_actions').insert({ student_id: s.id, case_date: date, reason: reasonV || null, status, contact_date: date, contact_method: method, created_by: me.id }).select('id').single(); if (error) return toast(error.message, true); caseId = data.id; }
-      else { const { error } = await db.from('follow_up_actions').update({ status }).eq('id', caseId); if (error) return toast(error.message, true); }
-      const { error } = await db.from('follow_up_contacts').insert({ action_id: caseId, contact_date: date, method, summary: summary || reasonV || null, reply: reply || null, created_by: me.id }); if (error) return toast(error.message, true);
-      if ((method === 'إشعار في المنصة' || method === 'بريد إلكتروني') && summary && s.user_id) notify([s.user_id], 'follow_up', 'رسالة من إدارة البرنامج', summary, method === 'بريد إلكتروني' ? ['email', 'inbox'] : ['inbox', 'push'], null, { action: caseId }).catch(() => {});
-      if (STU_APPLY[status]) { await db.from('follow_up_actions').update({ status, closed_at: new Date().toISOString() }).eq('id', caseId); await loadCore(); }
-      toast(STU_APPLY[status] ? 'سُجّل الإجراء وطُبّقت الحالة على الطالب' : 'سُجّل الإجراء في سجل الإجراءات'); closeDrawer(); if (current === 'actions' || STU_APPLY[status]) route();
+      if (!caseId) { const { data, error } = await db.from('follow_up_actions').insert({ student_id: s.id, case_date: date, reason: reasonV || null, status, created_by: me.id }).select('id').single(); if (error) return toast(error.message, true); caseId = data.id; }
+      const { error } = await db.from('follow_up_contacts').insert({ action_id: caseId, contact_date: date, method, summary: summary || null, reply: reply || null, status, reason: reasonV || null, tracks: trk.length ? trk : null, created_by: me.id }); if (error) return toast(error.message, true);
+      await db.from('follow_up_actions').update({ status, ...(closes ? { closed_at: new Date().toISOString(), outcome: decision || summary || null } : {}) }).eq('id', caseId);
+      // يُسجَّل المستوى المستحق كي لا يُستحق مرة ثانية في المدة نفسها
+      for (const d of dues.filter(d => trk.includes(d.key) && d.pend)) await db.from('discipline_events').insert({ student_id: s.id, plan_id: P.id, kind: d.pend.kind, level: d.pend.level, label: d.pend.label, track: d.key, seq: d.pend.seq, event_date: date, reason: reasonV, details: { stumble_dates: d.dates, from, to, action: caseId }, created_by: me.id });
+      if ((method === 'إشعار في المنصة' || method === 'بريد إلكتروني') && summary && s.user_id) notify([s.user_id], 'follow_up', 'رسالة من إدارة البرنامج', $('#apA', root).value.trim() || summary, method === 'بريد إلكتروني' ? ['email', 'inbox'] : ['inbox', 'push'], null, { action: caseId }).catch(() => {});
+      toast(STU_APPLY[status] ? 'سُجّل الإجراء وطُبّقت الحالة على الطالب' : 'سُجّل الإجراء'); closeDrawer(); D.tracks = null; if (STU_APPLY[status]) await loadCore(); route();
     };
   });
 }
-
 // ============ إجراءات المشرف ============
 // المتعثرون (يكتشفهم النظام)، وحالات المتابعة بسجل تواصل لكل حالة، وسجل كل الإشعارات والرسائل
-const AC = { tab: 'struggling', status: 'open', prog: '' };
+const AC = { tab: 'stuck', plan: '', off: 0, from: '', to: '', q: '', teacher: '', dr: '', de: '', lv: '', status: '', lq: '' };
 const CASE_ST = { 'متوقف': 'warn', 'مفتوحة': 'warn', 'بانتظار رد الطالب': 'info', 'رد الطالب': 'violet', 'لم يتم الاستجابة': 'warn', 'أغلقت الحالة': 'ok', 'لم يتم التجاوب': 'bad', 'انسحب': 'plain', 'مفصول': 'bad' };
 const OPEN_ST = ['مفتوحة', 'بانتظار رد الطالب'];
 const METHODS = ['واتساب', 'إشعار في المنصة', 'بريد إلكتروني', 'اتصال', 'لقاء'];
 const waLink = (phone, text) => { const d = String(phone || '').replace(/\D/g, '').replace(/^00/, ''); return d ? `https://wa.me/${d}?text=${encodeURIComponent(text)}` : null; };
 const msgTpl = (s, reason) => `السلام عليكم ورحمة الله ${s.name.split(' ')[0]}،\nلاحظنا ${reason || 'تأخرًا في برنامجك'}. نسأل الله أن يعينك ويبارك في وقتك.\nما الذي يعيقك؟ نحن هنا لمساعدتك حتى تواصل بإذن الله.\nإدارة برنامج ${s.plan !== '—' ? s.plan : 'السنة'}`;
 async function actionsData() {
-  const [fa, fc, nt, pc, tr] = await Promise.all([
-    fetchAll(() => db.from('follow_up_actions').select('*').order('case_date', { ascending: false })),
-    fetchAll(() => db.from('follow_up_contacts').select('*').order('created_at', { ascending: false })),
-    fetchAll(() => db.from('notifications').select('id, recipient_user_id, channel, kind, title, body, status, error, created_at, sent_at, read_at').order('created_at', { ascending: false }).limit(3000)),
+  const [fa, fc, pc, tr] = await Promise.all([
+    fetchAll(() => db.from('follow_up_actions').select('*').order('case_date', { ascending: false }).order('id')),
+    fetchAll(() => db.from('follow_up_contacts').select('*').order('created_at', { ascending: false }).order('id')),
     loadMetrics(true), loadTracks(true)
   ]);
-  return { fa, fc, nt, pc, tr };
+  return { fa, fc, pc, tr };
 }
+const KNOWN_ST = ['بانتظار رد الطالب', 'رد الطالب', 'لم يتم الاستجابة', 'أُغلق الإجراء', 'أغلقت الحالة', 'لم يتم التجاوب', 'متوقف', 'انسحب', 'مفصول', 'مفتوحة'];
+const help = (title, lines) => `<details class="hlp"><summary>${title}</summary><ul>${lines.map(l => `<li>${l}</li>`).join('')}</ul></details>`;
 SECTIONS.actions = async el => {
   await loadRecs();
-  const X = await actionsData();
-  X_openCache = X.fa;
+  const X = await actionsData(); ACX = X; X_openCache = X.fa;
   if (!el.isConnected) return;
-  const openOf = sid => X.fa.find(f => f.student_id === sid && !f.closed_at);
-  const inProg = sid => !AC.prog || D.studentById[sid]?.program_id === AC.prog;
-  X.fa = X.fa.filter(f => inProg(f.student_id)); X.fc = X.fc.filter(c => X.fa.some(f => f.id === c.action_id));
-  const progUsers = AC.prog ? new Set(D.students.filter(s => s.program_id === AC.prog).map(s => s.user_id)) : null; if (progUsers) X.nt = X.nt.filter(n => progUsers.has(n.recipient_user_id));
-  // المتعثرون: من له أيام تعثر في نافذة الاحتساب حسب قواعد خطته
-  const struggling = actives().filter(s => s.assign && inProg(s.id)).map(s => {
-    const P = s.planObj, m = X.pc[s.id], sb = discOf(s, X.tr, m);
-    const il = m?.iltizam == null ? null : Math.round(+m.iltizam), last = lastRecOf(s);
-    const reasons = [];
-    if (sb.inWin) reasons.push(`${sb.inWin} ${sb.inWin > 2 && sb.inWin < 11 ? 'أيام' : 'يوم'} تعثر في ${sb.per.label}`);
-    if (sb.sev >= 2) reasons.push(sb.label);
-    return { s, name: s.name, teacher: s.teacher, room: s.room, phone: s.phone, il, ach: m?.ach == null ? null : Math.round(+m.ach), last, absent: sb.inWin, reasons, sev: sb.sev * 100 + sb.inWin, open: openOf(s.id) };
-  }).filter(r => r.absent);
-  const cases = X.fa.map(f => { const s = D.studentById[f.student_id] || {}; const cs = X.fc.filter(c => c.action_id === f.id); const lc = cs[0];
-    return { f, s, cs, name: s.name || '—', teacher: s.teacher || '—', date: f.case_date, reason: f.reason || '', lastC: lc?.contact_date || f.contact_date || null, method: lc?.method || f.contact_method || '', n: cs.length, status: f.status, days: A.daysBetween(f.case_date, f.closed_at ? f.closed_at.slice(0, 10) : TODAY), summary: lc?.summary || f.action_summary || '', reply: lc?.reply || f.student_reply || '' }; });
-  cases.forEach(c => { c.open = !c.f.closed_at; c.lastUpd = (c.cs[0]?.created_at || c.f.created_at || '').slice(0, 10); c.stale = c.open && c.lastUpd && c.lastUpd < TODAY; });
-  const openCases = cases.filter(c => c.open), month = TODAY.slice(0, 7);
-  el.innerHTML = `${secHead('إجراءات المشرف', 'متابعة الطلاب المتعثرين والتواصل معهم', 'orange', `<button class="btn gold sm" id="newCase">+ حالة جديدة</button>`)}
-    <div class="card" style="--a:var(--orange);margin-bottom:10px"><div class="minis">
-      ${mini('متعثرون الآن', fmtNum(struggling.length), 'red', fmtNum(struggling.filter(r => !r.open).length) + ' بلا حالة مفتوحة')}${mini('حالات مفتوحة', fmtNum(openCases.length), 'orange')}
-      ${mini('تحتاج تحديثًا', fmtNum(cases.filter(c => c.stale).length), 'violet', 'مفتوحة ولم تُحدَّث منذ أمس')}${mini('بانتظار رد الطالب', fmtNum(cases.filter(c => c.open && c.status === 'بانتظار رد الطالب').length), 'blue')}${mini('أُغلقت هذا الشهر', fmtNum(cases.filter(c => c.f.closed_at?.slice(0, 7) === month).length), 'green')}
-      ${mini('انسحب', fmtNum(cases.filter(c => c.status === 'انسحب').length), 'slate')}${mini('مفصول', fmtNum(cases.filter(c => c.status === 'مفصول').length), 'red')}</div></div>
-    <div class="card" style="--a:var(--orange);margin-bottom:10px"><div class="row" style="gap:8px;justify-content:flex-start;flex-wrap:wrap"><label class="small">البرنامج <select id="acProg" style="width:auto"><option value="">كل البرامج</option>${D.programs.map(p => opt(p.id, p.name, p.id === AC.prog)).join('')}</select></label><div class="seg">${[['struggling', 'المتعثرون'], ['cases', 'سجل الإجراءات'], ['log', 'سجل الإشعارات والرسائل']].map(([k, l]) => `<button type="button" data-at="${k}" aria-pressed="${AC.tab === k}">${l}</button>`).join('')}</div></div></div>
-    <div class="card c-orange" id="acCard"><div class="head"><h3 id="acT"></h3><div class="row" style="gap:6px" id="acTools"></div></div><div id="acTbl"></div></div>`;
+  const TR = X.tr, stale = f => !f.closed_at && ((X.fc.find(c => c.action_id === f.id)?.created_at || f.created_at || '').slice(0, 10) < TODAY);
+  const plans = D.plans.filter(p => actives().some(s => s.assign?.plan_id === p.id));
+  el.innerHTML = `${secHead('إجراءات المشرف', 'متابعة المتعثرين حسب «نظام الانضباط» واتخاذ الإجراء', 'orange', '')}
+    <div class="card" style="--a:var(--orange);margin-bottom:10px"><div class="seg">${[['stuck', 'المتعثرون والإجراء'], ['log', 'سجل الإجراءات']].map(([k, l]) => `<button type="button" data-at="${k}" aria-pressed="${AC.tab === k}">${l}</button>`).join('')}</div></div>
+    <div id="acBody"></div>`;
   $$('[data-at]', el).forEach(b => b.onclick = () => { AC.tab = b.dataset.at; route(); });
-  $('#acProg').onchange = e => { AC.prog = e.target.value; route(); };
-  $('#newCase').onclick = () => openCase(null);
-  cardFull($('#acCard'));
-  if (AC.tab === 'struggling') {
-    $('#acT').textContent = 'الطلاب المتعثرون'; $('#acTools').innerHTML = '<span class="hint">يوم التعثر: يوم خطة لم يُنفَّذ فيه شيء من «المهمة الأساسية» (برصد المعلم أو تعليم الطالب حسب الخطة)، بلا استئذان ولا تعويض. اليوم الناقص ليس تعثرًا. يُحسب في نافذة الاحتساب من قواعد الخطة.</span>';
-    dataTable($('#acTbl'), { rows: struggling, sortKey: 'sev', dir: -1, pageSize: 200, onRow: r => studentFile(r.s.id), cols: [
-      { key: 'name', label: 'الطالب' }, { key: 'teacher', label: 'المعلم', filter: true }, { key: 'room', label: 'الفترة', filter: true },
-      { key: 'reasons', label: 'سبب التعثر', val: r => r.reasons.join('، '), html: r => r.reasons.map(x => `<span class="pill warn" style="margin:1px">${esc(x)}</span>`).join(' ') },
-      { key: 'absent', label: 'أيام التعثر', num: true }, { key: 'ach', label: 'الإنجاز', num: true, html: r => r.ach == null ? '—' : r.ach + '٪' },
-      { key: 'il', label: 'الالتزام', num: true, html: r => r.il == null ? '—' : r.il + '٪' }, { key: 'last', label: 'آخر رصد', html: r => r.last ? A.greg(r.last) : '—' },
-      { key: 'open', label: 'الإجراء', val: r => r.open ? 'حالة مفتوحة' : 'بلا إجراء', filter: true, html: r => r.open ? `<span class="pill ${CASE_ST[r.open.status]}">${r.open.status}</span>` : '<span class="pill bad">بلا إجراء</span>' },
-      { key: 'act', label: '', html: r => `<span class="opts">${r.open ? `<button class="btn sm" data-oc="${r.open.id}">متابعة الحالة</button>` : `<button class="btn sm gold" data-nc="${r.s.id}">فتح حالة</button>`}${waLink(r.phone, '') ? `<a class="btn sm ghost" target="_blank" rel="noopener" href="${esc(waLink(r.phone, msgTpl(r.s, r.reasons.join('، '))))}">واتساب</a>` : ''}</span>` }],
-      after: root => { $$('[data-nc]', root).forEach(b => b.onclick = () => { const r = struggling.find(x => x.s.id === b.dataset.nc); openCase(null, r.s, r.reasons.join('، ')); }); $$('[data-oc]', root).forEach(b => b.onclick = () => caseDrawer(cases.find(c => c.f.id === b.dataset.oc))); } });
-  } else if (AC.tab === 'cases') {
-    $('#acT').textContent = 'سجل الإجراءات';
-    $('#acTools').innerHTML = `<select id="acSt" style="width:auto"><option value="open"${AC.status === 'open' ? ' selected' : ''}>المفتوحة</option><option value="stale"${AC.status === 'stale' ? ' selected' : ''}>تحتاج تحديثًا</option><option value=""${!AC.status ? ' selected' : ''}>كل الحالات</option>${Object.keys(CASE_ST).map(k => opt(k, k, AC.status === k)).join('')}</select><button class="btn ghost sm" id="acExp">تصدير</button>`;
-    const rows = cases.filter(c => !AC.status || (AC.status === 'open' ? c.open : AC.status === 'stale' ? c.stale : c.status === AC.status));
-    const tbl = dataTable($('#acTbl'), { rows, sortKey: 'date', dir: -1, pageSize: 200, onRow: r => caseDrawer(r), cols: [
-      { key: 'date', label: 'تاريخ الحالة', html: r => A.greg(r.date) }, { key: 'name', label: 'الطالب' }, { key: 'teacher', label: 'المعلم', filter: true }, { key: 'reason', label: 'سبب التعثر' },
-      { key: 'lastC', label: 'آخر تواصل', html: r => r.lastC ? `${A.greg(r.lastC)}<div class="hint">${esc(r.method)}</div>` : '—' }, { key: 'n', label: 'مرات التواصل', num: true },
-      { key: 'reply', label: 'آخر رد للطالب', html: r => r.reply ? `<span class="small">${esc(r.reply.slice(0, 80))}${r.reply.length > 80 ? '…' : ''}</span>` : '<span class="muted">—</span>' },
-      { key: 'status', label: 'الحالة', filter: true, html: r => `<span class="pill ${CASE_ST[r.status] || 'plain'}">${esc(r.status)}</span>${r.open ? `<div class="hint">${r.stale ? '<b style="color:var(--violet)">تحتاج تحديثًا</b> · ' : ''}مفتوحة منذ ${r.days} يوم</div>` : ''}` }] });
-    $('#acSt').onchange = e => { AC.status = e.target.value; route(); };
-    $('#acExp').onclick = () => A.exportXlsx('سجل إجراءات المشرف - ' + TODAY, 'الإجراءات', [['تاريخ الحالة', r => r.date], ['الطالب', r => r.name], ['المعلم', r => r.teacher], ['سبب التعثر', r => r.reason], ['آخر تواصل', r => r.lastC], ['طريقة التواصل', r => r.method], ['خلاصة إجراء المشرف', r => r.summary], ['خلاصة رد الطالب', r => r.reply], ['حالة الإجراء', r => r.status], ['الخاتمة', r => r.f.outcome], ['تاريخ الإغلاق', r => r.f.closed_at?.slice(0, 10)]], tbl.getRows());
-  } else {
-    $('#acT').textContent = 'سجل الإشعارات والرسائل';
-    const userName = id => D.userById[id]?.name || '—';
-    const CH = { inbox: 'صندوق المنصة', push: 'إشعار الجوال', email: 'بريد إلكتروني' }, NST = { sent: ['أُرسل', 'ok'], queued: ['في الانتظار', 'warn'], failed: ['فشل', 'bad'], skipped: ['لم يُرسل', 'plain'] };
-    const rows = [...X.nt.map(n => ({ date: n.created_at, name: userName(n.recipient_user_id), channel: CH[n.channel] || n.channel, title: n.title, body: n.body || '', st: n.status, read: n.read_at, err: n.error, src: 'المنصة' })),
-      ...X.fc.filter(c => c.method === 'واتساب').map(c => { const f = X.fa.find(x => x.id === c.action_id); return { date: c.created_at, name: D.studentById[f?.student_id]?.name || '—', channel: 'واتساب', title: f?.reason || 'متابعة', body: c.summary || '', st: 'sent', src: 'يدوي' }; })];
-    $('#acTools').innerHTML = '<a class="btn ghost sm" href="#ntlog" id="acArch">سجل الإشعارات الشامل</a><button class="btn ghost sm" id="acExp">تصدير</button>';
-    const tbl = dataTable($('#acTbl'), { rows, sortKey: 'date', dir: -1, pageSize: 200, cols: [
-      { key: 'date', label: 'التاريخ', html: r => A.greg(r.date.slice(0, 10)) + `<div class="hint">${new Date(r.date).toLocaleTimeString('ar-SA-u-nu-latn', { timeZone: 'Asia/Riyadh', hour: '2-digit', minute: '2-digit' })}</div>` },
-      { key: 'name', label: 'المستلم' }, { key: 'channel', label: 'القناة', filter: true }, { key: 'title', label: 'العنوان' },
-      { key: 'body', label: 'النص', html: r => `<span class="small">${esc(r.body.slice(0, 90))}${r.body.length > 90 ? '…' : ''}</span>` },
-      { key: 'st', label: 'الحالة', val: r => NST[r.st]?.[0] || r.st, filter: true, html: r => `<span class="pill ${NST[r.st]?.[1] || 'plain'}" title="${esc(r.err || '')}">${NST[r.st]?.[0] || r.st}</span>${r.read ? '<div class="hint">قُرئ</div>' : ''}` }] });
-    $('#acExp').onclick = () => A.exportXlsx('سجل الإشعارات والرسائل - ' + TODAY, 'السجل', [['التاريخ', r => r.date.slice(0, 16).replace('T', ' ')], ['المستلم', r => r.name], ['القناة', r => r.channel], ['العنوان', r => r.title], ['النص', r => r.body], ['الحالة', r => NST[r.st]?.[0] || r.st]], tbl.getRows());
+  const box = $('#acBody', el);
+  if (AC.tab === 'log') return actionsLog(box, X);
+  const P = AC.plan ? D.planById[AC.plan] : null;
+  // ===== مربعات الخطط =====
+  if (!P) {
+    box.innerHTML = `<div class="grid">${plans.map(p => {
+      const R = A.discRules(p), per = A.periodFor(R, refStartOf(p), TODAY, 0), studs = actives().filter(s => s.assign?.plan_id === p.id);
+      const ds = studs.map(s => R.tracks.map(t => dueFor(s, p, TR, per.from, per.to, t.key)).filter(Boolean));
+      const due = {}; ds.flat().forEach(d => { if (d.pend) { const k = d.levels[d.pend.level].name + (R.tracks.length > 1 ? ' (' + d.label + ')' : ''); due[k] = (due[k] || 0) + 1; } });
+      const ids = new Set(studs.map(s => s.id)), cases = X.fa.filter(f => ids.has(f.student_id) && !f.closed_at);
+      const over = studs.filter(s => A.leaveInfo(s.assign, p, per).over).length;
+      return `<div class="card span6 c-orange" style="cursor:pointer" data-pl="${p.id}"><div class="head"><h3>${esc(p.name)}</h3><span class="pill plain">${esc(per.label)}</span></div>
+        <div class="minis">${mini('متعثرون', fmtNum(ds.filter(x => x.some(d => d.n)).length), 'red')}${Object.entries(due).map(([n, c]) => mini('مستحق: ' + esc(n), fmtNum(c), 'orange')).join('')}
+          ${mini('حالات مفتوحة', fmtNum(cases.length), 'blue', fmtNum(cases.filter(stale).length) + ' تحتاج تحديثًا')}${mini('تجاوز حد الاستئذان', fmtNum(over), 'violet')}${mini('طلاب الخطة', fmtNum(studs.length), 'slate')}</div>
+        <div class="row" style="justify-content:flex-end;margin-top:6px"><button class="btn sm" type="button">فتح الخطة ←</button></div></div>`; }).join('') || '<div class="empty">لا توجد خطط فيها طلاب.</div>'}</div>
+      ${help('ماذا تعني هذه المربعات؟', ['لكل خطة مربع بأعدادها في مدة العدّ الحالية كما حُدّدت في «نظام الانضباط» (كل شهر، أو كل عدد أيام، أو البرنامج كاملًا).', '«متعثرون»: من له يوم تعثر واحد على الأقل في المدة.', '«مستحق»: من بلغ مستوى من سُلّم الخطة (تنبيه، إنذار…) ولم يُتخذ له إجراء بعد.', '«حالات مفتوحة»: إجراءات لم تُغلق بعد، و«تحتاج تحديثًا» ما لم يُحدَّث منذ أمس.', 'اضغط على الخطة لترى طلابها وتتخذ الإجراء.'])}`;
+    $$('[data-pl]', box).forEach(c => c.onclick = () => { AC.plan = c.dataset.pl; AC.off = 0; AC.from = AC.to = ''; route(); });
+    return;
   }
-};
-// «حالة جديدة» و«فتح حالة»: نفس نافذة رصد الإجراء، مع اختيار الطالب إن لم يُحدَّد
-function openCase(_, s0, reason0) {
-  if (s0) return actionPopup(s0, null, null, reason0 || '');
-  drawer('رصد إجراء لطالب', `<div class="stack"><label class="f">الطالب<input id="ncQ" type="search" placeholder="ابحث بالاسم"></label>
-    <div id="ncL" style="max-height:360px;overflow:auto">${D.students.filter(s => !s.is_archived).sort((a, b) => a.name.localeCompare(b.name, 'ar')).map(s => `<button type="button" class="btn ghost block sm" style="justify-content:flex-start;margin-bottom:4px" data-ns="${s.id}" data-nm="${esc(s.name)}">${esc(s.name)} <span class="hint">${esc(s.teacher)}</span></button>`).join('')}</div></div>`, root => {
-    $('#ncQ', root).oninput = e => { const q = e.target.value.trim(); $$('[data-nm]', root).forEach(x => x.hidden = q && !x.dataset.nm.includes(q)); };
-    $$('[data-ns]', root).forEach(x => x.onclick = () => actionPopup(D.studentById[x.dataset.ns], null, null, ''));
+  // ===== داخل الخطة =====
+  const R = A.discRules(P), per = A.periodFor(R, refStartOf(P), TODAY, AC.off);
+  const clamp = d => d < per.from ? per.from : d > per.to ? per.to : d;
+  const from = clamp(AC.from || per.from), to = clamp(AC.to || per.to);
+  const studs = actives().filter(s => s.assign?.plan_id === P.id), ids = new Set(studs.map(s => s.id));
+  const recT = R.tracks.find(t => t.key === 'recitation'), exeT = R.tracks.find(t => t.key === 'execution');
+  const rows = studs.map(s => {
+    const dr = recT ? dueFor(s, P, TR, from, to, 'recitation') : null, de = exeT ? dueFor(s, P, TR, from, to, 'execution') : null;
+    const lv = A.leaveInfo(s.assign, P, { from, to }), m = X.pc[s.id], la = lastActionOf(s.id), open = X.fa.find(f => f.student_id === s.id && !f.closed_at);
+    return { s, dr, de, lv, la, open, name: s.name, teacher: s.teacher, nr: dr?.n ?? null, ne: de?.n ?? null, pr: dr?.pend?.label || '', pe: de?.pend?.label || '',
+      dueTxt: [dr?.pend && dr.pend.label + (exeT ? ' (التسميع)' : ''), de?.pend && de.pend.label + ' (التنفيذ)'].filter(Boolean).join(' · '),
+      ach: m?.ach == null ? null : Math.round(+m.ach), last: lastRecOf(s), laD: la ? (la.contact_date || la.created_at || '').slice(0, 10) : '' };
   });
+  // مربعات الحالات في الأيام المختارة
+  const cs = X.fa.filter(f => ids.has(f.student_id)), inR = d => d && d.slice(0, 10) >= from && d.slice(0, 10) <= to;
+  const stCount = {}; X.fc.filter(c => cs.some(f => f.id === c.action_id) && inR(c.contact_date || c.created_at)).forEach(c => { if (c.status) stCount[c.status] = (stCount[c.status] || 0) + 1; });
+  const stuck = rows.filter(r => (r.nr || 0) + (r.ne || 0) > 0);
+  const custom = Object.keys(stCount).filter(k => !KNOWN_ST.includes(k));
+  const lvlOpts = t => t ? t.levels.map((L, i) => L.name) : [];
+  box.innerHTML = `<div class="card" style="--a:var(--orange);margin-bottom:10px">
+      <div class="row" style="flex-wrap:wrap;gap:8px"><button class="btn ghost sm" id="acBack" type="button">‹ كل الخطط</button><b>${esc(P.name)}</b>
+        <span class="hint">مدة العدّ: ${esc(A.periodName(R))}</span></div>
+      <div class="row" style="flex-wrap:wrap;gap:8px;margin-top:8px;justify-content:flex-start">
+        ${R.period !== 'program' ? `<button class="btn ghost sm" id="pPrev" type="button"${per.canPrev === false ? ' disabled' : ''}>→ المدة السابقة</button>` : ''}
+        <b>${esc(per.label)}</b>
+        ${R.period !== 'program' ? `<button class="btn ghost sm" id="pNext" type="button"${AC.off >= 0 ? ' disabled' : ''}>المدة التالية ←</button>` : ''}
+        <label class="small">من <input type="date" id="pF" value="${from}" min="${per.from}" max="${per.to}" style="width:auto"></label>
+        <label class="small">إلى <input type="date" id="pT" value="${to}" min="${per.from}" max="${per.to}" style="width:auto"></label>
+        ${from !== per.from || to !== per.to ? '<button class="btn ghost sm" id="pAll" type="button">المدة كاملة</button>' : ''}</div>
+      ${help('المدة والتقويم', ['مدة العدّ من «نظام الانضباط» لهذه الخطة، ويبدأ العدّ من جديد في كل مدة.', 'بالسهمين تنتقل للمدة السابقة أو التالية.', 'بـ«من» و«إلى» تختار يومًا أو عدة أيام داخل المدة فقط، فتُحسب كل الأعداد أدناه والمستحق على هذه الأيام.'])}</div>
+    <div class="card" style="--a:var(--orange);margin-bottom:10px"><div class="minis">
+      ${mini('متعثرون الآن', fmtNum(stuck.length), 'red', fmtNum(stuck.filter(r => !r.open).length) + ' بلا حالة مفتوحة')}
+      ${mini('حالات مفتوحة', fmtNum(cs.filter(f => !f.closed_at).length), 'orange')}${mini('تحتاج تحديثًا', fmtNum(cs.filter(stale).length), 'violet', 'مفتوحة ولم تُحدَّث منذ أمس')}
+      ${mini('بانتظار رد الطالب', fmtNum(stCount['بانتظار رد الطالب'] || 0), 'blue')}${mini('رد الطالب', fmtNum(stCount['رد الطالب'] || 0), 'teal')}
+      ${mini('أُغلقت', fmtNum((stCount['أُغلق الإجراء'] || 0) + (stCount['أغلقت الحالة'] || 0)), 'green')}${mini('متوقف', fmtNum(stCount['متوقف'] || 0), 'amber')}${mini('انسحب', fmtNum(stCount['انسحب'] || 0), 'slate')}${mini('مفصول', fmtNum(stCount['مفصول'] || 0), 'red')}
+      ${custom.map(k => mini(esc(k), fmtNum(stCount[k]), 'slate')).join('')}</div>
+      ${help('ماذا تعني المربعات؟', ['كل الأعداد في الأيام المختارة أعلاه.', '«متعثرون الآن»: من له يوم تعثر في التسميع أو التنفيذ، و«بلا حالة مفتوحة» من لم يُتخذ له إجراء.', '«تحتاج تحديثًا»: حالة مفتوحة لم يُسجَّل فيها إجراء منذ أمس.', 'مربعات الحالات (بانتظار رد الطالب، أُغلقت، انسحب…): عدد الإجراءات المسجّلة بهذه الحالة في الأيام المختارة، وأي حالة جديدة تكتبها بنفسك تظهر مربعًا.'])}</div>
+    <div class="card c-orange" id="acCard"><div class="tbl-tools" style="margin:0 0 8px;flex-wrap:wrap">
+        <input type="search" id="fQ" placeholder="بحث بالاسم أو المعلم" value="${esc(AC.q)}" style="width:200px">
+        <select id="fTch" style="width:auto"><option value="">كل المعلمين</option>${[...new Set(studs.map(s => s.teacher))].sort().map(t => opt(t, t, AC.teacher === t)).join('')}</select>
+        ${recT ? `<select id="fDr" style="width:auto"><option value="">المستحق (التسميع): الكل</option><option value="-"${AC.dr === '-' ? ' selected' : ''}>لا شيء</option>${lvlOpts(recT).map(n => opt(n, n, AC.dr === n)).join('')}</select>` : ''}
+        ${exeT ? `<select id="fDe" style="width:auto"><option value="">المستحق (التنفيذ): الكل</option><option value="-"${AC.de === '-' ? ' selected' : ''}>لا شيء</option>${lvlOpts(exeT).map(n => opt(n, n, AC.de === n)).join('')}</select>` : ''}
+        <select id="fLv" style="width:auto"><option value="">الاستئذان: الكل</option><option value="in"${AC.lv === 'in' ? ' selected' : ''}>ضمن الحد</option><option value="over"${AC.lv === 'over' ? ' selected' : ''}>تجاوز الحد</option></select>
+        <button class="btn ghost sm" id="fExp" type="button">تصدير</button></div>
+      <div id="acTbl"></div>
+      ${help('شرح الأعمدة', [recT ? '«تعثر بالتسميع»: أيام لم يُرصد فيها للطالب تسميع في الأيام المختارة.' : '', exeT ? '«تعثر بالتنفيذ»: أيام لم ينفّذ فيها الطالب واجبه في الأيام المختارة.' : '', '«الاستئذان»: أيام استئذان المعلم في الأيام المختارة من حد الخطة، وما زاد يُحسب تعثرًا.', '«الإجراء المستحق»: أعلى مستوى من سُلّم الخطة بلغه الطالب بتعثره في الأيام المختارة ولم يُتخذ له إجراء بعد.', '«آخر إجراء»: تاريخ آخر إجراء له وحالته.', '«مستوى الإنجاز»: ما نفّذه من المهمة الأساسية مقارنة بالمستحق حسب خطته.', 'اضغط على عنوان أي عمود للترتيب.'].filter(Boolean))}</div>`;
+  $('#acBack').onclick = () => { AC.plan = ''; route(); };
+  $('#pPrev') && ($('#pPrev').onclick = () => { AC.off--; AC.from = AC.to = ''; route(); });
+  $('#pNext') && ($('#pNext').onclick = () => { AC.off = Math.min(0, AC.off + 1); AC.from = AC.to = ''; route(); });
+  $('#pF').onchange = e => { AC.from = e.target.value; if (AC.to && AC.to < AC.from) AC.to = AC.from; route(); };
+  $('#pT').onchange = e => { AC.to = e.target.value; if (AC.from && AC.from > AC.to) AC.from = AC.to; route(); };
+  $('#pAll') && ($('#pAll').onclick = () => { AC.from = AC.to = ''; route(); });
+  const lvName = d => d?.pend ? d.levels[d.pend.level].name : '-';
+  const filtered = () => rows.filter(r => (!AC.q || (r.name + ' ' + r.teacher).includes(AC.q)) && (!AC.teacher || r.teacher === AC.teacher)
+    && (!AC.dr || lvName(r.dr) === AC.dr) && (!AC.de || lvName(r.de) === AC.de) && (!AC.lv || (AC.lv === 'over' ? r.lv.over > 0 : !r.lv.over)));
+  const ctx = { P, from, to, TR };
+  const draw = () => dataTable($('#acTbl'), { rows: filtered(), sortKey: recT ? 'nr' : 'ne', dir: -1, pageSize: 300, onRow: r => studentFile(r.s.id), cols: [
+    { key: 'name', label: 'الطالب' }, { key: 'teacher', label: 'المعلم' },
+    ...(recT ? [{ key: 'nr', label: 'تعثر بالتسميع', num: true, html: r => r.nr ? `<b style="color:var(--red)">${r.nr}</b>` : '0' }] : []),
+    ...(exeT ? [{ key: 'ne', label: 'تعثر بالتنفيذ', num: true, html: r => r.ne ? `<b style="color:var(--red)">${r.ne}</b>` : '0' }] : []),
+    { key: 'lvU', label: 'الاستئذان', num: true, val: r => r.lv.used, html: r => r.lv.max == null ? fmtNum(r.lv.used) : `<span class="pill ${r.lv.over ? 'bad' : r.lv.used >= r.lv.max ? 'warn' : 'ok'}">${r.lv.used} من ${r.lv.max}</span>` },
+    { key: 'dueTxt', label: 'الإجراء المستحق', html: r => r.dueTxt ? `<span class="pill warn">${esc(r.dueTxt)}</span>` : '<span class="muted">—</span>' },
+    { key: 'laD', label: 'آخر إجراء', html: r => r.la ? `${A.greg(r.laD)}<div class="hint">${esc(r.la.status || '')}</div>` : '<span class="muted">—</span>' },
+    { key: 'ach', label: 'مستوى الإنجاز', num: true, html: r => r.ach == null ? '—' : r.ach + '٪' },
+    { key: 'last', label: 'آخر رصد', html: r => r.last ? A.greg(r.last) : '—' },
+    { key: 'act', label: '', html: r => `<button class="btn sm ${r.dueTxt ? 'gold' : 'ghost'}" type="button" data-take="${r.s.id}">اتخاذ إجراء</button>` }],
+    after: root => $$('[data-take]', root).forEach(b => b.onclick = e => { e.stopPropagation(); actionPopup(D.studentById[b.dataset.take], ctx); }) });
+  draw();
+  $('#fQ').oninput = e => { AC.q = e.target.value.trim(); draw(); };
+  [['fTch', 'teacher'], ['fDr', 'dr'], ['fDe', 'de'], ['fLv', 'lv']].forEach(([id, k]) => $('#' + id) && ($('#' + id).onchange = e => { AC[k] = e.target.value; draw(); }));
+  $('#fExp').onclick = () => A.exportXlsx('إجراءات المشرف - ' + P.name + ' - ' + from + ' إلى ' + to, 'الطلاب', [['الطالب', r => r.name], ['المعلم', r => r.teacher], ...(recT ? [['تعثر بالتسميع', r => r.nr]] : []), ...(exeT ? [['تعثر بالتنفيذ', r => r.ne]] : []), ['الاستئذان', r => r.lv.used], ['الإجراء المستحق', r => r.dueTxt], ['آخر إجراء', r => r.laD], ['مستوى الإنجاز', r => r.ach], ['آخر رصد', r => r.last]], filtered());
+  cardFull($('#acCard'));
+};
+// سجل الإجراءات: كل إجراء صف مستقل
+function actionsLog(box, X) {
+  const caseById = Object.fromEntries(X.fa.map(f => [f.id, f]));
+  const rows = [
+    ...X.fc.map(c => { const f = caseById[c.action_id] || {}, s = D.studentById[f.student_id] || {}; return { c, f, s, date: (c.contact_date || c.created_at || '').slice(0, 10), name: s.name || '—', teacher: s.teacher || '—', reason: c.reason || f.reason || '', status: c.status || f.status || '', method: c.method || '', reply: c.reply || '', summary: c.summary || '' }; }),
+    ...X.fa.filter(f => f.contact_date).map(f => { const s = D.studentById[f.student_id] || {}; return { f, s, date: f.contact_date, name: s.name || '—', teacher: s.teacher || '—', reason: f.reason || '', status: f.status || '', method: f.contact_method || '', reply: f.student_reply || '', summary: f.action_summary || '' }; })];
+  const sts = [...new Set(rows.map(r => r.status).filter(Boolean))];
+  box.innerHTML = `<div class="card c-orange" id="lgCard"><div class="head"><h3>سجل الإجراءات</h3><span class="hint">كل إجراء صف مستقل بتاريخه وسببه وحالته</span></div>
+    <div class="tbl-tools" style="margin:0 0 8px;flex-wrap:wrap"><input type="search" id="lgQ" placeholder="اسم الطالب" value="${esc(AC.lq || '')}" style="width:200px">
+      <select id="lgS" style="width:auto"><option value="">الحالة: الكل</option>${sts.map(k => opt(k, k, AC.status === k)).join('')}</select><button class="btn ghost sm" id="lgExp" type="button">تصدير</button></div>
+    <div id="lgTbl"></div>${help('عن السجل', ['كل مرة تتخذ فيها إجراء يُضاف صف هنا، ولا تُجمع إجراءات الطالب في صف واحد.', 'اضغط على الصف لتفاصيل حالة الطالب وسجل تواصله كاملًا.'])}</div>`;
+  const list = () => rows.filter(r => (!AC.lq || r.name.includes(AC.lq)) && (!AC.status || r.status === AC.status));
+  const draw = () => dataTable($('#lgTbl'), { rows: list(), sortKey: 'date', dir: -1, pageSize: 300, onRow: r => caseDrawer({ f: r.f, s: r.s }), cols: [
+    { key: 'date', label: 'تاريخ الإجراء', html: r => r.date ? A.greg(r.date) : '—' }, { key: 'name', label: 'اسم الطالب' }, { key: 'reason', label: 'السبب', html: r => `<span class="small">${esc(r.reason)}</span>` },
+    { key: 'status', label: 'الحالة', html: r => `<span class="pill ${CASE_ST[r.status] || 'plain'}">${esc(r.status || '—')}</span>` }, { key: 'method', label: 'التواصل' },
+    { key: 'reply', label: 'رد الطالب', html: r => r.reply ? `<span class="small">${esc(r.reply.slice(0, 80))}${r.reply.length > 80 ? '…' : ''}</span>` : '<span class="muted">—</span>' }] });
+  draw();
+  $('#lgQ').oninput = e => { AC.lq = e.target.value.trim(); draw(); };
+  $('#lgS').onchange = e => { AC.status = e.target.value; draw(); };
+  $('#lgExp').onclick = () => A.exportXlsx('سجل الإجراءات - ' + TODAY, 'الإجراءات', [['تاريخ الإجراء', r => r.date], ['اسم الطالب', r => r.name], ['المعلم', r => r.teacher], ['السبب', r => r.reason], ['الحالة', r => r.status], ['التواصل', r => r.method], ['خلاصة المشرف', r => r.summary], ['رد الطالب', r => r.reply]], list());
+  cardFull($('#lgCard'));
 }
 let X_openCache = [];
 const X_open = sid => X_openCache.some(f => f.student_id === sid && !f.closed_at);
@@ -1574,7 +1615,8 @@ async function caseDrawer(c) {
     });
     $$('[data-co]', root).forEach(b => b.onclick = async () => {
       const st = b.dataset.co, note = $('#coN', root).value.trim();
-      if (STU_APPLY[st] && !await applyStudentStatus(s, st, note || f.reason)) return;
+      if (STU_APPLY[st] && !note) return toast('اكتب سبب القرار في «خلاصة الإغلاق»', true);
+      if (STU_APPLY[st] && !await applyStudentStatus(s, st, note)) return;
       const { error } = await db.from('follow_up_actions').update({ status: st, outcome: note || null, closed_at: new Date().toISOString() }).eq('id', f.id); if (error) return toast(error.message, true);
       toast('أُغلقت الحالة'); closeDrawer(); await loadCore(); route();
     });
@@ -1604,7 +1646,7 @@ SECTIONS.plans = async el => {
   const edit = SECTIONS.plans.edit, tab = SECTIONS.plans.tab; SECTIONS.plans.edit = null; SECTIONS.plans.tab = null;
   if (edit) {
     el.innerHTML = `${secHead(edit === 'new' ? 'خطة جديدة' : tab === 'assign' ? 'إضافة طلاب للخطة' : 'تعديل الخطة', 'التعديلات لا تؤثر على ما رُصد سابقًا', 'gold', `<button class="btn ghost sm" id="back">رجوع لقائمة الخطط</button>`)}
-      <iframe class="plan-frame" id="pf" src="plans.html?v=20261130a&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
+      <iframe class="plan-frame" id="pf" src="plans.html?v=20261130b&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#pf');
     const fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
@@ -1799,7 +1841,7 @@ function roomForm(r) {
 // ============ الإشعارات: إرسال مباشر أو مجدول، وأرشيف شامل مع التصدير، وقوالب يدوية وتلقائية، وربط البريد ============
 const NT = { tab: 'send', tpl: '', from: '', to: '' };
 const NKIND = { manual: 'رسالة', auto: 'قالب تلقائي', leave_decided: 'قرار إجازة', discipline_alert: 'تنبيه', discipline_warning: 'إنذار', discipline_dismissal: 'إحالة للفصل', discipline: 'انضباط', exam: 'اختبار', follow_up: 'إجراء مشرف' };
-const NCH = { inbox: 'داخل المنصة', push: 'إشعار الجوال', email: 'البريد' };
+const NCH = { inbox: 'داخل المنصة', push: 'إشعار الجوال', email: 'البريد', whatsapp: 'واتساب' };
 const NST = { sent: ['وصل', 'ok'], queued: ['في الطريق', 'warn'], sending: ['يُرسل الآن', 'warn'], scheduled: ['مجدول', 'info'], failed: ['فشل', 'bad'], skipped: ['لا يوجد جهاز مفعّل', 'plain'], cancelled: ['أُلغي', 'plain'] };
 const TRIG = { manual: 'يدوي: تختاره عند الإرسال', stumbles: 'تلقائي: عند عدد أيام تعثر في المدة', stage_done: 'تلقائي: عند ختم مرحلة', achievement: 'تلقائي: عند بلوغ نسبة من الخطة', plan_done: 'تلقائي: عند ختم الخطة', inactive: 'تلقائي: عند الانقطاع عن التسميع' };
 const VARS = [['{الاسم}', 'الاسم الأول'], ['{الاسم_الكامل}', 'الاسم الكامل'], ['{الخطة}', 'الخطة'], ['{المعلم}', 'المعلم'], ['{الإنجاز}', 'مستوى الإنجاز'], ['{الالتزام}', 'الالتزام'], ['{الضبط}', 'الضبط'], ['{أيام_التعثر}', 'أيام التعثر'], ['{الباقي}', 'الباقي حتى الختم'], ['{التاريخ}', 'تاريخ اليوم']];
@@ -1896,6 +1938,11 @@ async function ntArchive(box) {
   const [rows, { data: tpls }, cases] = await Promise.all([
     fetchAll(() => db.from('notifications').select('id, recipient_user_id, channel, kind, title, body, link, status, error, created_by, created_at, sent_at, read_at, scheduled_at, batch_id, template_id, action_id').order('created_at', { ascending: false })),
     db.from('notification_templates').select('id, name'), fetchAll(() => db.from('follow_up_actions').select('id, student_id, case_date, status').order('id'))]);
+  // رسائل الواتساب المسجّلة من «إجراءات المشرف» (تُفتح للمشرف ليرسلها، فتُعدّ مرسلة)
+  const { data: wa } = await db.from('follow_up_contacts').select('id, action_id, summary, reason, created_by, created_at, contact_date').eq('method', 'واتساب');
+  (wa || []).forEach(c => { const f = cases.find(x => x.id === c.action_id), st = f && D.studentById[f.student_id]; if (!st) return;
+    rows.push({ id: 'wa-' + c.id, recipient_user_id: st.user_id, channel: 'whatsapp', kind: 'follow_up', title: c.reason || f.reason || 'متابعة', body: c.summary || '', status: 'sent', created_by: c.created_by, created_at: c.created_at, sent_at: c.created_at, batch_id: 'wa-' + c.id, action_id: c.action_id }); });
+  rows.sort((x, y) => (y.created_at || '').localeCompare(x.created_at || ''));
   if (!box.isConnected) return;
   const tplName = Object.fromEntries((tpls || []).map(t => [t.id, t.name])), caseById = Object.fromEntries(cases.map(c => [c.id, c]));
   const who = id => D.userById[id]?.name || '—', roleOf = id => D.students.some(s => s.user_id === id) ? 'طالب' : D.teachers.some(t => t.user_id === id) ? 'معلم' : (D.userById[id]?.role === 'admin' ? 'مشرف' : '—');
@@ -1939,9 +1986,8 @@ async function ntArchive(box) {
         <div class="tbl-wrap" style="max-height:60vh"><table><thead><tr><th>المستلم</th>${[...new Set(b.ns.map(n => n.channel))].map(c => `<th>${NCH[c]}</th>`).join('')}<th></th></tr></thead><tbody>
         ${users.map(x => { const s = D.students.find(y => y.user_id === x.u), inb = x.ns.find(n => n.channel === 'inbox');
           return `<tr><td>${esc(who(x.u))}<div class="hint">${roleOf(x.u)}</div></td>${[...new Set(b.ns.map(n => n.channel))].map(c => { const n = x.ns.find(y => y.channel === c); return `<td>${n ? `<span class="pill ${NST[n.status]?.[1] || 'plain'}" title="${esc(n.error || '')}">${c === 'inbox' && n.read_at ? 'قُرئت' : NST[n.status]?.[0] || n.status}</span>${c === 'inbox' && n.read_at ? `<div class="hint">${A.greg(n.read_at.slice(0, 10))} ${tm(n.read_at)}</div>` : ''}` : '—'}</td>`; }).join('')}
-            <td>${s && !inb?.read_at && !b.sched ? `<button class="btn ghost sm" type="button" data-follow="${s.id}">رصد إجراء</button>` : ''}</td></tr>`; }).join('')}</tbody></table></div></div>`, root => {
+            </tr>`; }).join('')}</tbody></table></div></div>`, root => {
       $('#bCancel', root) && ($('#bCancel', root).onclick = async () => { if (!(await confirmBox('إلغاء هذه الرسالة المجدولة؟ لن تصل لأحد.'))) return; const { error } = await db.rpc('cancel_scheduled_notifications', { p_ids: b.ns.filter(n => n.status === 'scheduled').map(n => n.id) }); if (error) return toast(error.message, true); toast('أُلغيت الرسالة المجدولة'); closeDrawer(); route(); });
-      $$('[data-follow]', root).forEach(x => x.onclick = () => { const s = D.studentById[x.dataset.follow]; closeDrawer(); actionPopup(s, 'rec', s.planObj, `لم يقرأ إشعار «${b.title}» المرسل ${A.greg(b.date.slice(0, 10))}`); });
     });
   }
 }
@@ -2447,11 +2493,10 @@ async function renderCal(el, P, view, studs, title) {
     $('#fTbl').innerHTML = rows.length ? `<div class="tbl-wrap" style="max-height:70vh"><table class="cal-t"><thead><tr><th class="cal-n">الطالب</th>${dates.map(d => `<th class="${d === TODAY ? 'today' : ''}${isWork(P, d) ? '' : ' wk'}" title="${A.dayName(d)} ${A.greg(d)} · ${A.hijri(d)}">${A.dayName(d).replace('ال', '').slice(0, 2)}<br>${+d.slice(8)}</th>`).join('')}
       <th class="num" title="${view === 'rec' ? 'أيام التسميع المنجزة: منجز + معوَّض' : 'أيام الواجب المكتملة'}">${view === 'rec' ? 'منجز' : 'مكتمل'}</th><th class="num" title="${K[badKey][0]}">${K[badKey][1]}</th></tr></thead><tbody>
       ${rows.map(([g, i]) => `<tr><td class="cal-n"><a href="#" data-sc="${i}">${esc(g.s.name)}</a><div class="hint">${esc(g.s.teacher)} · ${esc(g.s.room)}</div></td>${g.days.map((x, di) => { const k = x[key] ? K[x[key]] : null; return `<td class="cal-c" data-c="${i}|${di}" title="${k ? esc(k[0]) : ''}"><span style="${k && k[1] ? `background:${k[2]};color:${k[3]}` : ''}">${k ? k[1] : ''}</span></td>`; }).join('')}
-        <td class="num"><b style="color:var(--green)">${g.days.filter(x => okKeys.includes(x[key])).length}</b></td><td class="num">${(n => n ? `<b style="color:var(--red)">${n}</b>` : '0')(g.days.filter(x => x[key] === badKey).length)}</td><td><button class="btn sm ghost" type="button" data-act="${g.s.id}">رصد إجراء</button></td></tr>`).join('')}
+        <td class="num"><b style="color:var(--green)">${g.days.filter(x => okKeys.includes(x[key])).length}</b></td><td class="num">${(n => n ? `<b style="color:var(--red)">${n}</b>` : '0')(g.days.filter(x => x[key] === badKey).length)}</td></tr>`).join('')}
       </tbody></table></div><div class="tbl-foot">${rows.length} طالبًا</div>` : '<div class="empty">لا يوجد طلاب</div>';
     $$('[data-c]', $('#fTbl')).forEach(td => td.onclick = () => { const [si, di] = td.dataset.c.split('|').map(Number); calDay(grid[si].s, P, dates[di], grid[si].days[di]); });
     $$('[data-sc]', $('#fTbl')).forEach(a => a.onclick = e => { e.preventDefault(); studentFile(grid[+a.dataset.sc].s.id); });
-    $$('[data-act]', $('#fTbl')).forEach(b => b.onclick = e => { e.stopPropagation(); actionPopup(D.studentById[b.dataset.act], view === 'rec' ? 'rec' : 'exec', P); });
   };
   $('#fQ') && $('#fQ').addEventListener('input', draw); draw();
   $('#fExport').onclick = () => A.exportXlsx(`${title} - تقويم - ${P.name} - ${first} إلى ${last}`, 'التقويم', [['الطالب', g => g.s.name], ['المعلم', g => g.s.teacher], ['الفترة', g => g.s.room],

@@ -228,3 +228,6 @@ update public.plan_columns set graded = counts where graded = false and counts;
 -- holidays.kind: 'holiday' أو 'pause' (إيقاف طالب) أو 'pause_void' (إيقاف أُلغي أثره)
 -- plan_columns.counter: عمود رقمي يظهر عدّادًا (+ و −) — نوع «تكرار»
 -- pause_student: الحالة paused وإيقاف بلا نهاية، فأيامه ليست أيام خطة. restore_student: يُغلق الإيقاف، أو يعيد المنسحب/المفصول وخطته ودخوله وتُحسب فترة غيابه إيقافًا
+
+-- إجراءات المشرف (actions_a_contact_columns): follow_up_contacts.status و reason و tracks — كل إجراء صف مستقل بحالته وسببه ومساره
+-- اتخاذ إجراء يسجّل المستوى المستحق في discipline_events كي لا يُستحق مرة ثانية في المدة نفسها
