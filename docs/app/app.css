@@ -363,3 +363,8 @@ input:disabled,select:disabled{background:var(--track);color:var(--muted)}
 .stchip{border:1px solid var(--line);background:#F4F7F7;color:var(--secondary);border-radius:10px;padding:3px 11px;font-size:12px;font-weight:700;display:inline-flex;gap:6px;align-items:center}.stchip b{font-size:14px;color:var(--primary)}
 .stchip.click{cursor:pointer;transition:transform .08s,box-shadow .08s}.stchip.click:hover{transform:translateY(-1px);box-shadow:0 2px 6px rgba(15,47,51,.15)}.stchip.click.on{box-shadow:0 0 0 2px var(--primary);background:#fff}
 .pc-n .pc-b{background:none;border:0;padding:0;cursor:pointer;font:inherit;color:inherit;border-radius:10px;transition:background .1s}.pc-n .pc-b:hover{background:var(--bg)}
+/* الجوال المثبّت: الصفحة تملأ الشاشة، والشريط السفلي يمتد لأسفلها فلا يبقى فراغ تحته */
+html{height:100%;height:-webkit-fill-available}
+body{min-height:100vh;min-height:100dvh;min-height:-webkit-fill-available}
+.tabbar::after{content:'';position:absolute;left:0;right:0;top:100%;height:240px;background:#fff}
+@media (max-width:900px){.main{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}}
