@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>نماذج الاختبارات — منصة سنن</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+/* نفس لغة تصميم «لوحة تقارير التعليم عن بعد»: شريط علوي داكن بحد ذهبي، رؤوس أقسام داكنة بحد ملوّن، بطاقات بحد علوي ملوّن */
+:root{--primary:#0F2F33;--secondary:#173F43;--gold:#CBB994;--bg:#E9EFEF;--card:#fff;--line:#D9E3E3;--soft-line:#E4ECEC;--track:#E6EDED;--muted:#5F7679;--ink:#0F2F33;--green:#2F9E6E;--amber:#E3A21A;--red:#D64550;--blue:#3C82C4;--teal:#2A8C8C;--violet:#7B6CC4;--orange:#E07B4F;--slate:#7A8788}
+*{box-sizing:border-box}
+body{margin:0;font-family:'Tajawal',sans-serif;font-size:13px;line-height:1.55;background:var(--bg);color:var(--ink)}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+h1,h2,h3{margin:0;line-height:1.3}
+h2{font-size:17px;font-weight:800}h3{font-size:14px;font-weight:800}
+p{margin:0}
+a{color:var(--secondary)}
+
+.top{background:linear-gradient(110deg,var(--primary),var(--secondary));color:#fff;padding:7px max(20px,env(safe-area-inset-left,0px));border-bottom:2px solid var(--gold);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.top .brand{display:flex;align-items:center;gap:9px}
+.top .mark{width:30px;height:30px;border-radius:8px;border:1.5px solid var(--gold);color:var(--gold);display:grid;place-items:center;font-weight:800;font-size:12px}
+.top b{font-size:14.5px}.top small{color:var(--gold);display:inline;font-size:12px;font-weight:700;margin-inline-start:7px}
+.top a,.top button{color:#DCE8E8;background:transparent;border:1px solid rgba(255,255,255,.22);border-radius:20px;padding:2px 12px;text-decoration:none;font-size:11.5px;font-weight:700}
+.top a:hover,.top button:hover{background:rgba(255,255,255,.12)}
+#who{color:#C9DADA;font-size:11.5px}
+
+.layout{display:grid;grid-template-columns:250px minmax(0,1fr);gap:12px;padding:12px max(20px,env(safe-area-inset-right,0px)) 30px max(20px,env(safe-area-inset-left,0px));max-width:1560px;margin:0 auto;align-items:start}
+@media (max-width:900px){.layout{grid-template-columns:1fr}}
+.card{--a:var(--gold);background:var(--card);border:1px solid var(--line);border-top:3px solid var(--a);border-radius:12px;padding:11px 14px 14px;min-width:0}
+aside.card{--a:var(--teal)}
+.plans-list{display:grid;gap:6px}
+.plans-list button{text-align:right;border:1px solid var(--line);background:#fff;border-radius:10px;padding:8px 11px;font-weight:700}
+.plans-list button:hover{border-color:var(--gold)}
+.plans-list button[aria-current="true"]{border-color:var(--secondary);background:color-mix(in srgb,var(--teal) 9%,#fff);border-right:4px solid var(--teal)}
+.plans-list small{color:var(--muted);display:block;font-size:11px;font-weight:500}
+
+.btn{border:0;border-radius:10px;padding:7px 15px;font-weight:700;background:var(--primary);color:#fff}
+.btn:hover{background:var(--secondary)}
+.btn.gold{background:var(--gold);color:var(--primary)}
+.btn.ghost{background:#fff;color:var(--ink);border:1px solid var(--line)}
+.btn.ghost:hover{border-color:var(--gold)}
+.btn.danger{background:#fff;color:var(--red);border:1px solid color-mix(in srgb,var(--red) 30%,#fff)}
+.btn.sm{padding:3px 10px;font-size:11.5px;border-radius:8px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.muted{color:var(--muted)}.small{font-size:12px}
+
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-block:10px 12px;padding:6px;border-radius:12px;background:linear-gradient(110deg,var(--primary),var(--secondary))}
+.tabs button{background:transparent;border:1px solid rgba(255,255,255,.22);border-radius:20px;padding:3px 14px;font-weight:700;font-size:12px;color:#DCE8E8}
+.tabs button:hover{background:rgba(255,255,255,.12)}
+.tabs button[aria-selected="true"]{background:var(--gold);border-color:var(--gold);color:var(--primary)}
+
+.grid{display:grid;gap:12px}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:end}
+.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:end}
+@media (max-width:640px){.g2,.g3{grid-template-columns:1fr}}
+label.f{display:grid;gap:3px;font-weight:700;font-size:12px}
+label.f .hint,.hint{font-weight:500;color:var(--muted);font-size:11px}
+input[type=text],input[type=number],input[type=email],input[type=password],input[type=date],input[type=url],input[type=search],select,textarea{width:100%;border:1px solid var(--line);background:#fff;border-radius:9px;padding:6px 9px;min-width:0;font-size:13px}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--gold);box-shadow:0 0 0 3px rgba(203,185,148,.2)}
+input:disabled,select:disabled{background:var(--track);color:var(--muted)}
+
+/* رأس القسم مثل لوحة التقارير */
+fieldset{--c:var(--gold);border:1px solid var(--line);border-radius:12px;padding:0 14px 14px;margin:0;display:grid;gap:10px;min-width:0;background:#fff}
+fieldset>legend{float:right;width:calc(100% + 28px);margin:-1px -14px 2px;padding:7px 14px;border-radius:12px 12px 0 0;color:#fff;font-weight:800;font-size:14px;background:linear-gradient(110deg,var(--primary),var(--secondary));border-right:6px solid var(--c)}
+fieldset>legend+*{clear:both}
+fieldset.c-gold{--c:var(--gold)}fieldset.c-teal{--c:var(--teal)}fieldset.c-blue{--c:var(--blue)}fieldset.c-violet{--c:var(--violet)}fieldset.c-red{--c:var(--red)}
+
+.choices{display:flex;flex-wrap:wrap;gap:6px}
+.choices label{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:20px;padding:3px 12px;font-size:12px;font-weight:700;cursor:pointer;background:#fff}
+.choices label:has(input:checked){border-color:color-mix(in srgb,var(--teal) 45%,#fff);background:color-mix(in srgb,var(--teal) 11%,#fff);color:var(--secondary)}
+.choices input{accent-color:var(--teal)}
+
+.table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:#fff}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th,td{padding:6px 8px;border-bottom:1px dashed var(--soft-line);text-align:right;vertical-align:middle}
+tr:last-child td{border-bottom:0}
+th{background:#EEF3F3;color:var(--primary);font-weight:800;font-size:11.5px;white-space:nowrap;border-bottom:1px solid var(--line)}
+td input,td select{padding:4px 7px;font-size:12px}
+td select{min-width:118px}
+td.err{background:#FFF4F4;color:#8F2530}
+.tcard{border:1px solid var(--line,#dde3e5);border-inline-start:4px solid #CBB994;border-radius:12px;padding:10px 12px;background:#fff;display:grid;gap:8px}
+.tcard .thead{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:end}
+.tcard .thead .f{margin:0;min-width:130px}
+.tcard .tnum{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:#0F2F33;color:#CBB994;font-weight:700;align-self:center}
+.tcard .tgrade{display:inline-flex;gap:6px;align-items:end;padding:2px 8px;border-radius:8px;background:#f6f8f8}
+.tcard .tchk{display:inline-flex;gap:6px;align-items:center;font-size:13px;padding-bottom:8px;white-space:nowrap}
+.tcard .tact{margin-inline-start:auto;display:inline-flex;gap:4px;padding-bottom:2px}
+.tcard table.tcols td,.tcard table.tcols th{padding:5px 6px}
+.tcard tr.det td:first-child{padding-inline-start:22px}
+.tcard tr.det .hint{display:block;font-size:11px}
+th.tgrp{background:#0F2F33;color:#CBB994;text-align:center;border-inline:2px solid #fff}th.tgrp.alt{background:#173F43}th.alt{background:#eef3f3}
+td.emptyc{background:#FDE8E7;box-shadow:inset 0 0 0 1px #F1B9B5}
+.warnbox{border:1px solid #F1B9B5;background:#FFF7F6;color:#8F4A2B;border-radius:10px;padding:8px 12px;font-size:12px}
+
+.pill{display:inline-block;padding:1px 10px;border-radius:20px;font-size:11px;font-weight:700;white-space:nowrap;border:1px solid}
+.pill.ok{color:var(--green);background:color-mix(in srgb,var(--green) 11%,#fff);border-color:color-mix(in srgb,var(--green) 30%,#fff)}
+.pill.bad{color:var(--red);background:color-mix(in srgb,var(--red) 10%,#fff);border-color:color-mix(in srgb,var(--red) 30%,#fff)}
+.pill.warn{color:#9A6A08;background:color-mix(in srgb,var(--amber) 13%,#fff);border-color:color-mix(in srgb,var(--amber) 35%,#fff)}
+.pill.plain{color:var(--muted);background:var(--track);border-color:var(--line)}
+.pill.gold{color:#7A6534;background:color-mix(in srgb,var(--gold) 20%,#fff);border-color:var(--gold)}
+.note{background:color-mix(in srgb,var(--gold) 14%,#fff);border:1px solid color-mix(in srgb,var(--gold) 45%,#fff);color:#5E4D27;border-radius:10px;padding:8px 12px;font-size:12px}
+.errbox{border:1px solid var(--red);background:#FFF4F4;color:#8F2530;border-radius:10px;padding:8px 12px;font-size:12px}
+.okbox{border:1px solid color-mix(in srgb,var(--green) 35%,#fff);background:color-mix(in srgb,var(--green) 9%,#fff);color:#1F6A4A;border-radius:10px;padding:8px 12px;font-size:12px}
+.drop{border:2px dashed var(--line);border-radius:12px;padding:18px;text-align:center;background:#fff}
+.drop.over{border-color:var(--gold);background:color-mix(in srgb,var(--gold) 12%,#fff)}
+.preview-cols{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (max-width:800px){.preview-cols{grid-template-columns:1fr}}
+.phone{border:1px solid var(--line);border-top:3px solid var(--c,var(--teal));border-radius:12px;padding:11px 12px;background:#fff;display:grid;gap:8px}
+.task{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:center;border-radius:10px;padding:8px 11px;background:color-mix(in srgb,var(--teal) 7%,#fff);border:1px solid color-mix(in srgb,var(--teal) 22%,#fff)}
+.task .tick{width:24px;height:24px;border-radius:50%;border:2px solid color-mix(in srgb,var(--teal) 40%,#fff);display:grid;place-items:center;font-weight:800;color:#fff;background:#fff}
+.task .tick.on{background:var(--green);border-color:var(--green)}
+.task .tick.none{visibility:hidden}
+.task b{display:block;color:var(--primary)}
+.ded{display:flex;align-items:center;gap:8px}
+.ded button{width:26px;height:26px;border-radius:8px;border:1px solid var(--line);background:#fff;font-weight:800}
+.score{font-size:22px;font-weight:800;color:var(--teal);font-variant-numeric:tabular-nums}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--primary);color:#fff;padding:9px 18px;border-radius:10px;font-weight:700;z-index:50;max-width:calc(100% - 32px);text-align:center;border-bottom:2px solid var(--gold)}
+.toast.bad{background:#8F2530;border-bottom-color:var(--red)}
+.login{max-width:400px;margin:60px auto}
+.empty{padding:14px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:9px;font-size:12px;background:#fff}
+.colnum{color:var(--muted);font-weight:800;text-align:center;font-variant-numeric:tabular-nums}
+.sticky-save{position:sticky;bottom:0;background:#fff;border-top:1px solid var(--line);padding:8px 0 0;margin-top:4px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+
+/* محرر الاختبار */
+.opt-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px}
+.opt-cards label{display:grid;grid-template-columns:auto 1fr;gap:4px 8px;align-items:start;border:1px solid var(--line);border-radius:12px;padding:10px 12px;cursor:pointer;background:#fff}
+.opt-cards label:has(input:checked){border-color:var(--teal);background:color-mix(in srgb,var(--teal) 8%,#fff);box-shadow:0 0 0 2px color-mix(in srgb,var(--teal) 25%,#fff)}
+.opt-cards input{margin-top:3px;accent-color:var(--teal)}
+.opt-cards b{font-size:13px}.opt-cards span{grid-column:2;font-size:11.5px;color:var(--muted)}
+.qcard{border:1px solid var(--line);border-inline-start:4px solid var(--gold);border-radius:12px;padding:10px 12px;background:#fff;display:grid;gap:8px}
+.qcard .qh{display:flex;gap:8px;align-items:center}
+.qcard .qn{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--primary);color:var(--gold);font-weight:800;font-size:12px;flex:none}
+.qcard .qk{margin-inline-start:auto}
+.wrong-list{display:grid;gap:6px}
+.wrong-list .row{flex-wrap:nowrap}
+.tfseg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.tfseg button{border:0;background:#fff;padding:5px 16px;font-weight:700}
+.tfseg button[aria-pressed="true"]{background:var(--teal);color:#fff}
+.forms{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.forms button{border:1px solid var(--line);background:#fff;border-radius:20px;padding:3px 14px;font-weight:700;font-size:12px}
+.forms button[aria-pressed="true"]{background:var(--primary);color:var(--gold);border-color:var(--primary)}
+.stage-list{display:grid;gap:4px;margin:4px 0 10px}
+.stage-list button{text-align:right;border:1px solid var(--line);background:#fff;border-radius:9px;padding:6px 10px;font-weight:700;font-size:12px}
+.stage-list button[aria-current="true"]{border-color:var(--secondary);background:color-mix(in srgb,var(--teal) 9%,#fff);border-right:4px solid var(--teal)}
+.stage-list small{display:block;color:var(--muted);font-weight:500;font-size:11px}
+table.imp td{vertical-align:top}
+table.imp th select{min-width:120px;font-weight:700}
+.paper{border:1px solid var(--line);border-top:3px solid var(--teal);border-radius:12px;padding:12px;background:#fff;display:grid;gap:10px;max-width:640px}
+.paper .pq{border:1px solid var(--soft-line);border-radius:10px;padding:10px}
+.paper .po{display:block;padding:5px 8px;border-radius:8px;margin-top:4px;border:1px solid var(--soft-line)}
+.paper .po.ok{border-color:color-mix(in srgb,var(--green) 40%,#fff);background:color-mix(in srgb,var(--green) 10%,#fff);font-weight:700}
+</style>
+</head>
+<body>
+
+<header class="top" id="topbar">
+  <div class="brand"><span class="mark">سنن</span><div><b>نماذج الاختبارات</b><small>منصة سنن</small></div></div>
+  <div class="row" style="gap:8px"><span id="who" class="small"></span><a href="admin.html#exams">لوحة المشرف</a></div>
+</header>
+<div id="app"></div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+const SUPABASE_URL = 'https://ijkotzbzpduaqykumqtq.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_0Ug3AHf8CWHpa4N1Hp9TvA_Ls7NMXaS';
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true, storage: localStorage, storageKey: 'sonnan-app-auth' } });
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, () => (Math.random() * 16 | 0).toString(16)));
+let toastT;
+function toast(msg, bad) { const t = $('#toast'); t.textContent = msg; t.className = 'toast' + (bad ? ' bad' : ''); t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 3500); }
+const norm = s => String(s ?? '').replace(/[ً-ْـ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/ؤ/g, 'و').replace(/\s+/g, ' ').trim().toLowerCase();
+const toWestern = s => String(s ?? '').replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d));
+const FORMS = ['أ', 'ب', 'ج', 'د', 'هـ', 'و', 'ز', 'ح', 'ط', 'ي'], formName = n => FORMS[n - 1] || String(n);
+const KIND = { mcq: ['اختيار من متعدد', 'إجابة صحيحة وإجابات خاطئة؛ تظهر للطالب خيارات'], short: ['إجابة قصيرة', 'يكتب الطالب كلمة أو جملة، وتُصحَّح تلقائيًا إذا طابقت الإجابة'], tf: ['صح أو خطأ', 'يختار الطالب صح أو خطأ'], essay: ['مقالية', 'يكتب الطالب إجابته، ويصححها المعلم'] };
+const QS = new URLSearchParams(location.search), EMBED = QS.get('embed') === '1';
+if (EMBED) { $('#topbar').style.display = 'none'; document.body.style.background = 'transparent'; }
+
+// ============ الحالة ============
+// السؤال في المحرر: { id, kind, text, correct, wrong:[], tf, points, form, seq, _new }
+const S = { user: null, plans: [], stages: [], exams: {}, qcount: {}, stage: null, ex: null, qs: [], removed: [], form: 1, tab: 'settings', dirty: false, imp: null, pvSeed: 1 };
+const blankExam = st => ({ id: null, stage_id: st.id, title: 'اختبار ' + st.name, mode: 'online', duration_min: 30, pass_score: 60, max_attempts: 2, retry_wait_days: 1, question_count: null, shuffle: true, opt_shuffle: true, dist: 'bank', points_mode: 'auto', instructions: '', active: true });
+const fromRow = q => q.kind === 'mcq' ? { id: q.id, kind: 'mcq', text: q.text, correct: q.options?.[q.answer] ?? '', wrong: (q.options || []).filter((o, i) => i !== q.answer), points: +q.points || 1, form: q.form || 1, seq: q.seq }
+  : { id: q.id, kind: q.kind, text: q.text, correct: q.kind === 'short' ? (q.answer ?? '') : '', wrong: [], tf: q.kind === 'tf' ? q.answer === true : null, points: +q.points || 1, form: q.form || 1, seq: q.seq };
+// موضع الإجابة الصحيحة بين الخيارات ثابت لكل سؤال (لا يتغير بكل حفظ)
+const hashPos = (s, n) => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return n ? h % n : 0; };
+function toRow(q, i) {
+  const base = { id: q.id, exam_id: S.ex.id, seq: i + 1, text: q.text.trim(), points: S.ex.points_mode === 'auto' ? 1 : (+q.points || 1), form: q.form || 1 };
+  if (q.kind === 'mcq') { const w = q.wrong.map(x => x.trim()).filter(Boolean), pos = hashPos(q.text, w.length + 1), opts = [...w]; opts.splice(pos, 0, q.correct.trim()); return { ...base, kind: 'mcq', options: opts, answer: pos }; }
+  if (q.kind === 'tf') return { ...base, kind: 'tf', options: [], answer: !!q.tf };
+  if (q.kind === 'short') return { ...base, kind: 'short', options: [], answer: q.correct.trim() || null };
+  return { ...base, kind: 'essay', options: [], answer: null };
+}
+const qProblem = q => !q.text.trim() ? 'اكتب نص السؤال' : q.kind === 'mcq' && !q.correct.trim() ? 'اكتب الإجابة الصحيحة' : q.kind === 'mcq' && !q.wrong.some(x => x.trim()) ? 'أضف إجابة خاطئة واحدة على الأقل' : q.kind === 'tf' && q.tf == null ? 'اختر صح أو خطأ' : '';
+
+// ============ الدخول والتحميل ============
+async function boot() {
+  const { data: { session } } = await db.auth.getSession();
+  if (!session) { $('#app').innerHTML = '<div class="empty">انتهت الجلسة. أعد الدخول من صفحة الدخول.</div>'; return; }
+  const { data: me } = await db.from('users').select('id, name, role').eq('id', session.user.id).maybeSingle();
+  if (!me || me.role !== 'admin') { $('#app').innerHTML = '<div class="empty">هذه الصفحة للمشرف فقط.</div>'; return; }
+  S.user = me; $('#who').textContent = me.name;
+  const [pl, st, ex, qc] = await Promise.all([db.from('program_plans').select('id, name, status, workdays').neq('status', 'archived').order('created_at'), db.from('plan_stages').select('*').order('seq'), db.from('exams').select('*'), db.from('exam_questions').select('exam_id')]);
+  S.plans = pl.data || []; S.stages = st.data || []; (ex.data || []).forEach(e => S.exams[e.stage_id] = e); (qc.data || []).forEach(q => S.qcount[q.exam_id] = (S.qcount[q.exam_id] || 0) + 1);
+  if (QS.get('tab')) S.tab = QS.get('tab');
+  const sid = QS.get('stage') || S.stages.find(s => S.plans.some(p => p.id === s.plan_id))?.id;
+  if (sid) await openStage(sid); else $('#app').innerHTML = '<div class="empty">لا توجد مراحل في الخطط. أضف المراحل من «خطط البرامج» ← «٤. الاختبارات».</div>';
+}
+async function openStage(id) {
+  S.stage = S.stages.find(s => s.id === id); if (!S.stage) return toast('المرحلة غير موجودة', true);
+  const e = S.exams[id];
+  S.ex = e ? { ...e } : blankExam(S.stage); S.qs = []; S.removed = []; S.form = 1; S.imp = null; S.dirty = !e;
+  if (e) { const { data } = await db.from('exam_questions').select('*').eq('exam_id', e.id).order('seq'); S.qs = (data || []).map(fromRow); }
+  render();
+}
+function markDirty() { if (S.dirty) return; S.dirty = true; const h = $('#savedPill'); if (h) { h.className = 'pill warn'; h.textContent = 'تغييرات غير محفوظة'; } }
+const forms = () => { const f = [...new Set(S.qs.map(q => q.form || 1))].sort((a, b) => a - b); return f.length ? f : [1]; };
+
+// ============ العرض ============
+function render() {
+  const st = S.stage, plan = S.plans.find(p => p.id === st.plan_id), e = S.ex;
+  const timing = !st.hold_enabled ? 'المرحلة بلا توقف، فلا يُطلب الاختبار للاستمرار.' : st.pre_mode === 'task' && +st.pre_days > 0 ? `يظهر الاختبار للطالب بعد ${st.pre_days} ${+st.pre_days > 2 && +st.pre_days < 11 ? 'أيام' : 'يومًا'} من أيام الخطة يُنفّذ فيها المهمة المطلوبة قبل الاختبار.` : 'يظهر الاختبار للطالب فور إتمامه المرحلة.';
+  $('#app').innerHTML = `<div class="layout"${EMBED ? ' style="grid-template-columns:minmax(0,1fr);padding:0"' : ''}>
+    ${EMBED ? '' : `<aside class="card grid"><h3>الخطط ومراحلها</h3>${S.plans.map(p => { const sts = S.stages.filter(s => s.plan_id === p.id); return sts.length ? `<div><b class="small">${esc(p.name)}</b><div class="stage-list">${sts.map(s => `<button type="button" data-st="${s.id}" aria-current="${s.id === st.id}">${esc(s.name)}<small>${S.exams[s.id] ? `${S.qcount[S.exams[s.id].id] || 0} سؤال` : 'لا يوجد اختبار بعد'}</small></button>`).join('')}</div></div>` : ''; }).join('')}
+      <p class="hint">المراحل تُضاف من «خطط البرامج» ← «٤. الاختبارات».</p></aside>`}
+    <section class="card">
+      <div class="row">
+        <div><h2>${esc(e.title || 'اختبار ' + st.name)}</h2><p class="muted small">${esc(plan?.name || '')} · ${esc(st.name)} · ${S.qs.length} سؤال${e.id ? '' : ' · لم يُحفظ بعد'}</p></div>
+        <div class="row" style="gap:6px"><span id="savedPill" class="pill ${S.dirty ? 'warn' : 'ok'}">${S.dirty ? 'تغييرات غير محفوظة' : 'محفوظ'}</span><button class="btn" type="button" id="saveEx">حفظ الاختبار</button></div>
+      </div>
+      <div class="note" style="margin-top:8px"><b>متى يظهر الاختبار؟</b> ${timing} <span class="hint">يُعدَّل من «خطط البرامج» ← «٤. الاختبارات».</span></div>
+      <div class="tabs" role="tablist">${[['settings', '١. الإعدادات'], ['questions', '٢. الأسئلة'], ['excel', '٣. الاستيراد من الإكسل'], ['preview', '٤. المعاينة']].map(([k, l]) => `<button type="button" role="tab" data-tab="${k}" aria-selected="${S.tab === k}">${l}</button>`).join('')}</div>
+      <div id="tab"></div>
+    </section></div>`;
+  $$('[data-st]').forEach(b => b.onclick = () => { if (S.dirty && !confirm('لديك تغييرات غير محفوظة. المتابعة دون حفظ؟')) return; openStage(b.dataset.st); });
+  $$('[data-tab]').forEach(b => b.onclick = () => { S.tab = b.dataset.tab; render(); });
+  $('#saveEx').onclick = save;
+  ({ settings: tabSettings, questions: tabQuestions, excel: tabExcel, preview: tabPreview })[S.tab]();
+}
+
+// ---------- ١. الإعدادات ----------
+function tabSettings() {
+  const e = S.ex, radio = (name, val, items) => `<div class="opt-cards">${items.map(([k, t, d]) => `<label><input type="radio" name="${name}" value="${k}"${val === k ? ' checked' : ''}><b>${t}</b><span>${d}</span></label>`).join('')}</div>`;
+  $('#tab').innerHTML = `<div class="grid">
+    <fieldset class="c-gold"><legend>اسم الاختبار</legend><label class="f">العنوان كما يراه الطالب والمعلم<input type="text" data-e="title" value="${esc(e.title)}"></label>
+      <label class="f">تعليمات تظهر قبل البدء <span class="hint">اختياري</span><textarea data-e="instructions" rows="2">${esc(e.instructions || '')}</textarea></label></fieldset>
+    <fieldset class="c-teal"><legend>١. أين يُختبر الطالب؟</legend>
+      ${radio('mode', e.mode, [['online', 'عند الطالب', 'يختبر وحده من صفحته، ويُصحَّح تلقائيًا إلا الأسئلة المقالية.'], ['oral', 'عند المعلم', 'يظهر الاختبار للمعلم في صفحته بأسئلته وإجاباتها الصحيحة، فيسأل الطالب ويرصد صح أو خطأ لكل سؤال.']])}
+      ${e.mode === 'online' ? `<label class="f" style="max-width:260px">مدة الاختبار بالدقائق <span class="hint">فارغ = بلا وقت</span><input type="number" min="1" data-e="duration_min" value="${e.duration_min ?? ''}"></label>` : ''}</fieldset>
+    <fieldset class="c-blue"><legend>٢. كيف تُوزَّع الأسئلة على الطلاب؟</legend>
+      ${radio('dist', e.dist, [['bank', 'بنك أسئلة واحد', 'تضيف أسئلة كثيرة، ويأخذ كل طالب عددًا منها عشوائيًا.'], ['forms', 'نماذج متعددة (أ، ب، ج…)', 'لكل نموذج أسئلته. يأخذ كل طالب نموذجًا بتوزيع متوازن، وإذا أعاد يأخذ نموذجًا لم يختبره.']])}
+      ${e.dist === 'bank' ? `<label class="f" style="max-width:260px">عدد الأسئلة لكل طالب <span class="hint">فارغ = كل الأسئلة (${S.qs.length})</span><input type="number" min="1" data-e="question_count" value="${e.question_count ?? ''}"></label>` : `<p class="hint">النماذج تُضاف في تبويب «الأسئلة». الآن: ${forms().length} ${forms().length > 1 ? 'نماذج' : 'نموذج'}.</p>`}</fieldset>
+    <fieldset class="c-violet"><legend>٣. النجاح والمحاولات</legend>
+      <div class="g3"><label class="f">درجة النجاح ٪<input type="number" min="0" max="100" data-e="pass_score" value="${e.pass_score}"></label>
+        <label class="f">عدد المحاولات<input type="number" min="1" data-e="max_attempts" value="${e.max_attempts}"></label>
+        <label class="f">الإعادة بعد كم يوم من المحاولة السابقة<input type="number" min="0" data-e="retry_wait_days" value="${e.retry_wait_days}"></label></div>
+      <p class="hint">إذا لم يجتز الطالب بعد آخر محاولة يُحال للمشرف في «درجات الاختبارات»، ويستطيع منحه محاولة جديدة.</p></fieldset>
+    <fieldset class="c-red"><legend>٤. الترتيب والدرجات</legend>
+      <div class="choices"><label><input type="checkbox" data-e="shuffle"${e.shuffle ? ' checked' : ''}> خلط ترتيب الأسئلة لكل طالب</label><label><input type="checkbox" data-e="opt_shuffle"${e.opt_shuffle !== false ? ' checked' : ''}> خلط ترتيب الخيارات لكل طالب</label></div>
+      ${radio('points_mode', e.points_mode, [['auto', 'الدرجات بالتساوي', 'كل سؤال له نفس الوزن، والنتيجة نسبة مئوية.'], ['manual', 'أحدد درجة كل سؤال', 'يظهر حقل «الدرجة» في كل سؤال وفي ملف الإكسل.']])}</fieldset>
+    <fieldset class="c-gold"><legend>الحالة</legend><div class="choices"><label><input type="checkbox" data-e="active"${e.active ? ' checked' : ''}> الاختبار مفعّل</label></div><p class="hint">الاختبار غير المفعّل لا يظهر للطالب ولا للمعلم.</p></fieldset>
+  </div>`;
+  $$('[data-e]').forEach(el => el.addEventListener(el.type === 'checkbox' ? 'change' : 'input', () => { const k = el.dataset.e; S.ex[k] = el.type === 'checkbox' ? el.checked : el.type === 'number' ? (el.value === '' ? null : +el.value) : el.value; markDirty(); }));
+  $$('input[type=radio]').forEach(el => el.onchange = () => { S.ex[el.name] = el.value; markDirty(); tabSettings(); });
+}
+
+// ---------- ٢. الأسئلة ----------
+function tabQuestions() {
+  const multi = S.ex.dist === 'forms', F = forms(), cur = multi ? S.form : null, manual = S.ex.points_mode === 'manual';
+  if (multi && !F.includes(S.form) && S.form !== Math.max(...F) + 1) S.form = F[0];
+  const list = S.qs.map((q, i) => ({ q, i })).filter(x => !multi || (x.q.form || 1) === S.form);
+  $('#tab').innerHTML = `<div class="grid">
+    ${multi ? `<div class="forms"><b class="small">النموذج:</b>${[...F, ...(F.includes(S.form) ? [] : [S.form])].map(f => `<button type="button" data-fm="${f}" aria-pressed="${f === S.form}">النموذج ${formName(f)} (${S.qs.filter(q => (q.form || 1) === f).length})</button>`).join('')}<button type="button" data-fm="${Math.max(...F, S.form) + 1}">+ نموذج جديد</button></div>` : ''}
+    <div class="row" style="justify-content:flex-start;gap:8px"><button class="btn gold" type="button" id="addQ">+ إضافة سؤال</button><button class="btn ghost" type="button" data-go="excel">استيراد من الإكسل</button>
+      <span class="hint">${multi ? `أسئلة النموذج ${formName(S.form)}. ` : ''}${list.length} سؤال.</span></div>
+    ${list.map(({ q, i }, n) => qCard(q, i, n, manual)).join('') || '<div class="empty">لا توجد أسئلة بعد. أضف سؤالًا أو استورد من الإكسل.</div>'}
+    <details class="note"><summary><b>كيف أكتب السؤال؟</b></summary><ul class="small" style="margin:6px 0 0;padding-inline-start:18px;line-height:2">
+      <li>اختر نوع السؤال من القائمة بجانبه.</li><li>«اختيار من متعدد»: اكتب الإجابة الصحيحة، ثم الإجابات الخاطئة. يرى الطالب كل الإجابات خيارات بترتيب مختلط.</li>
+      <li>«إجابة قصيرة»: اكتب الإجابة الصحيحة، وتُقبل إجابة الطالب إذا طابقتها بتجاهل الهمزات والمسافات.</li><li>«صح أو خطأ»: اختر الإجابة الصحيحة.</li><li>«مقالية»: لا إجابة محددة، ويصححها المعلم.</li></ul></details>
+  </div>`;
+  $$('[data-fm]').forEach(b => b.onclick = () => { S.form = +b.dataset.fm; tabQuestions(); });
+  $$('[data-go]').forEach(b => b.onclick = () => { S.tab = b.dataset.go; render(); });
+  $('#addQ').onclick = () => { S.qs.push({ id: uid(), kind: 'mcq', text: '', correct: '', wrong: ['', ''], points: 1, form: multi ? S.form : 1, _new: true }); markDirty(); tabQuestions(); const c = $$('.qcard').pop(); c?.scrollIntoView({ block: 'center' }); c?.querySelector('textarea')?.focus(); };
+  $$('.qcard').forEach(card => {
+    const q = S.qs[+card.dataset.i];
+    $$('[data-q]', card).forEach(el => el.addEventListener('input', () => { const k = el.dataset.q; q[k] = k === 'points' ? +el.value : el.value; markDirty(); const p = $('.qprob', card); if (p) p.textContent = qProblem(q); }));
+    $$('[data-w]', card).forEach(el => el.addEventListener('input', () => { q.wrong[+el.dataset.w] = el.value; markDirty(); const p = $('.qprob', card); if (p) p.textContent = qProblem(q); }));
+    $('[data-kind]', card).onchange = e => { q.kind = e.target.value; if (q.kind === 'mcq' && !q.wrong.length) q.wrong = ['', '']; markDirty(); tabQuestions(); };
+    $$('[data-tf]', card).forEach(b => b.onclick = () => { q.tf = b.dataset.tf === '1'; markDirty(); tabQuestions(); });
+    $('[data-addw]', card) && ($('[data-addw]', card).onclick = () => { q.wrong.push(''); markDirty(); tabQuestions(); });
+    $$('[data-delw]', card).forEach(b => b.onclick = () => { q.wrong.splice(+b.dataset.delw, 1); markDirty(); tabQuestions(); });
+    $('[data-delq]', card).onclick = () => { if (!confirm('حذف هذا السؤال؟')) return; const [x] = S.qs.splice(+card.dataset.i, 1); if (!x._new) S.removed.push(x.id); markDirty(); tabQuestions(); };
+    $('[data-up]', card).onclick = () => { const i = +card.dataset.i, prev = S.qs.map((x, j) => j).filter(j => j < i && (!multi || (S.qs[j].form || 1) === S.form)).pop(); if (prev == null) return; [S.qs[prev], S.qs[i]] = [S.qs[i], S.qs[prev]]; markDirty(); tabQuestions(); };
+  });
+}
+function qCard(q, i, n, manual) {
+  const prob = qProblem(q);
+  return `<div class="qcard" data-i="${i}"><div class="qh"><span class="qn">${n + 1}</span>
+      <select data-kind style="width:auto">${Object.entries(KIND).map(([k, [l]]) => `<option value="${k}"${q.kind === k ? ' selected' : ''}>${l}</option>`).join('')}</select>
+      <span class="hint">${KIND[q.kind][1]}</span>
+      <span class="qk row" style="gap:4px">${manual ? `<label class="small">الدرجة <input type="number" min="0" step="0.5" data-q="points" value="${q.points}" style="width:70px"></label>` : ''}<button class="btn sm ghost" type="button" data-up title="نقل لأعلى">↑</button><button class="btn sm danger" type="button" data-delq>حذف</button></span></div>
+    <label class="f">نص السؤال<textarea data-q="text" rows="2">${esc(q.text)}</textarea></label>
+    ${q.kind === 'mcq' ? `<div class="g2" style="align-items:start"><label class="f">الإجابة الصحيحة<input type="text" data-q="correct" value="${esc(q.correct)}" style="border-color:color-mix(in srgb,var(--green) 45%,#fff)"></label>
+        <div><b class="small">الإجابات الخاطئة</b><div class="wrong-list" style="margin-top:3px">${q.wrong.map((w, k) => `<div class="row"><input type="text" data-w="${k}" value="${esc(w)}" placeholder="إجابة خاطئة ${k + 1}"><button class="btn sm ghost" type="button" data-delw="${k}" aria-label="حذف">✕</button></div>`).join('')}</div>
+        <button class="btn sm ghost" type="button" data-addw style="margin-top:6px">+ إجابة خاطئة</button></div></div>`
+      : q.kind === 'short' ? `<label class="f">الإجابة الصحيحة <span class="hint">فارغ = يصححها المعلم</span><input type="text" data-q="correct" value="${esc(q.correct)}"></label>`
+      : q.kind === 'tf' ? `<div><b class="small">الإجابة الصحيحة</b> <span class="tfseg"><button type="button" data-tf="1" aria-pressed="${q.tf === true}">صح</button><button type="button" data-tf="0" aria-pressed="${q.tf === false}">خطأ</button></span></div>` : ''}
+    <p class="small qprob" style="color:var(--red);min-height:0">${prob}</p></div>`;
+}
+
+// ---------- ٣. الاستيراد من الإكسل ----------
+const ROLES_X = { q: 'السؤال', a: 'الإجابة الصحيحة', w: 'إجابة خاطئة', p: 'الدرجة', f: 'النموذج', x: 'تجاهل' };
+const guessRole = h => { const n = norm(h); return /سوال/.test(n) ? 'q' : /صحيح/.test(n) ? 'a' : /خاط|خطا|خيار|بديل/.test(n) ? 'w' : /درج|نقاط/.test(n) ? 'p' : /نموذج/.test(n) ? 'f' : 'x'; };
+function impRows() {
+  const I = S.imp; if (!I) return [];
+  const col = r => I.roles.map((x, i) => x === r ? i : -1).filter(i => i >= 0);
+  const [qi] = col('q'), [ai] = col('a'), [pi] = col('p'), [fi] = col('f'), wi = col('w');
+  return I.data.map((x, n) => {
+    const text = String(x[qi] ?? '').trim(), a = ai != null ? String(x[ai] ?? '').trim() : '', wrong = wi.map(i => String(x[i] ?? '').trim()).filter(Boolean);
+    const kind = a && wrong.length ? 'mcq' : /^(صح|صحيح|خطا|خطأ|نعم|لا)$/.test(a) ? 'tf' : a ? 'short' : 'essay';
+    const pts = pi != null ? +toWestern(String(x[pi] ?? '')) || 1 : 1, fm = fi != null ? (FORMS.indexOf(String(x[fi] ?? '').trim()) + 1 || +toWestern(String(x[fi] ?? '')) || null) : null;
+    return { n, text, a, wrong, kind, pts, fm, err: !text ? 'السؤال فارغ' : '', on: I.sel[n] !== false && !!text };
+  });
+}
+function tabExcel() {
+  const I = S.imp, rows = impRows(), manual = S.ex.points_mode === 'manual', multi = S.ex.dist === 'forms';
+  const okN = rows.filter(r => r.on).length, errN = rows.filter(r => r.err).length, cnt = k => rows.filter(r => r.on && r.kind === k).length;
+  $('#tab').innerHTML = `<div class="grid">
+    <div class="drop" id="drop"><p><b>ارفع ملف إكسل للأسئلة</b></p>
+      <p class="muted small">الصف الأول عناوين الأعمدة: «السؤال»، «الإجابة الصحيحة»، «إجابة خاطئة 1»، «إجابة خاطئة 2»… ${manual ? '، «الدرجة»' : ''}${multi ? '، و«النموذج» (أ، ب…) اختياري' : ''}. تُطابَق العناوين تلقائيًا.</p>
+      <div class="row" style="justify-content:center;margin-top:10px"><label class="btn gold" for="xfile" style="cursor:pointer">اختيار ملف</label><input id="xfile" type="file" accept=".xlsx,.xls,.csv" hidden><button class="btn ghost" type="button" id="tpl">تنزيل نموذج الإكسل</button></div></div>
+    <details class="note"><summary><b>كيف يُفهم كل صف؟</b></summary><ul class="small" style="margin:6px 0 0;padding-inline-start:18px;line-height:2">
+      <li>فيه إجابة صحيحة وإجابات خاطئة ← <b>اختيار من متعدد</b>.</li><li>الإجابة الصحيحة «صح» أو «خطأ» ← <b>صح أو خطأ</b>.</li>
+      <li>إجابة صحيحة بلا إجابات خاطئة ← <b>إجابة قصيرة</b>.</li><li>بلا إجابة ← <b>مقالية</b> يصححها المعلم.</li>
+      <li>الصف الذي سؤاله فارغ يظهر بالأحمر ولا يُستورد.</li></ul></details>
+    ${I ? `<div class="${errN ? 'warnbox' : 'okbox'}"><b>${esc(I.file)}</b>: ${rows.length} صف. المحدد للاستيراد ${okN}: ${cnt('mcq')} اختيار من متعدد، ${cnt('tf')} صح/خطأ، ${cnt('short')} إجابة قصيرة، ${cnt('essay')} مقالية.${errN ? ` ${errN} صف بلا سؤال.` : ''}${!I.roles.includes('q') ? ' <b>حدّد عمود السؤال من القوائم فوق الجدول.</b>' : ''}</div>
+      <div class="table-wrap" style="max-height:60vh"><table class="imp"><thead>
+        <tr><th></th>${I.head.map((h, i) => `<th><select data-role="${i}">${Object.entries(ROLES_X).map(([k, l]) => `<option value="${k}"${I.roles[i] === k ? ' selected' : ''}>${l}</option>`).join('')}</select><div class="hint" style="font-weight:500">عمودك: ${esc(h)}</div></th>`).join('')}<th>النوع</th></tr></thead>
+        <tbody>${rows.map(r => `<tr${r.err ? ' style="background:#FFF4F4"' : ''}><td><input type="checkbox" data-sel="${r.n}"${r.on ? ' checked' : ''}${r.err ? ' disabled' : ''}></td>${I.head.map((h, i) => `<td class="${I.roles[i] === 'q' && r.err ? 'err' : ''}">${esc(I.data[r.n][i] ?? '')}</td>`).join('')}<td>${r.err ? `<span class="pill bad">${r.err}</span>` : `<span class="pill plain">${KIND[r.kind][0]}</span>`}</td></tr>`).join('')}</tbody></table></div>
+      <div class="sticky-save"><button class="btn" type="button" id="impGo"${okN ? '' : ' disabled'}>إضافة ${okN} سؤال ${multi ? 'إلى النموذج ' + formName(S.form) : 'إلى الاختبار'}</button><button class="btn ghost" type="button" id="impAll">تحديد الكل</button><button class="btn ghost" type="button" id="impNone">إلغاء التحديد</button><span class="hint">بعد الإضافة اضغط «حفظ الاختبار».</span></div>` : ''}
+  </div>`;
+  const read = f => { const r = new FileReader(); r.onload = () => { try {
+      const wb = XLSX.read(r.result, { type: 'array' }), all = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '' }).filter(x => x.some(v => String(v).trim()));
+      if (all.length < 2) return toast('الملف فارغ أو بلا صفوف بعد العناوين', true);
+      const head = all[0].map((h, i) => String(h).trim() || 'العمود ' + (i + 1)), roles = head.map(guessRole);
+      if (!roles.includes('q')) roles[0] = 'q';
+      S.imp = { file: f.name, head, roles, data: all.slice(1), sel: {} }; tabExcel();
+    } catch (err) { toast('تعذّرت قراءة الملف: ' + err.message, true); } }; r.readAsArrayBuffer(f); };
+  $('#xfile').onchange = e => e.target.files[0] && read(e.target.files[0]);
+  const d = $('#drop'); d.ondragover = e => { e.preventDefault(); d.classList.add('over'); }; d.ondragleave = () => d.classList.remove('over'); d.ondrop = e => { e.preventDefault(); d.classList.remove('over'); e.dataTransfer.files[0] && read(e.dataTransfer.files[0]); };
+  $('#tpl').onclick = () => {
+    const H = ['السؤال', 'الإجابة الصحيحة', 'إجابة خاطئة 1', 'إجابة خاطئة 2', 'إجابة خاطئة 3', ...(manual ? ['الدرجة'] : []), ...(multi ? ['النموذج'] : [])];
+    const ex = [['ما المقصود بالحديث المتواتر؟', 'ما رواه جمع عن جمع', 'ما رواه واحد', 'ما رواه اثنان', 'ما لم يُعرف راويه'], ['الصلاة عماد الدين', 'صح', '', '', ''], ['اذكر اسم كتاب الإمام مسلم', 'صحيح مسلم', '', '', ''], ['اشرح معنى حديث «إنما الأعمال بالنيات»', '', '', '', '']].map(r => [...r, ...(manual ? [1] : []), ...(multi ? ['أ'] : [])]);
+    const wb = XLSX.utils.book_new(), ws = XLSX.utils.aoa_to_sheet([H, ...ex]); ws['!cols'] = H.map((h, i) => ({ wch: i === 0 ? 45 : 22 })); XLSX.utils.book_append_sheet(wb, ws, 'الأسئلة');
+    XLSX.writeFile(wb, 'نموذج أسئلة - ' + S.ex.title + '.xlsx');
+  };
+  $$('[data-role]').forEach(s => s.onchange = () => { const i = +s.dataset.role, v = s.value; if (v === 'q' || v === 'a' || v === 'p' || v === 'f') S.imp.roles = S.imp.roles.map((x, j) => j !== i && x === v ? 'x' : x); S.imp.roles[i] = v; tabExcel(); });
+  $$('[data-sel]').forEach(c => c.onchange = () => { S.imp.sel[+c.dataset.sel] = c.checked; tabExcel(); });
+  $('#impAll') && ($('#impAll').onclick = () => { S.imp.sel = {}; tabExcel(); });
+  $('#impNone') && ($('#impNone').onclick = () => { rows.forEach(r => S.imp.sel[r.n] = false); tabExcel(); });
+  $('#impGo') && ($('#impGo').onclick = () => {
+    const add = rows.filter(r => r.on).map(r => ({ id: uid(), _new: true, kind: r.kind, text: r.text, correct: r.kind === 'mcq' || r.kind === 'short' ? r.a : '', wrong: r.kind === 'mcq' ? r.wrong : [], tf: r.kind === 'tf' ? /^(صح|صحيح|نعم)$/.test(r.a) : null, points: r.pts, form: multi ? (r.fm || S.form) : 1 }));
+    S.qs.push(...add); S.imp = null; markDirty(); toast(`أُضيف ${add.length} سؤال. راجعها ثم اضغط «حفظ الاختبار».`); S.tab = 'questions'; render();
+  });
+}
+
+// ---------- ٤. المعاينة ----------
+function tabPreview() {
+  const multi = S.ex.dist === 'forms', F = forms(), rnd = (() => { let s = S.pvSeed * 9301 + 49297; return () => (s = (s * 9301 + 49297) % 233280) / 233280; })();
+  let qs = S.qs.filter(q => !multi || (q.form || 1) === S.form).map(toRow);
+  if (S.ex.shuffle) qs = qs.map(q => [rnd(), q]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+  if (!multi && S.ex.question_count) qs = qs.slice(0, S.ex.question_count);
+  const teacher = S.pvT;
+  $('#tab').innerHTML = `<div class="grid">
+    <div class="row" style="justify-content:flex-start;gap:8px">${multi ? `<div class="forms">${F.map(f => `<button type="button" data-fm="${f}" aria-pressed="${f === S.form}">النموذج ${formName(f)}</button>`).join('')}</div>` : ''}
+      <div class="forms"><button type="button" data-v="0" aria-pressed="${!teacher}">كما يراه الطالب</button><button type="button" data-v="1" aria-pressed="${!!teacher}">كما يراه المعلم</button></div>
+      <button class="btn ghost sm" type="button" id="reshuf">خلط جديد</button><span class="hint">الأسئلة غير المحفوظة تظهر هنا أيضًا.</span></div>
+    <div class="paper"><div class="row"><b>${esc(S.ex.title)}</b><span class="pill gold">${S.ex.mode === 'online' ? (S.ex.duration_min ? S.ex.duration_min + ' دقيقة' : 'بلا وقت') : 'عند المعلم'}</span></div>
+      ${S.ex.instructions ? `<div class="note">${esc(S.ex.instructions)}</div>` : ''}
+      ${qs.map((q, i) => { let opts = q.options.map((o, k) => ({ o, ok: k === q.answer })); if (S.ex.opt_shuffle !== false) opts = opts.map(x => [rnd(), x]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+        return `<div class="pq"><b>${i + 1}. ${esc(q.text || '(بلا نص)')}</b> <span class="hint">(${q.points} درجة)</span>
+          ${q.kind === 'mcq' ? opts.map(x => `<span class="po${teacher && x.ok ? ' ok' : ''}">${teacher && x.ok ? '✓ ' : '○ '}${esc(x.o)}</span>`).join('') : q.kind === 'tf' ? `<span class="po${teacher && q.answer === true ? ' ok' : ''}">○ صح</span><span class="po${teacher && q.answer === false ? ' ok' : ''}">○ خطأ</span>` : `<div class="po" style="color:var(--muted)">${teacher && q.answer ? 'الإجابة: ' + esc(q.answer) : 'يكتب الطالب إجابته هنا'}</div>`}
+          ${teacher ? '<div class="row" style="justify-content:flex-start;gap:6px;margin-top:6px"><span class="pill ok">صح</span><span class="pill bad">خطأ</span></div>' : ''}</div>`; }).join('') || '<div class="empty">لا توجد أسئلة.</div>'}</div></div>`;
+  $$('[data-fm]').forEach(b => b.onclick = () => { S.form = +b.dataset.fm; tabPreview(); });
+  $$('[data-v]').forEach(b => b.onclick = () => { S.pvT = b.dataset.v === '1'; tabPreview(); });
+  $('#reshuf').onclick = () => { S.pvSeed++; tabPreview(); };
+}
+
+// ============ الحفظ ============
+async function save() {
+  const e = S.ex, bad = S.qs.map((q, i) => [i, qProblem(q)]).filter(x => x[1]);
+  if (!String(e.title || '').trim()) { S.tab = 'settings'; render(); return toast('اكتب عنوان الاختبار', true); }
+  if (bad.length) { S.tab = 'questions'; S.form = S.qs[bad[0][0]].form || 1; render(); return toast(`${bad.length} سؤال ناقص (${bad[0][1]}). أكمله قبل الحفظ.`, true); }
+  const btn = $('#saveEx'); btn.disabled = true; btn.textContent = 'جارٍ الحفظ…';
+  try {
+    const row = { stage_id: S.stage.id, title: e.title.trim(), mode: e.mode, duration_min: e.mode === 'online' ? e.duration_min : null, pass_score: e.pass_score ?? 60, max_attempts: e.max_attempts || 1, retry_wait_days: e.retry_wait_days ?? 0,
+      question_count: e.dist === 'bank' ? e.question_count : null, shuffle: !!e.shuffle, opt_shuffle: e.opt_shuffle !== false, dist: e.dist, points_mode: e.points_mode, instructions: (e.instructions || '').trim() || null, active: !!e.active, open_after_days: null };
+    if (e.id) { const r = await db.from('exams').update(row).eq('id', e.id); if (r.error) throw r.error; }
+    else { const r = await db.from('exams').insert(row).select('*').single(); if (r.error) throw r.error; S.ex = { ...S.ex, ...r.data }; }
+    if (S.removed.length) { const r = await db.from('exam_questions').delete().in('id', S.removed); if (r.error) throw r.error; }
+    if (S.qs.length) { const r = await db.from('exam_questions').upsert(S.qs.map(toRow)); if (r.error) throw r.error; }
+    S.exams[S.stage.id] = { ...S.ex }; S.qcount[S.ex.id] = S.qs.length; S.removed = []; S.qs.forEach(q => delete q._new); S.dirty = false;
+    toast('حُفظ الاختبار'); render();
+    if (EMBED && window.parent !== window) window.parent.postMessage({ source: 'exam', type: 'saved' }, location.origin);
+  } catch (err) { toast('لم يُحفظ: ' + (err.message || err), true); btn.disabled = false; btn.textContent = 'حفظ الاختبار'; }
+}
+window.addEventListener('beforeunload', ev => { if (S.dirty) { ev.preventDefault(); ev.returnValue = ''; } });
+boot();
+</script>
+</body>
+</html>

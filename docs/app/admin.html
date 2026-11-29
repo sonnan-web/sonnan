@@ -14,10 +14,10 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap">
-<link rel="stylesheet" href="app.css?v=20261130b">
+<link rel="stylesheet" href="app.css?v=20261130c">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="app.js?v=20261130b"></script>
+<script src="app.js?v=20261130c"></script>
 <style>
 .plan-frame{width:100%;min-height:80vh;border:0;border-radius:12px;background:transparent}
 .cols-chart{display:flex;gap:3px;height:150px;align-items:stretch;overflow-x:auto;padding-bottom:2px}
@@ -1074,7 +1074,17 @@ async function examData() {
   const qCount = {}; qc.forEach(q => qCount[q.exam_id] = (qCount[q.exam_id] || 0) + 1);
   return { stages: st, exams: ex, examByStage: Object.fromEntries(ex.map(e => [e.stage_id, e])), attempts: att, qCount };
 }
-SECTIONS.exams = el => { EX.tab = 'stages'; return examPage(el); };
+SECTIONS.exams = el => {
+  EX.tab = 'stages';
+  if (EX.edit) { const sid = EX.edit, tab = EX.editTab || 'settings'; EX.edit = null;
+    el.innerHTML = `${secHead('محرر الاختبار', 'الإعدادات والأسئلة والاستيراد من الإكسل والمعاينة', 'amber', `<button class="btn ghost sm" id="back">‹ كل الاختبارات</button>`)}
+      <iframe class="plan-frame" id="ef" src="exam.html?v=20261130c&embed=1&stage=${encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
+    $('#back').onclick = () => route();
+    const f = $('#ef'), fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
+    f.onload = () => { fit(); try { new ResizeObserver(fit).observe(f.contentDocument.body); } catch (e) {} };
+    return; }
+  return examPage(el);
+};
 SECTIONS.examScores = el => { EX.tab = 'results'; return examPage(el); };
 async function examPage(el) {
   // تحديث التوقفات ثم إعادة تحميلها وحدها (لا كل بيانات اللوحة)
@@ -1103,7 +1113,7 @@ async function examPage(el) {
   $('#exPlan').onchange = e => { EX.plan = e.target.value; route(); };
   if (!P) { $('#exBody').innerHTML = '<div class="empty">لا توجد خطط.</div>'; return; }
   const r = EX.tab === 'stages' ? examStages($('#exBody'), P, stages, X) : examResults($('#exBody'), P, stages, X, att, waiting, referred);
-  if (EX.openStage) { const st = stages.find(x => x.id === EX.openStage); EX.openStage = null; if (st) { const e = X.examByStage[st.id]; e && X.qCount[e.id] ? examQuestions(e) : examSettings(st, e); } }
+  if (EX.openStage) { const st = stages.find(x => x.id === EX.openStage); EX.openStage = null; if (st) { const e = X.examByStage[st.id]; EX.edit = st.id; EX.editTab = e && X.qCount[e.id] ? 'questions' : 'settings'; return route(); } }
   return r;
 }
 function examStages(box, P, stages, X) {
@@ -1130,144 +1140,11 @@ function examStages(box, P, stages, X) {
     '«بنك أسئلة»: يأخذ كل طالب عددًا من الأسئلة عشوائيًا.', '«نماذج متعددة»: يأخذ كل طالب نموذجًا عشوائيًا بتوزيع متوازن، وإذا أعاد يأخذ نموذجًا لم يختبره.',
     'خلط الأسئلة والخيارات يجعل ترتيبها مختلفًا لكل طالب، فيصعب الغش.', 'الاستيراد من إكسل: ترفع الملف ثم تحدد عمود السؤال والإجابة الصحيحة وأعمدة الإجابات الخاطئة والدرجة.',
     'إذا لم يجتز الطالب بعد آخر محاولة، يُحال للمشرف في «درجات الاختبارات»، ويستطيع منحه محاولة جديدة.']));
-  $$('[data-exset]', box).forEach(b => b.onclick = () => examSettings(stages.find(s => s.id === b.dataset.exset), X.examByStage[b.dataset.exset]));
-  $$('[data-exq]', box).forEach(b => b.onclick = () => examQuestions(X.exams.find(e => e.id === b.dataset.exq)));
+  // محرر الاختبار صفحة كاملة مثل محرر الخطط
+  $$('[data-exset]', box).forEach(b => b.onclick = () => { EX.edit = b.dataset.exset; EX.editTab = 'settings'; route(); });
+  $$('[data-exq]', box).forEach(b => b.onclick = () => { EX.edit = X.exams.find(e => e.id === b.dataset.exq)?.stage_id; EX.editTab = 'questions'; route(); });
 }
-function examSettings(st, e) {
-  const v = e || { title: 'اختبار ' + st.name, mode: 'online', duration_min: 30, pass_score: 60, max_attempts: 2, retry_wait_days: 1, question_count: null, shuffle: true, opt_shuffle: true, dist: 'bank', points_mode: 'auto', instructions: '', active: true };
-  drawer((e ? 'إعدادات ' : 'إنشاء ') + 'اختبار ' + st.name, `<div class="stack">
-    <label class="f">عنوان الاختبار<input id="eT" type="text" value="${esc(v.title)}"></label>
-    <div><b class="small">نوع الاختبار</b><div class="seg" style="margin-top:6px"><button type="button" data-m="online" aria-pressed="${v.mode === 'online'}">يُختبر عند الطالب</button><button type="button" data-m="oral" aria-pressed="${v.mode === 'oral'}">يُختبر عند المعلم</button></div></div>
-    <div class="g3"><label class="f">درجة النجاح ٪<input id="eP" type="number" min="0" max="100" value="${v.pass_score}"></label>
-      <label class="f">عدد المحاولات<input id="eA" type="number" min="1" value="${v.max_attempts}"></label>
-      <label class="f">الإعادة بعد (أيام)<input id="eW" type="number" min="0" value="${v.retry_wait_days}"></label></div>
-    <p class="hint" id="eMh" style="margin-top:-4px">${v.mode === 'oral' ? 'يظهر الاختبار للمعلم في صفحته بأسئلته وإجاباتها الصحيحة، فيسأل الطالب ويرصد صح أو خطأ لكل سؤال، وتُحسب الدرجة تلقائيًا.' : 'يختبر الطالب وحده من صفحته، ويُصحَّح تلقائيًا إلا الأسئلة المقالية.'}</p>
-    <label class="f">طريقة الأسئلة<select id="eDist"><option value="bank"${v.dist !== 'forms' ? ' selected' : ''}>بنك أسئلة: يأخذ كل طالب عددًا من أسئلته عشوائيًا</option><option value="forms"${v.dist === 'forms' ? ' selected' : ''}>نماذج متعددة (أ، ب، ج…): لكل طالب نموذج</option></select></label>
-    <p class="hint" id="eDh" style="margin-top:-4px"></p>
-    <div class="g3"><label class="f eOnline"${v.mode === 'oral' ? ' hidden' : ''}>المدة بالدقائق <span class="hint">فارغ = بلا وقت</span><input id="eD" type="number" min="1" value="${v.duration_min ?? ''}"></label>
-      <label class="f eBank"${v.dist === 'forms' ? ' hidden' : ''}>عدد الأسئلة <span class="hint">فارغ = كل البنك</span><input id="eN" type="number" min="1" value="${v.question_count ?? ''}"></label>
-      <label class="f">الدرجات<select id="ePm"><option value="auto"${v.points_mode === 'auto' ? ' selected' : ''}>يوزّعها النظام بالتساوي</option><option value="manual"${v.points_mode !== 'auto' ? ' selected' : ''}>أحددها لكل سؤال</option></select></label></div>
-    <div class="chips"><label><input type="checkbox" id="eS"${v.shuffle ? ' checked' : ''}> خلط ترتيب الأسئلة لكل طالب</label><label><input type="checkbox" id="eSo"${v.opt_shuffle !== false ? ' checked' : ''}> خلط ترتيب الخيارات لكل طالب</label></div>
-    <div class="g2"><label class="f">يظهر الاختبار بعد <span class="hint">من يوم إتمام المرحلة؛ فارغ أو 0 = مباشرة</span><input id="eOd" type="number" min="0" value="${v.open_after_days ?? ''}"></label>
-      <label class="f">نوع الأيام<select id="eOk">${[['calendar', 'أيام تقويم عادية'], ['plan', 'أيام الخطة فقط']].map(([k, l]) => `<option value="${k}"${(v.open_after_kind || 'calendar') === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label></div>
-    <p class="hint" style="margin-top:-4px">مثال «أيام الخطة»: خطة أيامها الأحد والخميس، وأتم الطالب المرحلة يوم الخميس، والاختبار بعد 3 أيام خطة: الأحد الأول، والخميس الثاني، والأحد الثالث، فيُفتح الاختبار يوم الأحد الثالث.</p>
-    <label class="f">تعليمات تظهر للطالب قبل البدء<textarea id="eI">${esc(v.instructions || '')}</textarea></label>
-    <label class="chips"><label><input type="checkbox" id="eOn"${v.active ? ' checked' : ''}> الاختبار مفعّل</label></label>
-    <div class="hintbox">إذا لم يجتز الطالب بعد آخر محاولة، يُحال للمشرف في «درجات الاختبارات»، ويستطيع منحه محاولة جديدة.</div>
-    <button class="btn" id="eSave">حفظ</button></div>`, root => {
-    let mode = v.mode;
-    const dh = () => { const f = $('#eDist', root).value === 'forms'; $('.eBank', root).hidden = f; $('#eDh', root).textContent = f ? 'أضف لكل نموذج أسئلته. يأخذ كل طالب نموذجًا عشوائيًا مع توزيع متوازن بين النماذج، وإذا أعاد الاختبار يأخذ نموذجًا لم يختبره.' : 'نموذج واحد كبير، ويأخذ كل طالب عدد الأسئلة الذي تحدده منه عشوائيًا.'; };
-    $('#eDist', root).onchange = dh; dh();
-    $$('[data-m]', root).forEach(b => b.onclick = () => { mode = b.dataset.m; $$('[data-m]', root).forEach(x => x.setAttribute('aria-pressed', x === b)); $('.eOnline', root).hidden = mode === 'oral';
-      $('#eMh', root).textContent = mode === 'oral' ? 'يظهر الاختبار للمعلم في صفحته بأسئلته وإجاباتها الصحيحة، فيسأل الطالب ويرصد صح أو خطأ لكل سؤال، وتُحسب الدرجة تلقائيًا.' : 'يختبر الطالب وحده من صفحته، ويُصحَّح تلقائيًا إلا الأسئلة المقالية.'; });
-    $('#eSave', root).onclick = async () => {
-      const n = id => { const x = $(id, root).value; return x === '' ? null : +x; };
-      const row = { stage_id: st.id, title: $('#eT', root).value.trim() || 'اختبار ' + st.name, mode, pass_score: n('#eP') ?? 60, max_attempts: n('#eA') || 1, retry_wait_days: n('#eW') ?? 0,
-        duration_min: mode === 'online' ? n('#eD') : null, question_count: $('#eDist', root).value === 'bank' ? n('#eN') : null, shuffle: $('#eS', root).checked, opt_shuffle: $('#eSo', root).checked, dist: $('#eDist', root).value, points_mode: $('#ePm', root).value, instructions: $('#eI', root).value.trim() || null, active: $('#eOn', root).checked, open_after_days: n('#eOd') || null, open_after_kind: $('#eOk', root).value };
-      const { error } = e ? await db.from('exams').update(row).eq('id', e.id) : await db.from('exams').insert(row);
-      if (error) return toast(error.message, true); toast('حُفظ'); closeDrawer(); route();
-    };
-  });
-}
-// أسئلة الاختبار: نموذج واحد (بنك أسئلة) أو عدة نماذج (أ، ب، ج…)، إضافة وتعديل وحذف، واستيراد إكسل بتحديد الأعمدة
-async function examQuestions(e, form) {
-  const { data } = await db.from('exam_questions').select('*').eq('exam_id', e.id).order('seq');
-  const ALL = data || [], multi = e.dist === 'forms';
-  const forms = [...new Set(ALL.map(q => q.form || 1))].sort((a, b) => a - b); if (!forms.length) forms.push(1);
-  const next = Math.max(...forms) + 1;
-  form = multi ? (forms.includes(form) || form === next ? form : forms[0]) : 1;
-  const Q = multi ? ALL.filter(q => (q.form || 1) === form) : ALL;
-  const auto = e.points_mode === 'auto';
-  drawer('أسئلة ' + e.title, `${multi ? `<div class="seg" style="margin-bottom:8px;flex-wrap:wrap">${[...forms, ...(form === next ? [next] : [])].map(f => `<button type="button" data-fm="${f}" aria-pressed="${f === form}">النموذج ${A.formName(f)} (${ALL.filter(q => (q.form || 1) === f).length})</button>`).join('')}${form === next ? '' : `<button type="button" data-fm="${next}">+ نموذج جديد</button>`}</div>` : ''}
-    <div class="row" style="gap:6px;justify-content:flex-start;margin-bottom:8px"><button class="btn sm gold" id="qAdd">+ سؤال</button><label class="btn sm ghost" for="qImp" style="cursor:pointer">استيراد من إكسل</label><input type="file" id="qImp" accept=".xlsx,.xls,.csv" hidden>${Q.length ? '<button class="btn sm ghost" id="qExp">تصدير إكسل</button>' : ''}</div>
-    <p class="hint" style="margin-top:0">${multi ? `أسئلة النموذج ${A.formName(form)}. ` : ''}${auto ? 'الدرجات يوزّعها النظام بالتساوي.' : 'الدرجة تحددها لكل سؤال.'}</p>
-    <div class="stack">${Q.map((q, i) => `<div class="hist"><div class="row"><b>${i + 1}. ${esc(q.text)}</b><span class="pill plain">${QKIND[q.kind]}${auto ? '' : ' · ' + +q.points + ' درجة'}</span></div>
-      ${q.kind === 'mcq' ? `<div class="small">${q.options.map((o, k) => `<span style="${k === q.answer ? 'color:var(--green);font-weight:700' : ''}">${k === q.answer ? '✓ ' : ''}${esc(o)}</span>`).join(' · ')}</div>` : `<div class="small muted">الإجابة: ${q.kind === 'tf' ? (q.answer === true ? 'صح' : q.answer === false ? 'خطأ' : '—') : q.kind === 'short' ? esc(q.answer || 'يصححها المعلم') : 'يصححها المعلم'}</div>`}
-      <div class="row" style="justify-content:flex-start;gap:6px"><button class="btn ghost sm" data-qe="${q.id}">تعديل</button><button class="btn danger sm" data-qd="${q.id}">حذف</button></div></div>`).join('') || '<div class="empty">لا توجد أسئلة بعد.</div>'}</div>`, root => {
-    $$('[data-fm]', root).forEach(b => b.onclick = () => examQuestions(e, +b.dataset.fm));
-    $('#qAdd', root).onclick = () => questionForm(e, null, ALL.length + 1, form);
-    $$('[data-qe]', root).forEach(b => b.onclick = () => questionForm(e, Q.find(q => q.id === b.dataset.qe), null, form));
-    $$('[data-qd]', root).forEach(b => b.onclick = async () => { if (!await confirmBox('حذف السؤال؟', 'حذف')) return; await db.from('exam_questions').delete().eq('id', b.dataset.qd); examQuestions(e, form); });
-    const maxW = Math.max(3, ...Q.map(q => (q.options || []).length - 1));
-    $('#qExp', root) && ($('#qExp', root).onclick = () => A.exportXlsx('أسئلة - ' + e.title + (multi ? ' - النموذج ' + A.formName(form) : ''), 'الأسئلة',
-      [['السؤال', q => q.text], ['الإجابة الصحيحة', q => q.kind === 'mcq' ? q.options[q.answer] : q.kind === 'tf' ? (q.answer ? 'صح' : 'خطأ') : q.answer || ''],
-       ...Array.from({ length: maxW }, (_, k) => ['إجابة خاطئة ' + (k + 1), q => q.kind === 'mcq' ? q.options.filter((o, j) => j !== q.answer)[k] || '' : '']), ['الدرجة', q => +q.points]], Q));
-    $('#qImp', root).onchange = ev => { const f = ev.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => {
-      try {
-        const wb = XLSX.read(r.result, { type: 'array' }); const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '' });
-        if (rows.length < 2) return toast('الملف فارغ', true);
-        importMap(e, form, rows, ALL.length);
-      } catch (err) { toast('تعذّرت قراءة الملف: ' + err.message, true); } }; r.readAsArrayBuffer(f); };
-  });
-}
-// تحديد أعمدة ملف الإكسل: السؤال، والإجابة الصحيحة، والإجابات الخاطئة، والدرجة
-function importMap(e, form, rows, base) {
-  const H = rows[0].map((h, i) => String(h).trim() || 'العمود ' + (i + 1)), data = rows.slice(1);
-  const guess = re => H.findIndex(h => re.test(norm(h)));
-  const gQ = Math.max(0, guess(/سؤال|سوال/)), gA = guess(/صحيح/), gP = guess(/درج|نقاط/);
-  const gW = H.map((h, i) => /خاطئ|خاطي|خطا|خطأ|خيار|بديل/.test(norm(h)) && i !== gA ? i : -1).filter(i => i >= 0);
-  const sel = (id, g, empty) => `<select id="${id}">${empty ? `<option value="-1">${empty}</option>` : ''}${H.map((h, i) => `<option value="${i}"${i === g ? ' selected' : ''}>${esc(h)}</option>`).join('')}</select>`;
-  drawer('استيراد الأسئلة: تحديد الأعمدة', `<div class="stack">
-    <p class="hint" style="margin:0">في الملف ${fmtNum(data.length)} صف. حدّد ماذا يحوي كل عمود.</p>
-    <label class="f">عمود السؤال${sel('imQ', gQ)}</label>
-    <label class="f">عمود الإجابة الصحيحة${sel('imA', gA, '— لا يوجد (يصححها المعلم) —')}</label>
-    <div><b class="small">أعمدة الإجابات الخاطئة <span class="hint">اختر عمودًا أو أكثر؛ بدونها يصير السؤال إجابة قصيرة أو صح/خطأ</span></b>
-      <div class="chips" style="margin-top:6px;flex-wrap:wrap">${H.map((h, i) => `<label><input type="checkbox" data-w="${i}"${gW.includes(i) ? ' checked' : ''}> ${esc(h)}</label>`).join('')}</div></div>
-    ${e.points_mode === 'auto' ? '<p class="hint">الدرجات يوزّعها النظام بالتساوي، فلا يلزم عمود درجة.</p>' : `<label class="f">عمود الدرجة <span class="hint">اختياري؛ بدونه كل سؤال درجة واحدة</span>${sel('imP', gP, '— لا يوجد —')}</label>`}
-    <div class="hintbox" id="imPrev"></div>
-    <button class="btn" id="imGo">استيراد</button>
-    <button class="btn ghost" id="imBack" type="button">رجوع للأسئلة</button></div>`, root => {
-    const build = () => {
-      const qi = +$('#imQ', root).value, ai = +$('#imA', root).value, pi = $('#imP', root) ? +$('#imP', root).value : -1, wi = $$('[data-w]:checked', root).map(x => +x.dataset.w).filter(i => i !== qi && i !== ai);
-      return data.map(x => {
-        const text = String(x[qi] ?? '').trim(); if (!text) return null;
-        const a = ai >= 0 ? String(x[ai] ?? '').trim() : '', wrong = wi.map(i => String(x[i] ?? '').trim()).filter(Boolean), pts = pi >= 0 ? +toWestern(String(x[pi])) || 1 : 1;
-        if (a && wrong.length) { const opts = [a, ...wrong].sort(() => Math.random() - .5); return { kind: 'mcq', text, options: opts, answer: opts.indexOf(a), points: pts }; }
-        if (/^(صح|صحيح|خطا|خطأ|نعم|لا)$/.test(a)) return { kind: 'tf', text, options: [], answer: /^(صح|صحيح|نعم)$/.test(a), points: pts };
-        return { kind: a ? 'short' : 'essay', text, options: [], answer: a || null, points: pts };
-      }).filter(Boolean);
-    };
-    const prev = () => { const L = build(), c = k => L.filter(q => q.kind === k).length; $('#imPrev', root).innerHTML = `سيُستورد <b>${L.length}</b> سؤال: ${c('mcq')} اختيار من متعدد، ${c('tf')} صح/خطأ، ${c('short')} إجابة قصيرة، ${c('essay')} مقالية.${L[0] ? `<br>أول سؤال: «${esc(L[0].text)}»${L[0].kind === 'mcq' ? ' · الخيارات: ' + L[0].options.map(esc).join('، ') : ''}` : ''}`; };
-    $$('select, input', root).forEach(x => x.onchange = prev); prev();
-    $('#imBack', root).onclick = () => examQuestions(e, form);
-    $('#imGo', root).onclick = async () => {
-      const L = build(); if (!L.length) return toast('لم أجد أسئلة بهذه الأعمدة', true);
-      const { error } = await db.from('exam_questions').insert(L.map((q, k) => ({ ...q, exam_id: e.id, seq: base + k + 1, form: form || 1 }))); if (error) return toast(error.message, true);
-      toast('استُورد ' + L.length + ' سؤال'); examQuestions(e, form);
-    };
-  });
-}
-function questionForm(e, q, seq, form) {
-  const auto = e.points_mode === 'auto';
-  const v = q || { kind: 'mcq', text: '', options: ['', '', '', ''], answer: 0, points: 1 };
-  drawer(q ? 'تعديل سؤال' : 'سؤال جديد', `<div class="stack">
-    <div class="seg">${Object.entries(QKIND).map(([k, l]) => `<button type="button" data-k="${k}" aria-pressed="${v.kind === k}">${l}</button>`).join('')}</div>
-    <label class="f">نص السؤال<textarea id="qT">${esc(v.text)}</textarea></label>
-    <div id="qBody"></div>
-    <label class="f" style="max-width:160px"${auto ? ' hidden' : ''}>الدرجة<input id="qP" type="number" min="0" step="0.5" value="${+v.points}"></label>
-    <button class="btn" id="qSave">حفظ السؤال</button>
-    <button class="btn ghost" id="qBack" type="button">رجوع للأسئلة</button></div>`, root => {
-    let kind = v.kind;
-    const body = () => { $('#qBody', root).innerHTML = kind === 'mcq' ? `<b class="small">الخيارات <span class="hint">اختر الإجابة الصحيحة بالدائرة</span></b>${[0, 1, 2, 3, 4, 5].map(k => `<div class="row" style="gap:6px;margin-top:4px"><input type="radio" name="qA" value="${k}"${v.answer === k ? ' checked' : ''} aria-label="الإجابة الصحيحة ${k + 1}"><input type="text" data-o="${k}" value="${esc(v.options[k] || '')}" placeholder="الخيار ${k + 1}${k > 1 ? ' (اختياري)' : ''}"></div>`).join('')}`
-      : kind === 'tf' ? `<div class="seg"><button type="button" data-tf="1" aria-pressed="${v.answer === true}">الإجابة: صح</button><button type="button" data-tf="0" aria-pressed="${v.answer === false}">الإجابة: خطأ</button></div>`
-      : kind === 'short' ? `<label class="f">الإجابة الصحيحة <span class="hint">إن كتبتها تُصحَّح تلقائيًا إذا طابقت (بتجاهل الهمزات والمسافات). اتركها فارغة ليصححها المعلم</span><input id="qS" type="text" value="${esc(typeof v.answer === 'string' ? v.answer : '')}"></label>`
-      : '<div class="hintbox">يكتب الطالب إجابته، ويصححها المعلم أو المشرف من «درجات الاختبارات».</div>';
-      $$('[data-tf]', root).forEach(b => b.onclick = () => { v.answer = b.dataset.tf === '1'; $$('[data-tf]', root).forEach(x => x.setAttribute('aria-pressed', x === b)); }); };
-    body();
-    $$('[data-k]', root).forEach(b => b.onclick = () => { kind = b.dataset.k; $$('[data-k]', root).forEach(x => x.setAttribute('aria-pressed', x === b)); body(); });
-    $('#qBack', root).onclick = () => examQuestions(e, form);
-    $('#qSave', root).onclick = async () => {
-      const text = $('#qT', root).value.trim(); if (!text) return toast('اكتب نص السؤال', true);
-      let options = [], answer = null;
-      if (kind === 'mcq') { const all = $$('[data-o]', root).map(i => i.value.trim()); const chosen = +($('[name=qA]:checked', root)?.value ?? -1); if (!all[chosen]) return toast('اختر الإجابة الصحيحة من خيار مكتوب', true); options = all.filter(Boolean); answer = options.indexOf(all[chosen]); if (options.length < 2) return toast('اكتب خيارين على الأقل', true); }
-      else if (kind === 'tf') { if (v.answer !== true && v.answer !== false) return toast('اختر الإجابة: صح أو خطأ', true); answer = v.answer; }
-      else if (kind === 'short') answer = $('#qS', root).value.trim() || null;
-      const row = { exam_id: e.id, kind, text, options, answer, points: auto ? 1 : +$('#qP', root).value || 1, ...(q ? {} : { seq, form: form || 1 }) };
-      const { error } = q ? await db.from('exam_questions').update(row).eq('id', q.id) : await db.from('exam_questions').insert(row);
-      if (error) return toast(error.message, true); toast('حُفظ السؤال'); examQuestions(e, form);
-    };
-  });
-}
+// إعدادات الاختبار وأسئلته في محرر الاختبار (exam.html)
 function examResults(box, P, stages, X, att, waiting, referred) {
   const exById = Object.fromEntries(X.exams.map(e => [e.id, e])), stById = Object.fromEntries(stages.map(s => [s.id, s]));
   const wRows = waiting.map(h => { const s = D.studentById[h.student_id], st = stById[h.stage_id], e = X.examByStage[h.stage_id], mine = e ? att.filter(a => a.exam_id === e.id && a.student_id === h.student_id) : [];
@@ -1646,7 +1523,7 @@ SECTIONS.plans = async el => {
   const edit = SECTIONS.plans.edit, tab = SECTIONS.plans.tab; SECTIONS.plans.edit = null; SECTIONS.plans.tab = null;
   if (edit) {
     el.innerHTML = `${secHead(edit === 'new' ? 'خطة جديدة' : tab === 'assign' ? 'إضافة طلاب للخطة' : 'تعديل الخطة', 'التعديلات لا تؤثر على ما رُصد سابقًا', 'gold', `<button class="btn ghost sm" id="back">رجوع لقائمة الخطط</button>`)}
-      <iframe class="plan-frame" id="pf" src="plans.html?v=20261130b&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
+      <iframe class="plan-frame" id="pf" src="plans.html?v=20261130c&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#pf');
     const fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };

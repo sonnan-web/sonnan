@@ -231,3 +231,5 @@ update public.plan_columns set graded = counts where graded = false and counts;
 
 -- إجراءات المشرف (actions_a_contact_columns): follow_up_contacts.status و reason و tracks — كل إجراء صف مستقل بحالته وسببه ومساره
 -- اتخاذ إجراء يسجّل المستوى المستحق في discipline_events كي لا يُستحق مرة ثانية في المدة نفسها
+
+-- توقيت الاختبار من المرحلة فقط (exams_g_open_from_stage_only): exam_open_date = بداية التوقف، أو بعد أيام المهمة المحددة قبل الاختبار. open_after_days لم يعد يُستعمل
