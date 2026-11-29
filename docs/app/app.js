@@ -263,11 +263,17 @@
   // ويُعدّ في «مدة العدّ» (البرنامج كاملًا، أو كل شهر، أو كل عدد أيام) ويبدأ من جديد في كل مدة
   const ORD = ['أول', 'ثانٍ', 'ثالث', 'رابع', 'خامس', 'سادس', 'سابع', 'ثامن', 'تاسع', 'عاشر'];
   const ordinal = n => ORD[n - 1] || ('رقم ' + n);
+  // المستويات: قائمة تحددها في الضوابط لكل مسار، الأول يُحسب من أيام التعثر وكل مستوى بعده من الذي قبله
+  // (توافق مع الضوابط القديمة: تنبيه/إنذار/الفصل)
   function discRules(P) {
     const R = P?.discipline_rules || {}, num = v => v == null || v === '' || isNaN(+v) ? null : +v, tracks = [];
-    if (P && P.recitation_mode !== 'none') tracks.push({ key: 'recitation', label: 'التسميع', who: 'المعلم', alert: num(R.rec_alert ?? R.alert_after), warn: num(R.rec_warn), dismiss: num(R.rec_dismiss ?? R.escalate_after) });
-    if (P && P.student_execution === 'counts') tracks.push({ key: 'execution', label: 'التنفيذ', who: 'الطالب', alert: num(R.exe_alert), warn: num(R.exe_warn), dismiss: num(R.exe_dismiss) });
-    return { period: R.period || 'month', days: num(R.period_days) || 7, start: R.period_start || null, leaveMax: num(R.leave_max ?? R.leave_max_month), makeup: num(R.makeup_within_days), tracks };
+    const legacy = pre => { const a = num(R[pre + '_alert'] ?? (pre === 'rec' ? R.alert_after : null)), w = num(R[pre + '_warn']), d = num(R[pre + '_dismiss'] ?? (pre === 'rec' ? R.escalate_after : null)), L = [];
+      if (a) L.push({ name: 'تنبيه', every: a }); if (a && w) L.push({ name: 'إنذار', every: w }); if (a && w && d) L.push({ name: 'الفصل', every: d }); return L; };
+    const lv = k => (Array.isArray(R.levels?.[k]) ? R.levels[k] : legacy(k === 'recitation' ? 'rec' : 'exe')).filter(x => x && String(x.name || '').trim() && +x.every > 0).map(x => ({ name: String(x.name).trim(), every: +x.every }));
+    if (P && P.recitation_mode !== 'none') tracks.push({ key: 'recitation', label: 'التسميع', who: 'المعلم', levels: lv('recitation') });
+    if (P && P.student_execution === 'counts') tracks.push({ key: 'execution', label: 'التنفيذ', who: 'الطالب', levels: lv('execution') });
+    tracks.forEach(t => t.configured = t.levels.length > 0);
+    return { period: R.period || 'month', days: num(R.period_days) || 7, start: null, leaveMax: num(R.leave_max ?? R.leave_max_month), makeup: num(R.makeup_within_days), leaveMakeup: num(R.leave_makeup_days), tracks };
   }
   const MONTH_FMT = new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn', { month: 'long', year: 'numeric', timeZone: 'UTC' });
   // المدة التي يقع فيها اليوم d، أو مدة سابقة (offset سالب)
@@ -284,31 +290,45 @@
     return { key: from.slice(0, 7), from, to: e.toISOString().slice(0, 10), label: MONTH_FMT.format(dt), canPrev: !start || from > start };
   }
   const periodName = r => r.period === 'program' ? 'البرنامج كاملًا' : r.period === 'days' ? `كل ${r.days} ${r.days > 2 && r.days < 11 ? 'أيام' : 'يومًا'}` : 'كل شهر';
-  function ladder(n, t) {
-    const alerts = t.alert ? Math.floor(n / t.alert) : 0, warns = t.warn ? Math.floor(alerts / t.warn) : 0, dismiss = !!(t.dismiss && warns >= t.dismiss);
-    const label = dismiss ? 'مستحق للفصل' : warns ? 'إنذار ' + ordinal(warns) : alerts ? 'تنبيه ' + ordinal(alerts) : n ? 'متعثر' : 'منتظم';
-    return { n, alerts, warns, dismiss, label, sev: dismiss ? 4 : warns ? 3 : alerts ? 2 : n ? 1 : 0 };
+  // السُّلّم: عدد كل مستوى، وأعلى مستوى بلغه الطالب
+  function ladder(n, levels) {
+    const counts = []; let prev = n;
+    (levels || []).forEach(L => { const c = Math.floor(prev / L.every); counts.push(c); prev = c; });
+    let top = -1; counts.forEach((c, i) => { if (c > 0) top = i; });
+    const last = levels?.length > 1 && top === levels.length - 1;
+    const label = top < 0 ? (n ? 'متعثر' : 'منتظم') : last ? 'مستحق: ' + levels[top].name : levels[top].name + ' ' + ordinal(counts[top]);
+    return { n, counts, top, label, sev: top < 0 ? (n ? 1 : 0) : last ? 9 : top + 2 };
   }
+  const LEGACY_KIND = { alert: 0, warning: 1, dismissal: 2 };
   // حالة الطالب في مدة: لكل مسار أيام التعثر والمستحق وما صدر فعلًا وما ينتظر الاعتماد
   function discStatus(P, start, byTrack, events, offset) {
     const R = discRules(P), per = periodFor(R, start, todayMakkah(), offset), inP = x => x >= per.from && x <= per.to;
     const all = new Set();
     const tracks = R.tracks.map(t => {
       const dates = (byTrack?.[t.key] || []).filter(inP); dates.forEach(x => all.add(x));
-      const l = ladder(dates.length, t), ev = (events || []).filter(e => (e.track || 'recitation') === t.key && e.status !== 'revoked' && inP(e.event_date));
-      const ia = Math.max(0, ...ev.filter(e => e.kind === 'alert').map(e => e.seq || 1)), iw = Math.max(0, ...ev.filter(e => e.kind === 'warning').map(e => e.seq || 1)), idis = ev.some(e => e.kind === 'dismissal');
+      const l = ladder(dates.length, t.levels), ev = (events || []).filter(e => (e.track || 'recitation') === t.key && e.status !== 'revoked' && inP(e.event_date));
+      const lvOf = e => e.level != null ? e.level : /^L\d+$/.test(e.kind) ? +e.kind.slice(1) : LEGACY_KIND[e.kind] ?? 0;
+      const issuedAt = i => Math.max(0, ...ev.filter(e => lvOf(e) === i).map(e => e.seq || 1));
+      // يُعرض للإصدار أعلى مستوى استُحق ولم يصدر
       const pending = [];
-      // يُصدر المشرف آخر ما بلغه الطالب مباشرة (مثل «تنبيه ثالث»)، لا التنبيهات واحدًا واحدًا
-      if (l.alerts > ia && l.warns <= iw) pending.push({ kind: 'alert', seq: l.alerts, label: 'تنبيه ' + ordinal(l.alerts) });
-      if (l.warns > iw) pending.push({ kind: 'warning', seq: l.warns, label: 'إنذار ' + ordinal(l.warns) });
-      if (l.dismiss && !idis) pending.push({ kind: 'dismissal', seq: 1, label: 'الفصل' });
-      const top = k => Math.max(0, ...ev.filter(e => e.kind === k).map(e => e.seq || 1));
-      const issued = [ia && 'تنبيه ' + ordinal(top('alert')), iw && 'إنذار ' + ordinal(top('warning')), idis && 'فصل'].filter(Boolean).join(' · ');
-      return { ...t, name: t.label, ...l, dates, ia, iw, issued, pending, configured: !!t.alert };
+      for (let i = l.counts.length - 1; i >= 0; i--) if (l.counts[i] > issuedAt(i)) {
+        const last = t.levels.length > 1 && i === t.levels.length - 1;
+        pending.push({ kind: 'L' + i, level: i, seq: l.counts[i], label: last ? t.levels[i].name : t.levels[i].name + ' ' + ordinal(l.counts[i]), track: t.key }); break; }
+      const issued = t.levels.map((L, i) => issuedAt(i) ? (t.levels.length > 1 && i === t.levels.length - 1 ? L.name : L.name + ' ' + ordinal(issuedAt(i))) : null).filter(Boolean).join(' · ');
+      return { ...t, name: t.label, ...l, dates, issued, pending };
     });
     const sev = Math.max(0, ...tracks.map(t => t.sev)), hit = tracks.filter(t => t.n);
     const label = !hit.length ? 'منتظم' : hit.map(t => t.label + (tracks.length > 1 ? ' (' + t.name + ')' : '')).join(' · ');
-    return { rules: R, per, tracks, inWin: all.size, sev, label, pending: tracks.flatMap(t => t.pending.map(x => ({ ...x, track: t.key }))) };
+    return { rules: R, per, tracks, inWin: all.size, sev, label, pending: tracks.flatMap(t => t.pending) };
+  }
+  // جملة المثال لمستويات مسار
+  function ladderExample(levels) {
+    if (!levels?.length) return '';
+    let need = 1; const parts = [];
+    levels.forEach((L, i) => { need *= L.every; const last = levels.length > 1 && i === levels.length - 1;
+      parts.push(i === 0 ? `كل ${L.every} ${L.every > 2 && L.every < 11 ? 'أيام' : 'يوم'} تعثر ← ${L.name}` : `كل ${L.every} من «${levels[i - 1].name}» ← ${last ? 'مستحق: ' : ''}${L.name}`);
+      if (i > 0) parts[parts.length - 1] += ` (بعد ${need} ${need > 2 && need < 11 ? 'أيام' : 'يومًا'} تعثر في المدة)`; });
+    return 'مثال: ' + parts.join('، ثم ') + '.';
   }
   // للأقسام الأخرى: m من plan_metrics، وbyTrack (اختياري) من track_stumbles
   function stumbleInfo(m, P, opts) {
@@ -886,5 +906,5 @@
 
   window.App = { SUPABASE_URL, SUPABASE_KEY, exportXlsx, recordWidget, loadPlansFull, setupPWA, installSheet, pushSheet, enablePush, pushState, isIOS, isAndroid, isMobile, isStandalone, donut, tally, PALETTE, topIcons, refreshBell, openInbox, profileSection, ICON, db, $, $$, esc, norm, fmtNum, todayMakkah, nowMakkahHM, dowMakkah, addDays, daysBetween, hijri, greg, dayName, DAYS, workdaysBetween,
     STATUS, statusPill, STU_STATUS, toast, fetchAll, requireRole, homeOf, logout, dataTable, fullscreenBtn, drawer, closeDrawer, confirmBox,
-    linkify, unionCount, planDayFor, loadTimeline, tlAt, dueRange, holdOn, stageBounds, stageStatus, stagePanelHtml, studentPanel, finishDate, finishText, stumbleInfo, discRules, periodFor, periodName, ladder, discStatus, leaveInfo, ordinal, BASIS, isRecitationDay, TASKS, taskName, groupTasks, fmtTaskVal, taskAmount, taskDetails, normWeights, taskWeight, gradeWeight, isViewOnly, gradedTasks, commitParties, commitTasks, dayDegrees, execTasks, dayExec, sessionScore, svg };
+    linkify, unionCount, planDayFor, loadTimeline, tlAt, dueRange, holdOn, stageBounds, stageStatus, stagePanelHtml, studentPanel, finishDate, finishText, stumbleInfo, discRules, periodFor, periodName, ladder, ladderExample, discStatus, leaveInfo, ordinal, BASIS, isRecitationDay, TASKS, taskName, groupTasks, fmtTaskVal, taskAmount, taskDetails, normWeights, taskWeight, gradeWeight, isViewOnly, gradedTasks, commitParties, commitTasks, dayDegrees, execTasks, dayExec, sessionScore, svg };
 })();

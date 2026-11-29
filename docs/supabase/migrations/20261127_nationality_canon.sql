@@ -205,3 +205,6 @@ update public.plan_columns set graded = counts where graded = false and counts;
 -- timeline_cache / timeline_meta / metrics_cache: جداول من محاولة سابقة لم تعد مستخدمة
 
 -- حالات اليوم الأربع في day_states_core: done (يشمل الناقص)، stumble (يشمل الاستئذان فوق الحد)، leave، madeup، ومعها hold و pending (day_states_four)
+
+-- نظام الانضباط بمستويات تسميها: discipline_rules.levels = { recitation: [{name, every}], execution: [...] }
+-- المستوى الأول من أيام التعثر وكل مستوى من الذي قبله. discipline_events.level و label، و kind = L0, L1… (discipline_levels)
