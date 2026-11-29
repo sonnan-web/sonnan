@@ -331,6 +331,15 @@
     const from = dt.toISOString().slice(0, 10), e = new Date(dt); e.setUTCMonth(e.getUTCMonth() + 1); e.setUTCDate(0);
     return { key: from.slice(0, 7), from, to: e.toISOString().slice(0, 10), label: MONTH_FMT.format(dt), canPrev: !start || from > start };
   }
+  // «مستحق إنذار لواجب التسميع | وتنبيه لواجب التنفيذ في نوفمبر 2026» حسب مستويات الخطة ومدتها ومساراتها
+  function duePhrase(sb) {
+    let first = true;
+    const parts = (sb.tracks || []).filter(t => t.n).map(t => {
+      if (t.top < 0) return `متعثر في واجب ${t.name}`;
+      const nm = t.levels[t.top].name, c = t.counts[t.top], lv = c > 1 ? nm + ' ' + ordinal(c) : nm, pre = first && !/^مستحق/.test(lv) ? 'مستحق ' : ''; first = false;
+      return pre + lv + ' لواجب ' + t.name; });
+    return parts.map((x, i) => (i ? 'و' : '') + x).join(' | ') + (sb.window ? ' في ' + sb.window : '');
+  }
   const daysAr = n => n === 1 ? 'يومًا واحدًا' : n === 2 ? 'يومين' : n > 2 && n < 11 ? n + ' أيام' : n + ' يومًا';
   const periodName = r => r.period === 'program' ? 'البرنامج كاملًا' : r.period === 'days' ? `كل ${r.days} ${r.days > 2 && r.days < 11 ? 'أيام' : 'يومًا'}` : 'كل شهر';
   // السُّلّم: عدد كل مستوى، وأعلى مستوى بلغه الطالب
@@ -422,7 +431,7 @@
     const fin = P && commit?.ach_total ? finishDate(commit, P) : null, sb = P && commit ? stumbleInfo(commit, P) : null;
     const S = { progress: ['', ''], done: ['أنهى المرحلة', 'info'], hold: ['بانتظار الاختبار', 'warn'], grading: ['بانتظار التصحيح', 'violet'], passed: ['اجتاز', 'ok'] };
     return `<div class="card" style="--a:var(--gold);padding:10px 12px;margin-bottom:10px">
-      ${commit ? `<div class="row small" style="margin-bottom:${list.length ? 6 : 0}px;flex-wrap:wrap;gap:4px 12px"><span>الالتزام التراكمي <b style="font-size:15px">${commit.iltizam == null ? '—' : Math.round(+commit.iltizam) + '٪'}</b></span><span>الضبط <b style="font-size:15px">${commit.dabt == null ? '—' : Math.round(+commit.dabt) + '٪'}</b></span>${commit.ach != null ? `<span title="${commit.ach_days} من ${commit.ach_due} مستحق حتى أمس">الإنجاز <b style="font-size:15px">${Math.round(+commit.ach)}٪</b></span>` : ''}${fin ? `<span>الختم المتوقع <b>${finishText(fin)}</b></span>` : ''}${sb && sb.inWin ? `<span class="pill ${sb.sev >= 3 ? 'bad' : 'warn'}">تعثر ${daysAr(sb.inWin)}${sb.window ? ' في ' + esc(sb.window) : ''}</span>${(sb.tracks || []).filter(t => t.n).map(t => `<span class="pill ${t.sev >= 9 ? 'bad' : t.sev >= 3 ? 'warn' : 'plain'}">${esc(t.name)}: ${esc(t.label)}</span>`).join('')}` : ''}</div>` : ''}
+      ${commit ? `<div class="row small" style="margin-bottom:${list.length ? 6 : 0}px;flex-wrap:wrap;gap:4px 12px"><span>الالتزام التراكمي <b style="font-size:15px">${commit.iltizam == null ? '—' : Math.round(+commit.iltizam) + '٪'}</b></span><span>الضبط <b style="font-size:15px">${commit.dabt == null ? '—' : Math.round(+commit.dabt) + '٪'}</b></span>${commit.ach != null ? `<span title="${commit.ach_days} من ${commit.ach_due} مستحق حتى أمس">الإنجاز <b style="font-size:15px">${Math.round(+commit.ach)}٪</b></span>` : ''}${fin ? `<span>الختم المتوقع <b>${finishText(fin)}</b></span>` : ''}${sb && sb.inWin ? `<span class="pill ${sb.sev >= 3 ? 'bad' : 'warn'}" title="تعثر ${daysAr(sb.inWin)}">${esc(duePhrase(sb))}</span>` : ''}</div>` : ''}
       ${list.map(x => `<div style="padding:5px 0;border-top:1px dashed var(--line,#e5e5e5)"><div class="row small"><b>${esc(x.st.name)}</b><span>${x.state === 'progress' ? `باقي <b>${fmtNum(x.remaining)}</b> ${esc(x.unit)}` : `<span class="pill ${S[x.state][1]}">${S[x.state][0]}</span>`}${x.best ? ` · الاختبار <b>${fmtNum(x.best.score, 1)}٪</b>${x.state !== 'passed' ? ` (${x.tries} من ${x.e.max_attempts})` : ''}` : ''}</span></div>
         ${x.state === 'hold' && x.e?.mode === 'oral' ? `<div class="row" style="margin-top:4px;justify-content:flex-start;gap:6px"><button class="btn sm gold" type="button" data-oral="${x.e.id}">اختبار الطالب الآن</button><span class="hint">يُختبر عندك: تظهر لك الأسئلة وإجاباتها</span></div>` : ''}
         ${x.state === 'progress' ? `<div style="height:6px;border-radius:5px;background:#eef2f2;margin-top:4px;overflow:hidden"><div style="height:100%;width:${x.pct}%;background:linear-gradient(90deg,#CBB994,#0F2F33)"></div></div>` : ''}</div>`).join('')}</div>`;
@@ -970,5 +979,5 @@
 
   window.App = { SUPABASE_URL, SUPABASE_KEY, exportXlsx, recordWidget, loadPlansFull, setupPWA, installSheet, pushSheet, enablePush, pushState, isIOS, isAndroid, isMobile, isStandalone, donut, tally, PALETTE, topIcons, refreshBell, openInbox, profileSection, ICON, db, $, $$, esc, norm, fmtNum, todayMakkah, nowMakkahHM, dowMakkah, addDays, daysBetween, hijri, greg, dayName, DAYS, workdaysBetween,
     STATUS, statusPill, STU_STATUS, toast, fetchAll, requireRole, homeOf, logout, dataTable, fullscreenBtn, drawer, closeDrawer, confirmBox,
-    linkify, unionCount, planDayFor, loadTimeline, tlAt, dueRange, holdOn, stageBounds, stageStatus, stagePanelHtml, daysAr, levelColor, levelPill, preTaskFor, oralExam, formName, studentPanel, finishDate, finishText, stumbleInfo, discRules, periodFor, periodName, ladder, ladderExample, discStatus, leaveInfo, ordinal, BASIS, isRecitationDay, TASKS, taskName, groupTasks, fmtTaskVal, taskAmount, taskDetails, normWeights, taskWeight, gradeWeight, isViewOnly, gradedTasks, commitParties, commitTasks, dayDegrees, execTasks, dayExec, sessionScore, svg };
+    linkify, unionCount, planDayFor, loadTimeline, tlAt, dueRange, holdOn, stageBounds, stageStatus, stagePanelHtml, daysAr, duePhrase, levelColor, levelPill, preTaskFor, oralExam, formName, studentPanel, finishDate, finishText, stumbleInfo, discRules, periodFor, periodName, ladder, ladderExample, discStatus, leaveInfo, ordinal, BASIS, isRecitationDay, TASKS, taskName, groupTasks, fmtTaskVal, taskAmount, taskDetails, normWeights, taskWeight, gradeWeight, isViewOnly, gradedTasks, commitParties, commitTasks, dayDegrees, execTasks, dayExec, sessionScore, svg };
 })();
