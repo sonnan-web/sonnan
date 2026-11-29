@@ -14,10 +14,10 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap">
-<link rel="stylesheet" href="app.css?v=20261130m">
+<link rel="stylesheet" href="app.css?v=20261130n">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="app.js?v=20261130m"></script>
+<script src="app.js?v=20261130n"></script>
 <style>
 .plan-frame{width:100%;min-height:80vh;border:0;border-radius:12px;background:transparent}
 .cols-chart{display:flex;gap:3px;height:150px;align-items:stretch;overflow-x:auto;padding-bottom:2px}
@@ -1081,7 +1081,7 @@ SECTIONS.exams = el => {
   EX.tab = 'stages';
   if (EX.edit) { const sid = EX.edit, tab = EX.editTab || 'settings'; EX.edit = null;
     el.innerHTML = `${secHead('محرر الاختبار', 'الإعدادات والأسئلة والاستيراد من الإكسل والمعاينة', 'amber', `<button class="btn ghost sm" id="back">‹ كل الاختبارات</button>`)}
-      <iframe class="plan-frame" id="ef" src="exam.html?v=20261130m&embed=1&stage=${encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
+      <iframe class="plan-frame" id="ef" src="exam.html?v=20261130n&embed=1&stage=${encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#ef'), fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
     f.onload = () => { fit(); try { new ResizeObserver(fit).observe(f.contentDocument.body); } catch (e) {} };
@@ -1522,18 +1522,18 @@ function actionsLog(box, X, only) {
   box.innerHTML = `<div class="card c-orange" id="lgCard"><div class="head"><h3>سجل الإجراءات</h3><span class="hint">كل إجراء صف مستقل</span></div>
     <div class="tbl-tools" style="margin:0 0 8px;flex-wrap:wrap"><input type="search" id="lgQ" placeholder="اسم الطالب" value="${esc(AC.lq || '')}" style="width:200px">
       <select id="lgS" style="width:auto"><option value="">حالة الإجراء: الكل</option>${sts.map(k => opt(k, k, AC.status === k)).join('')}</select><button class="btn ghost sm" id="lgExp" type="button">تصدير</button></div>
-    <div id="lgTbl"></div>${help('عن السجل', ['كل مرة تتخذ فيها إجراء يُضاف صف هنا.', '«تاريخ الحالة»: يوم فُتحت متابعة الطالب، و«تاريخ التواصل»: يوم هذا الإجراء.', 'اضغط على الصف لتفاصيل حالة الطالب وسجل تواصله كاملًا.'])}</div>`;
+    <div id="lgTbl"></div>${help('عن السجل', ['كل مرة تتخذ فيها إجراء يُضاف صف هنا.', '«تاريخ الإجراء»: اليوم الذي اتخذت فيه هذا الإجراء مع الطالب.', 'اضغط على الصف لتفاصيل حالة الطالب وسجل تواصله كاملًا.'])}</div>`;
   const list = () => rows.filter(r => (!AC.lq || r.name.includes(AC.lq)) && (!AC.status || r.status === AC.status));
   const cut = (t, n) => t ? `<span class="small">${esc(t.slice(0, n))}${t.length > n ? '…' : ''}</span>` : '<span class="muted">—</span>';
   const draw = () => dataTable($('#lgTbl'), { noTools: true, rows: list(), sortKey: 'date', dir: -1, pageSize: 300, onRow: r => caseDrawer({ f: r.f, s: r.s }), cols: [
-    { key: 'caseDate', label: 'تاريخ الحالة', html: r => r.caseDate ? A.greg(r.caseDate) : '—' }, { key: 'name', label: 'اسم الطالب' }, { key: 'reason', label: 'سبب التعثر', html: r => cut(r.reason, 90) },
-    { key: 'date', label: 'تاريخ التواصل', html: r => r.date ? A.greg(r.date) : '—' }, { key: 'method', label: 'طريقة التواصل' },
+    { key: 'date', label: 'تاريخ الإجراء', html: r => r.date ? A.greg(r.date) : '—' }, { key: 'name', label: 'اسم الطالب' }, { key: 'reason', label: 'سبب التعثر', html: r => cut(r.reason, 90) },
+    { key: 'method', label: 'طريقة التواصل' },
     { key: 'summary', label: 'خلاصة إجراء المشرف', html: r => cut(r.summary, 90) }, { key: 'reply', label: 'خلاصة رد الطالب', html: r => cut(r.reply, 90) },
     { key: 'status', label: 'حالة الإجراء', html: r => `<span class="pill ${CASE_ST[r.status] || 'plain'}">${esc(r.status || '—')}</span>` }] });
   draw();
   $('#lgQ').oninput = e => { AC.lq = e.target.value.trim(); draw(); };
   $('#lgS').onchange = e => { AC.status = e.target.value; draw(); };
-  $('#lgExp').onclick = () => A.exportXlsx('سجل إجراءات المشرف - ' + TODAY, 'سجل إجراءات المشرف', [['تاريخ الحالة', r => r.caseDate], ['اسم الطالب', r => r.name], ['سبب التعثر', r => r.reason], ['تاريخ التواصل', r => r.date], ['طريقة التواصل', r => r.method], ['خلاصة اجراء المشرف', r => r.summary], ['خلاصة رد الطالب', r => r.reply], ['حالة الإجراء', r => r.status]], list());
+  $('#lgExp').onclick = () => A.exportXlsx('سجل إجراءات المشرف - ' + TODAY, 'سجل إجراءات المشرف', [['تاريخ الإجراء', r => r.date], ['اسم الطالب', r => r.name], ['سبب التعثر', r => r.reason], ['طريقة التواصل', r => r.method], ['خلاصة اجراء المشرف', r => r.summary], ['خلاصة رد الطالب', r => r.reply], ['حالة الإجراء', r => r.status]], list());
   cardFull($('#lgCard'));
 }
 let X_openCache = [];
@@ -1607,7 +1607,7 @@ SECTIONS.plans = async el => {
   const edit = SECTIONS.plans.edit, tab = SECTIONS.plans.tab; SECTIONS.plans.edit = null; SECTIONS.plans.tab = null;
   if (edit) {
     el.innerHTML = `${secHead(edit === 'new' ? 'خطة جديدة' : tab === 'assign' ? 'إضافة طلاب للخطة' : 'تعديل الخطة', 'التعديلات لا تؤثر على ما رُصد سابقًا', 'gold', `<button class="btn ghost sm" id="back">رجوع لقائمة الخطط</button>`)}
-      <iframe class="plan-frame" id="pf" src="plans.html?v=20261130m&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
+      <iframe class="plan-frame" id="pf" src="plans.html?v=20261130n&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#pf');
     const fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
