@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>التعليم عن بعد — جمعية سنن</title>
+<meta name="description" content="برامج جمعية سنن لحفظ السنة النبوية عن بعد: البرامج المتاحة، وحالة التسجيل، ورحلة الطالب.">
+<meta name="theme-color" content="#0F2F33">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="سنن">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap">
+<script>
+/* تحديث تلقائي: إذا نُشرت نسخة أحدث تُعاد الصفحة مرة واحدة لتحمّلها (لا تبقى نسخة قديمة مخزّنة) */
+document.addEventListener('DOMContentLoaded', function () { try { var l = document.querySelector('link[href*="app.css"]'), cur = l && (l.getAttribute('href').match(/v=([^&]+)/) || [])[1]; if (!cur) return;
+  fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
+    var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
+</script>
+<link rel="stylesheet" href="app.css?v=20261208b">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="app.js?v=20261208b"></script>
+<style>
+body{background:var(--bg);font-size:15px;-webkit-tap-highlight-color:transparent}
+.wl-top{position:sticky;top:0;z-index:20;background:rgba(15,47,51,.96);backdrop-filter:blur(8px);color:#fff;border-bottom:2px solid var(--gold);padding:max(8px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-left,0px)) 8px;display:flex;align-items:center;gap:10px}
+.wl-top .mark{width:36px;height:36px;border-radius:10px;border:2px solid var(--gold);color:var(--gold);display:grid;place-items:center;font-weight:800;font-size:13px;flex:none}
+.wl-top b{font-size:15px;font-weight:800;flex:1}
+.wl-top nav{display:flex;gap:4px}
+.wl-top nav a{color:#DCE8E8;text-decoration:none;font-size:13px;font-weight:700;padding:6px 10px;border-radius:8px}
+.wl-top nav a:hover{background:rgba(255,255,255,.08)}
+.wl-top .login{background:var(--gold);color:var(--primary);border-radius:10px;padding:7px 14px;text-decoration:none;font-weight:800;font-size:13px;white-space:nowrap}
+@media (max-width:720px){.wl-top nav{display:none}}
+.wl{max-width:1080px;margin:0 auto;padding:0 max(16px,env(safe-area-inset-left,0px))}
+.hero{background:linear-gradient(145deg,var(--primary),var(--secondary));color:#fff;padding:54px 0 64px;position:relative;overflow:hidden}
+.hero::after{content:"";position:absolute;inset:auto -80px -120px auto;width:320px;height:320px;border-radius:50%;border:40px solid rgba(203,185,148,.08)}
+.hero h1{font-size:clamp(26px,5vw,40px);font-weight:800;line-height:1.35;max-width:720px}
+.hero p{color:#C9DADA;font-size:clamp(15px,2.4vw,18px);line-height:1.9;max-width:640px;margin-top:12px}
+.hero .cta{display:flex;gap:10px;flex-wrap:wrap;margin-top:24px}
+.hero .cta .btn{min-height:48px;padding:0 22px;font-size:15px;border-radius:12px}
+.hero .cta .ghost{background:transparent;border:1px solid rgba(255,255,255,.35);color:#fff}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:-34px;position:relative;z-index:2}
+.stat{background:#fff;border:1px solid var(--line);border-top:3px solid var(--gold);border-radius:14px;padding:14px 16px;text-align:center;box-shadow:0 10px 26px rgba(15,47,51,.08)}
+.stat b{display:block;font-size:clamp(24px,4vw,32px);font-weight:800;color:var(--primary);font-variant-numeric:tabular-nums}
+.stat span{color:var(--muted);font-weight:700;font-size:13px}
+.blk{padding:40px 0 8px;scroll-margin-top:56px}
+.blk h2{font-size:clamp(20px,3.4vw,26px);font-weight:800;color:var(--primary);display:flex;align-items:center;gap:10px}
+.blk h2::before{content:"";width:6px;height:24px;border-radius:3px;background:var(--gold)}
+.blk .lead{color:var(--muted);line-height:1.9;margin-top:8px;max-width:760px;white-space:pre-line}
+.feats{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:16px}
+.feat{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px}
+.feat b{color:var(--primary);font-size:16px}.feat p{color:var(--muted);line-height:1.8;margin-top:6px;font-size:14px;white-space:pre-line}
+.video{margin-top:16px;border-radius:14px;overflow:hidden;background:#000;aspect-ratio:16/9;max-width:820px}
+.video iframe,.video video{width:100%;height:100%;border:0;display:block}
+.progs{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:14px;margin-top:16px}
+.prog{background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:10px;box-shadow:0 6px 18px rgba(15,47,51,.05)}
+.prog .ph{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.prog h3{font-size:18px;font-weight:800;color:var(--primary);line-height:1.5}
+.prog p{color:var(--muted);line-height:1.8;font-size:14px;white-space:pre-line}
+.prog ul{list-style:none;display:grid;gap:6px;font-size:13.5px}
+.prog li{display:flex;gap:8px;align-items:baseline}.prog li::before{content:"◆";color:var(--gold);font-size:10px}
+.prog .btn{min-height:46px;border-radius:12px;font-size:15px;margin-top:auto}
+.prog .btn[disabled]{background:var(--track);color:var(--muted);cursor:default}
+.st{display:inline-flex;align-items:center;gap:6px;border-radius:20px;padding:3px 12px;font-size:12.5px;font-weight:800;white-space:nowrap}
+.st::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
+.st.open{color:var(--green);background:color-mix(in srgb,var(--green) 12%,#fff)}
+.st.soon{color:#9A6A08;background:color-mix(in srgb,var(--amber) 15%,#fff)}
+.st.closed{color:var(--muted);background:var(--track)}
+.when{font-size:12.5px;color:var(--muted);font-weight:700}
+.journey{display:grid;gap:0;margin-top:18px;counter-reset:j;max-width:760px}
+.jstep{display:grid;grid-template-columns:44px 1fr;gap:12px;position:relative;padding-bottom:18px}
+.jstep::before{counter-increment:j;content:counter(j);width:44px;height:44px;border-radius:50%;background:var(--primary);color:var(--gold);display:grid;place-items:center;font-weight:800;font-size:18px;z-index:1}
+.jstep:not(:last-child)::after{content:"";position:absolute;top:44px;bottom:0;right:21px;width:2px;background:var(--line)}
+.jstep b{color:var(--primary);font-size:16px;display:block;margin-top:9px}.jstep p{color:var(--muted);line-height:1.8;font-size:14px;white-space:pre-line}
+.empty-p{background:#fff;border:1px dashed var(--line);border-radius:14px;padding:22px;text-align:center;color:var(--muted);margin-top:16px}
+.foot{margin-top:44px;background:var(--primary);color:#C9DADA;padding:22px 0 calc(22px + env(safe-area-inset-bottom,0px));text-align:center;font-size:13px}
+.foot a{color:var(--gold)}
+.preview-bar{background:var(--amber);color:#3d2a00;text-align:center;font-weight:800;padding:8px 12px;font-size:13px}
+.skeleton{min-height:60vh;display:grid;place-items:center;color:var(--muted)}
+</style>
+</head>
+<body>
+<div id="pv"></div>
+<header class="wl-top">
+  <span class="mark">سنن</span><b>التعليم عن بعد</b>
+  <nav aria-label="أقسام الصفحة"><a href="#about">عن البرامج</a><a href="#programs">البرامج المتاحة</a><a href="#journey">رحلة الطالب</a></nav>
+  <a class="login" href="index.html">دخول الطلاب</a>
+</header>
+<main id="page"><div class="skeleton">جارٍ التحميل…</div></main>
+<script>
+(async () => {
+'use strict';
+const A = App, { db, $, esc, fmtNum, toast } = A;
+const qs = new URLSearchParams(location.search), preview = qs.has('preview');
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+
+const { data, error } = await db.rpc('landing_public', { p_preview: preview });
+if (error || !data) { $('#page').innerHTML = '<div class="wl"><div class="empty-p" style="margin-top:40px">تعذّر تحميل الصفحة الآن. أعد المحاولة بعد قليل.</div></div>'; return; }
+const C = data.content || {}, S = data.stats || {}, P = data.plans || [];
+if (preview) $('#pv').innerHTML = '<div class="preview-bar">معاينة: هذه المسودة كما ستظهر بعد النشر، ولا يراها الزوار بعد.</div>';
+
+const dateTxt = d => d ? `${A.hijri(d)} (${A.greg(d)})` : '';
+// رابط الفيديو: يوتيوب يُعرض داخل الصفحة، وملف الفيديو يُشغَّل مباشرة، وغير ذلك رابط
+function videoHtml(u) {
+  u = String(u || '').trim(); if (!u) return '';
+  const yt = u.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([\w-]{6,})/);
+  if (yt) return `<div class="video"><iframe src="https://www.youtube-nocookie.com/embed/${esc(yt[1])}" title="مقطع تعريفي" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen loading="lazy"></iframe></div>`;
+  if (/\.(mp4|webm|m4v)(\?|$)/i.test(u)) return `<div class="video"><video src="${esc(u)}" controls preload="metadata" playsinline></video></div>`;
+  if (/^https?:\/\//i.test(u)) return `<p style="margin-top:12px"><a class="btn gold" href="${esc(u)}" target="_blank" rel="noopener">شاهد المقطع التعريفي</a></p>`;
+  return '';
+}
+const TEST = { none: 'بلا اختبار قبول', session: 'اختبار قبول: جلسة تسميع مع معلم', questions: 'اختبار قبول: أسئلة إلكترونية' };
+const STATE = { open: 'التسجيل مفتوح', soon: 'يفتح قريبًا', closed: 'التسجيل مغلق' };
+const daysList = arr => (arr || []).slice().sort((a, b) => a - b).map(d => A.DAYS[d]).filter(Boolean).join('، ');
+
+function progCard(p) {
+  const when = p.state === 'open' ? (p.closes_on ? `يُغلق ${dateTxt(p.closes_on)}` : '')
+    : p.state === 'soon' ? `يفتح ${dateTxt(p.opens_on)}` : (p.opens_on && p.opens_on > data.today ? `يفتح ${dateTxt(p.opens_on)}` : '');
+  const facts = [
+    p.book ? `الكتاب: ${esc(p.book)}` : '',
+    p.days ? `مدة الخطة: ${fmtNum(p.days)} يومًا دراسيًا` : '',
+    p.workdays?.length ? `أيام الدراسة: ${esc(daysList(p.workdays))}` : '',
+    p.recitation ? `تسميع مباشر مع معلم${p.recitation_days?.length ? ` (${esc(daysList(p.recitation_days))})` : ''}` : 'بلا جلسات تسميع',
+    esc(TEST[p.test_type] || TEST.none)
+  ].filter(Boolean);
+  return `<article class="prog">
+    <div class="ph"><h3>${esc(p.title)}</h3><span class="st ${p.state}">${STATE[p.state]}</span></div>
+    ${when ? `<span class="when">${when}</span>` : ''}
+    ${p.summary ? `<p>${esc(p.summary)}</p>` : ''}
+    <ul>${facts.map(f => `<li>${f}</li>`).join('')}</ul>
+    ${p.state === 'open' ? `<button class="btn gold" type="button" data-reg="${esc(p.id)}">سجّل الآن</button>` : `<button class="btn" type="button" disabled>${p.state === 'soon' ? 'لم يُفتح التسجيل بعد' : 'التسجيل مغلق حاليًا'}</button>`}
+  </article>`;
+}
+
+const stats = (C.stats || []).map(s => ({ label: s.label, v: s.key === 'custom' ? s.value : S[s.key] })).filter(s => s.label && s.v != null && s.v !== '');
+const order = { open: 0, soon: 1, closed: 2 };
+const progs = P.slice().sort((a, b) => order[a.state] - order[b.state]);
+const nOpen = P.filter(p => p.state === 'open').length;
+
+$('#page').innerHTML = `
+  <section class="hero"><div class="wl">
+    <h1>${esc(C.hero_title || 'التعليم عن بعد')}</h1>
+    ${C.hero_sub ? `<p>${esc(C.hero_sub)}</p>` : ''}
+    <div class="cta"><a class="btn gold" href="#programs">${nOpen ? `البرامج المفتوحة للتسجيل (${nOpen})` : 'البرامج المتاحة'}</a><a class="btn ghost" href="#journey">كيف ألتحق؟</a></div>
+  </div></section>
+  ${stats.length ? `<div class="wl"><div class="stats">${stats.map(s => `<div class="stat"><b data-n="${typeof s.v === 'number' ? s.v : ''}">${typeof s.v === 'number' ? fmtNum(s.v) : esc(s.v)}</b><span>${esc(s.label)}</span></div>`).join('')}</div></div>` : ''}
+  <section class="blk" id="about"><div class="wl">
+    <h2>عن البرامج</h2>
+    ${C.intro ? `<p class="lead">${esc(C.intro)}</p>` : ''}
+    ${videoHtml(C.video_url)}
+    ${(C.sections || []).length ? `<div class="feats">${C.sections.map(s => `<div class="feat"><b>${esc(s.title)}</b>${s.body ? `<p>${esc(s.body)}</p>` : ''}</div>`).join('')}</div>` : ''}
+  </div></section>
+  <section class="blk" id="programs"><div class="wl">
+    <h2>البرامج المتاحة</h2>
+    ${progs.length ? `<div class="progs">${progs.map(progCard).join('')}</div>` : '<div class="empty-p">لا توجد برامج معروضة الآن. تابعنا، وسنعلن عن البرامج القادمة هنا.</div>'}
+  </div></section>
+  ${(C.journey || []).length ? `<section class="blk" id="journey"><div class="wl">
+    <h2>رحلة الطالب</h2>
+    <div class="journey">${C.journey.map(j => `<div class="jstep"><div><b>${esc(j.title)}</b>${j.body ? `<p>${esc(j.body)}</p>` : ''}</div></div>`).join('')}</div>
+  </div></section>` : ''}
+  <footer class="foot"><div class="wl">${esc(C.footer || 'جمعية سنن التعليمية')} · <a href="index.html">دخول الطلاب والمعلمين</a></div></footer>`;
+
+// عدّاد الأرقام عند ظهورها
+const nums = [...document.querySelectorAll('.stat b[data-n]')].filter(b => b.dataset.n !== '');
+if (nums.length && 'IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  const io = new IntersectionObserver(es => es.forEach(e => {
+    if (!e.isIntersecting) return; io.unobserve(e.target);
+    const b = e.target, to = +b.dataset.n, t0 = performance.now();
+    const step = t => { const k = Math.min(1, (t - t0) / 900); b.textContent = fmtNum(Math.round(to * (1 - Math.pow(1 - k, 3)))); if (k < 1) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  }), { threshold: .4 });
+  nums.forEach(b => { b.textContent = '0'; io.observe(b); });
+}
+// نموذج التسجيل يأتي في المرحلة التالية
+document.querySelectorAll('[data-reg]').forEach(b => b.onclick = () => toast('نموذج التسجيل يُفعَّل قريبًا بإذن الله'));
+})();
+</script>
+</body>
+</html>
