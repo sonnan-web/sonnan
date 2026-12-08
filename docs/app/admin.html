@@ -20,10 +20,10 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261208b">
+<link rel="stylesheet" href="app.css?v=20261208c">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="app.js?v=20261208b"></script>
+<script src="app.js?v=20261208c"></script>
 <style>
 .plan-frame{width:100%;min-height:80vh;border:0;border-radius:12px;background:transparent}
 .cols-chart{display:flex;gap:3px;height:150px;align-items:stretch;overflow-x:auto;padding-bottom:2px}
@@ -69,7 +69,7 @@ const NAV = [
   ['الاختبارات', [['exams', 'نماذج الاختبارات', 'exam'], ['examScores', 'درجات الاختبارات', 'list']]],
   ['المعلمون والفترات', [['teachers', 'المعلمون', 'teacher'], ['rooms', 'الفترات والغرف الصوتية', 'room']]],
   ['الإشعارات', [['notify', 'إرسال إشعار', 'bell'], ['ntlog', 'سجل الإشعارات', 'list'], ['nttpl', 'القوالب', 'book'], ['ntmail', 'البريد الإلكتروني', 'bell']]],
-  ['التقارير', [['summary', 'التقرير الإجمالي', 'list'], ['tsess', 'جلسات المعلمين', 'teacher'], ['reports', 'لوحة التقارير', 'report']]],
+  ['التقارير', [['summary', 'التقرير الإجمالي', 'list'], ['tsess', 'جلسات المعلمين', 'teacher'], ['reports', 'لوحة التقارير', 'report'], ['activity', 'نشاط المستخدمين', 'users']]],
   ['الحساب', [['profile', 'ملفي الشخصي', 'user']]]
 ];
 const TITLES = Object.fromEntries(NAV.flatMap(g => g[1].map(x => [x[0], x[1]])));
@@ -1095,7 +1095,7 @@ SECTIONS.exams = el => {
   EX.tab = 'stages';
   if (EX.edit) { const sid = EX.edit, tab = EX.editTab || 'settings'; EX.edit = null;
     el.innerHTML = `${secHead('محرر الاختبار', 'الإعدادات والأسئلة والاستيراد من الإكسل والمعاينة', 'amber', `<button class="btn ghost sm" id="back">‹ كل الاختبارات</button>`)}
-      <iframe class="plan-frame" id="ef" src="exam.html?v=20261208b&embed=1&stage=${encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
+      <iframe class="plan-frame" id="ef" src="exam.html?v=20261208c&embed=1&stage=${encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#ef'), fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
     f.onload = () => { fit(); try { new ResizeObserver(fit).observe(f.contentDocument.body); } catch (e) {} };
@@ -1631,7 +1631,7 @@ SECTIONS.plans = async el => {
   const edit = SECTIONS.plans.edit, tab = SECTIONS.plans.tab; SECTIONS.plans.edit = null; SECTIONS.plans.tab = null;
   if (edit) {
     el.innerHTML = `${secHead(edit === 'new' ? 'خطة جديدة' : tab === 'assign' ? 'إضافة طلاب للخطة' : 'تعديل الخطة', 'التعديلات لا تؤثر على ما رُصد سابقًا', 'gold', `<button class="btn ghost sm" id="back">رجوع لقائمة الخطط</button>`)}
-      <iframe class="plan-frame" id="pf" src="plans.html?v=20261208b&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
+      <iframe class="plan-frame" id="pf" src="plans.html?v=20261208c&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#pf');
     const fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
@@ -2538,6 +2538,112 @@ async function drawStudentCal(box, s, P, month) {
 }
 
 // ============ الملف الشخصي ============
+// ============ نشاط المستخدمين: من دخل ومتى، ومن ثبّت التطبيق وفعّل الإشعارات ============
+const ACT = { tab: 'students', kf: '', sel: new Set() };
+const PUSH_L = { granted: 'مفعّلة', denied: 'مرفوضة', default: 'لم يُسأل/لم يقرّر', unsupported: 'غير مدعومة', 'needs-install': 'تحتاج تثبيت التطبيق' };
+SECTIONS.activity = async el => {
+  const since = A.addDays(TODAY, -59);
+  const [vis, ls] = await Promise.all([
+    fetchAll(() => db.from('app_visits').select('user_id, role, day, last_at, opens, standalone, push, platform, tz').gte('day', since).order('id')),
+    db.rpc('user_last_sign_in').then(r => { if (r.error) throw r.error; return r.data || []; })]);
+  const lastIn = Object.fromEntries(ls.map(r => [r.user_id, r.last_sign_in_at]));
+  const byU = {}; vis.forEach(v => (byU[v.user_id] ||= []).push(v));
+  const d7 = A.addDays(TODAY, -6), d30 = A.addDays(TODAY, -29);
+  const isT = ACT.tab === 'teachers';
+  const base = isT ? D.teachers.filter(t => !t.is_archived && t.user_id) : D.students.filter(s => s.user_id && s.status !== 'archived');
+  const rows = base.map(x => {
+    const vs = (byU[x.user_id] || []).slice().sort((a, b) => a.day < b.day ? -1 : 1), lv = vs[vs.length - 1];
+    const lastDay = lv?.day || (lastIn[x.user_id] ? new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Riyadh' }).format(new Date(lastIn[x.user_id])) : null);
+    return { x, uid: x.user_id, name: x.name, teacher: x.teacher, room: x.room, nat: x.nationality || '', status: x.statusLabel || '',
+      last: lastDay, lastAt: lv?.last_at || lastIn[x.user_id] || null, days30: vs.filter(v => v.day >= d30).length,
+      inst: vs.some(v => v.standalone), push: lv?.push || '', pushL: lv ? (PUSH_L[lv.push] || lv.push || '—') : '—',
+      country: lv?.tz ? A.zoneCountry(lv.tz) : '', platform: lv?.platform || '', tracked: !!lv };
+  });
+  const KF = {
+    today: ['دخلوا اليوم', 'teal', r => r.last === TODAY],
+    w7: ['آخر 7 أيام', 'blue', r => r.last && r.last >= d7],
+    m30: ['آخر 30 يومًا', 'blue', r => r.last && r.last >= d30],
+    gone: ['منقطعون (+7 أيام)', 'gold', r => r.last && r.last < d7],
+    never: ['لم يدخلوا أبدًا', 'red', r => !r.last],
+    inst: ['ثبّتوا التطبيق', 'green', r => r.inst],
+    noinst: ['لم يثبّتوا التطبيق', 'gold', r => r.tracked && !r.inst],
+    push: ['فعّلوا الإشعارات', 'green', r => r.push === 'granted'],
+    nopush: ['لم يفعّلوا الإشعارات', 'red', r => r.tracked && r.push !== 'granted'],
+  };
+  const shown = ACT.kf ? rows.filter(KF[ACT.kf][2]) : rows;
+  // الدخول اليومي لآخر 30 يومًا (عدد المستخدمين المختلفين من هذا الصنف)
+  const ids = new Set(rows.map(r => r.uid)), perDay = {};
+  vis.forEach(v => { if (ids.has(v.user_id) && v.day >= d30) (perDay[v.day] ||= new Set()).add(v.user_id); });
+  const days = Array.from({ length: 30 }, (_, i) => A.addDays(d30, i));
+  const cnt = (arr, f) => Object.entries(arr.reduce((m, r) => { const k = f(r); if (k) m[k] = (m[k] || 0) + 1; return m; }, {})).sort((a, b) => b[1] - a[1]).slice(0, 12);
+  const tracked = rows.filter(r => r.tracked);
+  el.innerHTML = `${secHead('نشاط المستخدمين', 'من دخل المنصة، ومن ثبّت التطبيق وفعّل الإشعارات', 'teal', '<button class="btn ghost sm" id="acExp">تصدير الجدول</button>')}
+    <div class="card" style="--a:var(--teal);margin-bottom:10px"><div class="tbl-tools" style="margin:0">
+      <div class="seg"><button type="button" data-at="students" aria-pressed="${!isT}">الطلاب</button><button type="button" data-at="teachers" aria-pressed="${isT}">المعلمون</button></div>
+      <span class="hint">بيانات الجهاز والتثبيت والإشعارات والدولة تُسجَّل من يوم تفعيل هذا القسم، وقبلها يظهر «آخر دخول» فقط. الدولة تقريبية من المنطقة الزمنية للجهاز.</span>
+    </div></div>
+    <div class="card" style="--a:var(--teal);margin-bottom:10px"><div class="minis">${Object.entries(KF).map(([k, [l, c, f]]) => `<button type="button" class="mini-btn" data-kf="${k}" aria-pressed="${ACT.kf === k}" style="all:unset;cursor:pointer;${ACT.kf === k ? 'outline:2px solid var(--' + c + ');border-radius:10px' : ''}">${mini(l, fmtNum(rows.filter(f).length), c, 'من ' + fmtNum(rows.length))}</button>`).join('')}</div>
+      ${ACT.kf ? `<div class="small" style="margin-top:8px">الجدول مصفّى: <b>${esc(KF[ACT.kf][0])}</b> <button class="btn ghost sm" id="acClr" type="button">إلغاء التصفية</button></div>` : '<div class="hint" style="margin-top:6px">اضغط على أي بطاقة لتصفية الجدول</div>'}</div>
+    <div class="grid">
+      <div class="card span12 c-teal"><div class="head"><h3>عدد الداخلين يوميًا (آخر 30 يومًا)</h3></div><div id="acDays">${(() => { const mx = Math.max(1, ...days.map(d => perDay[d]?.size || 0)); return `<div style="display:flex;align-items:flex-end;gap:3px;height:150px;direction:ltr;padding-top:16px">${days.map(d => { const n = perDay[d]?.size || 0; return `<div title="${esc(A.dayName(d) + ' ' + A.greg(d) + ': ' + n)}" style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;min-width:0"><small style="font-size:10px;color:var(--muted)">${n || ''}</small><div style="width:100%;height:${n / mx * 100}%;min-height:${n ? 3 : 1}px;background:${d === TODAY ? 'var(--gold)' : 'var(--teal)'};border-radius:3px 3px 0 0;opacity:${n ? 1 : .25}"></div></div>`; }).join('')}</div><div class="small muted" style="display:flex;justify-content:space-between;direction:ltr;margin-top:4px"><span>${A.greg(days[0])}</span><span>اليوم</span></div>`; })()}</div></div>
+      <div class="card span6 c-blue"><div class="head"><h3>حسب الدولة</h3><span class="hint">${fmtNum(tracked.length)} مستخدم لهم بيانات</span></div>${tracked.length ? bars(cnt(tracked, r => r.country), 'var(--blue)') : '<p class="muted small">لا بيانات بعد</p>'}</div>
+      <div class="card span6 c-gold"><div class="head"><h3>حسب الجهاز</h3></div>${tracked.length ? bars(cnt(tracked, r => r.platform), 'var(--gold)') : '<p class="muted small">لا بيانات بعد</p>'}</div>
+      <div class="card span12 c-teal"><div class="head"><h3>${isT ? 'المعلمون' : 'الطلاب'}</h3><span class="hint" id="acSelN"></span><button class="btn sm" id="acSend" type="button" disabled>إرسال إشعار للمحدَّدين</button></div><div id="acTbl"></div></div>
+    </div>`;
+  $$('[data-at]', el).forEach(b => b.onclick = () => { ACT.tab = b.dataset.at; ACT.kf = ''; ACT.sel.clear(); route(); });
+  $$('[data-kf]', el).forEach(b => b.onclick = () => { ACT.kf = ACT.kf === b.dataset.kf ? '' : b.dataset.kf; ACT.sel.clear(); route(); });
+  $('#acClr') && ($('#acClr').onclick = () => { ACT.kf = ''; ACT.sel.clear(); route(); });
+  ACT.sel.forEach(u => { if (!shown.some(r => r.uid === u)) ACT.sel.delete(u); });
+  const syncSel = () => { $('#acSelN').textContent = ACT.sel.size ? `محدَّد: ${ACT.sel.size}` : ''; $('#acSend').disabled = !ACT.sel.size; };
+  const lastTxt = r => r.last ? (r.last === TODAY ? 'اليوم' : A.greg(r.last)) : 'لم يدخل';
+  const cols = [
+    { key: 'sel', label: '', html: r => `<input type="checkbox" class="selbox" data-sel="${r.uid}"${ACT.sel.has(r.uid) ? ' checked' : ''} aria-label="تحديد ${esc(r.name)}">` },
+    { key: 'name', label: 'الاسم' },
+    ...(isT ? [] : [{ key: 'teacher', label: 'المعلم', filter: true }, { key: 'room', label: 'الفترة', filter: true }]),
+    { key: 'last', label: 'آخر دخول', val: r => r.last || '', html: r => `<span class="${r.last ? '' : 'muted'}">${esc(lastTxt(r))}</span>` },
+    { key: 'days30', label: 'أيام الدخول (30)', num: true },
+    { key: 'instL', label: 'التطبيق', filter: true, val: r => !r.tracked ? '—' : r.inst ? 'مثبّت' : 'غير مثبّت' },
+    { key: 'pushL', label: 'الإشعارات', filter: true },
+    { key: 'country', label: 'الدولة', filter: true },
+    { key: 'platform', label: 'الجهاز', filter: true },
+    ...(isT ? [] : [{ key: 'nat', label: 'الجنسية', filter: true }, { key: 'status', label: 'الحالة', filter: true }]),
+  ];
+  const tbl = dataTable($('#acTbl'), { rows: shown, cols, sortKey: 'last', dir: -1, pageSize: 200,
+    tools: `<button class="btn ghost sm" id="acAll" type="button">تحديد الظاهرين</button><button class="btn ghost sm" id="acNone" type="button">إلغاء التحديد</button>`,
+    after: root => {
+      $$('[data-sel]', root).forEach(c => { c.onclick = e => e.stopPropagation(); c.onchange = () => { c.checked ? ACT.sel.add(c.dataset.sel) : ACT.sel.delete(c.dataset.sel); syncSel(); }; });
+      $('#acAll', root).onclick = () => { tbl.getRows().forEach(r => ACT.sel.add(r.uid)); tbl.redraw(); syncSel(); };
+      $('#acNone', root).onclick = () => { ACT.sel.clear(); tbl.redraw(); syncSel(); };
+    } });
+  syncSel();
+  $('#acExp').onclick = () => A.exportXlsx(`نشاط ${isT ? 'المعلمين' : 'الطلاب'} - ${TODAY}`, 'نشاط المستخدمين',
+    [['الاسم', r => r.name], ...(isT ? [] : [['المعلم', r => r.teacher], ['الفترة', r => r.room]]), ['آخر دخول', r => r.last || 'لم يدخل'], ['أيام الدخول في 30 يومًا', r => r.days30],
+     ['التطبيق', r => !r.tracked ? '' : r.inst ? 'مثبّت' : 'غير مثبّت'], ['الإشعارات', r => r.pushL], ['الدولة', r => r.country], ['الجهاز', r => r.platform], ...(isT ? [] : [['الجنسية', r => r.nat], ['الحالة', r => r.status]])], tbl.getRows());
+  $('#acSend').onclick = () => {
+    const sel = rows.filter(r => ACT.sel.has(r.uid));
+    drawer(`إرسال إشعار (${sel.length})`, `<div class="stack">
+      <label class="f">العنوان<input id="acT" value="${esc('تنبيه من إدارة البرنامج')}"></label>
+      <label class="f">النص<textarea id="acB" rows="4">${esc('ثبّت تطبيق المنصة وفعّل الإشعارات لتصلك رسائل المعلم والإدارة.')}</textarea></label>
+      <label class="small"><input type="checkbox" id="acPush" checked> صندوق المنصة + إشعار الجوال</label>
+      <label class="small"><input type="checkbox" id="acMail" checked> بريد إلكتروني لمن لم يفعّل الإشعارات (${sel.filter(r => r.push !== 'granted').length})</label>
+      <div class="small muted">المستلمون: ${sel.slice(0, 15).map(r => esc(r.name)).join('، ')}${sel.length > 15 ? ' …' : ''}</div>
+      <button class="btn" id="acGo" type="button">إرسال</button></div>`, root => {
+      $('#acGo', root).onclick = async () => {
+        const t = $('#acT', root).value.trim(), b = $('#acB', root).value.trim();
+        if (!t || !b) return toast('اكتب العنوان والنص', true);
+        const btn = $('#acGo', root); btn.disabled = true;
+        try {
+          const batch = crypto.randomUUID(); let n = 0;
+          if ($('#acPush', root).checked) n += await notify(sel.map(r => r.uid), 'manual', t, b, ['inbox', 'push'], null, { batch });
+          const mail = sel.filter(r => r.push !== 'granted').map(r => r.uid);
+          if ($('#acMail', root).checked && mail.length) n += await notify(mail, 'manual', t, b, ['email'], null, { batch });
+          toast(n ? `أُرسل إلى ${sel.length} مستخدم` : 'لم يُحدَّد أي قناة', !n); if (n) { closeDrawer(); ACT.sel.clear(); route(); }
+        } catch (e) { toast(e.message || String(e), true); btn.disabled = false; }
+      };
+    });
+  };
+};
+
 SECTIONS.profile = async el => {
   el.innerHTML = `${secHead('ملفي الشخصي', me.email, 'gold')}<div class="grid"><div class="card span6"><div class="head"><h3>بياناتي</h3></div>
     <label class="f" for="pN">الاسم<input id="pN" type="text" value="${esc(me.name)}"></label><button class="btn" id="pSave" style="margin-top:10px">حفظ</button></div>

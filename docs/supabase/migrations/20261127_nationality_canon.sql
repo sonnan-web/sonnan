@@ -239,3 +239,6 @@ update public.plan_columns set graded = counts where graded = false and counts;
 --   ومؤشر للمعلم (t_day_n/t_adv/t_cov*) يتقدم برصد التسميع وحده؛ وفي غيره t_* = نفس قيم المؤشر الواحد. refresh_student_cache يستعملها.
 -- plan_metrics_compute و sync_stage_holds: الإنجاز والختم وتوقف المرحلة على مؤشر المعلم إذا measure_by = 'recitation'، وعلى مؤشر الطالب إذا 'execution'.
 -- دوال plan_timeline_*_t نسخة سابقة غير مستعملة (لم تُحذف لأن الحذف يحتاج موافقة لم تصل)، ويمكن حذفها يدويًا.
+-- نشاط المستخدمين (app_visits): صف لكل مستخدم في كل يوم (بتوقيت مكة): first_at/last_at/opens، standalone (ثبّت التطبيق)، push، platform، tz.
+--   القراءة للمشرف فقط (RLS)، والكتابة عبر log_visit(p_standalone, p_push, p_platform, p_tz) فقط (security definer، auth.uid()).
+--   user_last_sign_in(): للمشرف فقط، last_sign_in_at من auth.users لعرض آخر دخول قبل بدء التسجيل.
