@@ -444,6 +444,15 @@
   const isRecitationDay = (plan, iso) => { if (!plan || plan.recitation_mode === 'none') return false; const d = new Date(iso + 'T12:00:00Z').getUTCDay(); return plan.recitation_mode === 'daily' ? plan.workdays.includes(d) : plan.recitation_days.includes(d); };
   const TASKS = { memo: 'حفظ', link: 'ربط', review: 'مراجعة', repeat: 'تكرار', explain: 'شرح', listen: 'سماع', custom: 'مهمة' };
   const taskName = c => c.task === 'custom' ? (c.task_label || 'مهمة أخرى') : TASKS[c.task];
+  // وحدة العمود من اسمه («حفظ من حديث» ← حديث)
+  const unitOf = c => ((String(c?.header || '').match(/(?:من|إلى)\s+([^\s\d]+)/) || [])[1] || '');
+  // المهمة الأساسية في الخطة: عمودها وزوجه واسمها ووحدتها (بها يُعدّ «المنجز» في لوحة الشرف والتقارير)
+  function mainTask(P) {
+    const cols = (P?.cols || []).slice().sort((a, b) => (a.seq || 0) - (b.seq || 0));
+    const mc = cols.find(c => c.is_progress && !c.detail_of && ['start', 'single'].includes(c.range_role)); if (!mc) return null;
+    const mp = cols.find(c => c.id === mc.pair_column_id) || null;
+    return { mc, mp, name: taskName(mc) || mc.header, unit: unitOf(mc) || unitOf(mp) };
+  }
   // يجمع العمودين المرتبطين في مهمة واحدة
   // عمود «تفاصيل لمهمة» (detail_of) لا يكون مهمة مستقلة: يُعرض داخل بطاقة مهمته
   const detailOf = (c, cols) => c.detail_of || (c.pair_column_id && cols.find(x => x.id === c.pair_column_id)?.detail_of) || null;
@@ -833,7 +842,8 @@
       const vals = {};
       $$('[data-c]', fa).forEach(i => { const c = P.cols.find(x => x.id === i.dataset.c); if (!c) return; if (c.value_type === 'bool') vals[c.id] = i.checked; else if (i.value !== '') vals[c.id] = c.value_type === 'number' ? Number(i.value) : i.value; });
       for (const c of P.cols.filter(c => c.range_role === 'start' && c.value_type === 'number')) { const e = P.cols.find(x => x.id === c.pair_column_id); if (e && vals[c.id] != null && vals[e.id] != null && vals[c.id] > vals[e.id]) return toast(`«${c.header}» أكبر من «${e.header}»`, true); }
-      const mF = P.cols.find(c => c.task === 'memo' && c.range_role === 'start'), mT = P.cols.find(c => c.task === 'memo' && c.range_role === 'end');
+      // «المنجز» يُحفظ من المهمة الأساسية في الخطة (أيًّا كان نوعها ووحدتها)
+      const MT0 = mainTask(P), MT = MT0 && MT0.mc.range_role === 'start' && MT0.mc.value_type === 'number' ? MT0 : null, mF = MT?.mc || null, mT = MT?.mp || null;
       const withScore = ['present', 'makeup', 'catchup'].includes(st);
       if (st === 'catchup' && !Object.keys(vals).length) return toast('اكتب ما استدركه الطالب', true);
       if (st !== 'excused' && !Object.keys(vals).some(k => vals[k] != null && vals[k] !== false)) return toast('لم تكتب شيئًا مما سمّعه. إذا لم يحضر فلا ترصد له شيئًا، ويُحسب متعثرًا تلقائيًا.', true);
@@ -984,5 +994,5 @@
 
   window.App = { SUPABASE_URL, SUPABASE_KEY, exportXlsx, recordWidget, loadPlansFull, setupPWA, installSheet, pushSheet, enablePush, pushState, isIOS, isAndroid, isMobile, isStandalone, donut, tally, PALETTE, topIcons, refreshBell, openInbox, profileSection, ICON, db, $, $$, esc, norm, fmtNum, todayMakkah, nowMakkahHM, dowMakkah, addDays, daysBetween, hijri, greg, dayName, DAYS, workdaysBetween,
     STATUS, statusPill, STU_STATUS, toast, fetchAll, requireRole, homeOf, logout, dataTable, fullscreenBtn, drawer, closeDrawer, confirmBox,
-    linkify, unionCount, planDayFor, loadTimeline, tlAt, tView, sepMode, measureSide, dueRange, holdOn, stageBounds, stageStatus, stagePanelHtml, daysAr, duePhrase, levelColor, levelPill, preTaskFor, oralExam, formName, studentPanel, finishDate, finishText, stumbleInfo, discRules, periodFor, periodName, ladder, ladderExample, discStatus, leaveInfo, ordinal, BASIS, isRecitationDay, TASKS, taskName, groupTasks, fmtTaskVal, taskAmount, taskDetails, normWeights, taskWeight, gradeWeight, isViewOnly, gradedTasks, commitParties, commitTasks, dayDegrees, execTasks, dayExec, sessionScore, svg };
+    linkify, unionCount, planDayFor, loadTimeline, tlAt, tView, sepMode, measureSide, dueRange, holdOn, stageBounds, stageStatus, stagePanelHtml, daysAr, duePhrase, levelColor, levelPill, preTaskFor, oralExam, formName, studentPanel, finishDate, finishText, stumbleInfo, discRules, periodFor, periodName, ladder, ladderExample, discStatus, leaveInfo, ordinal, BASIS, isRecitationDay, TASKS, taskName, unitOf, mainTask, groupTasks, fmtTaskVal, taskAmount, taskDetails, normWeights, taskWeight, gradeWeight, isViewOnly, gradedTasks, commitParties, commitTasks, dayDegrees, execTasks, dayExec, sessionScore, svg };
 })();
