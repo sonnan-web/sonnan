@@ -233,3 +233,9 @@ update public.plan_columns set graded = counts where graded = false and counts;
 -- اتخاذ إجراء يسجّل المستوى المستحق في discipline_events كي لا يُستحق مرة ثانية في المدة نفسها
 
 -- توقيت الاختبار من المرحلة فقط (exams_g_open_from_stage_only): exam_open_date = بداية التوقف، أو بعد أيام المهمة المحددة قبل الاختبار. open_after_days لم يعد يُستعمل
+
+-- المؤشران المستقلان (plan_pointer_mode_cols): program_plans.pointer_mode ('auto' | 'separate') و measure_by ('recitation' | 'execution')
+-- plan_timeline_compute_u / plan_timeline_core_u / plan_timeline_u: في «مستقلان» مؤشر للطالب (day_n/adv/cov*) يتقدم بتعليمه وحده،
+--   ومؤشر للمعلم (t_day_n/t_adv/t_cov*) يتقدم برصد التسميع وحده؛ وفي غيره t_* = نفس قيم المؤشر الواحد. refresh_student_cache يستعملها.
+-- plan_metrics_compute و sync_stage_holds: الإنجاز والختم وتوقف المرحلة على مؤشر المعلم إذا measure_by = 'recitation'، وعلى مؤشر الطالب إذا 'execution'.
+-- دوال plan_timeline_*_t نسخة سابقة غير مستعملة (لم تُحذف لأن الحذف يحتاج موافقة لم تصل)، ويمكن حذفها يدويًا.

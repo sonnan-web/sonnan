@@ -168,7 +168,7 @@
   // مسار الطالب حسب التنفيذ الفعلي (plan_timeline): صف لكل يوم عمل فيه يوم الخطة الذي كان عليه، وكم تقدّم، وما بلغه في المهمة الأساسية
   async function loadTimeline(assigns, studentId) {
     const list = (assigns || []).filter(Boolean); if (!list.length) return;
-    const rows = await fetchAll(() => db.rpc('plan_timeline', { p_student: studentId || null, p_plan: null }).order('student_id').order('dt'));
+    const rows = await fetchAll(() => db.rpc('plan_timeline_u', { p_student: studentId || null, p_plan: null }).order('student_id').order('dt'));
     const by = {}; (rows || []).forEach(r => (by[r.student_id] ||= []).push(r));
     list.forEach(a => { a.tl = by[a.student_id] || []; a.tlMap = Object.fromEntries(a.tl.map(r => [r.dt, r])); });
   }
@@ -180,12 +180,17 @@
     while (lo <= hi) { const m = (lo + hi) >> 1; if (assign.tl[m].dt <= d) { best = assign.tl[m]; lo = m + 1; } else hi = m - 1; }
     return best;
   }
+  // «مستقلان»: للطالب مؤشر يتقدم بتعليمه، وللمعلم مؤشر يتقدم برصد التسميع (side = 't')
+  const sepMode = plan => plan?.pointer_mode === 'separate';
+  const tView = (r, plan, side) => r && side === 't' && sepMode(plan) ? { ...r, day_n: r.t_day_n ?? r.day_n, adv: r.t_adv ?? r.adv, cov0: r.t_cov0 ?? r.cov0, cov1: r.t_cov1 ?? r.cov1 } : r;
+  // جانب الإنجاز والختم وتوقف المرحلة: التسميع (افتراضيًا) أو التنفيذ
+  const measureSide = plan => sepMode(plan) && plan.measure_by !== 'execution' ? 't' : 's';
   // after: بعد رصد ذلك اليوم (لنموذج المعلم)، وإلا فيوم الخطة في بدايته
-  function planDayFor(assign, plan, daysCount, onDate, after) {
+  function planDayFor(assign, plan, daysCount, onDate, after, side) {
     if (!assign || !plan) return null;
     const d = onDate || todayMakkah(), wd = plan.workdays || [0, 1, 2, 3, 4];
     if (assign.tl) {
-      const r = tlAt(assign, d), cap = daysCount || 1;
+      const r = tView(tlAt(assign, d), plan, side), cap = daysCount || 1;
       if (!r) return Math.min(Math.max(1, assign.start_day || 1), cap);
       return Math.min(Math.max(1, r.dt === d && !after ? r.day_n : r.day_n + r.adv), cap);
     }
@@ -194,13 +199,13 @@
     return Math.min(Math.max(1, (assign.start_day || 1) + n - 1), daysCount || 1);
   }
   // مقدار المهمة الأساسية المطلوب في يوم: يبدأ بعد آخر ما رُصد له، فيُضاف الباقي من الأيام السابقة لواجب اليوم
-  function dueRange(assign, P, dayN, d, after) {
+  function dueRange(assign, P, dayN, d, after, side) {
     const mc = (P?.cols || []).find(c => c.is_progress && !c.detail_of && ['start', 'single'].includes(c.range_role));
     if (!mc || mc.range_role !== 'start' || !assign?.tl) return null;
     const mp = (P.cols || []).find(c => c.id === mc.pair_column_id), v = P.days?.[dayN]?.vals || {};
     const num = x => x != null && x !== '' && !isNaN(+x) ? +x : null, f = num(v[mc.id]), t = mp ? num(v[mp.id]) : f;
     if (f == null || t == null) return null;
-    const r = tlAt(assign, d || todayMakkah()); if (!r) return { mc, mp, from: f, to: t, carry: 0, planFrom: f };
+    const r = tView(tlAt(assign, d || todayMakkah()), P, side); if (!r) return { mc, mp, from: f, to: t, carry: 0, planFrom: f };
     const cov = +(r.dt === (d || todayMakkah()) && !after ? r.cov0 : r.cov1);
     const from = cov + 1 <= t ? cov + 1 : f;
     return { mc, mp, from, to: t, planFrom: f, carry: Math.max(0, f - from), ahead: Math.max(0, from - f), unit: (String(mc.header).match(/(?:من|إلى)\s+([^\s\d]+)/) || [])[1] || '' };
@@ -223,7 +228,7 @@
   // X = { P (cols, days), stages, exams (بالمرحلة), attempts, assign (holds), recs, progress: Set(plan_day_id|column_id) }
   function stageStatus(X) {
     const { P, assign } = X; if (!P || !assign || !(X.stages || []).length) return [];
-    const nDays = Object.keys(P.days || {}).length, dayN = planDayFor(assign, P, nDays, todayMakkah(), true);
+    const nDays = Object.keys(P.days || {}).length, dayN = planDayFor(assign, P, nDays, todayMakkah(), true, measureSide(P));
     const days = Object.values(P.days || {}).sort((a, b) => a.day_number - b.day_number);
     const num = v => v != null && v !== '' && !isNaN(+v) ? +v : null;
     const out = []; let from = 0;
@@ -713,7 +718,7 @@
       if (!a || !P) { fa.innerHTML = '<div class="card c-red"><div class="error" style="margin:0">لم تُسند للطالب خطة بعد، فلا يظهر نموذج الرصد. اطلب من المشرف إسناد خطة له.</div></div>'; return; }
       if (P.recitation_mode === 'none') { fa.innerHTML = `<div class="card"><div class="hintbox">خطة الطالب «${esc(P.name)}» بلا تسميع، فلا يُرصد له تسميع.</div></div>`; return; }
       const nDays = Object.keys(P.days).length;
-      const dayN = planDayFor(a, P, nDays, TODAY, true);
+      const dayN = planDayFor(a, P, nDays, TODAY, true, 't');
       const recDay = isRecitationDay(P, TODAY);
       const recDays = P.recitation_mode === 'daily' ? P.workdays : P.recitation_days;
       const DR = P.discipline_rules || {}, mkWin = DR.makeup_within_days ?? 14, lvWin = DR.leave_makeup_days ?? null;
@@ -728,10 +733,10 @@
       if (S.editing?.makes_up_date && !missed.some(m => m.d === S.editing.makes_up_date)) missed.unshift({ d: S.editing.makes_up_date, kind: 'stumble' });
       const MK = { leave: 'استئذان', vacation: 'إجازة', stumble: 'تعثر' };
       const ed = S.editing, st = S.status;
-      const targetDayN = a.tl ? dayN : st === 'makeup' && S.makeup ? planDayFor(a, P, nDays, S.makeup) : dayN;
+      const targetDayN = a.tl ? dayN : st === 'makeup' && S.makeup ? planDayFor(a, P, nDays, S.makeup, false, 't') : dayN;
       const day = P.days[targetDayN];
       const pre = !ed ? S.pre : null;
-      const due0 = !ed && !pre ? dueRange(a, P, targetDayN, TODAY, true) : null;
+      const due0 = !ed && !pre ? dueRange(a, P, targetDayN, TODAY, true, 't') : null;
       // استدراك النقص: النطاق هو النقص المتراكم فقط (ما قبل واجب اليوم)
       const debt = due0 && due0.carry > 0 ? { ...due0, to: due0.planFrom - 1, carry: 0 } : null;
       const due = st === 'catchup' ? debt : due0;
@@ -979,5 +984,5 @@
 
   window.App = { SUPABASE_URL, SUPABASE_KEY, exportXlsx, recordWidget, loadPlansFull, setupPWA, installSheet, pushSheet, enablePush, pushState, isIOS, isAndroid, isMobile, isStandalone, donut, tally, PALETTE, topIcons, refreshBell, openInbox, profileSection, ICON, db, $, $$, esc, norm, fmtNum, todayMakkah, nowMakkahHM, dowMakkah, addDays, daysBetween, hijri, greg, dayName, DAYS, workdaysBetween,
     STATUS, statusPill, STU_STATUS, toast, fetchAll, requireRole, homeOf, logout, dataTable, fullscreenBtn, drawer, closeDrawer, confirmBox,
-    linkify, unionCount, planDayFor, loadTimeline, tlAt, dueRange, holdOn, stageBounds, stageStatus, stagePanelHtml, daysAr, duePhrase, levelColor, levelPill, preTaskFor, oralExam, formName, studentPanel, finishDate, finishText, stumbleInfo, discRules, periodFor, periodName, ladder, ladderExample, discStatus, leaveInfo, ordinal, BASIS, isRecitationDay, TASKS, taskName, groupTasks, fmtTaskVal, taskAmount, taskDetails, normWeights, taskWeight, gradeWeight, isViewOnly, gradedTasks, commitParties, commitTasks, dayDegrees, execTasks, dayExec, sessionScore, svg };
+    linkify, unionCount, planDayFor, loadTimeline, tlAt, tView, sepMode, measureSide, dueRange, holdOn, stageBounds, stageStatus, stagePanelHtml, daysAr, duePhrase, levelColor, levelPill, preTaskFor, oralExam, formName, studentPanel, finishDate, finishText, stumbleInfo, discRules, periodFor, periodName, ladder, ladderExample, discStatus, leaveInfo, ordinal, BASIS, isRecitationDay, TASKS, taskName, groupTasks, fmtTaskVal, taskAmount, taskDetails, normWeights, taskWeight, gradeWeight, isViewOnly, gradedTasks, commitParties, commitTasks, dayDegrees, execTasks, dayExec, sessionScore, svg };
 })();

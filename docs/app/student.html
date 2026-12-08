@@ -20,9 +20,9 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261130u">
+<link rel="stylesheet" href="app.css?v=20261208a">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=20261130u"></script>
+<script src="app.js?v=20261208a"></script>
 <style>
 /* تصميم الجوال أولًا: بطاقات مضغوطة، مهام اليوم في الأعلى، والتنقل أسفل الشاشة */
 body{font-size:14px;-webkit-tap-highlight-color:transparent}
@@ -52,6 +52,7 @@ body{font-size:14px;-webkit-tap-highlight-color:transparent}
 .notice{border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.7;margin-top:6px}
 .notice.gold{background:color-mix(in srgb,var(--gold) 14%,#fff);border:1px solid color-mix(in srgb,var(--gold) 45%,#fff);color:#5E4D27}
 .notice.blue{background:color-mix(in srgb,var(--blue) 9%,#fff);border:1px solid color-mix(in srgb,var(--blue) 25%,#fff);color:#24496B;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.notice.green{background:color-mix(in srgb,var(--green) 10%,#fff);border:1px solid color-mix(in srgb,var(--green) 30%,#fff);color:#1E5B3F}
 .links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .links a{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px;text-decoration:none;color:var(--primary);font-weight:700;font-size:13.5px;min-height:50px}
 .links a .ic{color:var(--gold)}
@@ -134,6 +135,17 @@ const dayN = planLive ? A.planDayFor(asg, P, nDays) : null;
 // الواجب يبدأ بعد آخر ما سمّعه: الباقي من الأيام السابقة يُضاف لواجب اليوم
 const DUE = dayN ? A.dueRange(asg, { ...P, cols, days }, dayN, TODAY) : null;
 const today = dayN ? (DUE ? { ...days[dayN], vals: { ...days[dayN].vals, [DUE.mc.id]: DUE.from, ...(DUE.mp ? { [DUE.mp.id]: DUE.to } : {}) } } : days[dayN]) : null;
+// «مستقلان»: المطلوب في التسميع القادم من مؤشر المعلم، مستقلًا عن تقدّم الطالب في خطته
+const SEP = planLive && A.sepMode(P) && P.recitation_mode !== 'none';
+const TDAY = SEP ? A.planDayFor(asg, P, nDays, TODAY, true, 't') : null;
+const TDUE = TDAY ? A.dueRange(asg, { ...P, cols, days }, TDAY, TODAY, true, 't') : null;
+function nextRecCard() {
+  if (!SEP || !TDAY || !days[TDAY]) return '';
+  const mt = A.groupTasks(cols, () => true).find(t => t.cols.some(c => c.is_progress && !c.detail_of));
+  const vals = { ...days[TDAY].vals, ...(TDUE ? { [TDUE.mc.id]: TDUE.from, ...(TDUE.mp ? { [TDUE.mp.id]: TDUE.to } : {}) } : {}) };
+  const what = mt ? A.fmtTaskVal(mt, vals) : null;
+  return `<div class="notice blue" style="margin-bottom:8px"><span><b>مطلوب في التسميع القادم:</b> اليوم ${TDAY}${what ? ` (${esc(what)})` : ''}${dayN > TDAY ? ` · أنت متقدّم في خطتك إلى اليوم ${dayN}` : ''}</span></div>`;
+}
 let unreadCount = unread.count || 0;
 
 // الإحصاءات
@@ -316,17 +328,19 @@ async function dash(el, view) {
     ` : ''}</div>
     ${A.isMobile && (ps === 'default' || ps === 'needs-install') ? `<div class="notice blue"><span>${ps === 'needs-install' ? 'ثبّت التطبيق على جوالك لتصلك الإشعارات.' : 'فعّل الإشعارات لتصلك رسائل المعلم والإدارة.'}</span><button class="btn sm" id="enableBtn">${ps === 'needs-install' ? 'تثبيت' : 'تفعيل'}</button></div>` : ''}
     ${sessionCard()}${finishCard()}
-    ${planLive ? `<a class="plancta" href="#plan"><div><b>${hold ? 'خطتك متوقفة حتى تختبر' : workToday ? 'مهام اليوم' : 'خطتك'}</b><span>${hold ? 'افتح الخطة لترى الاختبار' : workToday && execN && canExec ? `أنجزت ${doneN} من ${execN}` : `اليوم ${dayN} من ${nDays}`}</span></div><i>افتح الخطة ←</i></a>` : ''}` : ''}${view === 'plan' ? `
+    ${planLive ? `<a class="plancta" href="#plan"><div><b>${hold ? 'خطتك متوقفة حتى تختبر' : workToday ? 'مهام اليوم' : 'خطتك'}</b><span>${hold ? 'افتح الخطة لترى الاختبار' : workToday && execN && canExec ? `أنجزت ${doneN} من ${execN}` : `اليوم ${dayN} من ${nDays}`}</span></div><i>افتح الخطة ←</i></a>${nextRecCard()}` : ''}` : ''}${view === 'plan' ? `
     <div class="planhead"><div><b>${esc(P?.name || 'الخطة')}</b>${P?.book_name ? `<span>${esc(P.book_name)}</span>` : ''}</div>
       ${execN && canExec && !future ? `<div class="pbar"><div class="row"><span>أنجزت ${doneN} من ${execN}</span><b>${Math.round(doneN / execN * 100)}٪</b></div><i><s style="width:${Math.round(doneN / execN * 100)}%"></s></i></div>` : ''}</div>
     <div class="h3row"><h3>${isCur ? 'مهام اليوم' : future ? 'مهام يوم قادم' : 'مهام يوم سابق'}</h3><span></span></div>
+    ${view !== 'home' ? nextRecCard() : ''}
+    ${isCur && execN && canExec && doneN === execN && workToday && !hold ? `<div class="notice green" style="margin-bottom:6px"><span>أنجزت مهام اليوم ${dayN}، وينتقل لك اليوم ${Math.min(dayN + 1, nDays)} في يوم الخطة القادم.</span></div>` : ''}
     ${planLive && nDays ? `<div class="daynav"><button type="button" class="dbtn" data-dn="-1"${vN <= 1 ? ' disabled' : ''}>→ اليوم السابق</button><div class="dmid"><b>اليوم ${vN} من ${nDays}</b><span>${vDayDate ? A.dayName(vDayDate) + ' ' + A.greg(vDayDate) : ''}</span>${!isCur ? '<button type="button" class="dlink" data-dn="0">العودة لليوم</button>' : ''}</div><button type="button" class="dbtn" data-dn="1"${vN >= nDays ? ' disabled' : ''}>اليوم التالي ←</button></div>` : ''}
     ${future ? '<p class="hint" style="margin:0 4px 6px">للاطلاع فقط: لا يُعلَّم على يوم لم يأتِ بعد.</p>' : !isCur ? '<p class="hint" style="margin:0 4px 6px">يوم سابق: يمكنك تعليم ما أنجزته منه ولم تعلّمه.</p>' : ''}
     ${hold && isCur ? examCard(hold)
       : !P ? '<div class="empty">لم تُسند لك خطة بعد. تواصل مع إدارة البرنامج.</div>'
       : !planLive ? '<div class="empty">خطتك لم تُفعَّل بعد.</div>'
       : !workToday && isCur ? '<div class="empty">اليوم ليس من أيام الخطة. استرح وراجع ما سبق.</div>'
-      : `${DUE?.carry && isCur ? `<div class="notice gold" style="margin-bottom:6px">أُضيف لواجبك اليوم ${fmtNum(DUE.carry)} ${esc(DUE.unit || '')} لم تُسمِّعها بعد، فيبدأ واجبك من ${fmtNum(DUE.from)}.</div>` : ''}${visTasks.map((t, ti) => { const tc = ['#2A8C8C', '#3C82C4', '#7B6CC4', '#C9A227', '#E07B4F', '#2F9E6E'][ti % 6]; const v = A.fmtTaskVal(t, vDay?.vals); const info = viewOnly(t); const can = canExec && !info && !future; const on = t.cols.some(c => progress.has(c.id)); const isUrl = t.single?.value_type === 'url';
+      : `${DUE?.carry && isCur ? `<div class="notice gold" style="margin-bottom:6px">أُضيف لواجبك اليوم ${fmtNum(DUE.carry)} ${esc(DUE.unit || '')} ${SEP ? 'لم تنفّذها' : 'لم تُسمِّعها'} بعد، فيبدأ واجبك من ${fmtNum(DUE.from)}.</div>` : ''}${visTasks.map((t, ti) => { const tc = ['#2A8C8C', '#3C82C4', '#7B6CC4', '#C9A227', '#E07B4F', '#2F9E6E'][ti % 6]; const v = A.fmtTaskVal(t, vDay?.vals); const info = viewOnly(t); const can = canExec && !info && !future; const on = t.cols.some(c => progress.has(c.id)); const isUrl = t.single?.value_type === 'url';
           const gr = t.cols.some(c => c.graded);
           const inC = t.cols.filter(c => c.value_type !== 'bool' && c.value_type !== 'url');
           if (can && P.student_input === 'values' && inC.length) { const got = pvals[t.key] || {}, src = on ? got : (vDay.vals || {});

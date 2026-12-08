@@ -348,6 +348,14 @@ function tabRules() {
       ${(!ex && !rec) ? '<div class="errbox">الخطة بلا تسميع وبلا تنفيذ عند الطالب، فلا يوجد ما يُحسب به الالتزام. اختر أحدهما على الأقل.</div>' : ''}
     </fieldset>
 
+    ${(rec && ex) ? `<fieldset class="c-green"><legend>تقدّم يوم الطالب</legend>
+      <div><b class="small">يتقدّم يوم الطالب بـ…</b>
+      <div class="choices" style="margin-top:6px">${[['auto', 'تلقائي (مؤشر واحد)', 'يوم واحد للطالب والمعلم معًا، ويتقدّم حسب من ينفّذ المهمة الأساسية.'], ['separate', 'مستقلان', 'الطالب يمشي في خطته بتعليمه وحده، والمعلم يمشي في التسميع برصده وحده. مثال: نفّذ الطالب الأحد والاثنين والثلاثاء، ففي تسميع الثلاثاء يُطلب منه واجب الأحد.']].map(([k, l, h]) => `<label><input type="radio" name="ptrMode" value="${k}"${(P.pointer_mode || 'auto') === k ? ' checked' : ''}>${l} <span class="hint">${h}</span></label>`).join('')}</div></div>
+      ${P.pointer_mode === 'separate' ? `<div style="margin-top:8px"><b class="small">يُحسب الإنجاز والختم وتوقف المرحلة والاختبار على…</b>
+      <div class="choices" style="margin-top:6px">${[['recitation', 'التسميع عند المعلم', 'ما سمّعه الطالب فعلًا.'], ['execution', 'التنفيذ عند الطالب', 'ما علّم عليه الطالب أنه نفّذه.']].map(([k, l, h]) => `<label><input type="radio" name="measBy" value="${k}"${(P.measure_by || 'recitation') === k ? ' checked' : ''}>${l} <span class="hint">${h}</span></label>`).join('')}</div>
+      <p class="hint">التعثر والانضباط والسجلات لا تتغير: تُحسب من رصد كل يوم كما هي.</p></div>` : ''}
+    </fieldset>` : ''}
+
     ${rec ? `<fieldset class="c-violet"><legend>درجة التسميع</legend>
       <p class="hint">الدرجة = الدرجة الكاملة − (عدد كل نوع خطأ × قيمة خصمه). يرى المعلم هذه الأنواع في نموذج الرصد ويضغط + لكل خطأ.</p>
       ${(() => { const g = gradedP(); if (!g.length) return '<div class="note"><b>تُطبَّق على:</b> الجلسة كلها، لأنه لا توجد مهمة معلّمة «تقييم الضبط» في «المهام والأعمدة». علّم المهمة التي تريد تقييمها ليرصد المعلم أخطاءها هي فقط.</div>'; const w = normW(g.map(gW)); return `<div class="note"><b>تُطبَّق على:</b> ${g.map((t, i) => esc(t.name) + (g.length > 1 ? ` (${Math.round(w[i] * 100)}٪)` : '')).join('، ')} فقط، وهي المعلّمة «تقييم الضبط» في «المهام والأعمدة». يرصد المعلم الأخطاء عليها، ومنها «الضبط».${g.length > 1 ? ' درجة الجلسة متوسطها حسب الأوزان.' : ''}</div>`; })()}
@@ -377,6 +385,8 @@ function tabRules() {
   $$('[data-rd]').forEach(c => c.onchange = () => { P.recitation_days = $$('[data-rd]').filter(x => x.checked).map(x => +x.dataset.rd); markDirty(); });
   $$('[name=recMode]').forEach(r => r.onchange = () => { P.recitation_mode = r.value; if (r.value === 'none') P.recitation_weight = null; markDirty(); tabRules(); });
   $$('[name=sIn]').forEach(r => r.onchange = () => { P.student_input = r.value; markDirty(); });
+  $$('[name=ptrMode]').forEach(r => r.onchange = () => { P.pointer_mode = r.value; markDirty(); tabRules(); });
+  $$('[name=measBy]').forEach(r => r.onchange = () => { P.measure_by = r.value; markDirty(); });
   $$('[name=exec]').forEach(r => r.onchange = () => { P.student_execution = r.value; if (r.value !== 'counts') P.execution_weight = null; markDirty(); tabRules(); });
   $('#wExec') && ($('#wExec').oninput = e => { P.execution_weight = numOrNull(e.target.value); markDirty(); weightMsg(); });
   $('#wRec') && ($('#wRec').oninput = e => { P.recitation_weight = numOrNull(e.target.value); markDirty(); weightMsg(); });
@@ -947,6 +957,7 @@ async function savePlan() {
   try {
     const row = { name: P.name.trim(), description: P.description || null, book_name: P.book_name || null, audio_url: P.audio_url || null, book_url: P.book_url || null, whatsapp_url: P.whatsapp_url || null, extra_links: (P.extra_links || []).filter(l => (l.url || '').trim()).map(l => ({ label: (l.label || '').trim() || 'رابط', url: l.url.trim() })), status: P.status,
       workdays: P.workdays, recitation_mode: P.recitation_mode, progress_by: progressBy(), recitation_days: P.recitation_days, student_execution: P.student_execution, student_input: P.student_input || 'check',
+      pointer_mode: P.recitation_mode !== 'none' && P.student_execution !== 'none' ? (P.pointer_mode || 'auto') : 'auto', measure_by: P.measure_by || 'recitation',
       execution_weight: P.execution_weight, recitation_weight: P.recitation_weight, score_rules: P.score_rules, discipline_rules: P.discipline_rules };
     let planId = P.id;
     if (planId) { const r = await db.from('program_plans').update(row).eq('id', planId); if (r.error) throw r.error; }

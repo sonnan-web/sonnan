@@ -20,9 +20,9 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261130u">
+<link rel="stylesheet" href="app.css?v=20261208a">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=20261130u"></script>
+<script src="app.js?v=20261208a"></script>
 <style>
 .wrap{max-width:1200px;margin:0 auto;padding:12px max(14px,env(safe-area-inset-left,0px)) calc(90px + env(safe-area-inset-bottom,0px))}
 .room-card{border:1px solid var(--line);border-radius:12px;background:#fff;overflow:hidden}
@@ -154,7 +154,7 @@ SECTIONS.reports = async el => {
   const lastOf = {}; recs.forEach(r => { if (!lastOf[r.student_id] || r.rec_date > lastOf[r.student_id]) lastOf[r.student_id] = r.rec_date; });
   const pc = v => v == null ? '—' : Math.round(+v) + '٪';
   const rows = act.map(s => { const a = assignOf[s.id], P = a ? PLANS[a.plan_id] : null, m = MX[s.id];
-    return { s, P, m, day: P ? A.planDayFor(a, P, Object.keys(P.days || {}).length, TODAY, true) : null, sb: P && m ? A.stumbleInfo(m, P) : null, fin: P && m ? A.finishDate(m, P) : null }; })
+    return { s, P, m, day: P ? A.planDayFor(a, P, Object.keys(P.days || {}).length, TODAY, true, 't') : null, sb: P && m ? A.stumbleInfo(m, P) : null, fin: P && m ? A.finishDate(m, P) : null }; })
     .sort((x, y) => (y.sb?.sev || 0) - (x.sb?.sev || 0) || (y.sb?.inWin || 0) - (x.sb?.inWin || 0));
   box.innerHTML = rows.length ? `<table><thead><tr><th>الطالب</th><th>يوم الخطة</th><th>الإنجاز</th><th>الالتزام</th><th>الضبط</th><th>أيام التعثر</th><th>الختم المتوقع</th><th>آخر رصد</th></tr></thead><tbody>
     ${rows.map(x => `<tr><td>${esc(x.s.name)}</td><td class="num">${x.day ?? '—'}</td><td class="num">${pc(x.m?.ach)}</td><td class="num">${pc(x.m?.iltizam)}</td><td class="num">${pc(x.m?.dabt)}</td>
