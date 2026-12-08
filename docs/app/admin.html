@@ -20,10 +20,10 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261208c">
+<link rel="stylesheet" href="app.css?v=20261208d">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="app.js?v=20261208c"></script>
+<script src="app.js?v=20261208d"></script>
 <style>
 .plan-frame{width:100%;min-height:80vh;border:0;border-radius:12px;background:transparent}
 .cols-chart{display:flex;gap:3px;height:150px;align-items:stretch;overflow-x:auto;padding-bottom:2px}
@@ -1095,7 +1095,7 @@ SECTIONS.exams = el => {
   EX.tab = 'stages';
   if (EX.edit) { const sid = EX.edit, tab = EX.editTab || 'settings'; EX.edit = null;
     el.innerHTML = `${secHead('محرر الاختبار', 'الإعدادات والأسئلة والاستيراد من الإكسل والمعاينة', 'amber', `<button class="btn ghost sm" id="back">‹ كل الاختبارات</button>`)}
-      <iframe class="plan-frame" id="ef" src="exam.html?v=20261208c&embed=1&stage=${encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
+      <iframe class="plan-frame" id="ef" src="exam.html?v=20261208d&embed=1&stage=${encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#ef'), fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
     f.onload = () => { fit(); try { new ResizeObserver(fit).observe(f.contentDocument.body); } catch (e) {} };
@@ -1631,7 +1631,7 @@ SECTIONS.plans = async el => {
   const edit = SECTIONS.plans.edit, tab = SECTIONS.plans.tab; SECTIONS.plans.edit = null; SECTIONS.plans.tab = null;
   if (edit) {
     el.innerHTML = `${secHead(edit === 'new' ? 'خطة جديدة' : tab === 'assign' ? 'إضافة طلاب للخطة' : 'تعديل الخطة', 'التعديلات لا تؤثر على ما رُصد سابقًا', 'gold', `<button class="btn ghost sm" id="back">رجوع لقائمة الخطط</button>`)}
-      <iframe class="plan-frame" id="pf" src="plans.html?v=20261208c&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
+      <iframe class="plan-frame" id="pf" src="plans.html?v=20261208d&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#pf');
     const fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
@@ -2554,7 +2554,7 @@ SECTIONS.activity = async el => {
   const rows = base.map(x => {
     const vs = (byU[x.user_id] || []).slice().sort((a, b) => a.day < b.day ? -1 : 1), lv = vs[vs.length - 1];
     const lastDay = lv?.day || (lastIn[x.user_id] ? new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Riyadh' }).format(new Date(lastIn[x.user_id])) : null);
-    return { x, uid: x.user_id, name: x.name, teacher: x.teacher, room: x.room, nat: x.nationality || '', status: x.statusLabel || '',
+    return { x, uid: x.user_id, name: x.name, teacher: x.teacher, room: x.room, plan: x.plan || '—', nat: x.nationality || '', status: x.statusLabel || '',
       last: lastDay, lastAt: lv?.last_at || lastIn[x.user_id] || null, days30: vs.filter(v => v.day >= d30).length,
       inst: vs.some(v => v.standalone), push: lv?.push || '', pushL: lv ? (PUSH_L[lv.push] || lv.push || '—') : '—',
       country: lv?.tz ? A.zoneCountry(lv.tz) : '', platform: lv?.platform || '', tracked: !!lv };
@@ -2599,7 +2599,7 @@ SECTIONS.activity = async el => {
   const cols = [
     { key: 'sel', label: '', html: r => `<input type="checkbox" class="selbox" data-sel="${r.uid}"${ACT.sel.has(r.uid) ? ' checked' : ''} aria-label="تحديد ${esc(r.name)}">` },
     { key: 'name', label: 'الاسم' },
-    ...(isT ? [] : [{ key: 'teacher', label: 'المعلم', filter: true }, { key: 'room', label: 'الفترة', filter: true }]),
+    ...(isT ? [] : [{ key: 'plan', label: 'البرنامج', filter: true }, { key: 'teacher', label: 'المعلم', filter: true }, { key: 'room', label: 'الفترة', filter: true }]),
     { key: 'last', label: 'آخر دخول', val: r => r.last || '', html: r => `<span class="${r.last ? '' : 'muted'}">${esc(lastTxt(r))}</span>` },
     { key: 'days30', label: 'أيام الدخول (30)', num: true },
     { key: 'instL', label: 'التطبيق', filter: true, val: r => !r.tracked ? '—' : r.inst ? 'مثبّت' : 'غير مثبّت' },
@@ -2617,7 +2617,7 @@ SECTIONS.activity = async el => {
     } });
   syncSel();
   $('#acExp').onclick = () => A.exportXlsx(`نشاط ${isT ? 'المعلمين' : 'الطلاب'} - ${TODAY}`, 'نشاط المستخدمين',
-    [['الاسم', r => r.name], ...(isT ? [] : [['المعلم', r => r.teacher], ['الفترة', r => r.room]]), ['آخر دخول', r => r.last || 'لم يدخل'], ['أيام الدخول في 30 يومًا', r => r.days30],
+    [['الاسم', r => r.name], ...(isT ? [] : [['البرنامج', r => r.plan], ['المعلم', r => r.teacher], ['الفترة', r => r.room]]), ['آخر دخول', r => r.last || 'لم يدخل'], ['أيام الدخول في 30 يومًا', r => r.days30],
      ['التطبيق', r => !r.tracked ? '' : r.inst ? 'مثبّت' : 'غير مثبّت'], ['الإشعارات', r => r.pushL], ['الدولة', r => r.country], ['الجهاز', r => r.platform], ...(isT ? [] : [['الجنسية', r => r.nat], ['الحالة', r => r.status]])], tbl.getRows());
   $('#acSend').onclick = () => {
     const sel = rows.filter(r => ACT.sel.has(r.uid));
