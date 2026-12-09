@@ -193,6 +193,11 @@
           <label class="f">اختبار القبول<select id="apTest">${Object.entries(TEST).map(([k, l]) => `<option value="${k}"${v.test_type === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
           <label class="f">يبدأ الطالب بعد قبوله بـ <span class="hint">0 = يوم القبول نفسه</span><input type="number" id="apStart" min="0" max="60" value="${v.start_after_days ?? 1}"></label>
         </div><p class="hint" style="margin-top:6px">تفاصيل الاختبار ومواعيده تُضبط في المرحلة القادمة.</p></div>
+        <div class="card c-amber"><h3>شروط التسجيل (فرز تلقائي)</h3><div class="g2" style="margin-top:8px">
+          <label class="f">البرنامج مخصص لـ<select id="apGender">${[['all', 'الذكور والإناث'], ['ذكر', 'الذكور فقط'], ['أنثى', 'الإناث فقط']].map(([k, l]) => `<option value="${k}"${(v.gender_rule || 'all') === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
+          <label class="f">أقل حفظ من القرآن <span class="hint">بالأجزاء، 0 = لا يُشترط</span><input type="number" id="apMinParts" min="0" max="30" step="0.5" value="${v.min_parts ?? 0}"></label>
+        </div><p class="hint" style="margin-top:6px">من لا يستوفي الشرط يُحفظ طلبه بحالة «غير مستوفٍ» (للإحصاء)، وتظهر له رسالة لطيفة بالسبب.</p>
+          <label class="f" style="margin-top:8px">رابط قروب المرشحين <span class="hint">اختياري؛ يظهر للمتقدم المستوفي بعد إرسال طلبه</span><input type="url" id="apCand" dir="ltr" value="${esc(v.candidates_url || '')}" placeholder="https://chat.whatsapp.com/..."></label></div>
         <button class="btn" id="apSave">حفظ</button>`, root => {
         const syncMode = () => { $('#apOpensW', root).style.visibility = $('#apMode', root).value === 'scheduled' ? 'visible' : 'hidden'; };
         $('#apMode', root).onchange = syncMode; syncMode();
@@ -204,9 +209,13 @@
             if (opens && closes && closes < opens && mode === 'scheduled') throw new Error('يوم الإغلاق قبل يوم الفتح');
             const start = Math.round(+$('#apStart', root).value);
             if (!(start >= 0 && start <= 60)) throw new Error('مدة البدء بين 0 و60 يومًا');
+            const minParts = +$('#apMinParts', root).value || 0, cand = clean($('#apCand', root).value);
+            if (!(minParts >= 0 && minParts <= 30)) throw new Error('أقل حفظ بين 0 و30 جزءًا');
+            if (cand && !/^https?:\/\//i.test(cand)) throw new Error('رابط القروب يبدأ بـ https://');
             const rec = { plan_id: p.id, listed: $('#apListed', root).checked, reg_mode: mode, opens_on: mode === 'scheduled' ? opens : null, closes_on: closes,
               title: clean($('#apTitle', root).value) || null, summary: clean($('#apSum', root).value) || null, test_type: $('#apTest', root).value,
-              start_after_days: start, sort: Math.round(+$('#apSort', root).value || 0), updated_at: new Date().toISOString(), updated_by: ctx.me.id };
+              start_after_days: start, sort: Math.round(+$('#apSort', root).value || 0), updated_at: new Date().toISOString(), updated_by: ctx.me.id,
+              gender_rule: $('#apGender', root).value, min_parts: minParts, candidates_url: cand || null };
             const { error } = await db.from('plan_admission').upsert(rec); if (error) throw new Error(arMsg(error));
             toast('حُفظ إعداد التسجيل'); A.closeDrawer(); admPlans(el, ctx);
           } catch (e) { toast(arMsg(e), true); b.disabled = false; }
@@ -215,5 +224,90 @@
     }
   }
 
-  window.Admissions = { landing, admPlans };
+  // ===== طلبات التسجيل =====
+  const APP_ST = { new: ['قيد المراجعة', 'info'], ineligible: ['غير مستوفٍ', 'plain'], rejected: ['مرفوض', 'bad'], withdrawn: ['منسحب', 'plain'], accepted: ['مقبول', 'ok'] };
+  const ageOf = d => { if (!d) return null; const t = A.todayMakkah(); let a = +t.slice(0, 4) - +d.slice(0, 4); if (t.slice(5) < d.slice(5)) a--; return a; };
+  const atMakkah = t => t ? new Date(t).toLocaleDateString('en-CA', { timeZone: 'Asia/Riyadh' }) : '';
+
+  async function applications(el, ctx) {
+    el.innerHTML = secHead('طلبات التسجيل', 'المتقدمون من نموذج التسجيل العام (ليسوا طلابًا بعد)', 'blue') + '<div class="card"><p class="hint">جارٍ التحميل…</p></div>';
+    const [{ data: apps, error }, { data: adm }] = await Promise.all([
+      db.from('applications').select('*').order('created_at', { ascending: false }).limit(5000),
+      db.from('plan_admission').select('plan_id,title')
+    ]);
+    if (error) { el.innerHTML = secHead('طلبات التسجيل', '', 'blue') + `<div class="error">${esc(arMsg(error))}</div>`; return; }
+    const titleOf = Object.fromEntries((ctx.D.plans || []).map(p => [p.id, p.name]));
+    (adm || []).forEach(a => { if (a.title) titleOf[a.plan_id] = a.title; });
+    const rows = (apps || []).map(x => ({ x, plan: titleOf[x.plan_id] || '—', st: (APP_ST[x.status] || [x.status])[0], age: ageOf(x.birth_date), day: atMakkah(x.created_at) }));
+    const n = k => rows.filter(r => r.x.status === k).length;
+
+    el.innerHTML = STYLE + secHead('طلبات التسجيل', 'المتقدمون من نموذج التسجيل العام (ليسوا طلابًا بعد، ولا يظهرون في أي قائمة أخرى)', 'blue',
+      `<button class="btn ghost sm" type="button" id="apxExp">تصدير إكسل</button>`) + `
+      <div class="kpis" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-bottom:10px">
+        ${[['كل الطلبات', rows.length, 'gold'], ['قيد المراجعة', n('new'), 'blue'], ['غير مستوفٍ', n('ineligible'), 'slate'], ['مرفوض', n('rejected'), 'red'], ['مقبول', n('accepted'), 'green']]
+          .map(([l, v, c]) => `<div class="card" style="--a:var(--${c})"><span class="hint">${l}</span><b style="font-size:22px">${fmtNum(v)}</b></div>`).join('')}
+      </div>
+      <div class="card"><div id="apxTbl"></div></div>`;
+    $('#apxExp', el).onclick = () => A.exportXlsx('طلبات التسجيل', 'الطلبات', [
+      ['رقم الطلب', r => r.x.code], ['الاسم', r => r.x.name], ['البرنامج', r => r.plan], ['الحالة', r => r.st], ['السبب', r => r.x.status_note],
+      ['الجوال', r => r.x.phone], ['البريد الإلكتروني', r => r.x.email], ['الجنس', r => r.x.gender], ['تاريخ الميلاد', r => r.x.birth_date], ['العمر', r => r.age],
+      ['الجنسية', r => r.x.nationality], ['مكان الإقامة', r => r.x.residence], ['التعليم', r => r.x.education], ['حفظ القرآن', r => r.x.quran_parts], ['العربية', r => r.x.arabic],
+      ['تاريخ الطلب', r => r.day], ['ملاحظة المشرف', r => r.x.admin_note], ['حساب موجود', r => r.x.existing_user_id ? 'نعم' : '']], rows);
+
+    A.dataTable($('#apxTbl', el), {
+      rows, sortKey: 'created', dir: -1,
+      onRow: r => openApp(r),
+      cols: [
+        { key: 'code', label: 'رقم الطلب', val: r => r.x.code, html: r => `<span dir="ltr" style="font-family:ui-monospace,monospace;font-weight:700">${esc(r.x.code)}</span>` },
+        { key: 'name', label: 'الاسم', val: r => r.x.name, html: r => `<b>${esc(r.x.name)}</b>${r.x.existing_user_id ? ' <span class="pill warn" title="البريد مسجّل لحساب في المنصة">له حساب سابق</span>' : ''}` },
+        { key: 'plan', label: 'البرنامج', filter: true, val: r => r.plan },
+        { key: 'st', label: 'الحالة', filter: true, val: r => r.st, html: r => `<span class="pill ${(APP_ST[r.x.status] || [, 'plain'])[1]}">${esc(r.st)}</span>` },
+        { key: 'gender', label: 'الجنس', filter: true, val: r => r.x.gender },
+        { key: 'age', label: 'العمر', num: true, val: r => r.age },
+        { key: 'nat', label: 'الجنسية', filter: true, val: r => r.x.nationality },
+        { key: 'parts', label: 'الحفظ (جزء)', num: true, val: r => r.x.quran_parts == null ? null : +r.x.quran_parts },
+        { key: 'created', label: 'تاريخ الطلب', num: true, val: r => r.x.created_at, html: r => `<span class="hint">${esc(A.greg(r.day))}</span>` }
+      ]
+    });
+
+    function openApp({ x, plan, st, age }) {
+      const wa = 'https://wa.me/' + encodeURIComponent(x.phone);
+      const line = (l, v) => `<div class="row" style="justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--soft-line)"><span class="hint" style="font-size:12.5px">${l}</span><b style="text-align:left">${v}</b></div>`;
+      A.drawer('طلب ' + x.code, `
+        <div class="card"><div class="head"><h3>${esc(x.name)}</h3><span class="pill ${(APP_ST[x.status] || [, 'plain'])[1]}">${esc(st)}</span></div>
+          ${x.status_note ? `<div class="hintbox">${esc(x.status_note)}</div>` : ''}
+          ${x.existing_user_id ? '<div class="hintbox" style="margin-top:6px">هذا البريد مسجّل لحساب موجود في المنصة (قد يكون طالبًا سابقًا). راجع ملفه قبل القبول.</div>' : ''}
+          <div style="margin-top:6px">
+          ${line('البرنامج', esc(plan))}${line('الجوال', `<a href="${esc(wa)}" target="_blank" rel="noopener" dir="ltr">+${esc(x.phone)}</a>`)}
+          ${line('البريد', `<span dir="ltr">${esc(x.email)}</span>`)}${line('الجنس', esc(x.gender || '—'))}
+          ${line('تاريخ الميلاد', x.birth_date ? `${esc(A.greg(x.birth_date))} (${age} سنة)` : '—')}${line('الجنسية', esc(x.nationality || '—'))}
+          ${line('مكان الإقامة', esc(x.residence || '—'))}${line('التعليم', esc(x.education || '—'))}
+          ${line('حفظ القرآن', x.quran_parts == null ? '—' : String(+x.quran_parts) + ' جزء')}${line('إجادة العربية', esc(x.arabic || '—'))}
+          ${line('تاريخ الطلب', esc(A.hijri(atMakkah(x.created_at)) + ' · ' + A.greg(atMakkah(x.created_at))))}
+          </div></div>
+        <div class="card c-violet"><h3>ملاحظة للمشرفين</h3><textarea id="axNote" rows="3" style="margin-top:6px" placeholder="لا يراها المتقدم">${esc(x.admin_note || '')}</textarea>
+          <button class="btn ghost sm" type="button" id="axSaveNote" style="margin-top:6px;justify-self:start">حفظ الملاحظة</button></div>
+        <div class="card c-red"><h3>القرار</h3>
+          <p class="hint" style="margin-top:4px">القبول وإنشاء حساب الطالب يأتي في خطوة لاحقة (بعد الاختبار واختيار الفترة).</p>
+          ${x.status === 'rejected' || x.status === 'ineligible' || x.status === 'withdrawn'
+            ? `<button class="btn ghost" type="button" id="axReopen" style="margin-top:8px">إعادة الطلب إلى «قيد المراجعة»</button>`
+            : x.status === 'new' ? `<label class="f" style="margin-top:8px">سبب الرفض <span class="hint">اختياري؛ يظهر للمتقدم في صفحة «طلبي»</span><input type="text" id="axReason" maxlength="200"></label>
+              <button class="btn danger" type="button" id="axReject" style="margin-top:8px">رفض الطلب</button>` : ''}
+        </div>`, root => {
+        const save = async (patch, msg) => {
+          const { error } = await db.from('applications').update({ ...patch, updated_at: new Date().toISOString(), updated_by: ctx.me.id }).eq('id', x.id);
+          if (error) return toast(arMsg(error), true);
+          toast(msg); A.closeDrawer(); applications(el, ctx);
+        };
+        $('#axSaveNote', root).onclick = () => save({ admin_note: clean($('#axNote', root).value) || null }, 'حُفظت الملاحظة');
+        const rj = $('#axReject', root); if (rj) rj.onclick = async () => {
+          if (!await A.confirmBox(`رفض طلب ${x.name}؟ سيرى المتقدم في صفحة «طلبي» أن طلبه لم يُقبل.`, 'رفض')) return;
+          save({ status: 'rejected', status_note: clean($('#axReason', root).value) || null }, 'رُفض الطلب');
+        };
+        const ro = $('#axReopen', root); if (ro) ro.onclick = () => save({ status: 'new', status_note: null }, 'أُعيد الطلب إلى قيد المراجعة');
+      });
+    }
+  }
+
+  window.Admissions = { landing, admPlans, applications };
 })();

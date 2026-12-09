@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>التسجيل في برنامج — جمعية سنن</title>
+<meta name="description" content="نموذج التسجيل في برامج جمعية سنن للتعليم عن بعد">
+<meta name="theme-color" content="#0F2F33">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="سنن">
+<link rel="manifest" href="manifest-apply.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap">
+<script>
+/* تحديث تلقائي: إذا نُشرت نسخة أحدث تُعاد الصفحة مرة واحدة لتحمّلها (لا تبقى نسخة قديمة مخزّنة) */
+document.addEventListener('DOMContentLoaded', function () { try { var l = document.querySelector('link[href*="app.css"]'), cur = l && (l.getAttribute('href').match(/v=([^&]+)/) || [])[1]; if (!cur) return;
+  fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
+    var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
+</script>
+<link rel="stylesheet" href="app.css?v=20261209b">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="app.js?v=20261209b"></script>
+<link rel="stylesheet" href="apply.css?v=20261209b">
+<script src="apply.js?v=20261209b"></script>
+</head>
+<body>
+<header class="ap-top"><a class="mark" href="welcome.html" aria-label="الصفحة الرئيسية">سنن</a><b>التسجيل في برنامج</b><a class="lnk" href="request.html">طلبي</a></header>
+<main class="ap" id="page"><div class="skeleton">جارٍ التحميل…</div></main>
+<script>
+(async () => {
+'use strict';
+const A = App, { db, $, esc, fmtNum } = A, P = Apply;
+const planId = new URLSearchParams(location.search).get('plan') || '';
+const dateTxt = d => d ? `${A.hijri(d)} (${A.greg(d)})` : '';
+const fail = msg => { $('#page').innerHTML = `<section class="ap-card"><p>${msg}</p><a class="btn ghost" href="welcome.html#programs">البرامج المتاحة</a></section>`; };
+
+if (!/^[0-9a-f-]{36}$/i.test(planId)) return fail('اختر البرنامج من صفحة البرامج المتاحة.');
+const { data: F, error } = await db.rpc('admission_form', { p_plan: planId });
+if (error) return fail('تعذّر تحميل النموذج الآن. أعد المحاولة بعد قليل.');
+if (!F) return fail('هذا البرنامج غير متاح للتسجيل.');
+document.title = `التسجيل في ${F.title} — جمعية سنن`;
+if (F.state !== 'open') return fail(F.state === 'soon' ? `التسجيل في «${esc(F.title)}» يفتح ${dateTxt(F.opens_on)} بإذن الله.` : `التسجيل في «${esc(F.title)}» مغلق حاليًا.`);
+
+const TEST = { none: 'بلا اختبار قبول', session: 'اختبار قبول: جلسة تسميع مع معلم', questions: 'اختبار قبول: أسئلة إلكترونية' };
+const conds = [
+  F.gender_rule !== 'all' ? (F.gender_rule === 'ذكر' ? 'للذكور' : 'للإناث') : '',
+  +F.min_parts > 0 ? `حفظ ${+F.min_parts} من أجزاء القرآن على الأقل` : '',
+  TEST[F.test_type] || '',
+  F.closes_on ? `آخر يوم للتسجيل ${dateTxt(F.closes_on)}` : ''
+].filter(Boolean);
+const EDU = ['ابتدائي', 'متوسط', 'ثانوي', 'جامعي', 'دراسات عليا'];
+const AR = ['ممتازة', 'جيدة', 'متوسطة', 'ضعيفة'];
+const opts = (arr, ph) => `<option value="">${ph}</option>` + arr.map(x => `<option>${esc(x)}</option>`).join('');
+
+$('#page').innerHTML = `
+  <section class="ap-card head">
+    <h1>${esc(F.title)}</h1>
+    ${F.summary ? `<p>${esc(F.summary)}</p>` : ''}
+    ${conds.length ? `<div class="conds">${conds.map(c => `<span class="pill gold">${esc(c)}</span>`).join('')}</div>` : ''}
+  </section>
+  <form class="ap-card" id="fm" novalidate>
+    <h2>بياناتك</h2>
+    <p>لا تحتاج حسابًا الآن. بعد الإرسال يظهر لك <b>رقم طلب</b> تتابع به طلبك.</p>
+    <label class="f">الاسم الرباعي<input id="fName" type="text" autocomplete="name" required maxlength="120" placeholder="الاسم كما في الهوية"></label>
+    <div class="f" style="display:grid;gap:6px;font-weight:700;font-size:14px">الجنس<div class="seg" role="radiogroup" aria-label="الجنس">
+      <label><input type="radio" name="g" value="ذكر"> ذكر</label><label><input type="radio" name="g" value="أنثى"> أنثى</label></div></div>
+    <div class="row2">
+      <label class="f">تاريخ الميلاد<input id="fBirth" type="date" required max="${A.todayMakkah()}"></label>
+      <label class="f">الجنسية<select id="fNat" required>${opts(F.nationalities || [], 'اختر')}</select></label>
+    </div>
+    <label class="f">بلد الإقامة<input id="fRes" type="text" required maxlength="80" placeholder="مثل: السعودية — الرياض"></label>
+    <div class="f" style="display:grid;gap:6px;font-weight:700;font-size:14px">رقم الجوال (واتساب)<div class="phone">${P.dialSelect('fDial')}<input id="fPhone" type="tel" inputmode="numeric" autocomplete="tel-national" required placeholder="5XXXXXXXX" aria-label="رقم الجوال"></div></div>
+    <label class="f">البريد الإلكتروني <span class="hint">تدخل به المنصة بعد قبولك، فاكتبه بدقة</span><input id="fEmail" type="email" dir="ltr" autocomplete="email" required maxlength="120" placeholder="name@example.com"></label>
+    <div class="row2">
+      <label class="f">المستوى التعليمي<select id="fEdu">${opts(EDU, 'اختر')}</select></label>
+      <label class="f">إجادة العربية<select id="fAr">${opts(AR, 'اختر')}</select></label>
+    </div>
+    <label class="f">مقدار حفظك من القرآن <span class="hint">بالأجزاء، من 0 إلى 30 (يقبل نصف جزء مثل 2.5)</span><input id="fParts" type="text" inputmode="decimal" required placeholder="مثال: 5"></label>
+    <input class="hp" id="fSite" type="text" tabindex="-1" autocomplete="off" aria-hidden="true">
+    <h2 style="margin-top:6px">الإقرارات</h2>
+    <label class="pledge"><input type="checkbox" id="pT"> اطلعت على شروط البرنامج ونظامه، وألتزم بها.</label>
+    <label class="pledge"><input type="checkbox" id="pP"> رقم الجوال الذي كتبته صحيح، وعليه واتساب.</label>
+    <label class="pledge"><input type="checkbox" id="pD"> أستطيع الالتزام بالحفظ اليومي وحضور التسميع في موعده.</label>
+    <p class="err" id="err" role="alert" hidden></p>
+    <button class="btn gold block big" id="send" type="submit">إرسال الطلب</button>
+  </form>`;
+
+$('#fm').onsubmit = async e => {
+  e.preventDefault();
+  const err = $('#err'), show = m => { err.textContent = m; err.hidden = false; err.scrollIntoView({ block: 'center', behavior: 'smooth' }); };
+  err.hidden = true;
+  if ($('#fSite').value) return; // حقل خفي يملؤه البرامج الآلية فقط
+  const v = id => $('#' + id).value.trim();
+  const g = document.querySelector('input[name=g]:checked')?.value || '';
+  const parts = P.toWestern(v('fParts')).replace('٫', '.').replace(',', '.');
+  const phone = P.phoneOf($('#fDial').value, v('fPhone'));
+  if (v('fName').split(/\s+/).length < 3) return show('اكتب اسمك ثلاثيًا على الأقل (ويُفضَّل الرباعي).');
+  if (!g) return show('اختر الجنس.');
+  if (!v('fBirth')) return show('اكتب تاريخ ميلادك.');
+  if (!v('fNat')) return show('اختر الجنسية.');
+  if (!v('fRes')) return show('اكتب بلد الإقامة.');
+  if (phone.length < 8 || phone.length > 15) return show('رقم الجوال غير صحيح.');
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v('fEmail'))) return show('البريد الإلكتروني غير صحيح.');
+  if (parts === '' || isNaN(+parts) || +parts < 0 || +parts > 30) return show('اكتب مقدار حفظك من القرآن رقمًا من 0 إلى 30.');
+  if (!($('#pT').checked && $('#pP').checked && $('#pD').checked)) return show('يلزم الإقرار بالبنود الثلاثة.');
+  const b = $('#send'); b.disabled = true; b.textContent = 'جارٍ الإرسال…';
+  const { data, error } = await db.rpc('apply_submit', { p: {
+    plan_id: planId, name: v('fName'), gender: g, birth_date: v('fBirth'), nationality: v('fNat'), residence: v('fRes'),
+    phone, email: v('fEmail'), education: v('fEdu'), arabic: v('fAr'), quran_parts: parts,
+    pledges: { terms: true, phone: true, daily: true } } });
+  if (error || !data) { b.disabled = false; b.textContent = 'إرسال الطلب'; return show(P.arMsg(error)); }
+  P.store.add({ code: data.code, phone, title: F.title });
+  location.replace('request.html?code=' + encodeURIComponent(data.code) + '&new=1');
+};
+})();
+</script>
+</body>
+</html>

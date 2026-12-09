@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>طلبي — جمعية سنن</title>
+<meta name="description" content="متابعة طلب التسجيل في برامج جمعية سنن">
+<meta name="theme-color" content="#0F2F33">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="سنن">
+<link rel="manifest" href="manifest-apply.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap">
+<script>
+/* تحديث تلقائي: إذا نُشرت نسخة أحدث تُعاد الصفحة مرة واحدة لتحمّلها (لا تبقى نسخة قديمة مخزّنة) */
+document.addEventListener('DOMContentLoaded', function () { try { var l = document.querySelector('link[href*="app.css"]'), cur = l && (l.getAttribute('href').match(/v=([^&]+)/) || [])[1]; if (!cur) return;
+  fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
+    var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
+</script>
+<link rel="stylesheet" href="app.css?v=20261209b">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="app.js?v=20261209b"></script>
+<link rel="stylesheet" href="apply.css?v=20261209b">
+<script src="apply.js?v=20261209b"></script>
+</head>
+<body>
+<header class="ap-top"><a class="mark" href="welcome.html" aria-label="الصفحة الرئيسية">سنن</a><b>طلبي</b><a class="lnk" href="welcome.html#programs">البرامج</a></header>
+<main class="ap"><div id="install"></div><div id="page" style="display:grid;gap:14px"><div class="skeleton">جارٍ التحميل…</div></div></main>
+<script>
+(async () => {
+'use strict';
+const A = App, { db, $, esc } = A, P = Apply;
+const qs = new URLSearchParams(location.search), isNew = qs.has('new');
+const TEST = { session: 'اختبار القبول (جلسة تسميع مع معلم)', questions: 'اختبار القبول (أسئلة إلكترونية)' };
+const when = t => { const d = new Date(t).toLocaleDateString('en-CA', { timeZone: 'Asia/Riyadh' }); return `${A.hijri(d)} (${A.greg(d)})`; };
+
+// خطوات الرحلة وحالة الطلب
+function view(r) {
+  const steps = [['استلام الطلب', `وصل طلبك ${when(r.created_at)}.`]];
+  if (TEST[r.test_type]) steps.push([TEST[r.test_type], 'يُفتح لك حجز الموعد هنا بعد مراجعة طلبك.']);
+  steps.push(['اختيار فترة التسميع', 'تختار الفترة المناسبة لك من الفترات المتاحة.'], ['قبول الطلب وبدء الدراسة', 'تنشئ كلمة المرور وتدخل المنصة طالبًا.']);
+  const st = r.status, cls = i => st === 'accepted' ? 'done' : st === 'new' ? (i === 0 ? 'done' : i === 1 ? 'now' : '') : (i === 0 ? 'done' : 'stop');
+  const box = st === 'new' ? `<div class="state-box wait">طلبك قيد المراجعة. ستظهر لك الخطوة التالية في هذه الصفحة بإذن الله.</div>`
+    : st === 'accepted' ? `<div class="state-box ok">مبارك، قُبل طلبك. <a href="index.html">ادخل المنصة</a></div>`
+    : st === 'ineligible' ? `<div class="state-box bad">نشكر اهتمامك، لكن طلبك لا يستوفي شروط البرنامج${r.note ? `: ${esc(r.note)}` : ''}.</div>`
+    : st === 'withdrawn' ? `<div class="state-box bad">سُحب هذا الطلب.</div>`
+    : `<div class="state-box bad">نعتذر، لم يُقبل طلبك في هذا البرنامج${r.note ? `: ${esc(r.note)}` : ''}. نسأل الله لك التوفيق.</div>`;
+  return `<section class="ap-card head" data-code="${esc(r.code)}">
+    ${isNew && qs.get('code') === r.code ? '<div class="state-box ok">وصل طلبك بنجاح. احتفظ برقم الطلب، فبه تتابع طلبك من أي جهاز مع رقم جوالك.</div>' : ''}
+    <h1>${esc(r.title)}</h1>
+    <p>${esc(r.name)}</p>
+    <div><div class="hint" style="margin-bottom:4px">رقم الطلب</div><div class="code">${esc(r.code)}</div></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost" type="button" data-copy="${esc(r.code)}">نسخ رقم الطلب</button>
+      ${r.candidates_url ? `<a class="btn ok" href="${esc(r.candidates_url)}" target="_blank" rel="noopener">انضم لقروب المرشحين</a>` : ''}</div>
+    ${box}
+    <ol class="steps">${steps.map(([t, s], i) => `<li class="${cls(i)}"><div><b>${esc(t)}</b><span>${esc(s)}</span></div></li>`).join('')}</ol>
+    <button class="btn ghost sm" type="button" data-forget="${esc(r.code)}" style="justify-self:start">إزالة الطلب من هذا الجهاز</button>
+  </section>`;
+}
+
+const lookupForm = (msg = '') => `<form class="ap-card" id="lk" novalidate>
+    <h2>تابع طلبك</h2>
+    <p>اكتب رقم طلبك ورقم الجوال الذي سجّلت به.</p>
+    <label class="f">رقم الطلب<input id="lCode" type="text" dir="ltr" autocapitalize="characters" autocomplete="off" maxlength="8" placeholder="مثل: 4H5X2D7K" style="letter-spacing:2px;text-align:center;font-weight:800"></label>
+    <div class="f" style="display:grid;gap:6px;font-weight:700;font-size:14px">رقم الجوال<div class="phone">${P.dialSelect('lDial')}<input id="lPhone" type="tel" inputmode="numeric" placeholder="5XXXXXXXX" aria-label="رقم الجوال"></div></div>
+    <p class="err" id="lErr" role="alert" ${msg ? '' : 'hidden'}>${esc(msg)}</p>
+    <button class="btn block big" type="submit">عرض الطلب</button>
+    <p class="hint">لم تسجّل بعد؟ <a href="welcome.html#programs">اختر برنامجًا وسجّل</a></p>
+  </form>`;
+
+async function render() {
+  const saved = P.store.all();
+  const rows = [];
+  for (const s of saved) {
+    const { data, error } = await db.rpc('apply_track', { p_code: s.code, p_phone: s.phone });
+    if (error) { $('#page').innerHTML = '<section class="ap-card"><p>تعذّر الاتصال. تأكد من الإنترنت وأعد المحاولة.</p><button class="btn" type="button" onclick="location.reload()">إعادة المحاولة</button></section>'; return; }
+    if (data) rows.push(data); else P.store.remove(s.code);
+  }
+  $('#page').innerHTML = rows.map(view).join('') + (rows.length ? `<details class="ap-card"><summary style="font-weight:800;cursor:pointer">متابعة طلب آخر</summary>${lookupForm()}</details>` : lookupForm());
+  P.installCard(rows.length ? $('#install') : null);
+  document.querySelectorAll('[data-copy]').forEach(b => b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.copy); A.toast('نُسخ رقم الطلب'); } catch (e) { A.toast(b.dataset.copy); } });
+  document.querySelectorAll('[data-forget]').forEach(b => b.onclick = async () => {
+    if (!await A.confirmBox('إزالة الطلب من هذا الجهاز؟ يبقى طلبك محفوظًا عندنا، وتستطيع عرضه لاحقًا برقم الطلب والجوال.', 'إزالة')) return;
+    P.store.remove(b.dataset.forget); render();
+  });
+  const f = $('#lk'); if (!f) return;
+  f.onsubmit = async e => {
+    e.preventDefault();
+    const code = P.toWestern($('#lCode').value).toUpperCase().replace(/[^A-Z0-9]/g, ''), phone = P.phoneOf($('#lDial').value, $('#lPhone').value);
+    const err = $('#lErr'), show = m => { err.textContent = m; err.hidden = false; };
+    if (code.length !== 8) return show('رقم الطلب 8 خانات من حروف إنجليزية وأرقام.');
+    if (phone.length < 8) return show('اكتب رقم الجوال.');
+    const { data, error } = await db.rpc('apply_track', { p_code: code, p_phone: phone });
+    if (error) return show(P.arMsg(error));
+    if (!data) return show('لم نجد طلبًا بهذا الرقم وهذا الجوال. تأكد منهما.');
+    P.store.add({ code, phone, title: data.title }); render();
+  };
+}
+await render();
+})();
+</script>
+</body>
+</html>

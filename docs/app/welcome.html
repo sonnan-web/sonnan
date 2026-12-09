@@ -21,9 +21,9 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261209a">
+<link rel="stylesheet" href="app.css?v=20261209b">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=20261209a"></script>
+<script src="app.js?v=20261209b"></script>
 <style>
 body{background:var(--bg);font-size:15px;-webkit-tap-highlight-color:transparent}
 .wl-top{position:sticky;top:0;z-index:20;background:rgba(15,47,51,.96);backdrop-filter:blur(8px);color:#fff;border-bottom:2px solid var(--gold);padding:max(8px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-left,0px)) 8px;display:flex;align-items:center;gap:10px}
@@ -86,7 +86,7 @@ body{background:var(--bg);font-size:15px;-webkit-tap-highlight-color:transparent
 <div id="pv"></div>
 <header class="wl-top">
   <span class="mark">سنن</span><b>التعليم عن بعد</b>
-  <nav aria-label="أقسام الصفحة"><a href="#about">عن البرامج</a><a href="#programs">البرامج المتاحة</a><a href="#journey">رحلة الطالب</a></nav>
+  <nav aria-label="أقسام الصفحة"><a href="#about">عن البرامج</a><a href="#programs">البرامج المتاحة</a><a href="#journey">رحلة الطالب</a><a href="request.html">طلبي</a></nav>
   <a class="login" id="loginBtn" href="index.html">تسجيل الدخول</a>
 </header>
 <main id="page"><div class="skeleton">جارٍ التحميل…</div></main>
@@ -133,7 +133,7 @@ function progCard(p) {
     ${when ? `<span class="when">${when}</span>` : ''}
     ${p.summary ? `<p>${esc(p.summary)}</p>` : ''}
     <ul>${facts.map(f => `<li>${f}</li>`).join('')}</ul>
-    ${p.state === 'open' ? `<button class="btn gold" type="button" data-reg="${esc(p.id)}">سجّل الآن</button>` : `<button class="btn" type="button" disabled>${p.state === 'soon' ? 'لم يُفتح التسجيل بعد' : 'التسجيل مغلق حاليًا'}</button>`}
+    ${p.state === 'open' ? `<a class="btn gold" href="apply.html?plan=${encodeURIComponent(p.id)}">سجّل الآن</a>` : `<button class="btn" type="button" disabled>${p.state === 'soon' ? 'لم يُفتح التسجيل بعد' : 'التسجيل مغلق حاليًا'}</button>`}
   </article>`;
 }
 
@@ -147,6 +147,7 @@ $('#page').innerHTML = `
     <h1>${esc(C.hero_title || 'التعليم عن بعد')}</h1>
     ${C.hero_sub ? `<p>${esc(C.hero_sub)}</p>` : ''}
     <div class="cta"><a class="btn gold" href="#programs">${nOpen ? `البرامج المفتوحة للتسجيل (${nOpen})` : 'البرامج المتاحة'}</a><a class="btn ghost" href="#journey">كيف ألتحق؟</a></div>
+    <p style="margin-top:14px;font-size:14px">سجّلت من قبل؟ <a href="request.html" style="color:var(--gold);font-weight:800">تابع طلبك</a></p>
   </div></section>
   ${stats.length ? `<div class="wl"><div class="stats">${stats.map(s => `<div class="stat"><b data-n="${typeof s.v === 'number' ? s.v : ''}">${typeof s.v === 'number' ? fmtNum(s.v) : esc(s.v)}</b><span>${esc(s.label)}</span></div>`).join('')}</div></div>` : ''}
   <section class="blk" id="about"><div class="wl">
@@ -163,7 +164,7 @@ $('#page').innerHTML = `
     <h2>رحلة الطالب</h2>
     <div class="journey">${C.journey.map(j => `<div class="jstep"><div><b>${esc(j.title)}</b>${j.body ? `<p>${esc(j.body)}</p>` : ''}</div></div>`).join('')}</div>
   </div></section>` : ''}
-  <footer class="foot"><div class="wl">${esc(C.footer || 'جمعية سنن التعليمية')} · <a href="index.html">تسجيل الدخول</a></div></footer>`;
+  <footer class="foot"><div class="wl">${esc(C.footer || 'جمعية سنن التعليمية')} · <a href="request.html">تابع طلبك</a> · <a href="index.html">تسجيل الدخول</a></div></footer>`;
 
 // عدّاد الأرقام عند ظهورها
 const nums = [...document.querySelectorAll('.stat b[data-n]')].filter(b => b.dataset.n !== '');
@@ -176,8 +177,6 @@ if (nums.length && 'IntersectionObserver' in window && !matchMedia('(prefers-red
   }), { threshold: .4 });
   nums.forEach(b => { b.textContent = '0'; io.observe(b); });
 }
-// نموذج التسجيل يأتي في المرحلة التالية
-document.querySelectorAll('[data-reg]').forEach(b => b.onclick = () => toast('نموذج التسجيل يُفعَّل قريبًا بإذن الله'));
 })();
 </script>
 </body>
