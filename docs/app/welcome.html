@@ -21,9 +21,9 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261208b">
+<link rel="stylesheet" href="app.css?v=20261209a">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=20261208b"></script>
+<script src="app.js?v=20261209a"></script>
 <style>
 body{background:var(--bg);font-size:15px;-webkit-tap-highlight-color:transparent}
 .wl-top{position:sticky;top:0;z-index:20;background:rgba(15,47,51,.96);backdrop-filter:blur(8px);color:#fff;border-bottom:2px solid var(--gold);padding:max(8px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-left,0px)) 8px;display:flex;align-items:center;gap:10px}
@@ -87,13 +87,15 @@ body{background:var(--bg);font-size:15px;-webkit-tap-highlight-color:transparent
 <header class="wl-top">
   <span class="mark">سنن</span><b>التعليم عن بعد</b>
   <nav aria-label="أقسام الصفحة"><a href="#about">عن البرامج</a><a href="#programs">البرامج المتاحة</a><a href="#journey">رحلة الطالب</a></nav>
-  <a class="login" href="index.html">دخول الطلاب</a>
+  <a class="login" id="loginBtn" href="index.html">تسجيل الدخول</a>
 </header>
 <main id="page"><div class="skeleton">جارٍ التحميل…</div></main>
 <script>
 (async () => {
 'use strict';
 const A = App, { db, $, esc, fmtNum, toast } = A;
+// من له جلسة مفتوحة: الزر يأخذه لحسابه مباشرة (صفحة الدخول توجّهه حسب دوره)
+db.auth.getSession().then(({ data }) => { if (data && data.session) $('#loginBtn').textContent = 'حسابي'; }).catch(() => {});
 const qs = new URLSearchParams(location.search), preview = qs.has('preview');
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 
@@ -161,7 +163,7 @@ $('#page').innerHTML = `
     <h2>رحلة الطالب</h2>
     <div class="journey">${C.journey.map(j => `<div class="jstep"><div><b>${esc(j.title)}</b>${j.body ? `<p>${esc(j.body)}</p>` : ''}</div></div>`).join('')}</div>
   </div></section>` : ''}
-  <footer class="foot"><div class="wl">${esc(C.footer || 'جمعية سنن التعليمية')} · <a href="index.html">دخول الطلاب والمعلمين</a></div></footer>`;
+  <footer class="foot"><div class="wl">${esc(C.footer || 'جمعية سنن التعليمية')} · <a href="index.html">تسجيل الدخول</a></div></footer>`;
 
 // عدّاد الأرقام عند ظهورها
 const nums = [...document.querySelectorAll('.stat b[data-n]')].filter(b => b.dataset.n !== '');

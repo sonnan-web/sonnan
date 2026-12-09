@@ -20,9 +20,9 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261208b">
+<link rel="stylesheet" href="app.css?v=20261209a">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=20261208b"></script>
+<script src="app.js?v=20261209a"></script>
 <style>
 .wrap{max-width:1200px;margin:0 auto;padding:12px max(14px,env(safe-area-inset-left,0px)) calc(90px + env(safe-area-inset-bottom,0px))}
 .room-card{border:1px solid var(--line);border-radius:12px;background:#fff;overflow:hidden}
@@ -134,7 +134,7 @@ SECTIONS.reports = async el => {
     <div class="card" style="--a:var(--teal);margin-bottom:10px"><div class="minis">
       ${mini('طلابي', fmtNum(act.length), 'teal', students.length > act.length ? 'و' + (students.length - act.length) + ' غير منتظم' : '')}
       ${mini('جلسات التسميع التي سمعتها', fmtNum(heard.length), 'blue', 'هذا الشهر: ' + fmtNum(monthHeard.length))}
-      ${mini('الأحاديث التي سمعتها', fmtNum(hadiths), 'green', 'هذا الشهر: ' + fmtNum(monthHeard.reduce((a, r) => a + (r.memo_from != null && r.memo_to != null && +r.memo_from > 0 ? Math.abs(+r.memo_to - +r.memo_from) + 1 : 0), 0)))}
+      ${mini('مقدار المهمة الأساسية الذي سمعته' + ((u => u ? ' (' + u + ')' : '')(A.mainTask(PLANS[assigns[0]?.plan_id])?.unit || '')), fmtNum(hadiths), 'green', 'هذا الشهر: ' + fmtNum(monthHeard.reduce((a, r) => a + (r.memo_from != null && r.memo_to != null && +r.memo_from > 0 ? Math.abs(+r.memo_to - +r.memo_from) + 1 : 0), 0)))}
       ${mini('متوسط درجات طلابي', sc.length ? fmtNum(sc.reduce((a, b) => a + b, 0) / sc.length, 2) : '—', 'violet')}
     </div></div>
     <div class="card c-red" style="margin-bottom:10px"><div class="head"><h3>متابعة طلابي</h3><span class="hint">مرتّبون بالأحوج للمتابعة. الحساب نفسه في لوحة المشرف وصفحة الطالب.</span></div><div id="myTbl" class="tbl-wrap" style="max-height:420px"><div class="loading">جارٍ الحساب…</div></div></div>
@@ -169,13 +169,15 @@ async function honor(box) {
   const { data, error } = await db.rpc('honor_board', { p_plan: HB.plan || null, p_from: from, p_to: null });
   if (error) { box.innerHTML = `<div class="error">${esc(error.message)}</div>`; return; }
   let list = (data || []).filter(x => x.iltizam != null);
+  // وحدة المهمة الأساسية في الخطة المختارة (حديث، صفحة…)
+  const MU = A.mainTask(PLANS[HB.plan])?.unit || '';
   let rows;
   if (HB.scope === 'teachers') {
     const g = {}; list.forEach(x => { const k = x.teacher_id || '—'; (g[k] ||= { name: x.teacher_name || 'بلا معلم', n: 0, sum: 0, d: 0, dn: 0, id: x.teacher_id }); g[k].n++; g[k].sum += +x.iltizam; if (x.dabt != null) { g[k].d += +x.dabt; g[k].dn++; } });
     rows = Object.values(g).map(t => ({ name: t.name, val: t.sum / t.n, sub: `${t.n} طالب · متوسط الضبط ${t.dn ? Math.round(t.d / t.dn) + '٪' : '—'}`, mine: t.id === T.id })).sort((a, b) => b.val - a.val);
   } else {
     if (HB.scope === 'mine') list = list.filter(x => x.teacher_id === T.id);
-    rows = list.map(x => ({ name: x.name, val: +x.iltizam, sub: `الضبط ${x.dabt != null ? Math.round(+x.dabt) + '٪' : '—'} · ${fmtNum(x.memorized, 1)} حديث${HB.scope === 'plan' && x.teacher_name ? ' · ' + x.teacher_name : ''}`, mine: HB.scope === 'plan' && x.teacher_id === T.id }));
+    rows = list.map(x => ({ name: x.name, val: +x.iltizam, sub: `الضبط ${x.dabt != null ? Math.round(+x.dabt) + '٪' : '—'} · ${fmtNum(x.memorized, 1)}${MU ? ' ' + MU : ''}${HB.scope === 'plan' && x.teacher_name ? ' · ' + x.teacher_name : ''}`, mine: HB.scope === 'plan' && x.teacher_id === T.id }));
   }
   const shown = HB.more ? rows : rows.slice(0, 10);
   const seg = (k, v, l) => `<button type="button" data-hb="${k}" data-v="${v}" aria-pressed="${HB[k] === v}">${l}</button>`;
@@ -279,6 +281,7 @@ function route() {
 window.addEventListener('hashchange', route);
 route();
 A.setupPWA({ ask: true });
+A.startTracking();
 })();
 </script>
 </body>

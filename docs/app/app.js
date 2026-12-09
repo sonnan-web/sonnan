@@ -444,6 +444,15 @@
   const isRecitationDay = (plan, iso) => { if (!plan || plan.recitation_mode === 'none') return false; const d = new Date(iso + 'T12:00:00Z').getUTCDay(); return plan.recitation_mode === 'daily' ? plan.workdays.includes(d) : plan.recitation_days.includes(d); };
   const TASKS = { memo: 'حفظ', link: 'ربط', review: 'مراجعة', repeat: 'تكرار', explain: 'شرح', listen: 'سماع', custom: 'مهمة' };
   const taskName = c => c.task === 'custom' ? (c.task_label || 'مهمة أخرى') : TASKS[c.task];
+  // وحدة العمود من اسمه («حفظ من حديث» ← حديث)
+  const unitOf = c => ((String(c?.header || '').match(/(?:من|إلى)\s+([^\s\d]+)/) || [])[1] || '');
+  // المهمة الأساسية في الخطة: عمودها وزوجه واسمها ووحدتها (بها يُعدّ «المنجز» في لوحة الشرف والتقارير)
+  function mainTask(P) {
+    const cols = (P?.cols || []).slice().sort((a, b) => (a.seq || 0) - (b.seq || 0));
+    const mc = cols.find(c => c.is_progress && !c.detail_of && ['start', 'single'].includes(c.range_role)); if (!mc) return null;
+    const mp = cols.find(c => c.id === mc.pair_column_id) || null;
+    return { mc, mp, name: taskName(mc) || mc.header, unit: unitOf(mc) || unitOf(mp) };
+  }
   // يجمع العمودين المرتبطين في مهمة واحدة
   // عمود «تفاصيل لمهمة» (detail_of) لا يكون مهمة مستقلة: يُعرض داخل بطاقة مهمته
   const detailOf = (c, cols) => c.detail_of || (c.pair_column_id && cols.find(x => x.id === c.pair_column_id)?.detail_of) || null;
@@ -631,6 +640,7 @@
           <b>${esc(me.name)}</b><span class="hint">${me.role === 'teacher' ? 'معلم' : 'طالب'}</span>
           <label class="btn ghost sm" for="avFile" style="cursor:pointer">${p.avatar_url ? 'تغيير الصورة' : 'إضافة صورة'}</label><input id="avFile" type="file" accept="image/*" hidden>
           ${p.avatar_url ? '<button class="btn danger sm" id="avDel" type="button">حذف الصورة</button>' : ''}
+          <p class="hint" style="margin:0">تسجّل المنصة يوم دخولك ونوع جهازك ومنطقتك الزمنية، وهل ثبّتّ التطبيق وفعّلت الإشعارات، لمتابعة البرنامج فقط.</p>
         </div>
         <div class="card span8"><div class="head"><h3>بياناتي</h3><span class="hint">تستطيع تعديلها متى شئت</span></div>
           <div class="g2">
@@ -833,7 +843,8 @@
       const vals = {};
       $$('[data-c]', fa).forEach(i => { const c = P.cols.find(x => x.id === i.dataset.c); if (!c) return; if (c.value_type === 'bool') vals[c.id] = i.checked; else if (i.value !== '') vals[c.id] = c.value_type === 'number' ? Number(i.value) : i.value; });
       for (const c of P.cols.filter(c => c.range_role === 'start' && c.value_type === 'number')) { const e = P.cols.find(x => x.id === c.pair_column_id); if (e && vals[c.id] != null && vals[e.id] != null && vals[c.id] > vals[e.id]) return toast(`«${c.header}» أكبر من «${e.header}»`, true); }
-      const mF = P.cols.find(c => c.task === 'memo' && c.range_role === 'start'), mT = P.cols.find(c => c.task === 'memo' && c.range_role === 'end');
+      // «المنجز» يُحفظ من المهمة الأساسية في الخطة (أيًّا كان نوعها ووحدتها)
+      const MT0 = mainTask(P), MT = MT0 && MT0.mc.range_role === 'start' && MT0.mc.value_type === 'number' ? MT0 : null, mF = MT?.mc || null, mT = MT?.mp || null;
       const withScore = ['present', 'makeup', 'catchup'].includes(st);
       if (st === 'catchup' && !Object.keys(vals).length) return toast('اكتب ما استدركه الطالب', true);
       if (st !== 'excused' && !Object.keys(vals).some(k => vals[k] != null && vals[k] !== false)) return toast('لم تكتب شيئًا مما سمّعه. إذا لم يحضر فلا ترصد له شيئًا، ويُحسب متعثرًا تلقائيًا.', true);
@@ -952,6 +963,26 @@
     });
   }
   const pushState = () => !pushSupported() ? (isIOS && !isStandalone() ? 'needs-install' : 'unsupported') : Notification.permission;
+  // نشاط المستخدم: يوم الدخول، وهل المنصة مثبّتة، وحالة الإشعارات، ونوع الجهاز، والمنطقة الزمنية (لا موقع ولا IP)
+  const devicePlatform = () => isIOS ? 'iOS' : isAndroid ? 'Android' : /Windows/i.test(ua) ? 'Windows' : /Macintosh|Mac OS/i.test(ua) ? 'Mac' : /Linux/i.test(ua) ? 'Linux' : 'أخرى';
+  let lastVisit = 0;
+  async function trackVisit() {
+    if (Date.now() - lastVisit < 30 * 60e3) return; lastVisit = Date.now();
+    try { let tz = ''; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) {}
+      await db.rpc('log_visit', { p_standalone: isStandalone(), p_push: pushState(), p_platform: devicePlatform(), p_tz: tz }); } catch (e) {}
+  }
+  function startTracking() { trackVisit(); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') trackVisit(); }); }
+  // الدولة التقريبية من المنطقة الزمنية
+  const TZ_COUNTRY = { 'Asia/Riyadh': 'السعودية', 'Asia/Aden': 'اليمن', 'Asia/Kuwait': 'الكويت', 'Asia/Bahrain': 'البحرين', 'Asia/Qatar': 'قطر', 'Asia/Dubai': 'الإمارات', 'Asia/Muscat': 'عُمان',
+    'Asia/Baghdad': 'العراق', 'Asia/Damascus': 'سوريا', 'Asia/Amman': 'الأردن', 'Asia/Beirut': 'لبنان', 'Asia/Jerusalem': 'فلسطين', 'Asia/Gaza': 'فلسطين', 'Asia/Hebron': 'فلسطين', 'Africa/Cairo': 'مصر',
+    'Africa/Khartoum': 'السودان', 'Africa/Tripoli': 'ليبيا', 'Africa/Tunis': 'تونس', 'Africa/Algiers': 'الجزائر', 'Africa/Casablanca': 'المغرب', 'Africa/Nouakchott': 'موريتانيا', 'Africa/Mogadishu': 'الصومال',
+    'Africa/Djibouti': 'جيبوتي', 'Indian/Comoro': 'جزر القمر', 'Europe/Istanbul': 'تركيا', 'Asia/Istanbul': 'تركيا', 'Asia/Tehran': 'إيران', 'Asia/Karachi': 'باكستان', 'Asia/Kolkata': 'الهند', 'Asia/Calcutta': 'الهند',
+    'Asia/Dhaka': 'بنغلاديش', 'Asia/Kabul': 'أفغانستان', 'Asia/Tashkent': 'أوزبكستان', 'Asia/Kuala_Lumpur': 'ماليزيا', 'Asia/Jakarta': 'إندونيسيا', 'Asia/Singapore': 'سنغافورة', 'Asia/Manila': 'الفلبين',
+    'Africa/Lagos': 'نيجيريا', 'Africa/Nairobi': 'كينيا', 'Africa/Addis_Ababa': 'إثيوبيا', 'Africa/Dakar': 'السنغال', 'Africa/Johannesburg': 'جنوب أفريقيا', 'Africa/Ndjamena': 'تشاد', 'Africa/Bamako': 'مالي',
+    'Europe/London': 'بريطانيا', 'Europe/Berlin': 'ألمانيا', 'Europe/Paris': 'فرنسا', 'Europe/Brussels': 'بلجيكا', 'Europe/Amsterdam': 'هولندا', 'Europe/Stockholm': 'السويد', 'Europe/Oslo': 'النرويج',
+    'Europe/Copenhagen': 'الدنمارك', 'Europe/Vienna': 'النمسا', 'Europe/Rome': 'إيطاليا', 'Europe/Madrid': 'إسبانيا', 'Europe/Athens': 'اليونان', 'Europe/Moscow': 'روسيا', 'Europe/Sarajevo': 'البوسنة',
+    'America/New_York': 'أمريكا', 'America/Chicago': 'أمريكا', 'America/Denver': 'أمريكا', 'America/Los_Angeles': 'أمريكا', 'America/Toronto': 'كندا', 'America/Vancouver': 'كندا', 'Australia/Sydney': 'أستراليا', 'Australia/Melbourne': 'أستراليا' };
+  const zoneCountry = tz => !tz ? '' : TZ_COUNTRY[tz] || tz.split('/').pop().replace(/_/g, ' ');
   // يُستدعى عند فتح صفحة الطالب أو المعلم
   async function setupPWA({ ask = true } = {}) {
     const reg = await registerSW();
@@ -984,5 +1015,5 @@
 
   window.App = { SUPABASE_URL, SUPABASE_KEY, exportXlsx, recordWidget, loadPlansFull, setupPWA, installSheet, pushSheet, enablePush, pushState, isIOS, isAndroid, isMobile, isStandalone, donut, tally, PALETTE, topIcons, refreshBell, openInbox, profileSection, ICON, db, $, $$, esc, norm, fmtNum, todayMakkah, nowMakkahHM, dowMakkah, addDays, daysBetween, hijri, greg, dayName, DAYS, workdaysBetween,
     STATUS, statusPill, STU_STATUS, toast, fetchAll, requireRole, homeOf, logout, dataTable, fullscreenBtn, drawer, closeDrawer, confirmBox,
-    linkify, unionCount, planDayFor, loadTimeline, tlAt, tView, sepMode, measureSide, dueRange, holdOn, stageBounds, stageStatus, stagePanelHtml, daysAr, duePhrase, levelColor, levelPill, preTaskFor, oralExam, formName, studentPanel, finishDate, finishText, stumbleInfo, discRules, periodFor, periodName, ladder, ladderExample, discStatus, leaveInfo, ordinal, BASIS, isRecitationDay, TASKS, taskName, groupTasks, fmtTaskVal, taskAmount, taskDetails, normWeights, taskWeight, gradeWeight, isViewOnly, gradedTasks, commitParties, commitTasks, dayDegrees, execTasks, dayExec, sessionScore, svg };
+    linkify, unionCount, planDayFor, loadTimeline, tlAt, tView, sepMode, measureSide, dueRange, holdOn, stageBounds, stageStatus, stagePanelHtml, daysAr, duePhrase, levelColor, levelPill, preTaskFor, oralExam, formName, studentPanel, finishDate, finishText, stumbleInfo, discRules, periodFor, periodName, ladder, ladderExample, discStatus, leaveInfo, ordinal, trackVisit, startTracking, zoneCountry, devicePlatform, BASIS, isRecitationDay, TASKS, taskName, unitOf, mainTask, groupTasks, fmtTaskVal, taskAmount, taskDetails, normWeights, taskWeight, gradeWeight, isViewOnly, gradedTasks, commitParties, commitTasks, dayDegrees, execTasks, dayExec, sessionScore, svg };
 })();
