@@ -43,3 +43,10 @@ body{background:var(--bg);font-size:15px;-webkit-tap-highlight-color:transparent
 .state-box.bad{background:color-mix(in srgb,var(--red) 8%,#fff);color:#9B2C35}
 .muted{color:var(--muted)}
 .skeleton{min-height:50vh;display:grid;place-items:center;color:var(--muted)}
+.pw{display:grid;gap:10px;border:1px solid var(--gold);border-radius:12px;padding:14px;background:color-mix(in srgb,var(--gold) 8%,#fff)}
+.pw b{color:var(--primary)}
+.rooms{display:grid;gap:8px;margin-top:8px}
+.room{display:grid;gap:3px;text-align:right;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px;font:inherit;cursor:pointer;position:relative}
+.room b{color:var(--primary);font-size:15.5px}.room span{color:var(--muted);font-size:13.5px;line-height:1.7}
+.room em{font-style:normal;font-weight:800;font-size:12.5px;color:var(--green)}.room em.few{color:#9A6A08}.room em.full{color:var(--muted)}
+.room:hover:not(:disabled){border-color:var(--gold)}.room:disabled{opacity:.55;cursor:default}

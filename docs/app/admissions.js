@@ -52,6 +52,7 @@
 
   const STYLE = `<style>
     .adm-row{display:flex;gap:8px;align-items:flex-start;padding:8px;border:1px solid var(--line);border-radius:10px;margin-bottom:8px;background:#FBFCFC}
+    .adm-rooms{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:6px;margin-top:8px}.adm-rooms label{display:flex;gap:6px;align-items:center;font-weight:700;font-size:12.5px;border:1px solid var(--line);border-radius:9px;padding:6px 8px;background:#fff}.adm-rooms input{width:auto}
     .adm-fields{flex:1;display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;min-width:0}
     .adm-acts{display:flex;flex-direction:column;gap:4px}
     .adm-acts .pillbtn{width:30px;height:26px;padding:0;display:grid;place-items:center;background:#fff;color:var(--primary);border:1px solid var(--line);border-radius:7px}
@@ -198,6 +199,10 @@
           <label class="f">أقل حفظ من القرآن <span class="hint">بالأجزاء، 0 = لا يُشترط</span><input type="number" id="apMinParts" min="0" max="30" step="0.5" value="${v.min_parts ?? 0}"></label>
         </div><p class="hint" style="margin-top:6px">من لا يستوفي الشرط يُحفظ طلبه بحالة «غير مستوفٍ» (للإحصاء)، وتظهر له رسالة لطيفة بالسبب.</p>
           <label class="f" style="margin-top:8px">رابط قروب المرشحين <span class="hint">اختياري؛ يظهر للمتقدم المستوفي بعد إرسال طلبه</span><input type="url" id="apCand" dir="ltr" value="${esc(v.candidates_url || '')}" placeholder="https://chat.whatsapp.com/..."></label></div>
+        <div class="card c-green"><h3>فترات التسميع المتاحة للمتقدمين</h3>
+          <p class="hint" style="margin-top:4px">اختر الفترات التي تظهر للمتقدم ليختار منها. إن لم تختر شيئًا تظهر كل الفترات النشطة. المقاعد المتبقية تُحسب من سعة الفترة.</p>
+          <div class="adm-rooms" id="apRooms">${(ctx.D.rooms || []).filter(r => r.active).map(r => `<label><input type="checkbox" value="${esc(r.id)}"${(v.room_ids || []).includes(r.id) ? ' checked' : ''}> ${esc(r.name)}${r.capacity ? ` <span class="hint">(${r.capacity} مقعدًا)</span>` : ''}</label>`).join('') || '<span class="hint">لا توجد فترات نشطة</span>'}</div>
+          ${(ctx.D.programs || []).length > 1 ? `<label class="f" style="margin-top:8px">البرنامج الذي يُسجَّل فيه المقبول<select id="apProg"><option value="">—</option>${ctx.D.programs.map(g => `<option value="${esc(g.id)}"${v.program_id === g.id ? ' selected' : ''}>${esc(g.name)}</option>`).join('')}</select></label>` : ''}</div>
         <button class="btn" id="apSave">حفظ</button>`, root => {
         const syncMode = () => { $('#apOpensW', root).style.visibility = $('#apMode', root).value === 'scheduled' ? 'visible' : 'hidden'; };
         $('#apMode', root).onchange = syncMode; syncMode();
@@ -215,7 +220,8 @@
             const rec = { plan_id: p.id, listed: $('#apListed', root).checked, reg_mode: mode, opens_on: mode === 'scheduled' ? opens : null, closes_on: closes,
               title: clean($('#apTitle', root).value) || null, summary: clean($('#apSum', root).value) || null, test_type: $('#apTest', root).value,
               start_after_days: start, sort: Math.round(+$('#apSort', root).value || 0), updated_at: new Date().toISOString(), updated_by: ctx.me.id,
-              gender_rule: $('#apGender', root).value, min_parts: minParts, candidates_url: cand || null };
+              gender_rule: $('#apGender', root).value, min_parts: minParts, candidates_url: cand || null,
+              room_ids: $$('#apRooms input:checked', root).map(i => i.value), program_id: ($('#apProg', root) || {}).value || null };
             const { error } = await db.from('plan_admission').upsert(rec); if (error) throw new Error(arMsg(error));
             toast('حُفظ إعداد التسجيل'); A.closeDrawer(); admPlans(el, ctx);
           } catch (e) { toast(arMsg(e), true); b.disabled = false; }
@@ -229,15 +235,18 @@
   const ageOf = d => { if (!d) return null; const t = A.todayMakkah(); let a = +t.slice(0, 4) - +d.slice(0, 4); if (t.slice(5) < d.slice(5)) a--; return a; };
   const atMakkah = t => t ? new Date(t).toLocaleDateString('en-CA', { timeZone: 'Asia/Riyadh' }) : '';
 
+  const acceptMsg = (x, plan) => `السلام عليكم ${x.name}\nمبارك، قُبل طلبك في ${plan}.\nافتح صفحة «طلبي» واكتب رقم طلبك ${x.code} ورقم جوالك${x.account_new === false ? '' : '، ثم أنشئ كلمة المرور وادخل المنصة'}:\n${location.href.replace(/admin\.html.*$/, 'request.html')}`;
+
   async function applications(el, ctx) {
     el.innerHTML = secHead('طلبات التسجيل', 'المتقدمون من نموذج التسجيل العام (ليسوا طلابًا بعد)', 'blue') + '<div class="card"><p class="hint">جارٍ التحميل…</p></div>';
     const [{ data: apps, error }, { data: adm }] = await Promise.all([
       db.from('applications').select('*').order('created_at', { ascending: false }).limit(5000),
-      db.from('plan_admission').select('plan_id,title')
+      db.from('plan_admission').select('*')
     ]);
     if (error) { el.innerHTML = secHead('طلبات التسجيل', '', 'blue') + `<div class="error">${esc(arMsg(error))}</div>`; return; }
     const titleOf = Object.fromEntries((ctx.D.plans || []).map(p => [p.id, p.name]));
     (adm || []).forEach(a => { if (a.title) titleOf[a.plan_id] = a.title; });
+    const admByPlan = Object.fromEntries((adm || []).map(a => [a.plan_id, a]));
     const rows = (apps || []).map(x => ({ x, plan: titleOf[x.plan_id] || '—', st: (APP_ST[x.status] || [x.status])[0], age: ageOf(x.birth_date), day: atMakkah(x.created_at) }));
     const n = k => rows.filter(r => r.x.status === k).length;
 
@@ -252,7 +261,7 @@
       ['رقم الطلب', r => r.x.code], ['الاسم', r => r.x.name], ['البرنامج', r => r.plan], ['الحالة', r => r.st], ['السبب', r => r.x.status_note],
       ['الجوال', r => r.x.phone], ['البريد الإلكتروني', r => r.x.email], ['الجنس', r => r.x.gender], ['تاريخ الميلاد', r => r.x.birth_date], ['العمر', r => r.age],
       ['الجنسية', r => r.x.nationality], ['مكان الإقامة', r => r.x.residence], ['التعليم', r => r.x.education], ['حفظ القرآن', r => r.x.quran_parts], ['العربية', r => r.x.arabic],
-      ['تاريخ الطلب', r => r.day], ['ملاحظة المشرف', r => r.x.admin_note], ['حساب موجود', r => r.x.existing_user_id ? 'نعم' : '']], rows);
+      ['الفترة', r => ctx.D.roomById?.[r.x.room_id]?.name], ['تاريخ الطلب', r => r.day], ['تاريخ البدء', r => r.x.start_date], ['ملاحظة المشرف', r => r.x.admin_note], ['حساب موجود', r => r.x.existing_user_id ? 'نعم' : '']], rows);
 
     A.dataTable($('#apxTbl', el), {
       rows, sortKey: 'created', dir: -1,
@@ -265,6 +274,7 @@
         { key: 'gender', label: 'الجنس', filter: true, val: r => r.x.gender },
         { key: 'age', label: 'العمر', num: true, val: r => r.age },
         { key: 'nat', label: 'الجنسية', filter: true, val: r => r.x.nationality },
+        { key: 'room', label: 'الفترة', filter: true, val: r => ctx.D.roomById?.[r.x.room_id]?.name || '' },
         { key: 'parts', label: 'الحفظ (جزء)', num: true, val: r => r.x.quran_parts == null ? null : +r.x.quran_parts },
         { key: 'created', label: 'تاريخ الطلب', num: true, val: r => r.x.created_at, html: r => `<span class="hint">${esc(A.greg(r.day))}</span>` }
       ]
@@ -287,8 +297,20 @@
           </div></div>
         <div class="card c-violet"><h3>ملاحظة للمشرفين</h3><textarea id="axNote" rows="3" style="margin-top:6px" placeholder="لا يراها المتقدم">${esc(x.admin_note || '')}</textarea>
           <button class="btn ghost sm" type="button" id="axSaveNote" style="margin-top:6px;justify-self:start">حفظ الملاحظة</button></div>
+        ${x.status === 'new' ? `<div class="card c-green"><h3>قبول الطلب</h3>
+          <p class="hint" style="margin-top:4px">ينشئ حساب الطالب ويسنده للمعلم والفترة والخطة كما في «إضافة طالب». لا يُرسَل له شيء؛ يضع كلمة المرور بنفسه من صفحة «طلبي».</p>
+          <div class="g2" style="margin-top:8px">
+            <label class="f">الفترة <span class="hint">${x.room_id ? 'اختيار المتقدم محدد مسبقًا' : 'لم يختر المتقدم فترة بعد'}</span><select id="axRoom"><option value="">— بلا فترة —</option></select></label>
+            <label class="f">المعلم<select id="axTeacher"><option value="">—</option>${(ctx.D.teachers || []).filter(t => !t.is_archived).map(t => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('')}</select></label>
+            <label class="f">تاريخ البدء في الخطة<input type="date" id="axStart"></label>
+          </div>
+          <button class="btn ok" type="button" id="axAccept" style="margin-top:8px">قبول وإنشاء الحساب</button></div>` : ''}
+        ${x.status === 'accepted' ? `<div class="card c-green"><h3>مقبول</h3><div style="margin-top:6px">
+          ${line('تاريخ القبول', esc(A.greg(atMakkah(x.accepted_at))))}${line('يبدأ في الخطة', x.start_date ? esc(A.hijri(x.start_date) + ' · ' + A.greg(x.start_date)) : '—')}
+          ${line('الفترة', esc(ctx.D.roomById?.[x.room_id]?.name || '—'))}
+          ${line('كلمة المرور', x.account_new === false ? 'حساب سابق (كلمة مروره القديمة)' : x.password_set_at ? 'وضعها الطالب' : '<span class="pill warn">لم يضعها بعد</span>')}</div>
+          <a class="btn ghost sm" style="margin-top:8px" target="_blank" rel="noopener" href="https://wa.me/${encodeURIComponent(x.phone)}?text=${encodeURIComponent(acceptMsg(x, plan))}">إرسال رسالة القبول بالواتساب</a></div>` : ''}
         <div class="card c-red"><h3>القرار</h3>
-          <p class="hint" style="margin-top:4px">القبول وإنشاء حساب الطالب يأتي في خطوة لاحقة (بعد الاختبار واختيار الفترة).</p>
           ${x.status === 'rejected' || x.status === 'ineligible' || x.status === 'withdrawn'
             ? `<button class="btn ghost" type="button" id="axReopen" style="margin-top:8px">إعادة الطلب إلى «قيد المراجعة»</button>`
             : x.status === 'new' ? `<label class="f" style="margin-top:8px">سبب الرفض <span class="hint">اختياري؛ يظهر للمتقدم في صفحة «طلبي»</span><input type="text" id="axReason" maxlength="200"></label>
@@ -305,6 +327,32 @@
           save({ status: 'rejected', status_note: clean($('#axReason', root).value) || null }, 'رُفض الطلب');
         };
         const ro = $('#axReopen', root); if (ro) ro.onclick = () => save({ status: 'new', status_note: null }, 'أُعيد الطلب إلى قيد المراجعة');
+        const acc = $('#axAccept', root);
+        if (acc) {
+          const roomSel = $('#axRoom', root), tSel = $('#axTeacher', root), startIn = $('#axStart', root);
+          const pa = admByPlan[x.plan_id] || {};
+          startIn.value = A.addDays(A.todayMakkah(), pa.start_after_days ?? 1);
+          const teacherOfRoom = id => (ctx.D.ra || []).find(a => a.room_id === id && a.assignee_type === 'teacher' && !ctx.D.teacherById?.[a.assignee_id]?.is_archived)?.assignee_id || '';
+          roomSel.onchange = () => { tSel.value = teacherOfRoom(roomSel.value); };
+          db.rpc('admission_rooms_of', { p_plan: x.plan_id, p_except: x.id }).then(({ data }) => {
+            const list = data || [];
+            if (x.room_id && !list.some(r => r.id === x.room_id) && ctx.D.roomById?.[x.room_id]) list.unshift({ id: x.room_id, name: ctx.D.roomById[x.room_id].name, left: null });
+            roomSel.innerHTML = '<option value="">— بلا فترة —</option>' + list.map(r => `<option value="${esc(r.id)}"${r.left != null && r.left <= 0 && r.id !== x.room_id ? ' disabled' : ''}>${esc(r.name)}${r.left != null ? ` (متبقٍ ${Math.max(0, r.left)})` : ''}</option>`).join('');
+            roomSel.value = x.room_id || ''; tSel.value = teacherOfRoom(roomSel.value);
+          });
+          acc.onclick = async () => {
+            if (!await A.confirmBox(`قبول ${x.name} وإنشاء حسابه طالبًا؟`, 'قبول', false)) return;
+            acc.disabled = true;
+            const { data, error } = await db.rpc('admission_accept', { p_app: x.id, p_room: roomSel.value || null, p_teacher: tSel.value || null, p_start: startIn.value || null });
+            if (error) { acc.disabled = false; return toast(arMsg(error), true); }
+            toast(data.account_new ? 'قُبل الطالب. أرسل له رسالة القبول ليضع كلمة المرور' : 'قُبل الطالب على حسابه السابق');
+            A.closeDrawer();
+            if (ctx.reload) await ctx.reload();
+            await applications(el, ctx);
+            const fresh = (await db.from('applications').select('*').eq('id', x.id).single()).data;
+            if (fresh) openApp({ x: fresh, plan, st: APP_ST.accepted[0], age });
+          };
+        }
       });
     }
   }
