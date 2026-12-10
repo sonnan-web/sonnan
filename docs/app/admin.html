@@ -20,11 +20,11 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261210r">
+<link rel="stylesheet" href="app.css?v=20261210s">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="app.js?v=20261210r"></script>
-<script src="admissions.js?v=20261210r"></script>
+<script src="app.js?v=20261210s"></script>
+<script src="admissions.js?v=20261210s"></script>
 <style>
 .plan-frame{width:100%;min-height:80vh;border:0;border-radius:12px;background:transparent}
 .cols-chart{display:flex;gap:3px;height:150px;align-items:stretch;overflow-x:auto;padding-bottom:2px}
@@ -727,7 +727,7 @@ async function studentForm(s) {
     <div class="card c-blue"><h3>البرنامج والإسناد</h3><div class="g2" style="margin-top:8px">
       <label class="f" for="sfProg">البرنامج<select id="sfProg"><option value="">—</option>${D.programs.map(p => opt(p.id, p.name, p.id === v.program_id)).join('')}</select></label>
       <label class="f" for="sfStatus">الحالة<select id="sfStatus">${Object.entries(STU_STATUS).map(([k, x]) => opt(k, x[0], k === (v.status || 'active'))).join('')}</select></label>
-      <label class="f" for="sfT">المعلم<select id="sfT"><option value="">—</option>${teacherOpts(v.teacher_id)}</select></label>
+      ${(() => { const rm = isNew ? null : D.roomById[D.roomOfStudent[v.id]]; return `<label class="f" for="sfT">المعلم<select id="sfT"${rm ? ' disabled' : ''}><option value="">${rm ? 'بلا معلم — الجلسة ليس فيها معلم' : '—'}</option>${teacherOpts(v.teacher_id)}</select>${rm ? `<span class="hint" id="sfTh">يُحدَّد تلقائيًا من الجلسة «${esc(rm.name)}». لتغيير المعلم غيّر جلسة الطالب أو معلم الجلسة.</span>` : `<span class="hint" id="sfTh">بعد إسناد الطالب لجلسة يصبح معلمه معلم الجلسة تلقائيًا.</span>`}</label>`; })()}
       <label class="f" for="sfR">الفترة / الغرفة<select id="sfR"><option value="">—</option>${roomOpts(isNew ? null : D.roomOfStudent[v.id])}</select></label>
       <label class="f" for="sfP">الخطة<select id="sfP"><option value="">—</option>${planOpts(a?.plan_id)}</select></label>
       <label class="f" for="sfPD">يبدأ من يوم الخطة رقم<input id="sfPD" type="number" min="1" value="${a?.start_day || 1}"></label>
@@ -744,7 +744,8 @@ async function studentForm(s) {
         if (!EMAIL_RE.test(email)) throw new Error('البريد الإلكتروني غير صالح');
         const row = { phone, gender: val('sfGender') || null, nationality: val('sfNat') || null, residence: val('sfRes') || null, birth_date: val('sfBirth') || null,
           education: val('sfEdu') || null, quran_parts: val('sfQ') === '' ? null : +val('sfQ'), app_status: val('sfApp') || null, notes: val('sfNotes') || null,
-          program_id: val('sfProg') || null, status: val('sfStatus'), teacher_id: val('sfT') || null };
+          program_id: val('sfProg') || null, status: val('sfStatus') };
+        if (!$('#sfT').disabled) row.teacher_id = val('sfT') || null;
         let sid = v.id, uid = v.user_id;
         if (isNew) {
           const { data, error } = await db.rpc('admin_create_account', { p_email: email, p_name: name, p_role: 'student', p_password: val('sfPw') }); if (error) throw error;
@@ -1115,7 +1116,7 @@ SECTIONS.exams = el => {
   EX.tab = 'stages';
   if (EX.edit) { const sid = EX.edit, tab = EX.editTab || 'settings'; EX.edit = null;
     el.innerHTML = `${secHead('محرر الاختبار', 'الإعدادات والأسئلة والاستيراد من الإكسل والمعاينة', 'amber', `<button class="btn ghost sm" id="back">‹ كل الاختبارات</button>`)}
-      <iframe class="plan-frame" id="ef" src="exam.html?v=20261210r&embed=1&stage=${encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
+      <iframe class="plan-frame" id="ef" src="exam.html?v=20261210s&embed=1&stage=${encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#ef'), fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
     f.onload = () => { fit(); try { new ResizeObserver(fit).observe(f.contentDocument.body); } catch (e) {} };
@@ -1659,7 +1660,7 @@ SECTIONS.plans = async el => {
   const edit = SECTIONS.plans.edit, tab = SECTIONS.plans.tab; SECTIONS.plans.edit = null; SECTIONS.plans.tab = null;
   if (edit) {
     el.innerHTML = `${secHead(edit === 'new' ? 'خطة جديدة' : tab === 'assign' ? 'إضافة طلاب للخطة' : 'تعديل الخطة', 'التعديلات لا تؤثر على ما رُصد سابقًا', 'gold', `<button class="btn ghost sm" id="back">رجوع لقائمة الخطط</button>`)}
-      <iframe class="plan-frame" id="pf" src="plans.html?v=20261210r&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
+      <iframe class="plan-frame" id="pf" src="plans.html?v=20261210s&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#pf');
     const fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
@@ -1801,7 +1802,7 @@ SECTIONS.rooms = async el => {
     <div class="card c-teal" id="roCard"><div class="head"><h3>الفترات</h3></div><div id="roTbl"></div></div>
     <div class="card c-blue" id="rrCard" style="margin-top:12px"></div>`;
   roomReminderCard($('#rrCard'));
-  dataTable($('#roTbl'), { rows, sortKey: 'ord', cols: [{ key: 'ord', label: 'الترتيب', num: true, html: r => `<span class="mvw"><button class="mvb" type="button" data-mv="${r.ord - 1}|-1"${r.ord === 1 ? ' disabled' : ''} aria-label="تحريك لأعلى" title="لأعلى">▲</button><b>${r.ord}</b><button class="mvb" type="button" data-mv="${r.ord - 1}|1"${r.ord === RO.length ? ' disabled' : ''} aria-label="تحريك لأسفل" title="لأسفل">▼</button></span>` }, { key: 'name', label: 'الفترة', html: r => `${esc(r.name)}${r.r.reminder_enabled ? ' <span title="إشعار تذكير الطلاب مفعّل">🔔</span>' : ''}` }, { key: 'time', label: 'الوقت' }, { key: 'days', label: 'الأيام' }, { key: 'plan', label: 'الخطة', filter: true, html: r => (r.r.plan_ids || []).length ? esc(r.plan) : '<span class="muted">عامة (كل الخطط)</span>' }, { key: 'teachers', label: 'المعلم' }, { key: 'used', label: 'الطلاب', num: true }, { key: 'cap', label: 'السعة', num: true }, { key: 'free', label: 'المتبقي', num: true, html: r => r.free == null ? '—' : `<b style="color:${r.free <= 0 ? 'var(--red)' : 'var(--green)'}">${r.free}</b>` }, { key: 'state', label: 'الحالة', filter: true },
+  dataTable($('#roTbl'), { rows, sortKey: 'ord', cols: [{ key: 'ord', label: 'الترتيب', num: true, html: r => `<span class="mvw"><button class="mvb" type="button" data-mv="${r.ord - 1}|-1"${r.ord === 1 ? ' disabled' : ''} aria-label="تحريك لأعلى" title="لأعلى">▲</button><b>${r.ord}</b><button class="mvb" type="button" data-mv="${r.ord - 1}|1"${r.ord === RO.length ? ' disabled' : ''} aria-label="تحريك لأسفل" title="لأسفل">▼</button></span>` }, { key: 'name', label: 'الفترة', html: r => `${esc(r.name)}${r.r.reminder_enabled ? ' <span title="إشعار تذكير الطلاب مفعّل">🔔</span>' : ''}` }, { key: 'time', label: 'الوقت' }, { key: 'days', label: 'الأيام' }, { key: 'plan', label: 'الخطة', filter: true, html: r => (r.r.plan_ids || []).length ? esc(r.plan) : '<span class="muted">عامة (كل الخطط)</span>' }, { key: 'teachers', label: 'المعلم', html: r => r.teachers ? esc(r.teachers) : (r.used && r.r.active ? '<span class="pill bad" title="طلاب هذه الجلسة بلا معلم">⚠ بلا معلم</span>' : '—') }, { key: 'used', label: 'الطلاب', num: true }, { key: 'cap', label: 'السعة', num: true }, { key: 'free', label: 'المتبقي', num: true, html: r => r.free == null ? '—' : `<b style="color:${r.free <= 0 ? 'var(--red)' : 'var(--green)'}">${r.free}</b>` }, { key: 'state', label: 'الحالة', filter: true },
     { key: 'act', label: 'خيارات', html: r => `<span class="opts"><button class="btn gold sm" data-rs="${r.r.id}">الطلاب</button><button class="btn sm" data-re="${r.r.id}">تعديل</button></span>` }],
     after: root => {
       $$('[data-mv]', root).forEach(b => b.onclick = async () => {
