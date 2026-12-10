@@ -20,9 +20,9 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261210m">
+<link rel="stylesheet" href="app.css?v=20261210n">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=20261210m"></script>
+<script src="app.js?v=20261210n"></script>
 <style>
 /* تصميم الجوال أولًا: بطاقات مضغوطة، مهام اليوم في الأعلى، والتنقل أسفل الشاشة */
 body{font-size:14px;-webkit-tap-highlight-color:transparent}
@@ -251,7 +251,7 @@ function sessionCard() {
   return `<div class="card" style="padding:10px 12px;margin-bottom:10px;border-inline-start:4px solid var(--${live ? 'green' : 'blue'})"><div class="row"><b>${ico('room')} جلسة التسميع</b>${live ? '<span class="pill ok">الآن</span>' : ''}</div>
     <div style="margin-top:4px"><b style="font-size:15px">${esc(room.name)}</b></div>
     <div class="small muted">${rd.join('، ') || '—'} · ${(room.start_time || '').slice(0, 5)}${room.end_time ? ' – ' + room.end_time.slice(0, 5) : ''} بتوقيت مكة</div>
-    ${show ? `<a class="btn block${on ? '' : ' ghost'}" style="margin-top:8px" href="${esc(room.meet_url)}" target="_blank" rel="noopener"${on ? '' : ' aria-disabled="true" onclick="return false"'}>${on ? 'دخول غرفة التسميع' : 'تُفتح الساعة ' + (room.start_time || '').slice(0, 5)}</a>` : room.meet_url ? '' : '<p class="hint" style="margin-top:6px">لم يُضف رابط الغرفة بعد.</p>'}</div>`;
+    ${show ? `<a class="btn block${on ? '' : ' ghost'}" style="margin-top:8px" href="${esc(A.meetHref(room.meet_url))}" target="_blank" rel="noopener"${on ? '' : ' aria-disabled="true" onclick="return false"'}>${on ? 'دخول غرفة التسميع' : 'تُفتح الساعة ' + (room.start_time || '').slice(0, 5)}</a>` : room.meet_url ? '' : '<p class="hint" style="margin-top:6px">لم يُضف رابط الغرفة بعد.</p>'}</div>`;
 }
 SECTIONS.exam = async el => {
   const hold = A.holdOn(asg, TODAY), e = hold && EXM[hold.stage_id];

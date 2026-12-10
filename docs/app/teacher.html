@@ -20,9 +20,9 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261210m">
+<link rel="stylesheet" href="app.css?v=20261210n">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=20261210m"></script>
+<script src="app.js?v=20261210n"></script>
 <style>
 .wrap{max-width:1200px;margin:0 auto;padding:12px max(14px,env(safe-area-inset-left,0px)) calc(90px + env(safe-area-inset-bottom,0px))}
 .room-card{border:1px solid var(--line);border-radius:12px;background:#fff;overflow:hidden}
@@ -248,7 +248,7 @@ SECTIONS.rooms = async el => {
       return `<div class="room-card${open ? ' open' : ''}" data-room="${r.id}">
         <button type="button" class="room-head" aria-expanded="${open}"><div><b>${esc(r.name)}</b> ${live ? '<span class="pill ok">الآن</span>' : ''}<div class="small muted">${(r.days || []).join('، ')} · ${(r.start_time || '').slice(0, 5)} – ${(r.end_time || '').slice(0, 5)} · ${st.length} طالب</div></div><span class="chev">▼</span></button>
         ${open ? `<div class="room-body">
-          <div class="row" style="margin-bottom:8px">${r.meet_url && (live || r.outside_behavior === 'always_visible') ? `<a class="btn" href="${esc(r.meet_url)}" target="_blank" rel="noopener">ادخل الغرفة</a>` : r.outside_behavior === 'hidden' ? '' : '<button class="btn" disabled title="يُفتح في وقت الفترة">ادخل الغرفة</button>'}</div>
+          <div class="row" style="margin-bottom:8px">${r.meet_url && (live || r.outside_behavior === 'always_visible') ? `<a class="btn" href="${esc(A.meetHref(r.meet_url))}" target="_blank" rel="noopener">ادخل الغرفة</a>` : r.outside_behavior === 'hidden' ? '' : '<button class="btn" disabled title="يُفتح في وقت الفترة">ادخل الغرفة</button>'}</div>
           <div>${st.map(s => { const l = last[s.id]; const P = PLANS[assignOf[s.id]?.plan_id]; return `<div class="rs" data-row="${s.id}"><b>${esc(s.name)}</b><button class="btn sm" data-rec="${s.id}" type="button">تسجيل الرصد</button>
             <div class="meta"><span>${esc(P?.name || 'بلا خطة')}</span><span>·</span>${l ? `<span>آخر رصد ${A.greg(l.rec_date)}</span>${statusPill(l.status)}` : '<span>لا يوجد رصد</span>'}</div></div>`; }).join('') || '<div class="empty">لا يوجد طلاب في هذه الغرفة</div>'}</div></div>` : ''}
       </div>`; }).join('') || '<div class="empty">لا توجد غرف مسندة إليك</div>'}</div>`;
