@@ -370,3 +370,12 @@ html{height:100%;height:-webkit-fill-available}
 body{min-height:100vh;min-height:100dvh;min-height:-webkit-fill-available}
 .tabbar::after{content:'';position:absolute;left:0;right:0;top:100%;height:240px;background:#fff}
 @media (max-width:900px){.main{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}}
+
+/* خانة درجة السؤال عند التصحيح: كاملة، +، الرقم، −، صفر */
+.mstep{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:6px}
+.mstep input{width:74px;text-align:center;font-weight:800;font-size:16px;padding:6px 4px}
+.mstep .ms-b{width:40px;height:38px;border-radius:10px;border:1px solid var(--line,#ddd);background:#fff;font-size:20px;font-weight:800;cursor:pointer;line-height:1}
+.mstep .ms-full,.mstep .ms-zero{height:34px;padding:0 10px;border-radius:9px;font-size:12px;font-weight:700;cursor:pointer;border:1px solid}
+.mstep .ms-full{color:var(--green);border-color:color-mix(in srgb,var(--green) 40%,#fff);background:color-mix(in srgb,var(--green) 9%,#fff)}
+.mstep .ms-zero{color:var(--red);border-color:color-mix(in srgb,var(--red) 35%,#fff);background:color-mix(in srgb,var(--red) 7%,#fff)}
+.mstep.done input{border-color:var(--green);background:color-mix(in srgb,var(--green) 6%,#fff)}

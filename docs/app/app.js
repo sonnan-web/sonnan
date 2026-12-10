@@ -266,6 +266,23 @@
     return { st, i, n, from: Math.min(f, to), to: Math.min(to, f + chunk - 1), colId: st.pre_task, kind: row.kind };
   }
   // الاختبار عند المعلم: يرى الأسئلة وإجاباتها الصحيحة، ويرصد صح أو خطأ لكل سؤال فتُحسب الدرجة
+  // خانة درجة السؤال: كاملة، ‎+‎، الرقم، −، صفر — تبدأ فارغة حتى يحدد المصحح الدرجة
+  function markStepper(q, val) {
+    const max = +q.points || 0, v = val == null || val === '' ? '' : +val;
+    return `<div class="mstep" data-ms="${q.id}"><button type="button" class="ms-full" data-mset="${max}">كاملة</button><button type="button" class="ms-b" data-mstep="1" aria-label="زيادة نصف درجة">+</button>`
+      + `<input type="number" inputmode="decimal" data-mk="${q.id}" min="0" max="${max}" step="0.25" value="${v}" placeholder="—" aria-label="درجة السؤال من ${max}"><button type="button" class="ms-b" data-mstep="-1" aria-label="نقص نصف درجة">−</button>`
+      + `<button type="button" class="ms-zero" data-mset="0">صفر</button><span class="hint">من ${max}</span></div>`;
+  }
+  function wireSteppers(root, onChange) {
+    $$('.mstep', root).forEach(box => {
+      const inp = $('[data-mk]', box), max = +inp.max, clamp = x => Math.min(max, Math.max(0, Math.round(x * 4) / 4));
+      const set = x => { inp.value = x === '' ? '' : clamp(x); box.classList.toggle('done', inp.value !== ''); onChange && onChange(inp.dataset.mk, inp.value === '' ? null : +inp.value); };
+      $$('[data-mstep]', box).forEach(b => b.onclick = () => { const d = +b.dataset.mstep * 0.5; set(inp.value === '' ? (d > 0 ? d : max + d) : +inp.value + d); });
+      $$('[data-mset]', box).forEach(b => b.onclick = () => set(+b.dataset.mset));
+      inp.onchange = () => set(inp.value === '' ? '' : +inp.value);
+      box.classList.toggle('done', inp.value !== '');
+    });
+  }
   async function oralExam(stu, exam, onDone) {
     const { data: paper, error } = await db.rpc('start_oral_exam', { p_exam: exam.id, p_student: stu.id });
     if (error) return toast(error.message, true);
@@ -273,19 +290,19 @@
     Object.entries(paper.marks || {}).forEach(([k, v]) => mk[k] = v);
     const ansTxt = q => q.kind === 'mcq' ? (q.options || [])[q.answer] : q.kind === 'tf' ? (q.answer === true ? 'صح' : q.answer === false ? 'خطأ' : '') : q.answer;
     drawer(`${paper.title}: ${stu.name}`, `<div class="stack">
-      <div class="hintbox">المحاولة ${paper.attempt_no} من ${paper.max_attempts}${paper.form ? ' · النموذج ' + formName(paper.form) : ''} · النجاح من ${+paper.pass_score}٪. اسأل الطالب، ثم اختر «صح» أو «خطأ» لكل سؤال.</div>
+      <div class="hintbox">المحاولة ${paper.attempt_no} من ${paper.max_attempts}${paper.form ? ' · النموذج ' + formName(paper.form) : ''} · النجاح من ${+paper.pass_score}٪. اسأل الطالب، ثم حدّد درجة كل سؤال: «كاملة» أو «صفر» أو جزء منها بـ+ و−.</div>
       ${qs.map((q, i) => `<div class="hist" data-q="${q.id}"><b>${i + 1}. ${esc(q.text)}</b> <span class="hint">(${+q.points} درجة)</span>
         ${q.kind === 'mcq' ? `<div class="small">${(q.options || []).map((o, k) => `<span style="${k === q.answer ? 'color:var(--green);font-weight:700' : ''}">${k === q.answer ? '✓ ' : ''}${esc(o)}</span>`).join(' · ')}</div>` : ansTxt(q) ? `<div class="small" style="color:var(--green);font-weight:700">الإجابة: ${esc(ansTxt(q))}</div>` : '<div class="small muted">إجابة مفتوحة يقدّرها المعلم</div>'}
-        <div class="seg" style="margin-top:6px"><button type="button" data-ok="1" aria-pressed="${mk[q.id] != null && +mk[q.id] > 0}">صح</button><button type="button" data-ok="0" aria-pressed="${mk[q.id] != null && +mk[q.id] === 0}">خطأ</button></div></div>`).join('') || '<div class="empty">لا توجد أسئلة في هذا الاختبار.</div>'}
+        ${markStepper(q, mk[q.id])}</div>`).join('') || '<div class="empty">لا توجد أسئلة في هذا الاختبار.</div>'}
       <div class="row"><span>الدرجة</span><b id="oxS">—</b></div>
       <label class="f">ملاحظات<textarea id="oxN"></textarea></label>
       <button class="btn" id="oxGo" type="button">اعتماد النتيجة</button></div>`, root => {
       const total = qs.reduce((x, q) => x + (+q.points || 0), 0);
       const upd = () => { const got = qs.reduce((x, q) => x + (+mk[q.id] || 0), 0); $('#oxS', root).textContent = Object.keys(mk).length ? fmtNum(total ? got / total * 100 : 0, 1) + '٪' : '—'; };
-      $$('[data-q]', root).forEach(box => $$('[data-ok]', box).forEach(b => b.onclick = () => { const q = qs.find(x => x.id === box.dataset.q); mk[q.id] = b.dataset.ok === '1' ? +q.points : 0; $$('[data-ok]', box).forEach(x => x.setAttribute('aria-pressed', x === b)); upd(); }));
+      wireSteppers(root, (id, v) => { if (v == null) delete mk[id]; else mk[id] = v; upd(); });
       upd();
       $('#oxGo', root).onclick = async () => {
-        if (qs.some(q => mk[q.id] == null)) return toast('اختر صح أو خطأ لكل سؤال', true);
+        if (qs.some(q => mk[q.id] == null)) return toast('حدّد درجة كل سؤال', true);
         const { error } = await db.rpc('grade_attempt', { p_attempt: paper.attempt, p_marks: mk, p_notes: $('#oxN', root).value.trim() || null }); if (error) return toast(error.message, true);
         const { data: r2 } = await db.from('exam_attempts').select('score, passed').eq('id', paper.attempt).single();
         if (stu.user_id && r2) await db.from('notifications').insert({ recipient_user_id: stu.user_id, channel: 'in_app', kind: 'exam', title: r2.passed ? 'اجتزت ' + paper.title : 'نتيجة ' + paper.title, body: `درجتك ${fmtNum(r2.score, 1)}٪. ${r2.passed ? 'استُؤنفت خطتك، وتظهر مهامك من جديد.' : 'لم تجتز هذه المرة.'}`, status: 'sent', sent_at: new Date().toISOString() }).then(() => {}, () => {});
@@ -1015,5 +1032,5 @@
 
   window.App = { SUPABASE_URL, SUPABASE_KEY, exportXlsx, recordWidget, loadPlansFull, setupPWA, installSheet, pushSheet, enablePush, pushState, isIOS, isAndroid, isMobile, isStandalone, donut, tally, PALETTE, topIcons, refreshBell, openInbox, profileSection, ICON, db, $, $$, esc, norm, fmtNum, todayMakkah, nowMakkahHM, dowMakkah, addDays, daysBetween, hijri, greg, dayName, DAYS, workdaysBetween,
     STATUS, statusPill, STU_STATUS, toast, fetchAll, requireRole, homeOf, logout, dataTable, fullscreenBtn, drawer, closeDrawer, confirmBox,
-    linkify, unionCount, planDayFor, loadTimeline, tlAt, tView, sepMode, measureSide, dueRange, holdOn, stageBounds, stageStatus, stagePanelHtml, daysAr, duePhrase, levelColor, levelPill, preTaskFor, oralExam, formName, studentPanel, finishDate, finishText, stumbleInfo, discRules, periodFor, periodName, ladder, ladderExample, discStatus, leaveInfo, ordinal, trackVisit, startTracking, zoneCountry, devicePlatform, BASIS, isRecitationDay, TASKS, taskName, unitOf, mainTask, groupTasks, fmtTaskVal, taskAmount, taskDetails, normWeights, taskWeight, gradeWeight, isViewOnly, gradedTasks, commitParties, commitTasks, dayDegrees, execTasks, dayExec, sessionScore, svg };
+    linkify, markStepper, wireSteppers, unionCount, planDayFor, loadTimeline, tlAt, tView, sepMode, measureSide, dueRange, holdOn, stageBounds, stageStatus, stagePanelHtml, daysAr, duePhrase, levelColor, levelPill, preTaskFor, oralExam, formName, studentPanel, finishDate, finishText, stumbleInfo, discRules, periodFor, periodName, ladder, ladderExample, discStatus, leaveInfo, ordinal, trackVisit, startTracking, zoneCountry, devicePlatform, BASIS, isRecitationDay, TASKS, taskName, unitOf, mainTask, groupTasks, fmtTaskVal, taskAmount, taskDetails, normWeights, taskWeight, gradeWeight, isViewOnly, gradedTasks, commitParties, commitTasks, dayDegrees, execTasks, dayExec, sessionScore, svg };
 })();
