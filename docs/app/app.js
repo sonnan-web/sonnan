@@ -306,7 +306,7 @@
         if (qs.some(q => mk[q.id] == null)) return toast('حدّد درجة كل سؤال', true);
         const { error } = await db.rpc('grade_attempt', { p_attempt: paper.attempt, p_marks: mk, p_notes: $('#oxN', root).value.trim() || null }); if (error) return toast(error.message, true);
         const { data: r2 } = await db.from('exam_attempts').select('score, passed').eq('id', paper.attempt).single();
-        if (stu.user_id && r2) await db.from('notifications').insert({ recipient_user_id: stu.user_id, channel: 'in_app', kind: 'exam', title: r2.passed ? 'اجتزت ' + paper.title : 'نتيجة ' + paper.title, body: `درجتك ${fmtNum(r2.score, 1)}٪. ${r2.passed ? 'استُؤنفت خطتك، وتظهر مهامك من جديد.' : 'لم تجتز هذه المرة.'}`, status: 'sent', sent_at: new Date().toISOString() }).then(() => {}, () => {});
+        // إشعار الطالب بالنتيجة يُرسل من الخادم داخل grade_attempt
         toast(r2?.passed ? 'اجتاز الطالب، واستُؤنفت خطته' : 'سُجّلت النتيجة: غير مجتاز'); closeDrawer(); onDone && onDone();
       };
     });

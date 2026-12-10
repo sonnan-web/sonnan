@@ -20,9 +20,9 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261210c">
+<link rel="stylesheet" href="app.css?v=20261210d">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=20261210c"></script>
+<script src="app.js?v=20261210d"></script>
 <style>
 /* تصميم الجوال أولًا: بطاقات مضغوطة، مهام اليوم في الأعلى، والتنقل أسفل الشاشة */
 body{font-size:14px;-webkit-tap-highlight-color:transparent}
@@ -195,7 +195,7 @@ function examCard(hold) {
   const hist = mine.filter(a => a.status === 'graded').map(a => `<div class="row small" style="padding:4px 0;border-top:1px dashed var(--soft-line)"><span>المحاولة ${a.attempt_no}</span><span><b>${a.score == null ? '—' : fmtNum(a.score, 1) + '٪'}</b> ${a.passed ? '<span class="pill ok">مجتاز</span>' : '<span class="pill bad">غير مجتاز</span>'}</span></div>`).join('');
   let action;
   const pre = A.preTaskFor(asg, STG, TODAY);
-  if (pre) action = '<p class="small">بعد أيام المهمة المطلوبة قبل الاختبار يُفتح لك الاختبار.</p>';
+  if (pre) action = e.mode === 'oral' ? '<p class="small">بعد أيام المهمة المطلوبة قبل الاختبار يختبرك معلمك: يسألك ويرصد نتيجتك.</p>' : '<p class="small">بعد أيام المهمة المطلوبة قبل الاختبار يُفتح لك الاختبار.</p>';
   else if (e.mode === 'oral') action = '<p class="small">يُختبر هذا الاختبار عند معلمك: يسألك ويرصد نتيجتك. تواصل معه لتحديد الموعد.</p>';
   else if (cur) action = `<a class="btn block" href="#exam">أكمل الاختبار</a>`;
   else if (pend) action = '<p class="small">سلّمت الاختبار، وهو بانتظار التصحيح. يصلك إشعار بالنتيجة.</p>';
