@@ -379,3 +379,4 @@ body{min-height:100vh;min-height:100dvh;min-height:-webkit-fill-available}
 .mstep .ms-full{color:var(--green);border-color:color-mix(in srgb,var(--green) 40%,#fff);background:color-mix(in srgb,var(--green) 9%,#fff)}
 .mstep .ms-zero{color:var(--red);border-color:color-mix(in srgb,var(--red) 35%,#fff);background:color-mix(in srgb,var(--red) 7%,#fff)}
 .mstep.done input{border-color:var(--green);background:color-mix(in srgb,var(--green) 6%,#fff)}
+.ml{white-space:pre-line}

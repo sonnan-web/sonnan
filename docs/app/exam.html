@@ -150,11 +150,12 @@ td.emptyc{background:#FDE8E7;box-shadow:inset 0 0 0 1px #F1B9B5}
 .stage-list button{text-align:right;border:1px solid var(--line);background:#fff;border-radius:9px;padding:6px 10px;font-weight:700;font-size:12px}
 .stage-list button[aria-current="true"]{border-color:var(--secondary);background:color-mix(in srgb,var(--teal) 9%,#fff);border-right:4px solid var(--teal)}
 .stage-list small{display:block;color:var(--muted);font-weight:500;font-size:11px}
-table.imp td{vertical-align:top}
+table.imp td{vertical-align:top;white-space:pre-line}
+.ml{white-space:pre-line}
 table.imp th select{min-width:120px;font-weight:700}
 .paper{border:1px solid var(--line);border-top:3px solid var(--teal);border-radius:12px;padding:12px;background:#fff;display:grid;gap:10px;max-width:640px}
 .paper .pq{border:1px solid var(--soft-line);border-radius:10px;padding:10px}
-.paper .po{display:block;padding:5px 8px;border-radius:8px;margin-top:4px;border:1px solid var(--soft-line)}
+.paper .po{white-space:pre-line;display:block;padding:5px 8px;border-radius:8px;margin-top:4px;border:1px solid var(--soft-line)}
 .paper .po.ok{border-color:color-mix(in srgb,var(--green) 40%,#fff);background:color-mix(in srgb,var(--green) 10%,#fff);font-weight:700}
 .mstep{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:6px}
 .mstep input{width:74px;text-align:center;font-weight:800;font-size:16px;padding:6px 4px}
@@ -381,7 +382,7 @@ function tabExcel() {
   </div>`;
   $$('[data-fm]').forEach(b => b.onclick = () => { S.form = +b.dataset.fm; tabExcel(); });
   const read = f => { const r = new FileReader(); r.onload = () => { try {
-      const wb = XLSX.read(r.result, { type: 'array' }), all = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '' }).filter(x => x.some(v => String(v).trim()));
+      const wb = XLSX.read(r.result, { type: 'array' }), all = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '', raw: false }).filter(x => x.some(v => String(v).trim()));
       if (all.length < 2) return toast('الملف فارغ أو بلا صفوف بعد العناوين', true);
       const head = all[0].map((h, i) => String(h).trim() || 'العمود ' + (i + 1)), roles = head.map(guessRole);
       if (!roles.includes('q')) roles[0] = 'q';
@@ -421,7 +422,7 @@ function tabPreview() {
     <div class="paper"><div class="row"><b>${esc(S.ex.title)}</b><span class="pill gold">${S.ex.mode === 'online' ? (S.ex.duration_min ? S.ex.duration_min + ' دقيقة' : 'بلا وقت') : 'عند المعلم'}</span></div>
       ${S.ex.instructions ? `<div class="note">${esc(S.ex.instructions)}</div>` : ''}
       ${qs.map((q, i) => { let opts = q.options.map((o, k) => ({ o, ok: Array.isArray(q.answer) ? q.answer.includes(k) : k === q.answer })); if (S.ex.opt_shuffle !== false) opts = opts.map(x => [rnd(), x]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
-        return `<div class="pq"><b>${i + 1}. ${esc(q.text || '(بلا نص)')}</b> <span class="hint">(${q.points} درجة)</span>
+        return `<div class="pq"><b class="ml">${i + 1}. ${esc(q.text || '(بلا نص)')}</b> <span class="hint">(${q.points} درجة)</span>
           ${q.kind === 'multi' ? `<div class="hint">قد تكون أكثر من إجابة صحيحة${teacher ? ' — التصحيح: ' + (q.grading === 'all' ? 'الكل أو لا شيء' : 'جزئي') : ''}</div>` + opts.map(x => `<span class="po${teacher && x.ok ? ' ok' : ''}">${teacher && x.ok ? '✓ ' : '☐ '}${esc(x.o)}</span>`).join('') : q.kind === 'mcq' ? opts.map(x => `<span class="po${teacher && x.ok ? ' ok' : ''}">${teacher && x.ok ? '✓ ' : '○ '}${esc(x.o)}</span>`).join('') : q.kind === 'tf' ? `<span class="po${teacher && q.answer === true ? ' ok' : ''}">○ صح</span><span class="po${teacher && q.answer === false ? ' ok' : ''}">○ خطأ</span>` : teacher ? (q.answer ? `<div class="ans">الإجابة: ${esc(q.answer)}</div>` : '<div class="small muted" style="margin-top:4px">إجابة مفتوحة يقدّرها المعلم</div>') : '<div class="po" style="color:var(--muted)">يكتب الطالب إجابته هنا</div>'}
           ${!teacher ? '' : oral || manualQ(q) ? `<div class="small" style="margin-top:6px">${oral ? 'درجة الطالب' : 'يصححه المعلم: الدرجة'}</div>${stepper(q)}` : `<div class="hint" style="margin-top:6px">يُصحَّح تلقائيًا${q.kind === 'multi' ? '' : ' (الدرجة كاملة أو صفر)'}، ويستطيع المشرف تعديل الدرجة بعد التسليم</div>`}</div>`; }).join('') || '<div class="empty">لا توجد أسئلة.</div>'}
       ${teacher && qs.length && (oral || qs.some(manualQ)) ? `<div class="row" style="border-top:1px solid var(--soft-line);padding-top:8px"><span>${oral ? 'النتيجة' : 'مجموع ما يصححه المعلم'}</span><b id="pvS">—</b></div>${oral ? '<label class="f">ملاحظات<textarea disabled placeholder="يكتب المعلم ملاحظاته هنا"></textarea></label><button class="btn" type="button" disabled title="معاينة فقط">اعتماد النتيجة</button><div class="hint">هذه معاينة: جرّب الأزرار، ولا يُحفظ شيء. لا يُعتمد إلا إذا رُصدت درجة كل سؤال.</div>' : ''}` : ''}</div></div>`;

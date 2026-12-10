@@ -20,11 +20,11 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261210d">
+<link rel="stylesheet" href="app.css?v=20261210e">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="app.js?v=20261210d"></script>
-<script src="admissions.js?v=20261210d"></script>
+<script src="app.js?v=20261210e"></script>
+<script src="admissions.js?v=20261210e"></script>
 <style>
 .plan-frame{width:100%;min-height:80vh;border:0;border-radius:12px;background:transparent}
 .cols-chart{display:flex;gap:3px;height:150px;align-items:stretch;overflow-x:auto;padding-bottom:2px}
@@ -1103,7 +1103,7 @@ SECTIONS.exams = el => {
   EX.tab = 'stages';
   if (EX.edit) { const sid = EX.edit, tab = EX.editTab || 'settings'; EX.edit = null;
     el.innerHTML = `${secHead('محرر الاختبار', 'الإعدادات والأسئلة والاستيراد من الإكسل والمعاينة', 'amber', `<button class="btn ghost sm" id="back">‹ كل الاختبارات</button>`)}
-      <iframe class="plan-frame" id="ef" src="exam.html?v=20261210d&embed=1&stage=${encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
+      <iframe class="plan-frame" id="ef" src="exam.html?v=20261210e&embed=1&stage=${encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#ef'), fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
     f.onload = () => { fit(); try { new ResizeObserver(fit).observe(f.contentDocument.body); } catch (e) {} };
@@ -1217,8 +1217,8 @@ async function gradeForm(id) {
   const show = (q, ans) => ans == null || ans === '' ? '<span class="muted">لم يُجب</span>' : q.kind === 'multi' ? multiTxt(q, ans) : q.kind === 'mcq' ? opt(q, ans) : q.kind === 'tf' ? (ans ? 'صح' : 'خطأ') : esc(ans);
   drawer(`${paper?.title || 'اختبار'}: ${s.name || ''} · المحاولة ${a.attempt_no}`, `<div class="stack">
     ${a.notes ? `<div class="hintbox">${esc(a.notes)}</div>` : ''}
-    ${order.map((q, i) => { const mk = a.marks?.[q.id], manual = q.kind === 'essay' || (q.kind === 'short' && !q.answer); return `<div class="hist"><b>${i + 1}. ${esc(q.text)}</b> <span class="hint">(${+q.points} درجة)</span>
-      ${a.taken_by ? '' : `<div class="small">إجابة الطالب: ${show(q, a.answers?.[q.id])}</div>`}${!manual || (a.taken_by && q.answer != null && q.answer !== '') ? `<div class="small muted">${a.taken_by ? 'الإجابة' : 'الصحيح'}: ${q.kind === 'multi' ? multiTxt(q, PQ[q.id]?.answer) + ` · التصحيح ${q.grading === 'all' ? 'الكل أو لا شيء' : 'جزئي'}` : q.kind === 'mcq' ? opt(q, PQ[q.id]?.answer ?? q.answer) : q.kind === 'tf' ? (q.answer ? 'صح' : 'خطأ') : esc(q.answer)}</div>` : ''}
+    ${order.map((q, i) => { const mk = a.marks?.[q.id], manual = q.kind === 'essay' || (q.kind === 'short' && !q.answer); return `<div class="hist"><b class="ml">${i + 1}. ${esc(q.text)}</b> <span class="hint">(${+q.points} درجة)</span>
+      ${a.taken_by ? '' : `<div class="small ml">إجابة الطالب: ${show(q, a.answers?.[q.id])}</div>`}${!manual || (a.taken_by && q.answer != null && q.answer !== '') ? `<div class="small muted ml">${a.taken_by ? 'الإجابة' : 'الصحيح'}: ${q.kind === 'multi' ? multiTxt(q, PQ[q.id]?.answer) + ` · التصحيح ${q.grading === 'all' ? 'الكل أو لا شيء' : 'جزئي'}` : q.kind === 'mcq' ? opt(q, PQ[q.id]?.answer ?? q.answer) : q.kind === 'tf' ? (q.answer ? 'صح' : 'خطأ') : esc(q.answer)}</div>` : ''}
       <div class="small" style="margin-top:4px">الدرجة الممنوحة</div>${A.markStepper(q, mk)}</div>`; }).join('')}
     <label class="f">ملاحظات<textarea id="gN">${esc(a.notes || '')}</textarea></label>
     <button class="btn" id="gGo">${a.status === 'graded' ? 'حفظ التعديل' : 'اعتماد التصحيح'}</button></div>`, root => {
@@ -1647,7 +1647,7 @@ SECTIONS.plans = async el => {
   const edit = SECTIONS.plans.edit, tab = SECTIONS.plans.tab; SECTIONS.plans.edit = null; SECTIONS.plans.tab = null;
   if (edit) {
     el.innerHTML = `${secHead(edit === 'new' ? 'خطة جديدة' : tab === 'assign' ? 'إضافة طلاب للخطة' : 'تعديل الخطة', 'التعديلات لا تؤثر على ما رُصد سابقًا', 'gold', `<button class="btn ghost sm" id="back">رجوع لقائمة الخطط</button>`)}
-      <iframe class="plan-frame" id="pf" src="plans.html?v=20261210d&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
+      <iframe class="plan-frame" id="pf" src="plans.html?v=20261210e&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#pf');
     const fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
