@@ -20,9 +20,9 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261210q">
+<link rel="stylesheet" href="app.css?v=20261210r">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=20261210q"></script>
+<script src="app.js?v=20261210r"></script>
 <style>
 /* تصميم الجوال أولًا: بطاقات مضغوطة، مهام اليوم في الأعلى، والتنقل أسفل الشاشة */
 body{font-size:14px;-webkit-tap-highlight-color:transparent}
@@ -34,6 +34,8 @@ body{font-size:14px;-webkit-tap-highlight-color:transparent}
 .chipsm{display:flex;flex-wrap:wrap;gap:5px}
 .chipsm span{display:inline-flex;align-items:center;gap:4px;background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.16);border-radius:20px;padding:2px 9px;font-size:11.5px;color:#E3ECEC;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .chipsm svg{width:13px;height:13px;flex:none;color:var(--gold)}
+.chipsm.lt span{background:#EEF6F1;border:1px solid #CFE6D8;color:#1E5B3A;font-weight:700}
+.chipsm.lt.n span{background:#F4F6F6;border-color:var(--line);color:var(--secondary)}
 .ring{--p:0;width:78px;height:78px;border-radius:50%;background:conic-gradient(var(--gold) calc(var(--p)*1%),rgba(255,255,255,.14) 0);display:grid;place-items:center;flex:none}
 .ring div{width:62px;height:62px;border-radius:50%;background:var(--secondary);display:grid;place-items:center;text-align:center;line-height:1.1}
 .ring b{font-size:17px;color:#fff;font-variant-numeric:tabular-nums}.ring small{font-size:9.5px;color:#C9DADA}
@@ -207,7 +209,7 @@ function examCard(hold) {
     ${pre ? `<p class="small">أكملت <b>${esc(st?.name || 'المرحلة')}</b>. قبل اختبارها تنفّذ مهمة محددة ${pre.n} ${pre.n > 2 && pre.n < 11 ? 'أيام' : 'يومًا'}، وهذه الأيام تُحسب حضورًا وتعثرًا.</p>
       <div class="task graded" style="margin:8px 0"><span class="tick none"></span><div><b>${esc((A.groupTasks(cols, () => true).find(t => t.cols.some(c => c.id === pre.colId)) || {}).name || 'المهمة')}</b><span class="v">من ${fmtNum(pre.from)} إلى ${fmtNum(pre.to)} · اليوم ${pre.i} من ${pre.n}</span></div></div>`
       : `<p class="small">أكملت <b>${esc(st?.name || 'المرحلة')}</b>، وتوقفت خطتك حتى تجتاز اختبارها. أيام الانتظار لا تُحسب عليك.</p>`}
-    <div class="chipsm" style="margin:6px 0">${e.mode === 'online' ? `<span>${e.duration_min ? e.duration_min + ' دقيقة' : 'بلا وقت محدد'}</span>` : ''}<span>النجاح ${+e.pass_score}٪</span><span>المحاولات ${mine.length} من ${e.max_attempts}</span></div>
+    <div class="chipsm lt n" style="margin:6px 0">${e.mode === 'online' ? `<span>${e.duration_min ? e.duration_min + ' دقيقة' : 'بلا وقت محدد'}</span>` : ''}<span>النجاح ${+e.pass_score}٪</span><span>المحاولات ${mine.length} من ${e.max_attempts}</span></div>
     ${action}${hist}</div>`;
 }
 // مؤشر المراحل: كم باقٍ لإنهاء المرحلة الحالية (حسب أساسها في الخطة)، ونتائج ما سبقها
@@ -225,7 +227,8 @@ function stageMeter() {
     ${cur ? `<div class="small">${cur.state === 'done' ? `أنهيت <b>${esc(cur.st.name)}</b>، واختبارها قريب` : `باقي <b style="font-size:17px">${fmtNum(cur.remaining)}</b> ${esc(unitN(cur.remaining, cur.unit))}${tn ? ' من ' + esc(tn) : ''} لانتهاء <b>${esc(cur.st.name)}</b>`}</div>
     <div style="height:9px;border-radius:6px;background:#eef2f2;margin-top:6px;overflow:hidden"><div style="height:100%;width:${cur.pct}%;background:linear-gradient(90deg,#CBB994,#0F2F33)"></div></div>
     <div class="row hint" style="margin-top:3px"><span>من ${fmtNum(cur.from)}</span><span>${cur.pct}٪</span><span>إلى ${fmtNum(cur.to)}</span></div>` : ''}
-    ${past.length ? `<div class="chipsm" style="margin-top:${cur ? 8 : 0}px">${past.map(x => `<span>✓ ${esc(x.st.name)}${x.best ? ' · ' + fmtNum(x.best.score, 1) + '٪' : ''}</span>`).join('')}</div>` : ''}</div>`;
+    ${!cur && past.length === list.length ? `<div class="small" style="margin-bottom:6px">🎉 اجتزت جميع مراحل الخطة</div>` : ''}
+    ${past.length ? `<div class="chipsm lt" style="margin-top:${cur ? 8 : 0}px">${past.map(x => `<span>✓ ${esc(x.st.name)}${x.best ? ' · ' + fmtNum(x.best.score, 1) + '٪' : ''}</span>`).join('')}</div>` : ''}</div>`;
 }
 // عدّاد الطريق إلى الختم: المنجز بالأخضر والباقي، والتاريخ المتوقع مقارنة بموعد الخطة
 function finishCard() {
