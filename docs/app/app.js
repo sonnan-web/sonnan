@@ -338,7 +338,7 @@
     if (P && P.recitation_mode !== 'none') tracks.push({ key: 'recitation', label: 'التسميع', who: 'المعلم', levels: lv('recitation') });
     if (P && P.student_execution === 'counts') tracks.push({ key: 'execution', label: 'التنفيذ', who: 'الطالب', levels: lv('execution') });
     tracks.forEach(t => t.configured = t.levels.length > 0);
-    return { period: R.period || 'month', days: num(R.period_days) || 7, start: null, leaveMax: num(R.leave_max ?? R.leave_max_month), makeup: num(R.makeup_within_days), leaveMakeup: num(R.leave_makeup_days), tracks };
+    return { period: R.period || 'month', days: num(R.period_days) || 7, start: null, leaveMax: num(R.leave_max ?? R.leave_max_month), makeup: num(R.makeup_within_days), leaveMakeup: num(R.leave_makeup_days), keepStumble: R.makeup_keeps_stumble === 'true', tracks };
   }
   const MONTH_FMT = new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn', { month: 'long', year: 'numeric', timeZone: 'UTC' });
   // المدة التي يقع فيها اليوم d، أو مدة سابقة (offset سالب)
