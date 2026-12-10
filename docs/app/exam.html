@@ -223,6 +223,8 @@ async function openStage(id) {
 }
 function markDirty() { if (S.dirty) return; S.dirty = true; const h = $('#savedPill'); if (h) { h.className = 'pill warn'; h.textContent = 'تغييرات غير محفوظة'; } }
 const forms = () => { const f = [...new Set(S.qs.map(q => q.form || 1))].sort((a, b) => a - b); return f.length ? f : [1]; };
+// شريط النماذج: النماذج الموجودة بعدد أسئلتها، و«+ نموذج جديد» (يُستعمل في «الأسئلة» و«الاستيراد من الإكسل»)
+const formsBar = F => `<div class="forms"><b class="small">النموذج:</b>${[...F, ...(F.includes(S.form) ? [] : [S.form])].map(f => `<button type="button" data-fm="${f}" aria-pressed="${f === S.form}">النموذج ${formName(f)} (${S.qs.filter(q => (q.form || 1) === f).length})</button>`).join('')}<button type="button" data-fm="${Math.max(...F, S.form) + 1}">+ نموذج جديد</button></div>`;
 
 // ============ العرض ============
 function render() {
@@ -278,7 +280,7 @@ function tabQuestions() {
   if (multi && !F.includes(S.form) && S.form !== Math.max(...F) + 1) S.form = F[0];
   const list = S.qs.map((q, i) => ({ q, i })).filter(x => !multi || (x.q.form || 1) === S.form);
   $('#tab').innerHTML = `<div class="grid">
-    ${multi ? `<div class="forms"><b class="small">النموذج:</b>${[...F, ...(F.includes(S.form) ? [] : [S.form])].map(f => `<button type="button" data-fm="${f}" aria-pressed="${f === S.form}">النموذج ${formName(f)} (${S.qs.filter(q => (q.form || 1) === f).length})</button>`).join('')}<button type="button" data-fm="${Math.max(...F, S.form) + 1}">+ نموذج جديد</button></div>` : ''}
+    ${multi ? formsBar(F) : ''}
     <div class="row" style="justify-content:flex-start;gap:8px"><button class="btn gold" type="button" id="addQ">+ إضافة سؤال</button><button class="btn ghost" type="button" data-go="excel">استيراد من الإكسل</button>
       <span class="hint">${multi ? `أسئلة النموذج ${formName(S.form)}. ` : ''}${list.length} سؤال.</span></div>
     ${list.map(({ q, i }, n) => qCard(q, i, n, manual)).join('') || '<div class="empty">لا توجد أسئلة بعد. أضف سؤالًا أو استورد من الإكسل.</div>'}
@@ -331,10 +333,12 @@ function impRows() {
   });
 }
 function tabExcel() {
-  const I = S.imp, rows = impRows(), manual = S.ex.points_mode === 'manual', multi = S.ex.dist === 'forms';
+  const I = S.imp, rows = impRows(), manual = S.ex.points_mode === 'manual', multi = S.ex.dist === 'forms', F = forms();
+  if (multi && !F.includes(S.form) && S.form !== Math.max(...F) + 1) S.form = F[0];
   const okN = rows.filter(r => r.on).length, errN = rows.filter(r => r.err).length, cnt = k => rows.filter(r => r.on && r.kind === k).length;
   $('#tab').innerHTML = `<div class="grid">
-    <div class="drop" id="drop"><p><b>ارفع ملف إكسل للأسئلة</b></p>
+    ${multi ? `<div class="card" style="padding:10px 12px"><div class="small muted" style="margin-bottom:6px">اختر النموذج ثم ارفع ملفه. يمكنك رفع ملف لكل نموذج.</div>${formsBar(F)}</div>` : ''}
+    <div class="drop" id="drop"><p><b>ارفع ملف إكسل للأسئلة${multi ? ' — النموذج ' + formName(S.form) : ''}</b></p>
       <p class="muted small">الصف الأول عناوين الأعمدة: «السؤال»، «الإجابة الصحيحة»، «إجابة خاطئة 1»، «إجابة خاطئة 2»… ${manual ? '، «الدرجة»' : ''}${multi ? '، و«النموذج» (أ، ب…) اختياري' : ''}. تُطابَق العناوين تلقائيًا.</p>
       <div class="row" style="justify-content:center;margin-top:10px"><label class="btn gold" for="xfile" style="cursor:pointer">اختيار ملف</label><input id="xfile" type="file" accept=".xlsx,.xls,.csv" hidden><button class="btn ghost" type="button" id="tpl">تنزيل نموذج الإكسل</button></div></div>
     <details class="note"><summary><b>كيف يُفهم كل صف؟</b></summary><ul class="small" style="margin:6px 0 0;padding-inline-start:18px;line-height:2">
@@ -347,6 +351,7 @@ function tabExcel() {
         <tbody>${rows.map(r => `<tr${r.err ? ' style="background:#FFF4F4"' : ''}><td><input type="checkbox" data-sel="${r.n}"${r.on ? ' checked' : ''}${r.err ? ' disabled' : ''}></td>${I.head.map((h, i) => `<td class="${I.roles[i] === 'q' && r.err ? 'err' : ''}">${esc(I.data[r.n][i] ?? '')}</td>`).join('')}<td>${r.err ? `<span class="pill bad">${r.err}</span>` : `<span class="pill plain">${KIND[r.kind][0]}</span>`}</td></tr>`).join('')}</tbody></table></div>
       <div class="sticky-save"><button class="btn" type="button" id="impGo"${okN ? '' : ' disabled'}>إضافة ${okN} سؤال ${multi ? 'إلى النموذج ' + formName(S.form) : 'إلى الاختبار'}</button><button class="btn ghost" type="button" id="impAll">تحديد الكل</button><button class="btn ghost" type="button" id="impNone">إلغاء التحديد</button><span class="hint">بعد الإضافة اضغط «حفظ الاختبار».</span></div>` : ''}
   </div>`;
+  $$('[data-fm]').forEach(b => b.onclick = () => { S.form = +b.dataset.fm; tabExcel(); });
   const read = f => { const r = new FileReader(); r.onload = () => { try {
       const wb = XLSX.read(r.result, { type: 'array' }), all = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '' }).filter(x => x.some(v => String(v).trim()));
       if (all.length < 2) return toast('الملف فارغ أو بلا صفوف بعد العناوين', true);
@@ -368,7 +373,9 @@ function tabExcel() {
   $('#impNone') && ($('#impNone').onclick = () => { rows.forEach(r => S.imp.sel[r.n] = false); tabExcel(); });
   $('#impGo') && ($('#impGo').onclick = () => {
     const add = rows.filter(r => r.on).map(r => ({ id: uid(), _new: true, kind: r.kind, text: r.text, correct: r.kind === 'mcq' || r.kind === 'short' ? r.a : '', wrong: r.kind === 'mcq' ? r.wrong : [], tf: r.kind === 'tf' ? /^(صح|صحيح|نعم)$/.test(r.a) : null, points: r.pts, form: multi ? (r.fm || S.form) : 1 }));
-    S.qs.push(...add); S.imp = null; markDirty(); toast(`أُضيف ${add.length} سؤال. راجعها ثم اضغط «حفظ الاختبار».`); S.tab = 'questions'; render();
+    S.qs.push(...add); S.imp = null; markDirty();
+    if (multi) { toast(`أُضيف ${add.length} سؤال إلى النموذج ${formName(S.form)}. اختر نموذجًا آخر وارفع ملفه، أو راجع الأسئلة ثم اضغط «حفظ الاختبار».`); render(); }
+    else { toast(`أُضيف ${add.length} سؤال. راجعها ثم اضغط «حفظ الاختبار».`); S.tab = 'questions'; render(); }
   });
 }
 
