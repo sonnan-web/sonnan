@@ -156,6 +156,14 @@ table.imp th select{min-width:120px;font-weight:700}
 .paper .pq{border:1px solid var(--soft-line);border-radius:10px;padding:10px}
 .paper .po{display:block;padding:5px 8px;border-radius:8px;margin-top:4px;border:1px solid var(--soft-line)}
 .paper .po.ok{border-color:color-mix(in srgb,var(--green) 40%,#fff);background:color-mix(in srgb,var(--green) 10%,#fff);font-weight:700}
+.mstep{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:6px}
+.mstep input{width:74px;text-align:center;font-weight:800;font-size:16px;padding:6px 4px}
+.mstep .ms-b{width:40px;height:38px;border-radius:10px;border:1px solid var(--line,#ddd);background:#fff;font-size:20px;font-weight:800;cursor:pointer;line-height:1}
+.mstep .ms-full,.mstep .ms-zero{height:34px;padding:0 10px;border-radius:9px;font-size:12px;font-weight:700;cursor:pointer;border:1px solid}
+.mstep .ms-full{color:var(--green);border-color:color-mix(in srgb,var(--green) 40%,#fff);background:color-mix(in srgb,var(--green) 9%,#fff)}
+.mstep .ms-zero{color:var(--red);border-color:color-mix(in srgb,var(--red) 35%,#fff);background:color-mix(in srgb,var(--red) 7%,#fff)}
+.mstep.done input{border-color:var(--green);background:color-mix(in srgb,var(--green) 6%,#fff)}
+.paper .ans{padding:6px 8px;border-radius:8px;margin-top:4px;border:1px solid color-mix(in srgb,var(--green) 40%,#fff);background:color-mix(in srgb,var(--green) 7%,#fff);color:var(--green);font-weight:700;white-space:pre-wrap}
 </style>
 </head>
 <body>
@@ -181,6 +189,10 @@ const norm = s => String(s ?? '').replace(/[ً-ْـ]/g, '').replace(/[أإآ]/g,
 const toWestern = s => String(s ?? '').replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d));
 const FORMS = ['أ', 'ب', 'ج', 'د', 'هـ', 'و', 'ز', 'ح', 'ط', 'ي'], formName = n => FORMS[n - 1] || String(n);
 const KIND = { mcq: ['اختيار إجابة واحدة', 'إجابة صحيحة واحدة وإجابات خاطئة؛ يختار الطالب خيارًا واحدًا'], multi: ['اختيار من متعدد', 'أكثر من إجابة صحيحة؛ يحدد الطالب كل ما يراه صحيحًا'], short: ['إجابة قصيرة', 'يكتب الطالب كلمة أو جملة، وتُصحَّح تلقائيًا إذا طابقت الإجابة'], tf: ['صح أو خطأ', 'يختار الطالب صح أو خطأ'], essay: ['مقالية', 'يكتب الطالب إجابته، ويصححها المعلم'] };
+// في الاختبار عند المعلم: الطالب لا يرى شيئًا، والمعلم يقرأ السؤال ويرى الإجابة ويرصد الدرجة
+const ORAL_HINT = { mcq: 'يقرأ المعلم الخيارات، ويرى الإجابة الصحيحة', multi: 'يقرأ المعلم الخيارات، ويرى كل الإجابات الصحيحة', short: 'يرى المعلم الإجابة الصحيحة ليقارن بها جواب الطالب', tf: 'يرى المعلم هل العبارة صحيحة أم خاطئة', essay: 'إجابة مفتوحة يقدّرها المعلم' };
+const kindHint = k => S.ex && S.ex.mode !== 'online' ? ORAL_HINT[k] : KIND[k][1];
+const stepper = q => { const max = +q.points || 0; return `<div class="mstep" data-ms="${q.id}"><button type="button" class="ms-full" data-mset="${max}">كاملة</button><button type="button" class="ms-b" data-mstep="1" aria-label="زيادة نصف درجة">+</button><input type="number" inputmode="decimal" data-mk="${q.id}" min="0" max="${max}" step="0.25" placeholder="—"><button type="button" class="ms-b" data-mstep="-1" aria-label="إنقاص نصف درجة">−</button><button type="button" class="ms-zero" data-mset="0">صفر</button><span class="hint">من ${max}</span></div>`; };
 const QS = new URLSearchParams(location.search), EMBED = QS.get('embed') === '1';
 if (EMBED) { $('#topbar').style.display = 'none'; document.body.style.background = 'transparent'; }
 
@@ -239,7 +251,7 @@ function render() {
       <p class="hint">المراحل تُضاف من «خطط البرامج» ← «٤. الاختبارات».</p></aside>`}
     <section class="card">
       <div class="row">
-        <div><h2>${esc(e.title || 'اختبار ' + st.name)}</h2><p class="muted small">${esc(plan?.name || '')} · ${esc(st.name)} · ${S.qs.length} سؤال${e.id ? '' : ' · لم يُحفظ بعد'}</p></div>
+        <div><h2>${esc(e.title || 'اختبار ' + st.name)}</h2><p class="small" style="margin-top:4px"><span class="pill gold" style="font-size:13px">الخطة: ${esc(plan?.name || '')} ← ${esc(st.name)}</span> <span class="muted">· ${S.qs.length} سؤال${e.id ? '' : ' · لم يُحفظ بعد'}</span></p></div>
         <div class="row" style="gap:6px"><span id="savedPill" class="pill ${S.dirty ? 'warn' : 'ok'}">${S.dirty ? 'تغييرات غير محفوظة' : 'محفوظ'}</span><button class="btn" type="button" id="saveEx">حفظ الاختبار</button></div>
       </div>
       <div class="note" style="margin-top:8px"><b>متى يظهر الاختبار؟</b> ${timing} <span class="hint">يُعدَّل من «خطط البرامج» ← «٤. الاختبارات».</span></div>
@@ -317,7 +329,7 @@ function qCard(q, i, n, manual) {
   const prob = qProblem(q);
   return `<div class="qcard" data-i="${i}"><div class="qh"><span class="qn">${n + 1}</span>
       <select data-kind style="width:auto">${Object.entries(KIND).map(([k, [l]]) => `<option value="${k}"${q.kind === k ? ' selected' : ''}>${l}</option>`).join('')}</select>
-      <span class="hint">${KIND[q.kind][1]}</span>
+      <span class="hint">${kindHint(q.kind)}</span>
       <span class="qk row" style="gap:4px">${manual ? `<label class="small">الدرجة <input type="number" min="0" step="0.5" data-q="points" value="${q.points}" style="width:70px"></label>` : ''}<button class="btn sm ghost" type="button" data-up title="نقل لأعلى">↑</button><button class="btn sm danger" type="button" data-delq>حذف</button></span></div>
     <label class="f">نص السؤال<textarea data-q="text" rows="2">${esc(q.text)}</textarea></label>
     ${q.kind === 'multi' ? `<div class="g2" style="align-items:start"><div><b class="small" style="color:var(--green)">الإجابات الصحيحة</b><div class="wrong-list" style="margin-top:3px">${q.cor.map((w, k) => `<div class="row"><input type="text" data-c="${k}" value="${esc(w)}" placeholder="إجابة صحيحة ${k + 1}" style="border-color:color-mix(in srgb,var(--green) 45%,#fff)"><button class="btn sm ghost" type="button" data-delc="${k}" aria-label="حذف">✕</button></div>`).join('')}</div>
@@ -401,17 +413,24 @@ function tabPreview() {
   let qs = S.qs.filter(q => !multi || (q.form || 1) === S.form).map(toRow);
   if (S.ex.shuffle) qs = qs.map(q => [rnd(), q]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
   if (!multi && S.ex.question_count) qs = qs.slice(0, S.ex.question_count);
-  const teacher = S.pvT;
+  const oral = S.ex.mode !== 'online', teacher = oral || S.pvT, manualQ = q => q.kind === 'essay' || (q.kind === 'short' && !q.answer);
   $('#tab').innerHTML = `<div class="grid">
     <div class="row" style="justify-content:flex-start;gap:8px">${multi ? `<div class="forms">${F.map(f => `<button type="button" data-fm="${f}" aria-pressed="${f === S.form}">النموذج ${formName(f)}</button>`).join('')}</div>` : ''}
-      <div class="forms"><button type="button" data-v="0" aria-pressed="${!teacher}">كما يراه الطالب</button><button type="button" data-v="1" aria-pressed="${!!teacher}">كما يراه المعلم</button></div>
+      ${oral ? '<span class="pill gold">شاشة المعلم عند الرصد</span><span class="hint">الاختبار عند المعلم، فلا يظهر للطالب شيء.</span>' : `<div class="forms"><button type="button" data-v="0" aria-pressed="${!teacher}">كما يراه الطالب</button><button type="button" data-v="1" aria-pressed="${!!teacher}">كما يراه المعلم</button></div>`}
       <button class="btn ghost sm" type="button" id="reshuf">خلط جديد</button><span class="hint">الأسئلة غير المحفوظة تظهر هنا أيضًا.</span></div>
     <div class="paper"><div class="row"><b>${esc(S.ex.title)}</b><span class="pill gold">${S.ex.mode === 'online' ? (S.ex.duration_min ? S.ex.duration_min + ' دقيقة' : 'بلا وقت') : 'عند المعلم'}</span></div>
       ${S.ex.instructions ? `<div class="note">${esc(S.ex.instructions)}</div>` : ''}
       ${qs.map((q, i) => { let opts = q.options.map((o, k) => ({ o, ok: Array.isArray(q.answer) ? q.answer.includes(k) : k === q.answer })); if (S.ex.opt_shuffle !== false) opts = opts.map(x => [rnd(), x]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
         return `<div class="pq"><b>${i + 1}. ${esc(q.text || '(بلا نص)')}</b> <span class="hint">(${q.points} درجة)</span>
-          ${q.kind === 'multi' ? `<div class="hint">قد تكون أكثر من إجابة صحيحة${teacher ? ' — التصحيح: ' + (q.grading === 'all' ? 'الكل أو لا شيء' : 'جزئي') : ''}</div>` + opts.map(x => `<span class="po${teacher && x.ok ? ' ok' : ''}">${teacher && x.ok ? '✓ ' : '☐ '}${esc(x.o)}</span>`).join('') : q.kind === 'mcq' ? opts.map(x => `<span class="po${teacher && x.ok ? ' ok' : ''}">${teacher && x.ok ? '✓ ' : '○ '}${esc(x.o)}</span>`).join('') : q.kind === 'tf' ? `<span class="po${teacher && q.answer === true ? ' ok' : ''}">○ صح</span><span class="po${teacher && q.answer === false ? ' ok' : ''}">○ خطأ</span>` : `<div class="po" style="color:var(--muted)">${teacher && q.answer ? 'الإجابة: ' + esc(q.answer) : 'يكتب الطالب إجابته هنا'}</div>`}
-          ${teacher ? '<div class="row" style="justify-content:flex-start;gap:6px;margin-top:6px"><span class="pill ok">صح</span><span class="pill bad">خطأ</span></div>' : ''}</div>`; }).join('') || '<div class="empty">لا توجد أسئلة.</div>'}</div></div>`;
+          ${q.kind === 'multi' ? `<div class="hint">قد تكون أكثر من إجابة صحيحة${teacher ? ' — التصحيح: ' + (q.grading === 'all' ? 'الكل أو لا شيء' : 'جزئي') : ''}</div>` + opts.map(x => `<span class="po${teacher && x.ok ? ' ok' : ''}">${teacher && x.ok ? '✓ ' : '☐ '}${esc(x.o)}</span>`).join('') : q.kind === 'mcq' ? opts.map(x => `<span class="po${teacher && x.ok ? ' ok' : ''}">${teacher && x.ok ? '✓ ' : '○ '}${esc(x.o)}</span>`).join('') : q.kind === 'tf' ? `<span class="po${teacher && q.answer === true ? ' ok' : ''}">○ صح</span><span class="po${teacher && q.answer === false ? ' ok' : ''}">○ خطأ</span>` : teacher ? (q.answer ? `<div class="ans">الإجابة: ${esc(q.answer)}</div>` : '<div class="small muted" style="margin-top:4px">إجابة مفتوحة يقدّرها المعلم</div>') : '<div class="po" style="color:var(--muted)">يكتب الطالب إجابته هنا</div>'}
+          ${!teacher ? '' : oral || manualQ(q) ? `<div class="small" style="margin-top:6px">${oral ? 'درجة الطالب' : 'يصححه المعلم: الدرجة'}</div>${stepper(q)}` : `<div class="hint" style="margin-top:6px">يُصحَّح تلقائيًا${q.kind === 'multi' ? '' : ' (الدرجة كاملة أو صفر)'}، ويستطيع المشرف تعديل الدرجة بعد التسليم</div>`}</div>`; }).join('') || '<div class="empty">لا توجد أسئلة.</div>'}
+      ${teacher && qs.length && (oral || qs.some(manualQ)) ? `<div class="row" style="border-top:1px solid var(--soft-line);padding-top:8px"><span>${oral ? 'النتيجة' : 'مجموع ما يصححه المعلم'}</span><b id="pvS">—</b></div>${oral ? '<label class="f">ملاحظات<textarea disabled placeholder="يكتب المعلم ملاحظاته هنا"></textarea></label><button class="btn" type="button" disabled title="معاينة فقط">اعتماد النتيجة</button><div class="hint">هذه معاينة: جرّب الأزرار، ولا يُحفظ شيء. لا يُعتمد إلا إذا رُصدت درجة كل سؤال.</div>' : ''}` : ''}</div></div>`;
+  if (teacher) { const mk = {}, tot = qs.filter(q => oral || manualQ(q)).reduce((x, q) => x + (+q.points || 0), 0);
+    const upd = () => { const ks = Object.keys(mk), got = ks.reduce((x, k) => x + mk[k], 0), o = $('#pvS'); if (o) o.textContent = ks.length ? `${+got.toFixed(2)} من ${+tot.toFixed(2)}${oral && tot ? ' — ' + Math.round(got / tot * 1000) / 10 + '٪' : ''}` : '—'; };
+    $$('.mstep').forEach(box => { const inp = $('[data-mk]', box), max = +inp.max, clamp = x => Math.min(max, Math.max(0, Math.round(x * 4) / 4));
+      const set = x => { inp.value = x === '' ? '' : clamp(x); box.classList.toggle('done', inp.value !== ''); if (inp.value === '') delete mk[inp.dataset.mk]; else mk[inp.dataset.mk] = +inp.value; upd(); };
+      $$('[data-mstep]', box).forEach(b => b.onclick = () => { const d = +b.dataset.mstep * 0.5; set(inp.value === '' ? (d > 0 ? d : max + d) : +inp.value + d); });
+      $$('[data-mset]', box).forEach(b => b.onclick = () => set(+b.dataset.mset)); inp.onchange = () => set(inp.value === '' ? '' : +inp.value); }); }
   $$('[data-fm]').forEach(b => b.onclick = () => { S.form = +b.dataset.fm; tabPreview(); });
   $$('[data-v]').forEach(b => b.onclick = () => { S.pvT = b.dataset.v === '1'; tabPreview(); });
   $('#reshuf').onclick = () => { S.pvSeed++; tabPreview(); };
@@ -431,7 +450,7 @@ async function save() {
     if (S.removed.length) { const r = await db.from('exam_questions').delete().in('id', S.removed); if (r.error) throw r.error; }
     if (S.qs.length) { const r = await db.from('exam_questions').upsert(S.qs.map(toRow)); if (r.error) throw r.error; }
     S.exams[S.stage.id] = { ...S.ex }; S.qcount[S.ex.id] = S.qs.length; S.removed = []; S.qs.forEach(q => delete q._new); S.dirty = false;
-    toast('حُفظ الاختبار'); render();
+    toast(`حُفظ الاختبار في خطة «${S.plans.find(p => p.id === S.stage.plan_id)?.name || ''}» ← ${S.stage.name}`); render();
     if (EMBED && window.parent !== window) window.parent.postMessage({ source: 'exam', type: 'saved' }, location.origin);
   } catch (err) { toast('لم يُحفظ: ' + (err.message || err), true); btn.disabled = false; btn.textContent = 'حفظ الاختبار'; }
 }
