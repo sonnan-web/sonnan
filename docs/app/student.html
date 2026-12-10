@@ -20,9 +20,9 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261210b">
+<link rel="stylesheet" href="app.css?v=20261210c">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=20261210b"></script>
+<script src="app.js?v=20261210c"></script>
 <style>
 /* تصميم الجوال أولًا: بطاقات مضغوطة، مهام اليوم في الأعلى، والتنقل أسفل الشاشة */
 body{font-size:14px;-webkit-tap-highlight-color:transparent}
@@ -264,12 +264,13 @@ SECTIONS.exam = async el => {
       <div class="hint">المحاولة ${paper.attempt_no} من ${paper.max_attempts} · النجاح ${+paper.pass_score}٪ · تُحفظ إجاباتك في جهازك حتى تسلّم</div></div>
     ${paper.instructions ? `<div class="notice gold">${esc(paper.instructions)}</div>` : ''}
     <form id="exf" class="stack">${paper.questions.map((q, i) => `<div class="card" style="padding:10px 12px"><b>${i + 1}. ${esc(q.text)}</b> <span class="hint">(${+q.points} درجة)</span>
-      <div style="margin-top:8px">${q.kind === 'mcq' ? q.options.map((o, k) => `<label class="opt"><input type="radio" name="q${q.id}" value="${k}"${ans[q.id] === k ? ' checked' : ''}> ${esc(o)}</label>`).join('')
+      <div style="margin-top:8px">${q.kind === 'multi' ? '<div class="hint">قد تكون أكثر من إجابة صحيحة؛ حدّد كل ما تراه صحيحًا</div>' + q.options.map((o, k) => `<label class="opt"><input type="checkbox" name="q${q.id}" value="${k}"${(ans[q.id] || []).includes?.(k) ? ' checked' : ''}> ${esc(o)}</label>`).join('')
+        : q.kind === 'mcq' ? q.options.map((o, k) => `<label class="opt"><input type="radio" name="q${q.id}" value="${k}"${ans[q.id] === k ? ' checked' : ''}> ${esc(o)}</label>`).join('')
         : q.kind === 'tf' ? `<label class="opt"><input type="radio" name="q${q.id}" value="1"${ans[q.id] === true ? ' checked' : ''}> صح</label><label class="opt"><input type="radio" name="q${q.id}" value="0"${ans[q.id] === false ? ' checked' : ''}> خطأ</label>`
         : `<textarea name="q${q.id}" rows="${q.kind === 'essay' ? 5 : 2}" placeholder="اكتب إجابتك">${esc(ans[q.id] || '')}</textarea>`}</div></div>`).join('')}
       <button class="btn block" type="submit">تسليم الاختبار</button></form>`;
   const kinds = Object.fromEntries(paper.questions.map(q => [q.id, q.kind]));
-  $('#exf', el).addEventListener('input', ev => { const n = ev.target.name; if (!n?.startsWith('q')) return; const id = n.slice(1), k = kinds[id]; ans[id] = k === 'mcq' ? +ev.target.value : k === 'tf' ? ev.target.value === '1' : ev.target.value; keep(); });
+  $('#exf', el).addEventListener('input', ev => { const n = ev.target.name; if (!n?.startsWith('q')) return; const id = n.slice(1), k = kinds[id]; ans[id] = k === 'multi' ? [...el.querySelectorAll(`input[name="${n}"]:checked`)].map(x => +x.value) : k === 'mcq' ? +ev.target.value : k === 'tf' ? ev.target.value === '1' : ev.target.value; keep(); });
   let done = false;
   const submit = async auto => {
     if (done) return;

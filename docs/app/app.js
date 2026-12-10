@@ -288,11 +288,12 @@
     if (error) return toast(error.message, true);
     const qs = paper.questions || [], mk = {};
     Object.entries(paper.marks || {}).forEach(([k, v]) => mk[k] = v);
+    const isOk = (q, k) => Array.isArray(q.answer) ? q.answer.includes(k) : k === q.answer;
     const ansTxt = q => q.kind === 'mcq' ? (q.options || [])[q.answer] : q.kind === 'tf' ? (q.answer === true ? 'صح' : q.answer === false ? 'خطأ' : '') : q.answer;
     drawer(`${paper.title}: ${stu.name}`, `<div class="stack">
       <div class="hintbox">المحاولة ${paper.attempt_no} من ${paper.max_attempts}${paper.form ? ' · النموذج ' + formName(paper.form) : ''} · النجاح من ${+paper.pass_score}٪. اسأل الطالب، ثم حدّد درجة كل سؤال: «كاملة» أو «صفر» أو جزء منها بـ+ و−.</div>
       ${qs.map((q, i) => `<div class="hist" data-q="${q.id}"><b>${i + 1}. ${esc(q.text)}</b> <span class="hint">(${+q.points} درجة)</span>
-        ${q.kind === 'mcq' ? `<div class="small">${(q.options || []).map((o, k) => `<span style="${k === q.answer ? 'color:var(--green);font-weight:700' : ''}">${k === q.answer ? '✓ ' : ''}${esc(o)}</span>`).join(' · ')}</div>` : ansTxt(q) ? `<div class="small" style="color:var(--green);font-weight:700">الإجابة: ${esc(ansTxt(q))}</div>` : '<div class="small muted">إجابة مفتوحة يقدّرها المعلم</div>'}
+        ${q.kind === 'mcq' || q.kind === 'multi' ? `${q.kind === 'multi' ? `<div class="hint">أكثر من إجابة صحيحة · التصحيح ${q.grading === 'all' ? 'الكل أو لا شيء' : 'جزئي'}</div>` : ''}<div class="small">${(q.options || []).map((o, k) => `<span style="${isOk(q, k) ? 'color:var(--green);font-weight:700' : ''}">${isOk(q, k) ? '✓ ' : ''}${esc(o)}</span>`).join(' · ')}</div>` : ansTxt(q) ? `<div class="small" style="color:var(--green);font-weight:700">الإجابة: ${esc(ansTxt(q))}</div>` : '<div class="small muted">إجابة مفتوحة يقدّرها المعلم</div>'}
         ${markStepper(q, mk[q.id])}</div>`).join('') || '<div class="empty">لا توجد أسئلة في هذا الاختبار.</div>'}
       <div class="row"><span>الدرجة</span><b id="oxS">—</b></div>
       <label class="f">ملاحظات<textarea id="oxN"></textarea></label>
