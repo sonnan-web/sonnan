@@ -20,11 +20,11 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261210j">
+<link rel="stylesheet" href="app.css?v=20261210k">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="app.js?v=20261210j"></script>
-<script src="admissions.js?v=20261210j"></script>
+<script src="app.js?v=20261210k"></script>
+<script src="admissions.js?v=20261210k"></script>
 <style>
 .plan-frame{width:100%;min-height:80vh;border:0;border-radius:12px;background:transparent}
 .cols-chart{display:flex;gap:3px;height:150px;align-items:stretch;overflow-x:auto;padding-bottom:2px}
@@ -1039,7 +1039,17 @@ function discRulesForm(box, P) {
       <label class="f">مهلة تعويض الاستئذان <span class="hint">عدد الأيام التي يُسمح فيها للمعلم بتعويض يوم الاستئذان؛ بعدها لا يُعرض للتعويض ويبقى «مستأذن» (لا يُحسب تعثرًا). فارغ = مثل مهلة تعويض التعثر</span><input type="number" min="0" data-r="leave_makeup_days" value="${v(R.leaveMakeup)}"></label></div>
       <div class="g2" style="margin-top:6px"><label class="f">مهلة تعويض التعثر <span class="hint">أيام؛ التعويض خلالها يلغي تعثر اليوم الفائت ويصير «معوَّض»</span><input type="number" min="0" data-r="makeup_within_days" value="${v(R.makeup)}"></label></div></fieldset>
     <button class="btn" id="rSave" type="button" style="margin-top:12px">حفظ الضوابط</button></div>
-    ${foldHelp('كيف تعمل المستويات؟', ['المستوى الأول يُحسب من أيام التعثر: «كل 3 أيام تعثر ← تنبيه».', 'كل مستوى بعده يُحسب من الذي قبله: «كل 2 تنبيه ← إنذار».', 'آخر مستوى يظهر «مستحق: …» مثل «مستحق: الفصل».', 'يُرقَّم كل مستوى: تنبيه أول، تنبيه ثانٍ…', 'المثال تحت كل مسار يتغيّر مع الأرقام.'])}`;
+    ${foldHelp('كيف تعمل المستويات؟', ['المستوى الأول يُحسب من أيام التعثر: «كل 3 أيام تعثر ← تنبيه».', 'كل مستوى بعده يُحسب من الذي قبله: «كل 2 تنبيه ← إنذار».', 'آخر مستوى يظهر «مستحق: …» مثل «مستحق: الفصل».', 'يُرقَّم كل مستوى: تنبيه أول، تنبيه ثانٍ…', 'المثال تحت كل مسار يتغيّر مع الأرقام.'])}
+    ${foldHelp('الاستئذان والتعويض — شرح مبسّط', [
+      '<b>مستأذن</b>: غاب الطالب بإذن. لا يُحسب تعثرًا، وتتوقف خطته ذلك اليوم ثم تكمل من حيث توقفت.',
+      '<b>متعثر</b>: غاب أو لم يسمّع بلا إذن. يُحسب تعثرًا ويدخل في التنبيهات والإنذارات.',
+      '<b>معوَّض</b>: سمّع الطالب لاحقًا ما فاته في يوم سابق؛ يختار المعلم عند الرصد «تعويض» ويحدد ذلك اليوم.',
+      '<b>عوّض يوم الاستئذان خلال مهلته</b> ← يصير اليوم «معوَّض» ويرجع الطالب إلى موعده في الخطة.',
+      '<b>لم يعوّض يوم الاستئذان</b> ← يبقى «مستأذن» بلا تعثر، ويتأخر موعد إنهاء الخطة يومًا.',
+      '<b>عوّض يوم التعثر خلال مهلته</b> ← يُلغى التعثر ويصير اليوم «معوَّض» (الإنذار الذي وصل قبل التعويض يبقى في السجل).',
+      '<b>لم يعوّض يوم التعثر</b> ← يبقى تعثرًا محسوبًا.',
+      '<b>بعد انتهاء المهلة</b> لا يظهر اليوم للمعلم في قائمة التعويض.',
+      '<b>حد الاستئذان</b>: إن وُضع، فما زاد عليه في المدة يُحسب تعثرًا، والتعويض لا يُنقص العدد.'])}`;
   const drawLv = k => { const b = $('#lv_' + k, box); if (!b) return;
     b.innerHTML = LV[k].map((L, i) => `<div class="row" style="gap:6px;justify-content:flex-start;flex-wrap:wrap;margin-top:6px"><b class="small" style="min-width:18px">${i + 1}.</b>
       <input type="text" data-ln="${k}|${i}" value="${esc(L.name)}" placeholder="اسم المستوى" style="width:150px">
@@ -1103,7 +1113,7 @@ SECTIONS.exams = el => {
   EX.tab = 'stages';
   if (EX.edit) { const sid = EX.edit, tab = EX.editTab || 'settings'; EX.edit = null;
     el.innerHTML = `${secHead('محرر الاختبار', 'الإعدادات والأسئلة والاستيراد من الإكسل والمعاينة', 'amber', `<button class="btn ghost sm" id="back">‹ كل الاختبارات</button>`)}
-      <iframe class="plan-frame" id="ef" src="exam.html?v=20261210j&embed=1&stage=${encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
+      <iframe class="plan-frame" id="ef" src="exam.html?v=20261210k&embed=1&stage=${encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#ef'), fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
     f.onload = () => { fit(); try { new ResizeObserver(fit).observe(f.contentDocument.body); } catch (e) {} };
@@ -1647,7 +1657,7 @@ SECTIONS.plans = async el => {
   const edit = SECTIONS.plans.edit, tab = SECTIONS.plans.tab; SECTIONS.plans.edit = null; SECTIONS.plans.tab = null;
   if (edit) {
     el.innerHTML = `${secHead(edit === 'new' ? 'خطة جديدة' : tab === 'assign' ? 'إضافة طلاب للخطة' : 'تعديل الخطة', 'التعديلات لا تؤثر على ما رُصد سابقًا', 'gold', `<button class="btn ghost sm" id="back">رجوع لقائمة الخطط</button>`)}
-      <iframe class="plan-frame" id="pf" src="plans.html?v=20261210j&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
+      <iframe class="plan-frame" id="pf" src="plans.html?v=20261210k&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#pf');
     const fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
