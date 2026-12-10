@@ -20,11 +20,11 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261210l">
+<link rel="stylesheet" href="app.css?v=20261210m">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="app.js?v=20261210l"></script>
-<script src="admissions.js?v=20261210l"></script>
+<script src="app.js?v=20261210m"></script>
+<script src="admissions.js?v=20261210m"></script>
 <style>
 .plan-frame{width:100%;min-height:80vh;border:0;border-radius:12px;background:transparent}
 .cols-chart{display:flex;gap:3px;height:150px;align-items:stretch;overflow-x:auto;padding-bottom:2px}
@@ -1114,7 +1114,7 @@ SECTIONS.exams = el => {
   EX.tab = 'stages';
   if (EX.edit) { const sid = EX.edit, tab = EX.editTab || 'settings'; EX.edit = null;
     el.innerHTML = `${secHead('محرر الاختبار', 'الإعدادات والأسئلة والاستيراد من الإكسل والمعاينة', 'amber', `<button class="btn ghost sm" id="back">‹ كل الاختبارات</button>`)}
-      <iframe class="plan-frame" id="ef" src="exam.html?v=20261210l&embed=1&stage=${encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
+      <iframe class="plan-frame" id="ef" src="exam.html?v=20261210m&embed=1&stage=${encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#ef'), fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
     f.onload = () => { fit(); try { new ResizeObserver(fit).observe(f.contentDocument.body); } catch (e) {} };
@@ -1658,7 +1658,7 @@ SECTIONS.plans = async el => {
   const edit = SECTIONS.plans.edit, tab = SECTIONS.plans.tab; SECTIONS.plans.edit = null; SECTIONS.plans.tab = null;
   if (edit) {
     el.innerHTML = `${secHead(edit === 'new' ? 'خطة جديدة' : tab === 'assign' ? 'إضافة طلاب للخطة' : 'تعديل الخطة', 'التعديلات لا تؤثر على ما رُصد سابقًا', 'gold', `<button class="btn ghost sm" id="back">رجوع لقائمة الخطط</button>`)}
-      <iframe class="plan-frame" id="pf" src="plans.html?v=20261210l&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
+      <iframe class="plan-frame" id="pf" src="plans.html?v=20261210m&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#pf');
     const fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
@@ -1792,13 +1792,24 @@ function addAccount() { teacherForm(null); }
 
 // ============ الفترات والغرف الصوتية ============
 SECTIONS.rooms = async el => {
-  const rows = D.rooms.map(r => { const used = D.ra.filter(a => a.room_id === r.id && a.assignee_type === 'student').length; return { r, name: r.name, days: (r.days || []).join('، '), time: r.start_time ? `${r.start_time.slice(0, 5)} – ${(r.end_time || '').slice(0, 5)}` : '—', cap: r.capacity, used, free: r.capacity != null ? r.capacity - used : null, teachers: D.ra.filter(a => a.room_id === r.id && a.assignee_type === 'teacher').map(a => D.teacherById[a.assignee_id]?.name).filter(Boolean).join('، '), state: r.active ? 'مفعّلة' : 'معطلة' }; });
+  const RO = D.rooms.slice().sort((a, b) => (a.sort ?? 1e9) - (b.sort ?? 1e9) || a.name.localeCompare(b.name, 'ar'));
+  const rows = RO.map((r, i) => { const used = D.ra.filter(a => a.room_id === r.id && a.assignee_type === 'student').length; return { r, ord: i + 1, name: r.name, days: (r.days || []).join('، '), time: r.start_time ? `${r.start_time.slice(0, 5)} – ${(r.end_time || '').slice(0, 5)}` : '—', cap: r.capacity, used, free: r.capacity != null ? r.capacity - used : null, teachers: D.ra.filter(a => a.room_id === r.id && a.assignee_type === 'teacher').map(a => D.teacherById[a.assignee_id]?.name).filter(Boolean).join('، '), state: r.active ? 'مفعّلة' : 'معطلة' }; });
   el.innerHTML = `${secHead('الفترات والغرف الصوتية', 'الأوقات بتوقيت مكة', 'teal', `<button class="btn gold sm" id="addR">+ إضافة فترة</button>`)}
     <div class="hintbox" style="margin-bottom:10px">إسناد الطلاب للغرفة: اضغط «الطلاب» أمام الغرفة واختر الطلاب، أو من «تعديل» في ملف الطالب (خانة الفترة / الغرفة)، أو عند استيراد الطلاب. وإسناد المعلم من «إسناد غرفة» في قسم المعلمين.</div>
     <div class="card c-teal" id="roCard"><div class="head"><h3>الفترات</h3></div><div id="roTbl"></div></div>`;
-  dataTable($('#roTbl'), { rows, sortKey: 'time', cols: [{ key: 'name', label: 'الفترة' }, { key: 'time', label: 'الوقت' }, { key: 'days', label: 'الأيام' }, { key: 'teachers', label: 'المعلم' }, { key: 'used', label: 'الطلاب', num: true }, { key: 'cap', label: 'السعة', num: true }, { key: 'free', label: 'المتبقي', num: true, html: r => r.free == null ? '—' : `<b style="color:${r.free <= 0 ? 'var(--red)' : 'var(--green)'}">${r.free}</b>` }, { key: 'state', label: 'الحالة', filter: true },
+  dataTable($('#roTbl'), { rows, sortKey: 'ord', cols: [{ key: 'ord', label: 'الترتيب', num: true, html: r => `<span class="opts" style="gap:4px"><button class="btn ghost sm" type="button" data-mv="${r.ord - 1}|-1"${r.ord === 1 ? ' disabled' : ''} aria-label="تحريك لأعلى" title="لأعلى">↑</button><b style="min-width:18px;text-align:center">${r.ord}</b><button class="btn ghost sm" type="button" data-mv="${r.ord - 1}|1"${r.ord === RO.length ? ' disabled' : ''} aria-label="تحريك لأسفل" title="لأسفل">↓</button></span>` }, { key: 'name', label: 'الفترة' }, { key: 'time', label: 'الوقت' }, { key: 'days', label: 'الأيام' }, { key: 'teachers', label: 'المعلم' }, { key: 'used', label: 'الطلاب', num: true }, { key: 'cap', label: 'السعة', num: true }, { key: 'free', label: 'المتبقي', num: true, html: r => r.free == null ? '—' : `<b style="color:${r.free <= 0 ? 'var(--red)' : 'var(--green)'}">${r.free}</b>` }, { key: 'state', label: 'الحالة', filter: true },
     { key: 'act', label: 'خيارات', html: r => `<span class="opts"><button class="btn gold sm" data-rs="${r.r.id}">الطلاب</button><button class="btn sm" data-re="${r.r.id}">تعديل</button></span>` }],
-    after: root => { $$('[data-rs]', root).forEach(b => b.onclick = () => roomStudents(D.roomById[b.dataset.rs])); $$('[data-re]', root).forEach(b => b.onclick = () => roomForm(D.roomById[b.dataset.re])); } });
+    after: root => {
+      $$('[data-mv]', root).forEach(b => b.onclick = async () => {
+        const [i, d] = b.dataset.mv.split('|').map(Number), j = i + d; if (j < 0 || j >= RO.length) return;
+        const L = RO.slice(); [L[i], L[j]] = [L[j], L[i]]; $$('[data-mv]', root).forEach(x => x.disabled = true);
+        const ch = L.map((r, k) => ({ r, k: k + 1 })).filter(x => x.r.sort !== x.k);
+        const res = await Promise.all(ch.map(x => db.from('audio_rooms').update({ sort: x.k }).eq('id', x.r.id)));
+        const err = res.find(x => x.error); if (err) { toast(err.error.message, true); }
+        else ch.forEach(x => x.r.sort = x.k);
+        D.rooms.sort((a, b) => (a.sort ?? 1e9) - (b.sort ?? 1e9)); route();
+      });
+      $$('[data-rs]', root).forEach(b => b.onclick = () => roomStudents(D.roomById[b.dataset.rs])); $$('[data-re]', root).forEach(b => b.onclick = () => roomForm(D.roomById[b.dataset.re])); } });
   cardFull($('#roCard'));
   $('#addR').onclick = () => roomForm(null);
 };
@@ -1833,7 +1844,7 @@ function roomStudents(room) {
   });
 }
 function roomForm(r) {
-  const x = r || { name: '', meet_url: '', days: ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس'], start_time: '', end_time: '', capacity: 16, outside_behavior: 'disabled', active: true, sort: D.rooms.length + 1 };
+  const x = r || { name: '', meet_url: '', days: ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس'], start_time: '', end_time: '', capacity: 16, outside_behavior: 'disabled', active: true, sort: Math.max(0, ...D.rooms.map(r => r.sort || 0)) + 1 };
   drawer(r ? 'تعديل الفترة' : 'فترة جديدة', `<div class="g2"><label class="f" for="rN">الاسم<input id="rN" type="text" value="${esc(x.name)}"></label><label class="f" for="rU">رابط الغرفة<input id="rU" type="url" dir="ltr" value="${esc(x.meet_url || '')}"></label>
     <label class="f" for="rS">من (بتوقيت مكة)<input id="rS" type="time" value="${(x.start_time || '').slice(0, 5)}"></label><label class="f" for="rE">إلى<input id="rE" type="time" value="${(x.end_time || '').slice(0, 5)}"></label>
     <label class="f" for="rC">السعة<input id="rC" type="number" min="1" value="${x.capacity ?? ''}"></label><label class="f" for="rB">زر الدخول خارج الوقت<select id="rB">${opt('disabled', 'يظهر معطلًا', x.outside_behavior === 'disabled')}${opt('hidden', 'لا يظهر', x.outside_behavior === 'hidden')}${opt('always_visible', 'يعمل دائمًا', x.outside_behavior === 'always_visible')}</select></label></div>
