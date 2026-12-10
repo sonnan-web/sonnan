@@ -20,11 +20,11 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261210n">
+<link rel="stylesheet" href="app.css?v=20261210o">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="app.js?v=20261210n"></script>
-<script src="admissions.js?v=20261210n"></script>
+<script src="app.js?v=20261210o"></script>
+<script src="admissions.js?v=20261210o"></script>
 <style>
 .plan-frame{width:100%;min-height:80vh;border:0;border-radius:12px;background:transparent}
 .cols-chart{display:flex;gap:3px;height:150px;align-items:stretch;overflow-x:auto;padding-bottom:2px}
@@ -1115,7 +1115,7 @@ SECTIONS.exams = el => {
   EX.tab = 'stages';
   if (EX.edit) { const sid = EX.edit, tab = EX.editTab || 'settings'; EX.edit = null;
     el.innerHTML = `${secHead('محرر الاختبار', 'الإعدادات والأسئلة والاستيراد من الإكسل والمعاينة', 'amber', `<button class="btn ghost sm" id="back">‹ كل الاختبارات</button>`)}
-      <iframe class="plan-frame" id="ef" src="exam.html?v=20261210n&embed=1&stage=${encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
+      <iframe class="plan-frame" id="ef" src="exam.html?v=20261210o&embed=1&stage=${encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#ef'), fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
     f.onload = () => { fit(); try { new ResizeObserver(fit).observe(f.contentDocument.body); } catch (e) {} };
@@ -1659,7 +1659,7 @@ SECTIONS.plans = async el => {
   const edit = SECTIONS.plans.edit, tab = SECTIONS.plans.tab; SECTIONS.plans.edit = null; SECTIONS.plans.tab = null;
   if (edit) {
     el.innerHTML = `${secHead(edit === 'new' ? 'خطة جديدة' : tab === 'assign' ? 'إضافة طلاب للخطة' : 'تعديل الخطة', 'التعديلات لا تؤثر على ما رُصد سابقًا', 'gold', `<button class="btn ghost sm" id="back">رجوع لقائمة الخطط</button>`)}
-      <iframe class="plan-frame" id="pf" src="plans.html?v=20261210n&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
+      <iframe class="plan-frame" id="pf" src="plans.html?v=20261210o&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#pf');
     const fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
@@ -1797,8 +1797,10 @@ SECTIONS.rooms = async el => {
   const rows = RO.map((r, i) => { const used = D.ra.filter(a => a.room_id === r.id && a.assignee_type === 'student').length; return { r, ord: i + 1, name: r.name, days: (r.days || []).join('، '), time: r.start_time ? `${r.start_time.slice(0, 5)} – ${(r.end_time || '').slice(0, 5)}` : '—', cap: r.capacity, used, free: r.capacity != null ? r.capacity - used : null, teachers: D.ra.filter(a => a.room_id === r.id && a.assignee_type === 'teacher').map(a => D.teacherById[a.assignee_id]?.name).filter(Boolean).join('، '), state: r.active ? 'مفعّلة' : 'معطلة' }; });
   el.innerHTML = `${secHead('الفترات والغرف الصوتية', 'الأوقات بتوقيت مكة', 'teal', `<button class="btn gold sm" id="addR">+ إضافة فترة</button>`)}
     <div class="hintbox" style="margin-bottom:10px">إسناد الطلاب للغرفة: اضغط «الطلاب» أمام الغرفة واختر الطلاب، أو من «تعديل» في ملف الطالب (خانة الفترة / الغرفة)، أو عند استيراد الطلاب. وإسناد المعلم من «إسناد غرفة» في قسم المعلمين.</div>
-    <div class="card c-teal" id="roCard"><div class="head"><h3>الفترات</h3></div><div id="roTbl"></div></div>`;
-  dataTable($('#roTbl'), { rows, sortKey: 'ord', cols: [{ key: 'ord', label: 'الترتيب', num: true, html: r => `<span class="mvw"><button class="mvb" type="button" data-mv="${r.ord - 1}|-1"${r.ord === 1 ? ' disabled' : ''} aria-label="تحريك لأعلى" title="لأعلى">▲</button><b>${r.ord}</b><button class="mvb" type="button" data-mv="${r.ord - 1}|1"${r.ord === RO.length ? ' disabled' : ''} aria-label="تحريك لأسفل" title="لأسفل">▼</button></span>` }, { key: 'name', label: 'الفترة' }, { key: 'time', label: 'الوقت' }, { key: 'days', label: 'الأيام' }, { key: 'teachers', label: 'المعلم' }, { key: 'used', label: 'الطلاب', num: true }, { key: 'cap', label: 'السعة', num: true }, { key: 'free', label: 'المتبقي', num: true, html: r => r.free == null ? '—' : `<b style="color:${r.free <= 0 ? 'var(--red)' : 'var(--green)'}">${r.free}</b>` }, { key: 'state', label: 'الحالة', filter: true },
+    <div class="card c-teal" id="roCard"><div class="head"><h3>الفترات</h3></div><div id="roTbl"></div></div>
+    <div class="card c-blue" id="rrCard" style="margin-top:12px"></div>`;
+  roomReminderCard($('#rrCard'));
+  dataTable($('#roTbl'), { rows, sortKey: 'ord', cols: [{ key: 'ord', label: 'الترتيب', num: true, html: r => `<span class="mvw"><button class="mvb" type="button" data-mv="${r.ord - 1}|-1"${r.ord === 1 ? ' disabled' : ''} aria-label="تحريك لأعلى" title="لأعلى">▲</button><b>${r.ord}</b><button class="mvb" type="button" data-mv="${r.ord - 1}|1"${r.ord === RO.length ? ' disabled' : ''} aria-label="تحريك لأسفل" title="لأسفل">▼</button></span>` }, { key: 'name', label: 'الفترة', html: r => `${esc(r.name)}${r.r.reminder_enabled ? ' <span title="إشعار تذكير الطلاب مفعّل">🔔</span>' : ''}` }, { key: 'time', label: 'الوقت' }, { key: 'days', label: 'الأيام' }, { key: 'teachers', label: 'المعلم' }, { key: 'used', label: 'الطلاب', num: true }, { key: 'cap', label: 'السعة', num: true }, { key: 'free', label: 'المتبقي', num: true, html: r => r.free == null ? '—' : `<b style="color:${r.free <= 0 ? 'var(--red)' : 'var(--green)'}">${r.free}</b>` }, { key: 'state', label: 'الحالة', filter: true },
     { key: 'act', label: 'خيارات', html: r => `<span class="opts"><button class="btn gold sm" data-rs="${r.r.id}">الطلاب</button><button class="btn sm" data-re="${r.r.id}">تعديل</button></span>` }],
     after: root => {
       $$('[data-mv]', root).forEach(b => b.onclick = async () => {
@@ -1814,6 +1816,43 @@ SECTIONS.rooms = async el => {
   cardFull($('#roCard'));
   $('#addR').onclick = () => roomForm(null);
 };
+// إشعار تذكير الطلاب: نص الرسالة، وشرح، وسجل الاستخدام
+async function roomReminderCard(box) {
+  const since = A.addDays(A.todayMakkah(), -30);
+  const [{ data: set }, { data: log }] = await Promise.all([
+    db.from('room_reminder_settings').select('*').eq('id', 1).maybeSingle(),
+    db.from('room_reminders').select('*').gte('day', since).order('sent_at', { ascending: false }).limit(1000)]);
+  const S0 = set || { title: 'تذكير بجلسة التسميع', body: '' }, L = log || [];
+  const on = D.rooms.filter(r => r.reminder_enabled);
+  const tName = id => D.teacherById[id]?.name || 'المشرف', rName = id => D.roomById[id]?.name || '—', sName = id => D.students.find(x => x.id === id)?.name || '—';
+  const per = {}; L.forEach(x => { const k = x.teacher_id || '-'; (per[k] ||= { n: 0, all: 0, one: 0, rec: 0, last: x.sent_at }); per[k].n++; x.student_id ? per[k].one++ : per[k].all++; per[k].rec += x.recipients; });
+  const tm = t => new Date(t).toLocaleTimeString('ar', { timeZone: 'Asia/Riyadh', hour: '2-digit', minute: '2-digit' });
+  box.innerHTML = `<div class="head"><h3>🔔 إشعار تذكير الطلاب</h3><span class="pill ${on.length ? 'ok' : 'plain'}">مفعّل في ${on.length} من ${D.rooms.length} جلسة</span></div>
+    ${foldHelp('كيف يعمل إشعار تذكير الطلاب؟', [
+      'يظهر للمعلم زر <b>«🔔 إشعار تذكير الطلاب»</b> بجانب «ادخل الغرفة» في صفحة «الغرف الصوتية».',
+      'يُفعَّل لكل جلسة على حدة من «تعديل» الجلسة ← قسم «إشعار تذكير الطلاب».',
+      'يظهر الزر <b>في أيام الجلسة فقط</b>، من قبل بدايتها بعدد الدقائق الذي تحددينه حتى نهايتها.',
+      'يصل الإشعار <b>فقط للطلاب الذين لم يُرصدوا اليوم</b>: لا يصل لمن سمّع، ولا لمن رُصد غيابه أو استئذانه، ولا لمن عنده إجازة مقبولة اليوم. ويرى المعلم قبل الإرسال كم طالبًا سيصله.',
+      '<b>الإشعار الجماعي</b> له حد يومي لكل جلسة (تحددينه). بعد الإرسال يتحول الزر إلى «أُرسل ✓» مع الوقت.',
+      '<b>الجرس الصغير 🔔 أمام اسم الطالب</b> يذكّر طالبًا واحدًا فقط، مرة واحدة في اليوم لكل طالب.',
+      'يصل الإشعار إلى صندوق إشعارات الطالب في المنصة، وإلى جواله إن كان مفعّلًا للإشعارات. وعند الضغط عليه تُفتح غرفة الجلسة مباشرة.',
+      'المعلم لا يستطيع إرسال تذكير إلا لطلاب جلساته المسندة إليه، ولا يتجاوز الحد، لأن التحقق يتم في الخادم.'])}
+    <div class="g2" style="margin-top:10px"><label class="f" for="rrT">عنوان الإشعار<input id="rrT" type="text" value="${esc(S0.title)}"></label><div></div></div>
+    <label class="f" for="rrB">نص الإشعار <span class="hint">يمكنك استعمال: {الجلسة} اسم الجلسة · {من} وقت البداية · {إلى} وقت النهاية</span><textarea id="rrB" rows="3">${esc(S0.body)}</textarea></label>
+    <div class="row" style="justify-content:flex-start;gap:8px"><button class="btn sm" id="rrSave" type="button">حفظ نص الإشعار</button><span class="hint" id="rrPrev"></span></div>
+    <h4 style="margin:16px 0 6px">استخدام المعلمين — آخر 30 يومًا</h4>
+    ${Object.keys(per).length ? `<div class="tbl-wrap"><table><thead><tr><th>المعلم</th><th>مرات الإرسال</th><th>جماعي</th><th>لطالب واحد</th><th>عدد من وصلهم</th><th>آخر إرسال</th></tr></thead><tbody>${Object.entries(per).sort((a, b) => b[1].n - a[1].n).map(([k, v]) => `<tr><td><b>${esc(k === '-' ? 'المشرف' : tName(k))}</b></td><td>${v.n}</td><td>${v.all}</td><td>${v.one}</td><td>${v.rec}</td><td>${A.greg(v.last.slice(0, 10))} ${tm(v.last)}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">لم يُرسل أي تذكير بعد.</div>'}
+    ${(() => { const users = new Set(L.map(x => x.teacher_id)); const silent = D.teachers.filter(t => !t.is_archived && !users.has(t.id) && D.ra.some(a => a.assignee_type === 'teacher' && a.assignee_id === t.id && D.roomById[a.room_id]?.reminder_enabled)); return silent.length ? `<p class="hint" style="margin-top:6px">معلمون في جلسات مفعّل فيها التذكير ولم يستعملوه خلال 30 يومًا: ${silent.map(t => esc(t.name)).join('، ')}</p>` : ''; })()}
+    ${L.length ? `<details style="margin-top:10px"><summary><b>السجل التفصيلي (${L.length})</b></summary><div class="tbl-wrap" style="max-height:50vh;margin-top:6px"><table><thead><tr><th>اليوم</th><th>الوقت</th><th>المعلم</th><th>الجلسة</th><th>النوع</th><th>وصل إلى</th></tr></thead><tbody>${L.map(x => `<tr><td>${A.greg(x.day)}</td><td>${tm(x.sent_at)}</td><td>${esc(x.teacher_id ? tName(x.teacher_id) : 'المشرف')}</td><td>${esc(rName(x.room_id))}</td><td>${x.student_id ? 'لطالب: ' + esc(sName(x.student_id)) : 'جماعي'}</td><td>${x.recipients} طالب</td></tr>`).join('')}</tbody></table></div></details>` : ''}`;
+  const prev = () => { $('#rrPrev', box).textContent = 'مثال: ' + $('#rrB', box).value.replace('{الجلسة}', D.rooms[0]?.name || 'الفترة الأولى').replace('{من}', (D.rooms[0]?.start_time || '17:00').slice(0, 5)).replace('{إلى}', (D.rooms[0]?.end_time || '18:00').slice(0, 5)); };
+  $('#rrB', box).oninput = prev; prev();
+  $('#rrSave', box).onclick = async () => {
+    const title = $('#rrT', box).value.trim(), body = $('#rrB', box).value.trim();
+    if (!title || !body) return toast('اكتب العنوان والنص', true);
+    const { error } = await db.from('room_reminder_settings').upsert({ id: 1, title, body, updated_at: new Date().toISOString() });
+    if (error) return toast(error.message, true); toast('حُفظ نص الإشعار');
+  };
+}
 // إسناد الطلاب للغرفة: نفس طريقة إسناد الخطة (بحث وتحديد متعدد، ومن في غرفة أخرى يظهر رماديًا)
 function roomStudents(room) {
   const studs = D.students.filter(s => !s.is_archived).map(s => ({ s, here: D.roomOfStudent[s.id] === room.id, other: D.roomOfStudent[s.id] && D.roomOfStudent[s.id] !== room.id, key: norm(s.name + ' ' + (s.email || '') + ' ' + (s.quran_parts ?? '')) }))
@@ -1851,9 +1890,15 @@ function roomForm(r) {
     <label class="f" for="rC">السعة<input id="rC" type="number" min="1" value="${x.capacity ?? ''}"></label><label class="f" for="rB">زر الدخول خارج الوقت<select id="rB">${opt('disabled', 'يظهر معطلًا', x.outside_behavior === 'disabled')}${opt('hidden', 'لا يظهر', x.outside_behavior === 'hidden')}${opt('always_visible', 'يعمل دائمًا', x.outside_behavior === 'always_visible')}</select></label></div>
     <div><b class="small">الأيام</b><div class="chips" style="margin-top:6px">${A.DAYS.map(d => `<label><input type="checkbox" data-d="${d}"${(x.days || []).includes(d) ? ' checked' : ''}>${d}</label>`).join('')}</div></div>
     <div class="chips"><label><input type="checkbox" id="rA"${x.active ? ' checked' : ''}>مفعّلة</label></div>
+    <fieldset class="c-blue"><legend>🔔 إشعار تذكير الطلاب</legend>
+      <p class="hint" style="margin:0 0 8px;line-height:1.9">زر يظهر للمعلم بجانب «ادخل الغرفة»، يرسل لطلاب هذه الجلسة إشعارًا يذكّرهم بها، ويفتح لهم الغرفة عند الضغط عليه. يصل الإشعار <b>فقط لمن لم يُرصد اليوم</b>، فلا يصل لمن سمّع أو رُصد غيابه أو كان مستأذنًا أو في إجازة. وبجانب كل طالب لم يُرصد جرس 🔔 صغير لتذكيره وحده (مرة في اليوم لكل طالب). نص الرسالة وسجل الاستخدام في أعلى صفحة «الفترات والغرف الصوتية».</p>
+      <div class="chips"><label><input type="checkbox" id="rRe"${x.reminder_enabled ? ' checked' : ''}>تفعيل الزر لهذه الجلسة</label></div>
+      <div class="g2" style="margin-top:6px"><label class="f" for="rRb">يظهر الزر قبل بداية الجلسة بـ <span class="hint">دقائق؛ ويبقى حتى نهايتها، في أيام الجلسة فقط</span><input id="rRb" type="number" min="0" max="240" value="${x.reminder_before_min ?? 30}"></label>
+      <label class="f" for="rRl">عدد مرات الإشعار الجماعي في اليوم <span class="hint">للجلسة كلها، لكل المعلمين فيها معًا. ننصح بمرة واحدة حتى لا يُزعَج الطلاب</span><input id="rRl" type="number" min="1" max="5" value="${x.reminder_daily_limit ?? 1}"></label></div>
+    </fieldset>
     <div class="row" style="justify-content:flex-start"><button class="btn" id="rGo">حفظ</button>${r ? '<button class="btn danger" id="rDel">حذف الفترة</button>' : ''}</div>`, root => {
     $('#rGo', root).onclick = async () => {
-      const row = { name: $('#rN', root).value.trim(), meet_url: A.meetHref($('#rU', root).value) || null, start_time: $('#rS', root).value || null, end_time: $('#rE', root).value || null, capacity: $('#rC', root).value ? +$('#rC', root).value : null, outside_behavior: $('#rB', root).value, days: $$('[data-d]:checked', root).map(c => c.dataset.d), active: $('#rA', root).checked, sort: x.sort };
+      const row = { name: $('#rN', root).value.trim(), meet_url: A.meetHref($('#rU', root).value) || null, start_time: $('#rS', root).value || null, end_time: $('#rE', root).value || null, capacity: $('#rC', root).value ? +$('#rC', root).value : null, outside_behavior: $('#rB', root).value, days: $$('[data-d]:checked', root).map(c => c.dataset.d), active: $('#rA', root).checked, sort: x.sort, reminder_enabled: $('#rRe', root).checked, reminder_before_min: Math.max(0, +$('#rRb', root).value || 0), reminder_daily_limit: Math.max(1, +$('#rRl', root).value || 1) };
       if (!row.name) return toast('اكتب اسم الفترة', true);
       const { error } = r ? await db.from('audio_rooms').update(row).eq('id', r.id) : await db.from('audio_rooms').insert(row);
       if (error) return toast(error.message, true); toast('حُفظت الفترة'); closeDrawer(); await loadCore(); route();
