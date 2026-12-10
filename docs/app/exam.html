@@ -358,18 +358,27 @@ function qCard(q, i, n, manual) {
 }
 
 // ---------- ٣. الاستيراد من الإكسل ----------
-const ROLES_X = { q: 'السؤال', a: 'الإجابة الصحيحة', w: 'إجابة خاطئة', p: 'الدرجة', f: 'النموذج', g: 'طريقة التصحيح', x: 'تجاهل' };
-const guessRole = h => { const n = norm(h); return /تصحيح/.test(n) ? 'g' : /سوال/.test(n) ? 'q' : /صحيح/.test(n) ? 'a' : /خاط|خطا|خيار|بديل/.test(n) ? 'w' : /درج|نقاط/.test(n) ? 'p' : /نموذج/.test(n) ? 'f' : 'x'; };
+const ROLES_X = { t: 'نمط السؤال', q: 'السؤال', a: 'الإجابة الصحيحة', w: 'إجابة خاطئة', p: 'الدرجة', f: 'النموذج', g: 'طريقة التصحيح', x: 'تجاهل' };
+const guessRole = h => { const n = norm(h); return /نمط|نوع/.test(n) ? 't' : /تصحيح/.test(n) ? 'g' : /سوال/.test(n) ? 'q' : /صحيح/.test(n) ? 'a' : /خاط|خطا|خيار|بديل/.test(n) ? 'w' : /درج|نقاط/.test(n) ? 'p' : /نموذج/.test(n) ? 'f' : 'x'; };
+const kindOf = v => { const n = norm(v).replace(/[()«»]/g, ''); if (!n) return null;
+  if (/متعدد/.test(n)) return 'multi'; if (/واحده/.test(n)) return 'mcq'; if (/^صح\s*(او|و|\/|-)?\s*خطا$/.test(n)) return 'tf';
+  if (/قصير/.test(n)) return 'short'; if (/مقال/.test(n)) return 'essay'; return null; };
 function impRows() {
   const I = S.imp; if (!I) return [];
   const col = r => I.roles.map((x, i) => x === r ? i : -1).filter(i => i >= 0);
-  const [qi] = col('q'), [ai] = col('a'), [pi] = col('p'), [fi] = col('f'), [gi] = col('g'), wi = col('w');
+  const [ti] = col('t'), [qi] = col('q'), [ai] = col('a'), [pi] = col('p'), [fi] = col('f'), [gi] = col('g'), wi = col('w');
   return I.data.map((x, n) => {
     const text = String(x[qi] ?? '').trim(), a = ai != null ? String(x[ai] ?? '').trim() : '', wrong = wi.map(i => String(x[i] ?? '').trim()).filter(Boolean);
     const cor = splitAns(a), grading = gi != null && /كامل|الكل|all/.test(norm(x[gi])) ? 'all' : 'partial';
-    const kind = cor.length > 1 ? 'multi' : a && wrong.length ? 'mcq' : /^(صح|صحيح|خطا|خطأ|نعم|لا)$/.test(a) ? 'tf' : a ? 'short' : 'essay';
+    const tv = ti != null ? String(x[ti] ?? '').trim() : '', kt = ti != null ? kindOf(tv) : null, isTF = /^(صح|صحيح|خطا|خطأ|نعم|لا)$/.test(a);
+    const kind = ti != null ? (kt || 'essay') : cor.length > 1 ? 'multi' : a && wrong.length ? 'mcq' : isTF ? 'tf' : a ? 'short' : 'essay';
+    const kerr = ti == null ? '' : !tv ? 'حدّد نمط السؤال' : !kt ? 'نمط غير موجود: ' + tv
+      : (kind === 'mcq' || kind === 'multi') && !a ? 'اكتب الإجابة الصحيحة'
+      : kind === 'mcq' && !wrong.length ? 'أضف إجابة خاطئة'
+      : kind === 'multi' && !wrong.length && !oralEx() ? 'أضف إجابة خاطئة'
+      : kind === 'tf' && !isTF ? 'الإجابة يجب أن تكون صح أو خطأ' : '';
     const pts = pi != null ? +toWestern(String(x[pi] ?? '')) || 1 : 1, fm = fi != null ? (FORMS.indexOf(String(x[fi] ?? '').trim()) + 1 || +toWestern(String(x[fi] ?? '')) || null) : null;
-    return { n, text, a, cor, grading, wrong, kind, pts, fm, err: !text ? 'السؤال فارغ' : '', on: I.sel[n] !== false && !!text };
+    return { n, text, a, cor, grading, wrong, kind, pts, fm, err: !text ? 'السؤال فارغ' : kerr, on: I.sel[n] !== false && !!text && !kerr };
   });
 }
 function tabExcel() {
@@ -379,13 +388,15 @@ function tabExcel() {
   $('#tab').innerHTML = `<div class="grid">
     ${multi ? `<div class="card" style="padding:10px 12px"><div class="small muted" style="margin-bottom:6px">اختر النموذج ثم ارفع ملفه. يمكنك رفع ملف لكل نموذج.</div>${formsBar(F)}</div>` : ''}
     <div class="drop" id="drop"><p><b>ارفع ملف إكسل للأسئلة${multi ? ' — النموذج ' + formName(S.form) : ''}</b></p>
-      <p class="muted small">الصف الأول عناوين الأعمدة: «السؤال»، «الإجابة الصحيحة»، «إجابة خاطئة 1»، «إجابة خاطئة 2»… ${manual ? '، «الدرجة»' : ''}${multi ? '، و«النموذج» (أ، ب…) اختياري' : ''}. تُطابَق العناوين تلقائيًا.</p>
+      <p class="muted small">الصف الأول عناوين الأعمدة: «نمط السؤال» (أولًا)، «السؤال»، «الإجابة الصحيحة»، «إجابة خاطئة 1»، «إجابة خاطئة 2»… ${manual ? '، «الدرجة»' : ''}${multi ? '، و«النموذج» (أ، ب…) اختياري' : ''}. تُطابَق العناوين تلقائيًا.</p>
       <div class="row" style="justify-content:center;margin-top:10px"><label class="btn gold" for="xfile" style="cursor:pointer">اختيار ملف</label><input id="xfile" type="file" accept=".xlsx,.xls,.csv" hidden><button class="btn ghost" type="button" id="tpl">تنزيل نموذج الإكسل</button></div></div>
     <details class="note"><summary><b>كيف يُفهم كل صف؟</b></summary><ul class="small" style="margin:6px 0 0;padding-inline-start:18px;line-height:2">
+      <li><b>العمود الأول «نمط السؤال»</b> يحدد النمط مباشرة، واكتب فيه أحد الأنماط: اختيار إجابة واحدة، اختيار من متعدد، صح أو خطأ، إجابة قصيرة، مقالية (تجدها في ورقة «الأنماط» في النموذج). النمط الفارغ أو غير الموجود يظهر بالأحمر ولا يُستورد.</li>
+      <li>الملفات القديمة بلا هذا العمود تُخمَّن أنماطها كما يلي:</li>
       <li>فيه إجابة صحيحة وإجابات خاطئة ← <b>اختيار إجابة واحدة</b>.</li><li>في خلية «الإجابة الصحيحة» أكثر من إجابة (كل إجابة في سطر داخل الخلية Alt+Enter، أو بينها ||) ← <b>اختيار من متعدد</b>. وعمود «طريقة التصحيح» اختياري: «جزئية» أو «كاملة»، وإن لم يوجد فالتصحيح جزئي.</li><li>الإجابة الصحيحة «صح» أو «خطأ» ← <b>صح أو خطأ</b>.</li>
       <li>إجابة صحيحة بلا إجابات خاطئة ← <b>إجابة قصيرة</b>.</li><li>بلا إجابة ← <b>مقالية</b> يصححها المعلم.</li>
       <li>الصف الذي سؤاله فارغ يظهر بالأحمر ولا يُستورد.</li></ul></details>
-    ${I ? `<div class="${errN ? 'warnbox' : 'okbox'}"><b>${esc(I.file)}</b>: ${rows.length} صف. المحدد للاستيراد ${okN}: ${cnt('mcq')} اختيار إجابة واحدة، ${cnt('multi')} اختيار من متعدد، ${cnt('tf')} صح/خطأ، ${cnt('short')} إجابة قصيرة، ${cnt('essay')} مقالية.${errN ? ` ${errN} صف بلا سؤال.` : ''}${!I.roles.includes('q') ? ' <b>حدّد عمود السؤال من القوائم فوق الجدول.</b>' : ''}</div>
+    ${I ? `<div class="${errN ? 'warnbox' : 'okbox'}"><b>${esc(I.file)}</b>: ${rows.length} صف. المحدد للاستيراد ${okN}: ${cnt('mcq')} اختيار إجابة واحدة، ${cnt('multi')} اختيار من متعدد، ${cnt('tf')} صح/خطأ، ${cnt('short')} إجابة قصيرة، ${cnt('essay')} مقالية.${errN ? ` ${errN} صف فيه خطأ (بالأحمر) ولن يُستورد.` : ''}${!I.roles.includes('t') ? ' <b>لا يوجد عمود «نمط السؤال»؛ خمّنت المنصة الأنماط من المحتوى، فراجعها. الأفضل تنزيل النموذج الجديد.</b>' : ''}${!I.roles.includes('q') ? ' <b>حدّد عمود السؤال من القوائم فوق الجدول.</b>' : ''}</div>
       <div class="table-wrap" style="max-height:60vh"><table class="imp"><thead>
         <tr><th></th>${I.head.map((h, i) => `<th><select data-role="${i}">${Object.entries(ROLES_X).map(([k, l]) => `<option value="${k}"${I.roles[i] === k ? ' selected' : ''}>${l}</option>`).join('')}</select><div class="hint" style="font-weight:500">عمودك: ${esc(h)}</div></th>`).join('')}<th>النوع</th></tr></thead>
         <tbody>${rows.map(r => `<tr${r.err ? ' style="background:#FFF4F4"' : ''}><td><input type="checkbox" data-sel="${r.n}"${r.on ? ' checked' : ''}${r.err ? ' disabled' : ''}></td>${I.head.map((h, i) => `<td class="${I.roles[i] === 'q' && r.err ? 'err' : ''}">${esc(I.data[r.n][i] ?? '')}</td>`).join('')}<td>${r.err ? `<span class="pill bad">${r.err}</span>` : `<span class="pill plain">${KIND[r.kind][0]}</span>`}</td></tr>`).join('')}</tbody></table></div>
@@ -402,12 +413,14 @@ function tabExcel() {
   $('#xfile').onchange = e => e.target.files[0] && read(e.target.files[0]);
   const d = $('#drop'); d.ondragover = e => { e.preventDefault(); d.classList.add('over'); }; d.ondragleave = () => d.classList.remove('over'); d.ondrop = e => { e.preventDefault(); d.classList.remove('over'); e.dataTransfer.files[0] && read(e.dataTransfer.files[0]); };
   $('#tpl').onclick = () => {
-    const H = ['السؤال', 'الإجابة الصحيحة', 'إجابة خاطئة 1', 'إجابة خاطئة 2', 'إجابة خاطئة 3', 'طريقة التصحيح', ...(manual ? ['الدرجة'] : []), ...(multi ? ['النموذج'] : [])];
-    const ex = [['ما المقصود بالحديث المتواتر؟', 'ما رواه جمع عن جمع', 'ما رواه واحد', 'ما رواه اثنان', 'ما لم يُعرف راويه', ''], ['أيٌّ مما يلي من الكتب الستة؟', 'صحيح البخاري\nسنن أبي داود\nجامع الترمذي', 'موطأ مالك', 'مسند أحمد', '', 'جزئية'], ['الصلاة عماد الدين', 'صح', '', '', '', ''], ['اذكر اسم كتاب الإمام مسلم', 'صحيح مسلم', '', '', '', ''], ['اشرح معنى حديث «إنما الأعمال بالنيات»', '', '', '', '', '']].map(r => [...r, ...(manual ? [1] : []), ...(multi ? ['أ'] : [])]);
-    const wb = XLSX.utils.book_new(), ws = XLSX.utils.aoa_to_sheet([H, ...ex]); ws['!cols'] = H.map((h, i) => ({ wch: i === 0 ? 45 : 22 })); XLSX.utils.book_append_sheet(wb, ws, 'الأسئلة');
+    const H = ['نمط السؤال', 'السؤال', 'الإجابة الصحيحة', 'إجابة خاطئة 1', 'إجابة خاطئة 2', 'إجابة خاطئة 3', 'طريقة التصحيح', ...(manual ? ['الدرجة'] : []), ...(multi ? ['النموذج'] : [])];
+    const ex = [[KIND.mcq[0], 'ما المقصود بالحديث المتواتر؟', 'ما رواه جمع عن جمع', 'ما رواه واحد', 'ما رواه اثنان', 'ما لم يُعرف راويه', ''], [KIND.multi[0], 'أيٌّ مما يلي من الكتب الستة؟', 'صحيح البخاري\nسنن أبي داود\nجامع الترمذي', 'موطأ مالك', 'مسند أحمد', '', 'جزئية'], [KIND.tf[0], 'الصلاة عماد الدين', 'صح', '', '', '', ''], [KIND.short[0], 'اذكر اسم كتاب الإمام مسلم', 'صحيح مسلم', '', '', '', ''], [KIND.essay[0], 'اشرح معنى حديث «إنما الأعمال بالنيات»', '', '', '', '', '']].map(r => [...r, ...(manual ? [1] : []), ...(multi ? ['أ'] : [])]);
+    const wb = XLSX.utils.book_new(), ws = XLSX.utils.aoa_to_sheet([H, ...ex]); ws['!cols'] = H.map((h, i) => ({ wch: i === 0 ? 20 : i === 1 ? 45 : 22 })); XLSX.utils.book_append_sheet(wb, ws, 'الأسئلة');
+    const KH = { mcq: 'إجابة صحيحة واحدة + إجابة خاطئة واحدة على الأقل', multi: 'كل إجابة صحيحة في سطر داخل الخلية (Alt+Enter) + إجابات خاطئة' + (oralEx() ? ' (اختيارية في الاختبار عند المعلم)' : '') + '. «طريقة التصحيح»: جزئية أو كاملة', tf: 'الإجابة الصحيحة: صح أو خطأ', short: 'الإجابة الصحيحة (يمكن أكثر من سطر). فارغة = يصححها المعلم', essay: 'بلا إجابة، يصححها المعلم' };
+    const ws2 = XLSX.utils.aoa_to_sheet([['النمط (انسخه كما هو)', 'ماذا تكتب في بقية الأعمدة'], ...Object.keys(KIND).map(k => [KIND[k][0], KH[k]])]); ws2['!cols'] = [{ wch: 22 }, { wch: 80 }]; XLSX.utils.book_append_sheet(wb, ws2, 'الأنماط');
     XLSX.writeFile(wb, 'نموذج أسئلة - ' + S.ex.title + '.xlsx');
   };
-  $$('[data-role]').forEach(s => s.onchange = () => { const i = +s.dataset.role, v = s.value; if (v === 'q' || v === 'a' || v === 'p' || v === 'f' || v === 'g') S.imp.roles = S.imp.roles.map((x, j) => j !== i && x === v ? 'x' : x); S.imp.roles[i] = v; tabExcel(); });
+  $$('[data-role]').forEach(s => s.onchange = () => { const i = +s.dataset.role, v = s.value; if (v !== 'w' && v !== 'x') S.imp.roles = S.imp.roles.map((x, j) => j !== i && x === v ? 'x' : x); S.imp.roles[i] = v; tabExcel(); });
   $$('[data-sel]').forEach(c => c.onchange = () => { S.imp.sel[+c.dataset.sel] = c.checked; tabExcel(); });
   $('#impAll') && ($('#impAll').onclick = () => { S.imp.sel = {}; tabExcel(); });
   $('#impNone') && ($('#impNone').onclick = () => { rows.forEach(r => S.imp.sel[r.n] = false); tabExcel(); });
