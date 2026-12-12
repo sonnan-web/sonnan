@@ -20,11 +20,11 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261212b">
+<link rel="stylesheet" href="app.css?v=20261212c">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="app.js?v=20261212b"></script>
-<script src="admissions.js?v=20261212b"></script>
+<script src="app.js?v=20261212c"></script>
+<script src="admissions.js?v=20261212c"></script>
 <style>
 .plan-frame{width:100%;min-height:80vh;border:0;border-radius:12px;background:transparent}
 .cols-chart{display:flex;gap:3px;height:150px;align-items:stretch;overflow-x:auto;padding-bottom:2px}
@@ -1127,7 +1127,7 @@ SECTIONS.exams = el => {
   EX.tab = 'stages';
   if (EX.edit) { const sid = EX.edit, tab = EX.editTab || 'settings'; EX.edit = null;
     el.innerHTML = `${secHead('محرر الاختبار', 'الإعدادات والأسئلة والاستيراد من الإكسل والمعاينة', 'amber', `<button class="btn ghost sm" id="back">‹ كل الاختبارات</button>`)}
-      <iframe class="plan-frame" id="ef" src="exam.html?v=20261212b&embed=1&stage=${encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
+      <iframe class="plan-frame" id="ef" src="exam.html?v=20261212c&embed=1&stage=${encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#ef'), fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
     f.onload = () => { fit(); try { new ResizeObserver(fit).observe(f.contentDocument.body); } catch (e) {} };
@@ -1671,7 +1671,7 @@ SECTIONS.plans = async el => {
   const edit = SECTIONS.plans.edit, tab = SECTIONS.plans.tab; SECTIONS.plans.edit = null; SECTIONS.plans.tab = null;
   if (edit) {
     el.innerHTML = `${secHead(edit === 'new' ? 'خطة جديدة' : tab === 'assign' ? 'إضافة طلاب للخطة' : 'تعديل الخطة', 'التعديلات لا تؤثر على ما رُصد سابقًا', 'gold', `<button class="btn ghost sm" id="back">رجوع لقائمة الخطط</button>`)}
-      <iframe class="plan-frame" id="pf" src="plans.html?v=20261212b&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
+      <iframe class="plan-frame" id="pf" src="plans.html?v=20261212c&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#pf');
     const fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
@@ -2215,7 +2215,7 @@ SECTIONS.reports = async el => {
   const studs = D.students.filter(s => s.status === 'active' && inScope(s));
   const sIds = new Set(studs.map(s => s.id));
   const recs = D.recs.filter(r => r.rec_date >= st.from && r.rec_date <= st.to && sIds.has(r.student_id));
-  const by = k => recs.filter(r => r.status === k).length;
+  const by = k => recs.filter(r => A.recStatus(r) === k).length;
   const scores = recs.filter(r => r.score != null).map(r => +r.score);
   const avg = scores.length ? scores.reduce((a, b) => a + b, 0) / scores.length : null;
   const { data: mR } = await db.rpc('plan_metrics', { p_plan: null, p_from: st.from, p_to: st.to, p_student: null });
@@ -2237,11 +2237,11 @@ SECTIONS.reports = async el => {
     </div></div>
     <div class="sec-h" style="--c:var(--teal)"><b>المؤشرات العامة</b><span>${fmtNum(studs.length)} طالبًا منتظمًا</span></div>
     <div class="card" style="--a:var(--teal);margin-bottom:10px"><div class="minis">
-      ${mini('جلسات مرصودة', fmtNum(recs.length), 'teal')}${mini('حضور', fmtNum(by('present')), 'green')}${mini('تعويض', fmtNum(by('makeup')), 'amber')}${mini('ربط ومراجعة فقط', fmtNum(by('review_only')), 'blue')}${mini('استئذان', fmtNum(by('excused')), 'violet')}
+      ${mini('جلسات مرصودة', fmtNum(recs.length), 'teal')}${mini('حضور', fmtNum(by('present')), 'green')}${mini('تعويض يوم', fmtNum(by('makeup')), 'amber')}${mini('استدراك نقص', fmtNum(by('catchup')), 'orange')}${mini('استئذان', fmtNum(by('excused')), 'violet')}
       ${mini('متوسط الدرجة', avg == null ? '—' : fmtNum(avg, 2) + '<em>/10</em>', 'orange')}${mini('المنجز من المهمة الأساسية في الفترة', fmtNum(memTotal, 1), 'green')}${mini('متوسط نسبة الإنجاز', avgPct == null ? '—' : avgPct + '٪', 'teal')}
     </div></div>
     <div class="grid">
-      <div class="card span5 c-teal"><div class="head"><h3>توزيع حالات الرصد</h3></div>${donut(['present', 'makeup', 'review_only', 'excused'].map(k => [STATUS[k].label, by(k), STATUS[k].color]), 'جلسة')}</div>
+      <div class="card span5 c-teal"><div class="head"><h3>توزيع حالات الرصد</h3></div>${donut(['present', 'makeup', 'catchup', 'excused'].map(k => [STATUS[k].label, by(k), STATUS[k].color]), 'جلسة')}</div>
       <div class="card span7 c-green"><div class="head"><h3>نسبة الإنجاز للطلاب</h3></div>${donut(pctBands, 'طالب')}<p class="note">مستوى الإنجاز = ما رُصد من «المهمة الأساسية» ÷ المستحق حسب الخطة في الفترة، بعد طرح الاستئذان وأيام التوقف.</p></div>
       <div class="card span6 c-blue"><div class="head"><h3>الجلسات حسب المعلم</h3></div>${bars(tBars.map(x => [x[0], x[1]]), 'var(--blue)')}</div>
       <div class="card span6 c-violet"><div class="head"><h3>متوسط الدرجة حسب المعلم</h3></div>${bars(tBars.map(x => [x[0], x[2]]), 'var(--violet)', v => fmtNum(v, 2))}</div>
@@ -2471,7 +2471,7 @@ SECTIONS.tsess = async el => {
     const sc = rs.filter(r => r.score != null).map(r => +r.score);
     const times = rs.map(r => r.created_at).filter(Boolean).sort();
     const o = { t, name: t.name, rooms: (D.roomsOfTeacher[t.id] || []).map(id => D.roomById[id]?.name).filter(Boolean).join('، ') || '—', rs,
-      sessions: rs.length, present: rs.filter(r => r.status === 'present').length, makeup: rs.filter(r => r.status === 'makeup').length, review: rs.filter(r => r.status === 'review_only').length,
+      sessions: rs.length, present: rs.filter(r => r.status === 'present').length, makeup: rs.filter(r => A.recStatus(r) === 'makeup').length, catchup: rs.filter(r => A.recStatus(r) === 'catchup').length,
       students: new Set(rs.map(r => r.student_id)).size, hadith: rs.reduce((a, r) => a + r._h, 0), days: days.size,
       perDay: days.size ? Math.round(rs.length / days.size * 10) / 10 : 0, avg: sc.length ? sc.reduce((a, b) => a + b, 0) / sc.length : null,
       first: times[0] || null, last: times[times.length - 1] || null };
@@ -2502,7 +2502,7 @@ SECTIONS.tsess = async el => {
   }
   const cols = [
     { key: 'name', label: 'المعلم' }, { key: 'rooms', label: 'فتراته' },
-    { key: 'sessions', label: 'الجلسات', num: true, html: r => `<b>${fmtNum(r.sessions)}</b>` }, { key: 'present', label: 'حاضر', num: true }, { key: 'makeup', label: 'تعويض', num: true }, { key: 'review', label: 'ربط ومراجعة', num: true },
+    { key: 'sessions', label: 'الجلسات', num: true, html: r => `<b>${fmtNum(r.sessions)}</b>` }, { key: 'present', label: 'حاضر', num: true }, { key: 'makeup', label: 'تعويض يوم', num: true }, { key: 'catchup', label: 'استدراك نقص', num: true },
     { key: 'students', label: 'طلاب مختلفون', num: true }, { key: 'hadith', label: 'المقدار المسمَّع', num: true, html: r => fmtNum(r.hadith) },
     ...(st.mode === 'range' ? [{ key: 'days', label: 'أيام التسميع', num: true }, { key: 'perDay', label: 'متوسط يومي', num: true, html: r => fmtNum(r.perDay, 1) }]
       : [{ key: 'roomN', label: 'طلاب فتراته اليوم', num: true }, { key: 'missing', label: 'لم يُسمَّع لهم', num: true, html: r => r.missing ? `<b style="color:var(--red)">${r.missing}</b>` : '0' },
@@ -2510,7 +2510,7 @@ SECTIONS.tsess = async el => {
     { key: 'avg', label: 'متوسط الدرجة', num: true, html: r => r.avg == null ? '—' : fmtNum(r.avg, 2) }];
   const tbl = dataTable($('#tsTbl'), { rows, sortKey: 'sessions', dir: -1, pageSize: 200, onRow: r => teacherSessions(r, from, to), cols });
   $('#tsExp').onclick = () => A.exportXlsx(`جلسات المعلمين - ${from}${from !== to ? ' إلى ' + to : ''}`, 'جلسات المعلمين',
-    [['المعلم', r => r.name], ['فتراته', r => r.rooms], ['الجلسات', r => r.sessions], ['حاضر', r => r.present], ['تعويض', r => r.makeup], ['ربط ومراجعة', r => r.review], ['طلاب مختلفون', r => r.students], ['المقدار المسمَّع', r => r.hadith],
+    [['المعلم', r => r.name], ['فتراته', r => r.rooms], ['الجلسات', r => r.sessions], ['حاضر', r => r.present], ['تعويض يوم', r => r.makeup], ['استدراك نقص', r => r.catchup], ['طلاب مختلفون', r => r.students], ['المقدار المسمَّع', r => r.hadith],
      ...(st.mode === 'range' ? [['أيام التسميع', r => r.days], ['متوسط يومي', r => r.perDay]] : [['طلاب فتراته اليوم', r => r.roomN], ['لم يُسمَّع لهم', r => r.missing], ['أول جلسة', r => hhmm(r.first)], ['آخر جلسة', r => hhmm(r.last)]]),
      ['متوسط الدرجة', r => r.avg == null ? null : +r.avg.toFixed(2)]], tbl.getRows());
 

@@ -12,9 +12,9 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261212b">
+<link rel="stylesheet" href="app.css?v=20261212c">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=20261212b"></script>
+<script src="app.js?v=20261212c"></script>
 <style>
 body{background:#DDE5E5}
 .toolbar{position:sticky;top:0;z-index:5;background:linear-gradient(110deg,var(--primary),var(--secondary));border-bottom:2px solid var(--gold);padding:8px max(16px,env(safe-area-inset-left,0px));display:flex;justify-content:space-between;align-items:center;gap:10px;color:#fff}
@@ -132,7 +132,7 @@ if (P) { const max = +(P.score_rules?.max || 10); const rec = P.recitation_mode 
   else if (P.student_execution === 'counts') evalScore = execPct; else evalScore = rec; }
 const st = s.is_archived ? 'مؤرشف' : (STU_STATUS[s.status] || [s.status])[0];
 const fact = (l, v, ltr) => `<div><small>${l}</small><b${ltr ? ' dir="ltr" style="text-align:right"' : ''}>${v == null || v === '' ? '—' : esc(v)}</b></div>`;
-const c = { present: 0, makeup: 0, review_only: 0, excused: 0, absent: 0 }; recs.forEach(r => c[r.status]++);
+const c = { present: 0, makeup: 0, catchup: 0, excused: 0 }; recs.forEach(r => { const k = A.recStatus(r); if (k in c) c[k]++; });
 document.title = 'ملف الطالب: ' + u.name;
 $('#sheet').innerHTML = `
   <header class="letterhead"><div class="org"><span class="seal">سنن</span><div><h1>جمعية سنن التعليمية</h1><p>قسم التعليم عن بعد</p></div></div>
@@ -160,7 +160,7 @@ $('#sheet').innerHTML = `
     <div class="kpi" style="--c:var(--red)"><small>أيام التعثر</small><b>${M?.stumbles ?? '—'}</b></div>
     <div class="kpi" style="--c:var(--violet)"><small>المنجز من المهمة الأساسية</small><b>${fmtNum(mem, 1)}</b></div>
   </div>
-  <p class="note">${M?.ach_due != null ? `المنفّذ من المهمة الأساسية ${M.ach_days} من ${M.ach_due} مستحق حتى أمس، والباقي حتى الختم ${M.ach_left}. ` : ''}${sbi?.sev >= 2 ? 'الانضباط: ' + sbi.label + '. ' : ''}متوسط درجة التسميع ${avg == null ? '—' : fmtNum(avg, 2)} · حضور ${c.present} · تعويض ${c.makeup} · ربط ومراجعة ${c.review_only} · استئذان ${c.excused}.</p></section>
+  <p class="note">${M?.ach_due != null ? `المنفّذ من المهمة الأساسية ${M.ach_days} من ${M.ach_due} مستحق حتى أمس، والباقي حتى الختم ${M.ach_left}. ` : ''}${sbi?.sev >= 2 ? 'الانضباط: ' + sbi.label + '. ' : ''}متوسط درجة التسميع ${avg == null ? '—' : fmtNum(avg, 2)} · حضور ${c.present} · تعويض يوم ${c.makeup} · استدراك نقص ${c.catchup} · استئذان ${c.excused}.</p></section>
 
   <section class="block"><h3>سجل رصد المعلمين (${recs.length})</h3><div class="tbl-wrap"><table><thead><tr><th>التاريخ</th><th>الحالة</th><th>الحفظ</th><th>الأخطاء</th><th>الدرجة</th><th>المعلم</th><th>ملاحظات</th></tr></thead><tbody>
     ${recs.map(r => `<tr><td>${A.dayName(r.rec_date)} ${A.greg(r.rec_date)}</td><td>${statusPill(r.status)}${r.makes_up_date ? '<br><span class="hint">عن ' + A.greg(r.makes_up_date) + '</span>' : ''}</td><td>${r.memo_from ? +r.memo_from + '–' + +r.memo_to : '—'}</td><td class="num">${r.errors_total ?? '—'}</td><td class="num">${r.score != null ? fmtNum(r.score, 2) : '—'}</td><td>${esc(tName[r.teacher_id] || '—')}</td><td style="white-space:normal">${esc(r.notes || '')}</td></tr>`).join('') || '<tr><td colspan="7" class="muted">لا يوجد</td></tr>'}</tbody></table></div></section>
