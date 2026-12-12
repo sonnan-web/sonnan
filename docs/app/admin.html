@@ -20,11 +20,11 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261212a">
+<link rel="stylesheet" href="app.css?v=20261212b">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="app.js?v=20261212a"></script>
-<script src="admissions.js?v=20261212a"></script>
+<script src="app.js?v=20261212b"></script>
+<script src="admissions.js?v=20261212b"></script>
 <style>
 .plan-frame{width:100%;min-height:80vh;border:0;border-radius:12px;background:transparent}
 .cols-chart{display:flex;gap:3px;height:150px;align-items:stretch;overflow-x:auto;padding-bottom:2px}
@@ -745,6 +745,10 @@ async function studentForm(s) {
         const row = { phone, gender: val('sfGender') || null, nationality: val('sfNat') || null, residence: val('sfRes') || null, birth_date: val('sfBirth') || null,
           education: val('sfEdu') || null, quran_parts: val('sfQ') === '' ? null : +val('sfQ'), app_status: val('sfApp') || null, notes: val('sfNotes') || null,
           program_id: val('sfProg') || null, status: val('sfStatus') };
+        // الانسحاب والفصل والإيقاف والإعادة للانتظام لها دوالها: تُنهي الخطة أو تستأنفها، وتجعل فترة الغياب إجازة لا تعثرًا
+        const st0 = isNew ? 'active' : (v.status || 'active'), st1 = row.status;
+        const viaRpc = !isNew && st1 !== st0 && (['withdrawn', 'dismissed', 'paused'].includes(st1) || (st1 === 'active' && ['withdrawn', 'dismissed', 'paused'].includes(st0)));
+        if (viaRpc) delete row.status;
         if (!$('#sfT').disabled) row.teacher_id = val('sfT') || null;
         let sid = v.id, uid = v.user_id;
         if (isNew) {
@@ -763,8 +767,15 @@ async function studentForm(s) {
           let r = await db.from('room_assignments').delete().eq('assignee_type', 'student').eq('assignee_id', sid); if (r.error) throw r.error;
           if (rId) { const room = D.roomById[rId]; const used = D.ra.filter(x => x.room_id === rId && x.assignee_type === 'student').length; if (room.capacity && used >= room.capacity) throw new Error('اكتملت سعة الفترة «' + room.name + '»'); r = await db.from('room_assignments').insert({ room_id: rId, assignee_type: 'student', assignee_id: sid }); if (r.error) throw r.error; }
         }
+        if (viaRpc) {
+          const { error } = st1 === 'active' ? await db.rpc('restore_student', { p_student: sid })
+            : st1 === 'paused' ? await db.rpc('pause_student', { p_student: sid, p_reason: null })
+            : await db.rpc('end_student', { p_student: sid, p_kind: st1, p_reason: null });
+          if (error) throw error;
+          D.metrics = null;
+        }
         const pId = val('sfP') || null, sd = val('sfPS') || TODAY, sday = Math.max(1, +val('sfPD') || 1);
-        if ((pId || null) !== (a?.plan_id || null) || (a && pId && (a.start_day !== sday || a.start_date !== sd))) {
+        if (!(viaRpc && st1 !== 'paused') && ((pId || null) !== (a?.plan_id || null) || (a && pId && (a.start_day !== sday || a.start_date !== sd)))) {
           if (a) { const r = await db.from('plan_assignments').update({ ended_at: new Date().toISOString() }).eq('id', a.id); if (r.error) throw r.error; }
           if (pId) { const r = await db.from('plan_assignments').insert({ plan_id: pId, student_id: sid, start_date: sd, start_day: sday, assigned_by: me.id }); if (r.error) throw r.error; }
         }
@@ -1116,7 +1127,7 @@ SECTIONS.exams = el => {
   EX.tab = 'stages';
   if (EX.edit) { const sid = EX.edit, tab = EX.editTab || 'settings'; EX.edit = null;
     el.innerHTML = `${secHead('محرر الاختبار', 'الإعدادات والأسئلة والاستيراد من الإكسل والمعاينة', 'amber', `<button class="btn ghost sm" id="back">‹ كل الاختبارات</button>`)}
-      <iframe class="plan-frame" id="ef" src="exam.html?v=20261212a&embed=1&stage=${encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
+      <iframe class="plan-frame" id="ef" src="exam.html?v=20261212b&embed=1&stage=${encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#ef'), fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
     f.onload = () => { fit(); try { new ResizeObserver(fit).observe(f.contentDocument.body); } catch (e) {} };
@@ -1660,7 +1671,7 @@ SECTIONS.plans = async el => {
   const edit = SECTIONS.plans.edit, tab = SECTIONS.plans.tab; SECTIONS.plans.edit = null; SECTIONS.plans.tab = null;
   if (edit) {
     el.innerHTML = `${secHead(edit === 'new' ? 'خطة جديدة' : tab === 'assign' ? 'إضافة طلاب للخطة' : 'تعديل الخطة', 'التعديلات لا تؤثر على ما رُصد سابقًا', 'gold', `<button class="btn ghost sm" id="back">رجوع لقائمة الخطط</button>`)}
-      <iframe class="plan-frame" id="pf" src="plans.html?v=20261212a&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
+      <iframe class="plan-frame" id="pf" src="plans.html?v=20261212b&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#pf');
     const fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
