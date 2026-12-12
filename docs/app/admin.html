@@ -20,11 +20,11 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261212c">
+<link rel="stylesheet" href="app.css?v=20261212d">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="app.js?v=20261212c"></script>
-<script src="admissions.js?v=20261212c"></script>
+<script src="app.js?v=20261212d"></script>
+<script src="admissions.js?v=20261212d"></script>
 <style>
 .plan-frame{width:100%;min-height:80vh;border:0;border-radius:12px;background:transparent}
 .cols-chart{display:flex;gap:3px;height:150px;align-items:stretch;overflow-x:auto;padding-bottom:2px}
@@ -1127,7 +1127,7 @@ SECTIONS.exams = el => {
   EX.tab = 'stages';
   if (EX.edit) { const sid = EX.edit, tab = EX.editTab || 'settings'; EX.edit = null;
     el.innerHTML = `${secHead('محرر الاختبار', 'الإعدادات والأسئلة والاستيراد من الإكسل والمعاينة', 'amber', `<button class="btn ghost sm" id="back">‹ كل الاختبارات</button>`)}
-      <iframe class="plan-frame" id="ef" src="exam.html?v=20261212c&embed=1&stage=${encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
+      <iframe class="plan-frame" id="ef" src="exam.html?v=20261212d&embed=1&stage=${encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#ef'), fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
     f.onload = () => { fit(); try { new ResizeObserver(fit).observe(f.contentDocument.body); } catch (e) {} };
@@ -1671,7 +1671,7 @@ SECTIONS.plans = async el => {
   const edit = SECTIONS.plans.edit, tab = SECTIONS.plans.tab; SECTIONS.plans.edit = null; SECTIONS.plans.tab = null;
   if (edit) {
     el.innerHTML = `${secHead(edit === 'new' ? 'خطة جديدة' : tab === 'assign' ? 'إضافة طلاب للخطة' : 'تعديل الخطة', 'التعديلات لا تؤثر على ما رُصد سابقًا', 'gold', `<button class="btn ghost sm" id="back">رجوع لقائمة الخطط</button>`)}
-      <iframe class="plan-frame" id="pf" src="plans.html?v=20261212c&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
+      <iframe class="plan-frame" id="pf" src="plans.html?v=20261212d&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#pf');
     const fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
@@ -2209,7 +2209,7 @@ function setup() {
 // ============ لوحة التقارير ============
 SECTIONS.reports = async el => {
   await loadRecs();
-  const st = SECTIONS.reports.st ||= { preset: '30', from: A.addDays(TODAY, -29), to: TODAY, teacher: '', room: '', plan: '' };
+  const st = SECTIONS.reports.st ||= { preset: '30', from: A.addDays(TODAY, -29), to: TODAY, teacher: '', room: '', plan: '', sst: '' };
   const setPreset = p => { st.preset = p; if (p === 'week') { st.from = A.addDays(TODAY, -A.dowMakkah()); st.to = TODAY; } else if (p === 'month') { st.from = TODAY.slice(0, 8) + '01'; st.to = TODAY; } else if (p === '30') { st.from = A.addDays(TODAY, -29); st.to = TODAY; } else if (p === 'all') { st.from = D.recs.length ? D.recs[D.recs.length - 1].rec_date : TODAY; st.to = TODAY; } };
   const inScope = s => (!st.teacher || s.teacher_id === st.teacher) && (!st.room || D.roomOfStudent[s.id] === st.room) && (!st.plan || s.assign?.plan_id === st.plan);
   const studs = D.students.filter(s => s.status === 'active' && inScope(s));
@@ -2228,6 +2228,9 @@ SECTIONS.reports = async el => {
   const daysList = []; for (let d = st.from; d <= st.to && daysList.length < 120; d = A.addDays(d, 1)) daysList.push(d);
   const perDay = daysList.map(d => [d, recs.filter(r => r.rec_date === d).length]);
   const maxDay = Math.max(1, ...perDay.map(x => x[1]));
+  // بيانات الطلاب: كل غير المؤرشفين (مع فلتر الحالة وفلاتر المعلم والفترة والخطة)
+  const sAll = D.students.filter(s => !s.is_archived && inScope(s) && (!st.sst || s.status === st.sst));
+  const stuCards = studentProfileCards(sAll);
   const pctBands = [['90٪ فأكثر', per.filter(x => x.st.pct >= 90).length, 'var(--green)'], ['70–89٪', per.filter(x => x.st.pct >= 70 && x.st.pct < 90).length, 'var(--teal)'], ['50–69٪', per.filter(x => x.st.pct >= 50 && x.st.pct < 70).length, 'var(--amber)'], ['أقل من 50٪', per.filter(x => x.st.pct != null && x.st.pct < 50).length, 'var(--red)']];
   el.innerHTML = `<div id="repRoot">${secHead('لوحة تقارير التعليم عن بعد', A.greg(st.from) + ' – ' + A.greg(st.to), 'gold', `<button class="btn ghost sm" id="repFull">ملء الشاشة</button>`)}
     <div class="card" style="--a:var(--teal);margin-bottom:10px"><div class="tbl-tools" style="margin:0">
@@ -2248,6 +2251,8 @@ SECTIONS.reports = async el => {
       <div class="card span12 c-amber"><div class="head"><h3>الجلسات اليومية</h3></div><div class="cols-chart">${perDay.map(([d, n]) => `<div class="col" title="${A.greg(d)}: ${n}"><span class="v">${n || ''}</span><span class="bw"><span class="b" style="height:${(n / maxDay * 100).toFixed(1)}%"></span></span><span class="l">${d.slice(8)}</span></div>`).join('')}</div></div>
       <div class="card span12 c-teal"><div class="head"><h3>الجلسات حسب الفترة</h3></div>${bars(rBars, 'var(--teal)')}</div>
     </div>
+    <div class="sec-h" style="--c:var(--blue)"><b>بيانات الطلاب</b><span>${fmtNum(sAll.length)} طالبًا · لا تتأثر بالتاريخ</span><select id="fSs" style="width:auto;margin-inline-start:auto"><option value="">كل الحالات</option>${Object.entries(STU_STATUS).map(([k, x]) => opt(k, x[0], k === st.sst)).join('')}</select></div>
+    <div class="grid">${stuCards}</div>
     <div class="sec-h" style="--c:var(--green)"><b>إنجاز الطلاب</b><span>اضغط على العنوان للترتيب، وعلى الطالب لفتح ملفه</span></div>
     <div class="card c-green" id="achCard"><div class="head"><h3>جدول الإنجاز</h3></div><div id="achTbl"></div></div></div>`;
   const DCr = await loadDayCounts(st.from, st.to);
@@ -2265,7 +2270,42 @@ SECTIONS.reports = async el => {
   $('#fTe').onchange = e => { st.teacher = e.target.value; route(); };
   $('#fRo').onchange = e => { st.room = e.target.value; route(); };
   $('#fPl').onchange = e => { st.plan = e.target.value; route(); };
+  $('#fSs').onchange = e => { st.sst = e.target.value; route(); };
 };
+// بطاقات بيانات الطلاب: الحالات، الإقامة، الجنسيات، الفئات العمرية، المستوى التعليمي، حفظ القرآن
+const KSA_RE = /سعود|المملك|الرياض|جده|جدة|مكه|مكة|المدينه المنوره|المدينة المنورة|المدينة النبوية|المدينه النبويه|المذنب|الهفوف|الرس|الدمام|الخبر|الطائف|القصيم|بريده|بريدة|عنيزه|عنيزة|تبوك|ابها|أبها|حائل|الدوادمي|ينبع|الاحساء|الأحساء|جازان|جيزان|نجران|خميس|الجبيل|الظهران|الخرج|القطيف|حفر الباطن|الباحه|الباحة|عرعر|سكاكا|الجوف|^ksa|saudi/i;
+function studentProfileCards(list) {
+  const n = list.length, PAL = ['var(--teal)', 'var(--gold)', 'var(--blue)', 'var(--green)', 'var(--violet)', 'var(--orange)', 'var(--red)', 'var(--slate)'];
+  const count = f => { const m = {}; list.forEach(s => { const k = f(s); if (k != null && k !== '') m[k] = (m[k] || 0) + 1; }); return Object.entries(m).sort((a, b) => b[1] - a[1]); };
+  const card = (cls, title, sub, body, note) => `<div class="card span4 ${cls}"><div class="head"><h3>${title}</h3><span class="hint">${sub}</span></div>${body}${note ? `<p class="note">${note}</p>` : ''}</div>`;
+  const missing = f => list.filter(s => f(s) == null || f(s) === '').length;
+  const miss = (k, f) => { const m = missing(f); return m ? `${fmtNum(m)} طالب بلا ${k}، ولا يدخلون في الرسم` : ''; };
+  // الحالات
+  const STC = { active: 'var(--green)', paused: 'var(--amber)', graduated: 'var(--blue)', withdrawn: 'var(--orange)', dismissed: 'var(--red)' };
+  const stP = Object.keys(STU_STATUS).map(k => [STU_STATUS[k][0], list.filter(s => s.status === k).length, STC[k] || 'var(--slate)']).filter(x => x[1]);
+  // الإقامة
+  const res = s => (s.residence || '').trim();
+  const inK = list.filter(s => res(s) && KSA_RE.test(res(s))).length, outK = list.filter(s => res(s) && !KSA_RE.test(res(s))).length;
+  // الجنسيات: أكثر 10 والباقي «أخرى»
+  const nat = count(s => (s.nationality || '').trim()), natTop = nat.slice(0, 10), natRest = nat.slice(10).reduce((a, x) => a + x[1], 0);
+  // الفئات العمرية بالسنوات
+  const age = s => { if (!s.birth_date) return null; const b = s.birth_date, y = +TODAY.slice(0, 4) - +b.slice(0, 4) - (TODAY.slice(5) < b.slice(5, 10) ? 1 : 0); return y > 3 && y < 100 ? y : null; };
+  const BANDS = [[0, 10, '10 فأقل'], [11, 15, '11–15'], [16, 20, '16–20'], [21, 25, '21–25'], [26, 30, '26–30'], [31, 35, '31–35'], [36, 40, '36–40'], [41, 45, '41–45'], [46, 50, '46–50'], [51, 55, '51–55'], [56, 200, 'أكثر من 55']];
+  const ages = list.map(age).filter(x => x != null);
+  const ageB = BANDS.map(([a, b, l]) => [l, ages.filter(x => x >= a && x <= b).length]).filter(x => x[1]);
+  // المستوى التعليمي
+  const edu = count(s => (s.education || '').trim());
+  // حفظ القرآن (عدد الأجزاء)
+  const q = list.map(s => s.quran_parts == null ? null : +s.quran_parts).filter(x => x != null && !isNaN(x));
+  const qP = [['أقل من 1', q.filter(x => x < 1).length, 'var(--slate)'], ['1–10 أجزاء', q.filter(x => x >= 1 && x <= 10).length, 'var(--teal)'], ['11–20 جزءًا', q.filter(x => x > 10 && x <= 20).length, 'var(--blue)'], ['21–30 جزءًا', q.filter(x => x > 20).length, 'var(--green)']].filter(x => x[1]);
+  const qAvg = q.length ? q.reduce((a, b) => a + b, 0) / q.length : null;
+  return card('c-teal', 'حالات الطلاب', `${fmtNum(n)} طالب`, donut(stP, 'طالب'))
+    + card('c-blue', 'مكان الإقامة', 'داخل السعودية وخارجها', donut([['داخل السعودية', inK, 'var(--green)'], ['خارج السعودية', outK, 'var(--blue)']], 'طالب'), miss('مكان إقامة', res))
+    + card('c-gold', 'الجنسيات', `${fmtNum(nat.length)} جنسية`, bars([...natTop, ...(natRest ? [['أخرى', natRest, 'var(--slate)']] : [])], 'var(--gold)'), miss('جنسية', s => (s.nationality || '').trim()))
+    + card('c-teal', 'الفئات العمرية', `بالسنوات${ages.length ? ' · المتوسط ' + fmtNum(ages.reduce((a, b) => a + b, 0) / ages.length, 1) + ' سنة' : ''}`, bars(ageB, 'var(--teal)'), miss('تاريخ ميلاد', age))
+    + card('c-violet', 'المستوى التعليمي', `${fmtNum(edu.length)} مستويات`, bars(edu, 'var(--violet)'), miss('مستوى تعليمي', s => (s.education || '').trim()))
+    + card('c-green', 'حفظ القرآن الكريم', `عدد الأجزاء المحفوظة${qAvg != null ? ' · المتوسط ' + fmtNum(qAvg, 1) + ' جزءًا' : ''}`, donut(qP, 'طالب'), miss('عدد أجزاء', s => s.quran_parts));
+}
 
 // ============ التقرير الإجمالي: صف لكل طالب ============
 // الحفظ/الربط/المراجعة/التكرار: من تنفيذ الطالب إن كانت الخطة فيها تنفيذ له، وإلا من رصد المعلم.
