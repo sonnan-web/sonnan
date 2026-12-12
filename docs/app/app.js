@@ -1,6 +1,20 @@
 /* منصة سنن — أدوات مشتركة لكل الصفحات */
 (function () {
   'use strict';
+  // الآيفون المثبّت: قياس الفراغ بين أسفل الصفحة وأسفل الشاشة (انظر html.vgap في app.css)
+  (function () {
+    const standalone = navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+    if (!standalone) return;
+    const fit = () => {
+      const portrait = window.innerHeight > window.innerWidth;
+      const gap = portrait ? Math.round(screen.height - window.innerHeight) : 0;
+      const el = document.documentElement;
+      // فراغ صغير فقط (منطقة الساعة)؛ الفراغ الكبير يعني لوحة المفاتيح فلا يُغيَّر شيء
+      if (gap > 0 && gap <= 100) { el.style.setProperty('--vgap', gap + 'px'); el.classList.add('vgap'); }
+      else if (gap <= 0) { el.style.removeProperty('--vgap'); el.classList.remove('vgap'); }
+    };
+    fit(); addEventListener('resize', fit); addEventListener('orientationchange', () => setTimeout(fit, 300));
+  })();
   // المشروع التجريبي. عند الانتقال لمشروع المنصة يُغيَّر هذان السطران فقط.
   const SUPABASE_URL = 'https://ijkotzbzpduaqykumqtq.supabase.co';
   const SUPABASE_KEY = 'sb_publishable_0Ug3AHf8CWHpa4N1Hp9TvA_Ls7NMXaS';
