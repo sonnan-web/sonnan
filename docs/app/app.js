@@ -690,7 +690,7 @@
           </div>
           ${extra ? `<label class="f" for="pfBio" style="margin-top:8px">نبذة<textarea id="pfBio">${esc(p.bio ?? '')}</textarea></label>` : ''}
           <button class="btn" id="pfSave" style="margin-top:10px">حفظ البيانات</button></div>
-        <div class="card span12 c-red"><div class="head"><h3>تغيير كلمة المرور</h3></div><div class="g2"><label class="f" for="pfPw">كلمة المرور الجديدة <span class="hint">8 أحرف على الأقل</span><input id="pfPw" type="password" dir="ltr" autocomplete="new-password"></label></div><button class="btn" id="pfPwGo" style="margin-top:10px;justify-self:start">تغيير</button></div>
+        <div class="card span12 c-red"><div class="head"><h3>تغيير كلمة المرور</h3></div><div class="g2"><label class="f" for="pfPw">كلمة المرور الجديدة <span class="hint">4 على الأقل</span><input id="pfPw" type="password" dir="ltr" autocomplete="new-password"></label></div><button class="btn" id="pfPwGo" style="margin-top:10px;justify-self:start">تغيير</button></div>
       </div>`;
     const v = id => $('#' + id, el)?.value.trim() || null;
     $('#pfSave', el).onclick = async () => {
@@ -705,7 +705,7 @@
       } catch (e) { toast(e.message || String(e), true); }
       b.disabled = false;
     };
-    $('#pfPwGo', el).onclick = async () => { const pw = $('#pfPw', el).value; if (pw.length < 8) return toast('8 أحرف على الأقل', true); const { error } = await db.auth.updateUser({ password: pw }); if (error) return toast(error.message, true); $('#pfPw', el).value = ''; toast('تغيّرت كلمة المرور'); };
+    $('#pfPwGo', el).onclick = async () => { const pw = $('#pfPw', el).value; if (pw.length < 4) return toast('4 على الأقل', true); const { error } = await db.rpc('set_my_password', { p_password: pw }); if (error) return toast(error.message, true); $('#pfPw', el).value = ''; toast('تغيّرت كلمة المرور'); };
     $('#avFile', el).onchange = async e => {
       const file = e.target.files[0]; if (!file) return;
       try {

@@ -20,11 +20,11 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261213d">
+<link rel="stylesheet" href="app.css?v=20261213e">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="app.js?v=20261213d"></script>
-<script src="admissions.js?v=20261213d"></script>
+<script src="app.js?v=20261213e"></script>
+<script src="admissions.js?v=20261213e"></script>
 <style>
 .plan-frame{width:100%;min-height:80vh;border:0;border-radius:12px;background:transparent}
 .cols-chart{display:flex;gap:3px;height:150px;align-items:stretch;overflow-x:auto;padding-bottom:2px}
@@ -748,9 +748,11 @@ async function studentForm(s) {
     ${periods.length ? `<details style="margin-top:8px"${periods.length > 1 ? ' open' : ''}><summary><b>فترات الاشتراك (${periods.length})</b></summary><div class="tbl-wrap" style="margin-top:6px"><table><thead><tr><th>الخطة</th><th>من</th><th>إلى</th><th>من يوم</th><th>سبب النهاية</th></tr></thead><tbody>
       ${periods.map(x => `<tr><td>${esc(D.planById?.[x.plan_id]?.name || D.plans.find(p => p.id === x.plan_id)?.name || '—')}</td><td>${A.greg(x.start_date)}</td><td>${x.ended_at ? A.greg(x.end_date || x.ended_at.slice(0, 10)) : '<span class="pill ok">الحالية</span>'}</td><td class="num">${x.start_day}${x.summary?.plan_day ? ' ← ' + x.summary.plan_day : ''}</td><td>${x.ended_at ? esc(END_L[x.end_reason] || '—') : ''}</td></tr>`).join('')}</tbody></table></div></details>` : ''}
     </div>
-    ${isNew ? `<label class="f" for="sfPw">كلمة المرور <span class="hint">8 أحرف على الأقل، أرسلها للطالب بطريقة آمنة</span><input id="sfPw" type="text" dir="ltr" value="${genPw()}"></label>` : ''}
+    ${isNew ? `<label class="f" for="sfPw">كلمة المرور <span class="hint">4 على الأقل، والمقترح: آخر 4 أرقام من الجوال</span><input id="sfPw" type="text" dir="ltr" value=""></label>` : ''}
     <button class="btn" id="sfSave">${isNew ? 'إضافة الطالب' : 'حفظ التعديلات'}</button>`, root => {
     const st0v = isNew ? 'active' : (v.status || 'active');
+    // كلمة مرور الطالب الجديد: آخر 4 أرقام من جواله، تتبع الجوال ما لم يغيّرها المشرف
+    if (isNew) { let touched = false; $('#sfPw', root).oninput = () => touched = true; $('#sfPhone', root).addEventListener('input', () => { if (!touched) $('#sfPw', root).value = phonePw($('#sfPhone', root).value); }); }
     const getRestore = $('#sfRestore', root).innerHTML ? bindRestore(root, 'sfx') : () => ({ mode: 'resume' });
     $('#sfToRooms', root) && ($('#sfToRooms', root).onclick = () => closeDrawer());
     const syncSt = () => { const st1 = $('#sfStatus', root).value, chg = st1 !== st0v;
@@ -868,7 +870,7 @@ function previewImport(root, fileName, aoa) {
     const results = [];
     for (let i = 0; i < ok.length; i++) {
       const x = ok[i]; b.textContent = `جارٍ الاستيراد ${i + 1} من ${ok.length}…`;
-      const pw = genPw();
+      const pw = phonePw(x.phone) || genPw();
       try {
         const { data: uid, error } = await db.rpc('admin_create_account', { p_email: x.email, p_name: x.name, p_role: 'student', p_password: pw }); if (error) throw error;
         await db.from('users').update({ phone: x.phone }).eq('id', uid);
@@ -922,9 +924,11 @@ const KIND = { alert: 'تنبيه', warning: 'إنذار', dismissal: 'إحال�
 const leavePill = st => `<span class="pill ${{ pending: 'warn', approved: 'ok', rejected: 'bad', cancelled: 'plain' }[st]}">${{ pending: 'بانتظار القرار', approved: 'مقبول', rejected: 'مرفوض', cancelled: 'ملغى' }[st]}</span>`;
 
 function genPw() { const a = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s = ''; const r = crypto.getRandomValues(new Uint32Array(10)); r.forEach(x => s += a[x % a.length]); return s; }
+// كلمة مرور الطالب الافتراضية: آخر 4 أرقام من جواله
+const phonePw = ph => { const d = String(ph || '').replace(/\D/g, ''); return d.length >= 4 ? d.slice(-4) : ''; };
 function setPassword(userId, name) {
-  const pw = genPw();
-  drawer('تغيير كلمة المرور: ' + name, `<p class="small">اكتب كلمة مرور لا تقل عن 8 أحرف، أو استخدم المقترحة. أرسلها للمستخدم بطريقة آمنة.</p><label class="f" for="np">كلمة المرور الجديدة<input id="np" type="text" dir="ltr" value="${pw}"></label><button class="btn" id="npGo">حفظ كلمة المرور</button>`, root => {
+  const st = D.students.find(x => x.user_id === userId), pw = (st && phonePw(st.phone || D.userById[userId]?.phone)) || genPw();
+  drawer('تغيير كلمة المرور: ' + name, `<p class="small">اكتب كلمة مرور لا تقل عن 4، أو استخدم المقترحة${st ? ' (آخر 4 أرقام من جوال الطالب)' : ''}. أرسلها للمستخدم بطريقة آمنة.</p><label class="f" for="np">كلمة المرور الجديدة<input id="np" type="text" dir="ltr" value="${pw}"></label><button class="btn" id="npGo">حفظ كلمة المرور</button>`, root => {
     $('#npGo', root).onclick = async () => { const { error } = await db.rpc('admin_set_password', { p_user: userId, p_password: $('#np', root).value }); if (error) return toast(error.message, true); toast('تغيّرت كلمة المرور'); closeDrawer(); };
   });
 }
@@ -1138,7 +1142,7 @@ SECTIONS.exams = el => {
   EX.tab = 'stages';
   if (EX.edit) { const sid = EX.edit, tab = EX.editTab || 'settings'; EX.edit = null;
     el.innerHTML = `${secHead('محرر الاختبار', 'الإعدادات والأسئلة والاستيراد من الإكسل والمعاينة', 'amber', `<button class="btn ghost sm" id="back">‹ كل الاختبارات</button>`)}
-      <iframe class="plan-frame" id="ef" src="exam.html?v=20261213d&embed=1&stage=${encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
+      <iframe class="plan-frame" id="ef" src="exam.html?v=20261213e&embed=1&stage=${encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#ef'), fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
     f.onload = () => { fit(); try { new ResizeObserver(fit).observe(f.contentDocument.body); } catch (e) {} };
@@ -1724,7 +1728,7 @@ SECTIONS.plans = async el => {
   const edit = SECTIONS.plans.edit, tab = SECTIONS.plans.tab; SECTIONS.plans.edit = null; SECTIONS.plans.tab = null;
   if (edit) {
     el.innerHTML = `${secHead(edit === 'new' ? 'خطة جديدة' : tab === 'assign' ? 'إضافة طلاب للخطة' : 'تعديل الخطة', 'التعديلات لا تؤثر على ما رُصد سابقًا', 'gold', `<button class="btn ghost sm" id="back">رجوع لقائمة الخطط</button>`)}
-      <iframe class="plan-frame" id="pf" src="plans.html?v=20261213d&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
+      <iframe class="plan-frame" id="pf" src="plans.html?v=20261213e&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#pf');
     const fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
@@ -1824,7 +1828,7 @@ async function teacherForm(t) {
       <label class="chips"><label style="width:100%"><input type="radio" name="tfScope" value="assigned"${t?.record_scope === 'assigned' ? ' checked' : ''}> طلاب الفترات المسندة إليه فقط</label></label>
       <span class="hint">الفترات تُسند من زر «إسناد غرفة»${isNew ? ' أو من الأسفل' : ''}.</span></div></div>
     ${isNew ? `<div class="card c-blue"><h3>الغرف الصوتية</h3><div class="chips" style="margin-top:6px">${D.rooms.map(r => `<label><input type="checkbox" data-room="${r.id}">${esc(r.name)}</label>`).join('')}</div></div>
-      <label class="f" for="tfPw">كلمة المرور <span class="hint">8 أحرف على الأقل، أرسلها للمعلم بطريقة آمنة</span><input id="tfPw" type="text" dir="ltr" value="${genPw()}"></label>` : ''}
+      <label class="f" for="tfPw">كلمة المرور <span class="hint">4 على الأقل، أرسلها للمعلم بطريقة آمنة</span><input id="tfPw" type="text" dir="ltr" value="${genPw()}"></label>` : ''}
     <button class="btn" id="tfSave">${isNew ? 'إنشاء حساب المعلم' : 'حفظ التعديلات'}</button>`, root => {
     $('#tfSave', root).onclick = async () => {
       const b = $('#tfSave', root); b.disabled = true;
@@ -2852,9 +2856,9 @@ SECTIONS.activity = async el => {
 SECTIONS.profile = async el => {
   el.innerHTML = `${secHead('ملفي الشخصي', me.email, 'gold')}<div class="grid"><div class="card span6"><div class="head"><h3>بياناتي</h3></div>
     <label class="f" for="pN">الاسم<input id="pN" type="text" value="${esc(me.name)}"></label><button class="btn" id="pSave" style="margin-top:10px">حفظ</button></div>
-    <div class="card span6 c-red"><div class="head"><h3>تغيير كلمة المرور</h3></div><label class="f" for="pP">كلمة المرور الجديدة <span class="hint">8 أحرف على الأقل</span><input id="pP" type="password" dir="ltr" autocomplete="new-password"></label><button class="btn" id="pPw" style="margin-top:10px">تغيير</button></div></div>`;
+    <div class="card span6 c-red"><div class="head"><h3>تغيير كلمة المرور</h3></div><label class="f" for="pP">كلمة المرور الجديدة <span class="hint">4 على الأقل</span><input id="pP" type="password" dir="ltr" autocomplete="new-password"></label><button class="btn" id="pPw" style="margin-top:10px">تغيير</button></div></div>`;
   $('#pSave').onclick = async () => { const { error } = await db.from('users').update({ name: $('#pN').value.trim() }).eq('id', me.id); if (error) return toast(error.message, true); me.name = $('#pN').value.trim(); $('#who').textContent = me.name; toast('حُفظ'); };
-  $('#pPw').onclick = async () => { const p = $('#pP').value; if (p.length < 8) return toast('8 أحرف على الأقل', true); const { error } = await db.auth.updateUser({ password: p }); if (error) return toast(error.message, true); $('#pP').value = ''; toast('تغيّرت كلمة المرور'); };
+  $('#pPw').onclick = async () => { const p = $('#pP').value; if (p.length < 4) return toast('4 على الأقل', true); const { error } = await db.rpc('set_my_password', { p_password: p }); if (error) return toast(error.message, true); $('#pP').value = ''; toast('تغيّرت كلمة المرور'); };
 };
 
 // قسم القبول والتسجيل (في ملف admissions.js)

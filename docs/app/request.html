@@ -21,11 +21,11 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261213d">
+<link rel="stylesheet" href="app.css?v=20261213e">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=20261213d"></script>
-<link rel="stylesheet" href="apply.css?v=20261213d">
-<script src="apply.js?v=20261213d"></script>
+<script src="app.js?v=20261213e"></script>
+<link rel="stylesheet" href="apply.css?v=20261213e">
+<script src="apply.js?v=20261213e"></script>
 </head>
 <body>
 <header class="ap-top"><a class="mark" href="welcome.html" aria-label="الصفحة الرئيسية">سنن</a><b>طلبي</b><a class="lnk" href="welcome.html#programs">البرامج</a></header>
@@ -68,7 +68,7 @@ function view(r) {
   const acc = st !== 'accepted' ? '' : r.needs_password ? `<form class="pw" data-pw="${esc(r.code)}" novalidate>
       <b>أنشئ كلمة المرور لدخول المنصة</b>
       <p class="hint">ستدخل ببريدك <b dir="ltr">${esc(r.email)}</b> وكلمة المرور التي تكتبها هنا.</p>
-      <label class="f">كلمة المرور <span class="hint">8 أحرف على الأقل</span><input type="password" autocomplete="new-password" data-p1></label>
+      <label class="f">كلمة المرور <span class="hint">4 على الأقل</span><input type="password" autocomplete="new-password" data-p1></label>
       <label class="f">أعد كتابتها<input type="password" autocomplete="new-password" data-p2></label>
       <p class="err" data-perr hidden></p>
       <button class="btn gold block big" type="submit">حفظ كلمة المرور</button></form>`
@@ -132,7 +132,7 @@ async function render() {
     e.preventDefault();
     const s = P.store.all().find(x => x.code === f.dataset.pw), p1 = f.querySelector('[data-p1]').value, p2 = f.querySelector('[data-p2]').value, er = f.querySelector('[data-perr]');
     const show = m => { er.textContent = m; er.hidden = false; };
-    if (p1.length < 8) return show('كلمة المرور 8 أحرف على الأقل.');
+    if (p1.length < 4) return show('كلمة المرور 4 على الأقل.');
     if (p1 !== p2) return show('كلمتا المرور غير متطابقتين.');
     const b = f.querySelector('button'); b.disabled = true;
     const { error } = await db.rpc('apply_set_password', { p_code: s.code, p_phone: s.phone, p_password: p1 });
