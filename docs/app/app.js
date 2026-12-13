@@ -23,6 +23,32 @@
     auth: { persistSession: true, autoRefreshToken: true, storage: window.localStorage, storageKey: 'sonnan-app-auth' }
   });
 
+  // ===== شعار المنصة: يُرفع من «الصفحة التعريفية» ويحل محل مربع «سنن» في كل الصفحات =====
+  const BRAND_KEY = 'sonnan-brand-logo', BRAND_SEL = '.mark,.seal,.logo .m';
+  let brandUrl = null; try { brandUrl = localStorage.getItem(BRAND_KEY) || null; } catch (e) { }
+  const paintBrand = (root = document) => {
+    if (!root || !root.querySelectorAll) return;
+    const els = [...(root.matches && root.matches(BRAND_SEL) ? [root] : []), ...root.querySelectorAll(BRAND_SEL)];
+    els.forEach(el => {
+      if (el.dataset.txt == null && !el.dataset.logo) el.dataset.txt = el.textContent;
+      if (brandUrl) {
+        if (el.dataset.logo === brandUrl) return;
+        el.dataset.logo = brandUrl; el.classList.add('has-logo'); el.textContent = '';
+        const im = new Image(); im.alt = el.dataset.txt || 'سنن'; im.decoding = 'async';
+        im.onerror = () => { el.textContent = el.dataset.txt || 'سنن'; el.classList.remove('has-logo'); delete el.dataset.logo; };
+        im.src = brandUrl; el.appendChild(im);
+      } else if (el.dataset.logo) { el.textContent = el.dataset.txt || 'سنن'; el.classList.remove('has-logo'); delete el.dataset.logo; }
+    });
+  };
+  const setBrand = url => { brandUrl = url || null; try { url ? localStorage.setItem(BRAND_KEY, url) : localStorage.removeItem(BRAND_KEY); } catch (e) { } paintBrand(); };
+  const startBrand = () => {
+    if (!document.getElementById('brandCss')) { const st = document.createElement('style'); st.id = 'brandCss'; st.textContent = '.has-logo{background:transparent!important;border-color:transparent!important;padding:0!important;overflow:hidden}.has-logo img{width:100%;height:100%;object-fit:contain;display:block}'; document.head.appendChild(st); }
+    paintBrand();
+    new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => n.nodeType === 1 && paintBrand(n)))).observe(document.body, { childList: true, subtree: true });
+    db.from('site_brand').select('logo_url').eq('id', 1).maybeSingle().then(({ data, error }) => { if (!error && (data?.logo_url || null) !== brandUrl) setBrand(data?.logo_url); });
+  };
+  document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', startBrand) : startBrand();
+
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1078,7 +1104,7 @@
     document.body.appendChild(dl);
   });
 
-  window.App = { SUPABASE_URL, SUPABASE_KEY, exportXlsx, recordWidget, loadPlansFull, setupPWA, installSheet, pushSheet, enableFlow, enableBanner, enablePush, pushState, isIOS, isAndroid, isMobile, isStandalone, donut, tally, PALETTE, topIcons, refreshBell, openInbox, profileSection, ICON, db, $, $$, esc, norm, fmtNum, todayMakkah, nowMakkahHM, meetHref, dowMakkah, addDays, daysBetween, hijri, greg, dayName, DAYS, workdaysBetween,
+  window.App = { SUPABASE_URL, SUPABASE_KEY, setBrand, paintBrand, brandUrl: () => brandUrl, exportXlsx, recordWidget, loadPlansFull, setupPWA, installSheet, pushSheet, enableFlow, enableBanner, enablePush, pushState, isIOS, isAndroid, isMobile, isStandalone, donut, tally, PALETTE, topIcons, refreshBell, openInbox, profileSection, ICON, db, $, $$, esc, norm, fmtNum, todayMakkah, nowMakkahHM, meetHref, dowMakkah, addDays, daysBetween, hijri, greg, dayName, DAYS, workdaysBetween,
     STATUS, statusPill, recStatus, STU_STATUS, toast, fetchAll, requireRole, homeOf, logout, dataTable, fullscreenBtn, drawer, closeDrawer, confirmBox,
     linkify, markStepper, wireSteppers, unionCount, planDayFor, loadTimeline, tlAt, tView, sepMode, measureSide, dueRange, holdOn, stageBounds, stageStatus, stagePanelHtml, daysAr, duePhrase, levelColor, levelPill, preTaskFor, oralExam, formName, studentPanel, finishDate, finishText, stumbleInfo, discRules, periodFor, periodName, ladder, ladderExample, discStatus, leaveInfo, ordinal, trackVisit, startTracking, zoneCountry, devicePlatform, BASIS, isRecitationDay, TASKS, taskName, unitOf, mainTask, groupTasks, fmtTaskVal, taskAmount, taskDetails, normWeights, taskWeight, gradeWeight, isViewOnly, gradedTasks, commitParties, commitTasks, dayDegrees, execTasks, dayExec, sessionScore, svg };
 })();

@@ -60,6 +60,7 @@
     .adm-bar{position:sticky;bottom:0;z-index:5;display:flex;gap:8px;flex-wrap:wrap;align-items:center;background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:10px;box-shadow:0 -6px 18px rgba(15,47,51,.06)}
     .adm-bar .grow{flex:1;min-width:160px;font-size:12.5px;color:var(--muted);font-weight:700}
     .adm-val{font-size:12px;color:var(--muted);font-weight:700;align-self:center}
+    .adm-logo{width:76px;height:76px;border-radius:16px;border:2px solid var(--gold);color:var(--gold);background:var(--primary);display:grid;place-items:center;font-weight:800;font-size:22px;flex:none}
   </style>`;
 
   // ===== الصفحة التعريفية =====
@@ -77,6 +78,12 @@
     el.innerHTML = STYLE + secHead('الصفحة التعريفية', 'ما يراه الزائر قبل التسجيل', 'gold', `<a class="btn ghost sm" href="${esc(pageUrl)}" target="_blank" rel="noopener">فتح الصفحة المنشورة</a>`) + `
       <div class="hintbox" style="margin-bottom:10px">تعدّل هنا ثم تضغط «حفظ المسودة»، وتراها بزر «معاينة» قبل أن يراها الزوار، ثم «نشر» لتظهر للجميع. بطاقات البرامج تُبنى تلقائيًا من قسم «برامج التسجيل».<br>رابط الصفحة للمشاركة: <b dir="ltr">${esc(pageUrl)}</b></div>
       <div class="grid">
+        <div class="card span12 c-gold"><div class="head"><h3>شعار المنصة</h3><span class="hint">يُحفظ فورًا بلا «نشر»، لأنه يخص المنصة كلها</span></div>
+          <div class="row" style="justify-content:flex-start;gap:14px;margin-top:8px;flex-wrap:wrap">
+            <span class="mark adm-logo" id="lgLogo">سنن</span>
+            <div style="flex:1;min-width:200px"><p class="hint" style="margin:0 0 8px;line-height:1.9">يظهر مكان مربع «سنن» في أعلى كل الصفحات: لوحة المشرف، وصفحة المعلم، ولوحة الطالب، وصفحة الدخول، والصفحة التعريفية، وملفات الطلاب والمعلمين المطبوعة. الأفضل صورة مربعة بخلفية شفافة (PNG أو SVG)، وحجمها أقل من 1 ميغابايت.</p>
+              <input type="file" id="lgLogoF" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden>
+              <div class="row" style="justify-content:flex-start;gap:8px"><button class="btn sm" type="button" id="lgLogoUp">رفع شعار</button><button class="btn ghost sm" type="button" id="lgLogoDel">حذف الشعار</button></div></div></div></div>
         <div class="card span12"><div class="head"><h3>الواجهة</h3></div><div class="g2" style="margin-top:8px">
           <label class="f">العنوان الرئيسي<input type="text" id="lgTitle" value="${esc(D.hero_title || '')}"></label>
           <label class="f">رابط المقطع التعريفي <span class="hint">يوتيوب أو ملف فيديو، اختياري</span><input type="url" id="lgVideo" dir="ltr" value="${esc(D.video_url || '')}" placeholder="https://youtu.be/..."></label>
@@ -123,6 +130,39 @@
     listEditor($('#lgSecs', el), D.sections, [{ k: 'title', label: 'العنوان' }, { k: 'body', label: 'الوصف', type: 'textarea' }], 'إضافة ميزة', touch);
     listEditor($('#lgJourney', el), D.journey, [{ k: 'title', label: 'الخطوة' }, { k: 'body', label: 'الشرح', type: 'textarea' }], 'إضافة خطوة', touch);
     setState();
+
+    // ===== الشعار =====
+    let logoUrl = null;
+    const logoBtns = () => { $('#lgLogoDel', el).hidden = !logoUrl; $('#lgLogoUp', el).textContent = logoUrl ? 'تغيير الشعار' : 'رفع شعار'; };
+    const pathOf = u => { const i = String(u || '').indexOf('/branding/'); return i < 0 ? null : decodeURIComponent(u.slice(i + 10).split('?')[0]); };
+    const saveLogo = async url => {
+      const { error } = await db.from('site_brand').update({ logo_url: url, updated_at: new Date().toISOString(), updated_by: ctx.me.id }).eq('id', 1);
+      if (error) throw new Error(arMsg(error));
+      const old = pathOf(logoUrl); logoUrl = url; A.setBrand(url); logoBtns();
+      if (old && old !== pathOf(url)) await db.storage.from('branding').remove([old]);
+    };
+    db.from('site_brand').select('logo_url').eq('id', 1).maybeSingle().then(({ data }) => { logoUrl = data?.logo_url || null; A.setBrand(logoUrl); logoBtns(); });
+    logoBtns();
+    $('#lgLogoUp', el).onclick = () => $('#lgLogoF', el).click();
+    $('#lgLogoF', el).onchange = async e => {
+      const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+      if (!/^image\/(png|jpeg|webp|svg\+xml)$/.test(f.type)) return toast('اختر صورة PNG أو JPG أو WEBP أو SVG', true);
+      if (f.size > 1048576) return toast('حجم الصورة أكبر من 1 ميغابايت', true);
+      const btn = $('#lgLogoUp', el); btn.disabled = true;
+      try {
+        const ext = ({ 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/svg+xml': 'svg' })[f.type];
+        const path = `logo-${Date.now()}.${ext}`;
+        const { error } = await db.storage.from('branding').upload(path, f, { contentType: f.type, cacheControl: '31536000', upsert: false });
+        if (error) throw new Error(arMsg(error));
+        await saveLogo(db.storage.from('branding').getPublicUrl(path).data.publicUrl);
+        toast('حُفظ الشعار، وظهر في كل المنصة');
+      } catch (err) { toast(arMsg(err), true); }
+      btn.disabled = false;
+    };
+    $('#lgLogoDel', el).onclick = async () => {
+      if (!await A.confirmBox('حذف الشعار؟ يعود مربع «سنن» مكانه في كل الصفحات.', 'حذف')) return;
+      try { await saveLogo(null); toast('حُذف الشعار'); } catch (err) { toast(arMsg(err), true); }
+    };
 
     const save = async () => {
       if (!clean(D.hero_title)) throw new Error('اكتب العنوان الرئيسي');
