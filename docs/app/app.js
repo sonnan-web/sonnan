@@ -729,6 +729,10 @@
           ${extra ? `<label class="f" for="pfBio" style="margin-top:8px">نبذة<textarea id="pfBio">${esc(p.bio ?? '')}</textarea></label>` : ''}
           <button class="btn" id="pfSave" style="margin-top:10px">حفظ البيانات</button></div>
         <div class="card span12 c-red"><div class="head"><h3>تغيير كلمة المرور</h3></div><div class="g2"><label class="f" for="pfPw">كلمة المرور الجديدة <span class="hint">4 على الأقل</span><input id="pfPw" type="password" dir="ltr" autocomplete="new-password"></label></div><button class="btn" id="pfPwGo" style="margin-top:10px;justify-self:start">تغيير</button></div>
+        <div class="card span12 c-blue"><div class="head"><h3>معلومات الجهاز</h3></div><p class="small">صوّر هذه البطاقة وأرسلها للإدارة إن واجهتك مشكلة في الإشعارات أو العرض.</p>
+          <ul class="small" style="margin:8px 0 0;padding-inline-start:18px;line-height:1.9"><li>المتصفح: <b>${browserName()}</b> (${devicePlatform()})</li><li>التطبيق مثبّت: <b>${isStandalone() ? 'نعم' : 'لا'}</b></li>
+          <li>إذن الإشعارات: <b>${{ granted: 'مسموح', denied: 'مرفوض', default: 'لم يُحدَّد', 'needs-install': 'يحتاج تثبيت التطبيق', unsupported: 'غير مدعوم' }[pushState()] || pushState()}</b></li>
+          <li>الوضع الليلي في الجوال: <b>${darkPref() ? 'مفعّل' : 'غير مفعّل'}</b></li><li>نسخة المنصة: <b dir="ltr">${APP_VER || '-'}</b></li></ul></div>
       </div>`;
     const v = id => $('#' + id, el)?.value.trim() || null;
     $('#pfSave', el).onclick = async () => {
@@ -972,6 +976,12 @@
   const isAndroid = /Android/i.test(ua);
   const isMobile = isIOS || isAndroid;
   const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  // اسم المتصفح ونسخة المنصة: للتشخيص وبطاقة «معلومات الجهاز»
+  const browserName = () => /SamsungBrowser/i.test(ua) ? 'متصفح سامسونج' : /EdgA|Edg\//i.test(ua) ? 'Edge' : /OPR\/|Opera/i.test(ua) ? 'Opera' : /MiuiBrowser/i.test(ua) ? 'متصفح شاومي' : /HuaweiBrowser/i.test(ua) ? 'متصفح هواوي' : /Firefox|FxiOS/i.test(ua) ? 'Firefox' : /CriOS|Chrome/i.test(ua) ? 'Chrome' : /Safari/i.test(ua) ? 'سفاري' : 'غير معروف';
+  const isSamsung = /SamsungBrowser/i.test(ua);
+  const APP_VER = (document.querySelector('script[src*="app.js"]')?.src.match(/[?&]v=([^&]+)/) || [])[1] || '';
+  const darkPref = () => { try { return matchMedia('(prefers-color-scheme: dark)').matches; } catch (e) { return false; } };
+  const logDiag = err => { try { db.rpc('log_visit_diag', { p_ua: ua + (darkPref() ? ' | dark' : ''), p_err: err ?? null, p_ver: APP_VER }).then(() => {}, () => {}); } catch (e) {} };
   const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
   let deferredPrompt = null;
   window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredPrompt = e; document.dispatchEvent(new Event('sonnan-installable')); });
@@ -1037,6 +1047,7 @@
     try { await enablePush(); closeSheet(); toast('فُعّلت الإشعارات على هذا الجهاز'); document.dispatchEvent(new Event('sonnan-push')); }
     catch (e) {
       b.disabled = false; b.textContent = txt;
+      logDiag(new Date().toISOString().slice(11, 16) + ' ' + (e.code || '') + ' ' + (e.message || e) + ' | perm=' + (window.Notification ? Notification.permission : '-'));
       if (e.code === 'denied' || Notification.permission === 'denied') return deniedSheet();
       if (e.code === 'noprompt') return noPromptSheet();
       toast(e.message, true);
@@ -1046,7 +1057,9 @@
   function noPromptSheet() {
     const steps = isIOS
       ? '<li>افتح «الإعدادات» في الآيفون، ثم «الإشعارات» ثم «حفاظ».</li><li>فعّل «السماح بالإشعارات»، ثم ارجع إلى حفاظ.</li>'
-      : '<li>اضغط مطولًا على أيقونة حفاظ في الشاشة الرئيسية، ثم «معلومات التطبيق» (ⓘ).</li><li>اختر «الإشعارات» وفعّل «السماح».</li><li>وتأكد أن إشعارات تطبيق Chrome نفسه مفعّلة من إعدادات الجوال ← التطبيقات ← Chrome ← الإشعارات.</li><li>ارجع إلى حفاظ، وستُفعَّل تلقائيًا.</li>';
+      : isSamsung
+      ? '<li>افتح تطبيق «Samsung Internet» (متصفح سامسونج).</li><li>اضغط القائمة (☰) أسفل الشاشة ← «الإعدادات» ← «المواقع والتنزيلات» ← «الإشعارات».</li><li>فعّل السماح بالإشعارات، وإن وجدت موقع المنصة في قائمة «محظور» فاسمح له.</li><li>وتأكد أن إشعارات «Samsung Internet» مفعّلة من إعدادات الجوال ← التطبيقات.</li><li>ارجع إلى حفاظ واضغط «حاول مرة أخرى».</li>'
+      : '<li>افتح تطبيق Chrome ← القائمة (⋮) ← «الإعدادات» ← «إعدادات المواقع» ← «الإشعارات».</li><li>فعّل «السماح للمواقع بطلب الإذن»، وأوقف «استخدام رسائل أهدأ» إن وُجد.</li><li>وإن وجدت موقع المنصة في قائمة «محظور» فاسمح له.</li><li>وتأكد أن إشعارات تطبيق Chrome مفعّلة من إعدادات الجوال ← التطبيقات ← Chrome.</li><li>ارجع إلى حفاظ واضغط «حاول مرة أخرى».</li>';
     sheet(`<div class="pwa-head"><div class="pwa-bell">${ICON.bell}</div><div><b>لم يظهر طلب الإذن؟</b><p>اضغط «حاول مرة أخرى» واختر «سماح». وإن لم يظهر الطلب، فعّلها من إعدادات الجوال:</p></div></div>
       <ol class="pwa-steps">${steps}</ol><button class="btn block" id="pushGo">حاول مرة أخرى</button><button class="btn ghost block" id="pushLater" style="margin-top:8px">لاحقًا</button>`, s => {
       $('#pushGo', s).onclick = () => tryEnable($('#pushGo', s));
@@ -1100,7 +1113,7 @@
   async function trackVisit() {
     if (Date.now() - lastVisit < 30 * 60e3) return; lastVisit = Date.now();
     try { let tz = ''; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) {}
-      await db.rpc('log_visit', { p_standalone: isStandalone(), p_push: pushState(), p_platform: devicePlatform(), p_tz: tz }); } catch (e) {}
+      await db.rpc('log_visit', { p_standalone: isStandalone(), p_push: pushState(), p_platform: devicePlatform(), p_tz: tz }); logDiag(null); } catch (e) {}
   }
   function startTracking() { trackVisit(); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') trackVisit(); }); }
   // الدولة التقريبية من المنطقة الزمنية
