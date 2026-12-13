@@ -20,11 +20,11 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261213c">
+<link rel="stylesheet" href="app.css?v=20261213d">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="app.js?v=20261213c"></script>
-<script src="admissions.js?v=20261213c"></script>
+<script src="app.js?v=20261213d"></script>
+<script src="admissions.js?v=20261213d"></script>
 <style>
 .plan-frame{width:100%;min-height:80vh;border:0;border-radius:12px;background:transparent}
 .cols-chart{display:flex;gap:3px;height:150px;align-items:stretch;overflow-x:auto;padding-bottom:2px}
@@ -706,6 +706,19 @@ async function studentForm(s) {
   if (!isNew) { const { data } = await db.from('student_private').select('*').eq('student_id', s.id).maybeSingle(); priv = data || {}; }
   const v = s || {};
   const a = v.assign;
+  // فترات الاشتراك كلها، وتاريخ الحالة الحالية (التوقف أو الانسحاب أو الفصل)
+  let periods = [], stDate = null, stWhy = null;
+  if (!isNew) {
+    const [pr, hd] = await Promise.all([db.from('plan_assignments').select('plan_id, start_date, start_day, end_date, end_reason, ended_at, summary').eq('student_id', s.id).order('assigned_at', { ascending: false }),
+      v.status === 'paused' ? db.from('holidays').select('date_from, name').eq('kind', 'pause').contains('student_ids', [s.id]).gte('date_to', TODAY).order('date_from', { ascending: false }).limit(1) : Promise.resolve({ data: [] })]);
+    periods = pr.data || [];
+    if (v.status === 'paused') { stDate = hd.data?.[0]?.date_from || null; stWhy = (hd.data?.[0]?.name || '').replace(/^إيقاف:?\s*/, '') || null; }
+    else if (['withdrawn', 'dismissed'].includes(v.status)) stDate = periods.find(x => x.ended_at)?.end_date || null;
+  }
+  const lp = periods.find(x => x.ended_at) || null;
+  const END_L = { withdrawn: 'انسحاب', dismissed: 'فصل', plan_change: 'تغيير الخطة', graduated: 'ختم' };
+  const ST_DATE_L = { paused: 'تاريخ التوقف', withdrawn: 'تاريخ الانسحاب', dismissed: 'تاريخ الفصل' };
+  const rm = isNew ? null : D.roomById[D.roomOfStudent[v.id]];
   drawer(isNew ? 'إضافة طالب' : 'تعديل بيانات: ' + v.name, `
     <div class="hintbox">الحقول الإلزامية: الاسم، والبريد الإلكتروني، ورقم الجوال. وباقي الحقول اختيارية.</div>
     <div class="card"><h3>البيانات الشخصية</h3><div class="g2" style="margin-top:8px">
@@ -723,14 +736,31 @@ async function studentForm(s) {
     </div><label class="f" for="sfNotes" style="margin-top:8px">ملاحظات<textarea id="sfNotes">${esc(v.notes || '')}</textarea></label></div>
     <div class="card c-blue"><h3>الإسناد</h3><div class="g2" style="margin-top:8px">
       <label class="f" for="sfStatus">الحالة<select id="sfStatus">${Object.entries(STU_STATUS).map(([k, x]) => opt(k, x[0], k === (v.status || 'active'))).join('')}</select></label>
-      ${(() => { const rm = isNew ? null : D.roomById[D.roomOfStudent[v.id]]; return `<label class="f" for="sfT">المعلم<select id="sfT"${rm ? ' disabled' : ''}><option value="">${rm ? 'بلا معلم — الجلسة ليس فيها معلم' : '—'}</option>${teacherOpts(v.teacher_id)}</select>${rm ? `<span class="hint" id="sfTh">يُحدَّد تلقائيًا من الجلسة «${esc(rm.name)}». لتغيير المعلم غيّر جلسة الطالب أو معلم الجلسة.</span>` : `<span class="hint" id="sfTh">بعد إسناد الطالب لجلسة يصبح معلمه معلم الجلسة تلقائيًا.</span>`}</label>`; })()}
-      <label class="f" for="sfR">الفترة / الغرفة<select id="sfR"><option value="">—</option>${roomOpts(isNew ? null : D.roomOfStudent[v.id])}</select></label>
       <label class="f" for="sfP">الخطة<select id="sfP"><option value="">—</option>${planOpts(a?.plan_id)}</select></label>
       <label class="f" for="sfPD">يبدأ من يوم الخطة رقم<input id="sfPD" type="number" min="1" value="${a?.start_day || 1}"></label>
       <label class="f" for="sfPS">تاريخ بداية الخطة<input id="sfPS" type="date" value="${a?.start_date || TODAY}"></label>
-    </div></div>
+      <div id="sfStBox" style="display:contents">${ST_DATE_L[v.status] ? `<div class="f"><span>${ST_DATE_L[v.status]}</span><div style="padding:9px 2px;font-weight:700">${stDate ? A.greg(stDate) : '—'}${stWhy ? ` <span class="small muted">· ${esc(stWhy)}</span>` : ''}</div></div>` : ''}</div>
+      <label class="f" for="sfSD" id="sfSDw" hidden><span id="sfSDl">التاريخ</span><input id="sfSD" type="date" value="${TODAY}" max="${TODAY}"></label>
+      <label class="f" for="sfSR" id="sfSRw" hidden>السبب<input id="sfSR" type="text" placeholder="اختياري"></label>
+    </div>
+    <div id="sfRestore" hidden>${['withdrawn', 'dismissed'].includes(v.status) ? restoreFields(lp, 'sfx') : ''}</div>
+    ${isNew ? '' : `<p class="small muted" style="margin-top:10px">المعلم: <b>${esc(v.teacher || '—')}</b> · الفترة: <b>${esc(rm?.name || '—')}</b> — يُعدَّلان من <a href="#rooms" id="sfToRooms">«الفترات والغرف الصوتية»</a></p>`}
+    ${periods.length ? `<details style="margin-top:8px"${periods.length > 1 ? ' open' : ''}><summary><b>فترات الاشتراك (${periods.length})</b></summary><div class="tbl-wrap" style="margin-top:6px"><table><thead><tr><th>الخطة</th><th>من</th><th>إلى</th><th>من يوم</th><th>سبب النهاية</th></tr></thead><tbody>
+      ${periods.map(x => `<tr><td>${esc(D.planById?.[x.plan_id]?.name || D.plans.find(p => p.id === x.plan_id)?.name || '—')}</td><td>${A.greg(x.start_date)}</td><td>${x.ended_at ? A.greg(x.end_date || x.ended_at.slice(0, 10)) : '<span class="pill ok">الحالية</span>'}</td><td class="num">${x.start_day}${x.summary?.plan_day ? ' ← ' + x.summary.plan_day : ''}</td><td>${x.ended_at ? esc(END_L[x.end_reason] || '—') : ''}</td></tr>`).join('')}</tbody></table></div></details>` : ''}
+    </div>
     ${isNew ? `<label class="f" for="sfPw">كلمة المرور <span class="hint">8 أحرف على الأقل، أرسلها للطالب بطريقة آمنة</span><input id="sfPw" type="text" dir="ltr" value="${genPw()}"></label>` : ''}
     <button class="btn" id="sfSave">${isNew ? 'إضافة الطالب' : 'حفظ التعديلات'}</button>`, root => {
+    const st0v = isNew ? 'active' : (v.status || 'active');
+    const getRestore = $('#sfRestore', root).innerHTML ? bindRestore(root, 'sfx') : () => ({ mode: 'resume' });
+    $('#sfToRooms', root) && ($('#sfToRooms', root).onclick = () => closeDrawer());
+    const syncSt = () => { const st1 = $('#sfStatus', root).value, chg = st1 !== st0v;
+      const asks = chg && ['paused', 'withdrawn', 'dismissed'].includes(st1);
+      $('#sfSDw', root).hidden = $('#sfSRw', root).hidden = !asks; if (asks) $('#sfSDl', root).textContent = ST_DATE_L[st1];
+      $('#sfStBox', root).style.display = chg ? 'none' : 'contents';
+      const rest = chg && st1 === 'active' && ['withdrawn', 'dismissed'].includes(st0v);
+      $('#sfRestore', root).hidden = !rest;
+      ['sfP', 'sfPD', 'sfPS'].forEach(id => $('#' + id, root).disabled = rest || ['withdrawn', 'dismissed'].includes(st1)); };
+    $('#sfStatus', root).onchange = syncSt; syncSt();
     $('#sfSave', root).onclick = async () => {
       const b = $('#sfSave', root); b.disabled = true;
       try {
@@ -745,7 +775,6 @@ async function studentForm(s) {
         const st0 = isNew ? 'active' : (v.status || 'active'), st1 = row.status;
         const viaRpc = !isNew && st1 !== st0 && (['withdrawn', 'dismissed', 'paused'].includes(st1) || (st1 === 'active' && ['withdrawn', 'dismissed', 'paused'].includes(st0)));
         if (viaRpc) delete row.status;
-        if (!$('#sfT').disabled) row.teacher_id = val('sfT') || null;
         let sid = v.id, uid = v.user_id;
         if (isNew) {
           const { data, error } = await db.rpc('admin_create_account', { p_email: email, p_name: name, p_role: 'student', p_password: val('sfPw') }); if (error) throw error;
@@ -758,21 +787,13 @@ async function studentForm(s) {
         }
         await db.from('users').update({ phone }).eq('id', uid);
         if (val('sfIdN') || val('sfIdT') || priv.student_id) { const r = await db.from('student_private').upsert({ student_id: sid, id_number: val('sfIdN') || null, id_type: val('sfIdT') || null, updated_at: new Date().toISOString() }); if (r.error) throw r.error; }
-        const rId = val('sfR') || null;
-        if (rId !== (D.roomOfStudent[sid] || null)) {
-          let r = await db.from('room_assignments').delete().eq('assignee_type', 'student').eq('assignee_id', sid); if (r.error) throw r.error;
-          if (rId) { const room = D.roomById[rId]; const used = D.ra.filter(x => x.room_id === rId && x.assignee_type === 'student').length; if (room.capacity && used >= room.capacity) throw new Error('اكتملت سعة الفترة «' + room.name + '»'); r = await db.from('room_assignments').insert({ room_id: rId, assignee_type: 'student', assignee_id: sid }); if (r.error) throw r.error; }
-        }
         if (viaRpc) {
-          const { error } = st1 === 'active' ? await db.rpc('restore_student', { p_student: sid })
-            : st1 === 'paused' ? await db.rpc('pause_student', { p_student: sid, p_reason: null })
-            : await db.rpc('end_student', { p_student: sid, p_kind: st1, p_reason: null });
-          if (error) throw error;
-          D.metrics = null;
+          if (st1 !== 'active' && val('sfSD') > TODAY) throw new Error('التاريخ لا يكون في المستقبل');
+          await statusRpc(sid, st1, st1 === 'active' ? (st0 === 'paused' ? {} : getRestore()) : { date: val('sfSD') || TODAY, reason: val('sfSR') || null });
         }
         const pId = val('sfP') || null, sd = val('sfPS') || TODAY, sday = Math.max(1, +val('sfPD') || 1);
         if (!(viaRpc && st1 !== 'paused') && ((pId || null) !== (a?.plan_id || null) || (a && pId && (a.start_day !== sday || a.start_date !== sd)))) {
-          if (a) { const r = await db.from('plan_assignments').update({ ended_at: new Date().toISOString() }).eq('id', a.id); if (r.error) throw r.error; }
+          if (a) { const r = await db.from('plan_assignments').update({ ended_at: new Date().toISOString(), end_date: TODAY, end_reason: 'plan_change' }).eq('id', a.id); if (r.error) throw r.error; }
           if (pId) { const r = await db.from('plan_assignments').insert({ plan_id: pId, student_id: sid, start_date: sd, start_day: sday, assigned_by: me.id }); if (r.error) throw r.error; }
         }
         toast(isNew ? 'أُضيف الطالب' : 'حُفظت التعديلات'); closeDrawer(); await loadCore(); route();
@@ -835,9 +856,7 @@ function previewImport(root, fileName, aoa) {
       <br>سيُستورد: <b>${ok.length}</b> · فيه أخطاء: <b>${rows.filter(r => r.errors.length).length}</b> · مسجل مسبقًا (يُتجاهل): <b>${rows.filter(r => r.exists && !r.errors.length).length}</b></div>
     <div class="tbl-wrap" style="max-height:300px"><table><thead><tr><th>السطر</th><th>الاسم</th><th>البريد</th><th>الجوال</th><th>الجنسية</th><th>حفظ القرآن</th><th>الحالة</th></tr></thead><tbody>
       ${rows.map(r => `<tr><td class="num">${r.line}</td><td>${esc(r.name)}</td><td dir="ltr">${esc(r.email)}</td><td dir="ltr">${esc(r.phone)}</td><td>${esc(r.nationality)}</td><td class="num">${r.quran_parts ?? '—'}</td><td>${r.errors.length ? `<span class="pill bad">${esc(r.errors.join('، '))}</span>` : r.exists ? '<span class="pill plain">مسجل مسبقًا</span>' : '<span class="pill ok">جاهز</span>'}</td></tr>`).join('')}</tbody></table></div>
-    <div class="card c-blue"><h3>إسناد اختياري لكل المستوردين</h3><div class="g2" style="margin-top:8px">
-      <label class="f" for="iT">المعلم<select id="iT"><option value="">—</option>${teacherOpts()}</select></label>
-      <label class="f" for="iR">الفترة<select id="iR"><option value="">—</option>${roomOpts()}</select></label>
+    <div class="card c-blue"><h3>إسناد الخطة (اختياري) لكل المستوردين</h3><p class="hint" style="margin:4px 0 0">الإسناد إلى الفترات والمعلمين من «الفترات والغرف الصوتية».</p><div class="g2" style="margin-top:8px">
       <label class="f" for="iP">الخطة<select id="iP"><option value="">—</option>${planOpts()}</select></label>
       <label class="f" for="iPS">تاريخ بداية الخطة<input id="iPS" type="date" value="${TODAY}"></label>
       <label class="f" for="iPD">من يوم الخطة رقم<input id="iPD" type="number" min="1" value="1"></label></div></div>
@@ -845,22 +864,19 @@ function previewImport(root, fileName, aoa) {
     <button class="btn" id="impGo" ${ok.length && !missingReq.length ? '' : 'disabled'}>استيراد ${ok.length} طالب</button><div id="impRes"></div>`;
   $('#impGo', root).onclick = async () => {
     const b = $('#impGo', root); b.disabled = true;
-    const opts = { t: $('#iT', root).value || null, r: $('#iR', root).value || null, p: $('#iP', root).value || null, ps: $('#iPS', root).value || TODAY, pd: Math.max(1, +$('#iPD', root).value || 1) };
+    const opts = { p: $('#iP', root).value || null, ps: $('#iPS', root).value || TODAY, pd: Math.max(1, +$('#iPD', root).value || 1) };
     const results = [];
-    let roomUsed = opts.r ? D.ra.filter(x => x.room_id === opts.r && x.assignee_type === 'student').length : 0;
-    const cap = opts.r ? D.roomById[opts.r].capacity : null;
     for (let i = 0; i < ok.length; i++) {
       const x = ok[i]; b.textContent = `جارٍ الاستيراد ${i + 1} من ${ok.length}…`;
       const pw = genPw();
       try {
         const { data: uid, error } = await db.rpc('admin_create_account', { p_email: x.email, p_name: x.name, p_role: 'student', p_password: pw }); if (error) throw error;
         await db.from('users').update({ phone: x.phone }).eq('id', uid);
-        const r = await db.from('students').insert({ user_id: uid, teacher_id: opts.t, phone: x.phone, gender: x.gender || null, nationality: x.nationality || null, residence: x.residence || null, birth_date: x.birth_date, education: x.education || null, quran_parts: x.quran_parts, app_status: 'مقبول' }).select('id').single();
+        const r = await db.from('students').insert({ user_id: uid, phone: x.phone, gender: x.gender || null, nationality: x.nationality || null, residence: x.residence || null, birth_date: x.birth_date, education: x.education || null, quran_parts: x.quran_parts, app_status: 'مقبول' }).select('id').single();
         if (r.error) throw r.error;
         const sid = r.data.id;
         if (x.id_number || x.id_type) await db.from('student_private').insert({ student_id: sid, id_number: x.id_number || null, id_type: x.id_type || null });
         let note = '';
-        if (opts.r) { if (cap && roomUsed >= cap) note = 'الفترة ممتلئة، لم يُسند لها'; else { await db.from('room_assignments').insert({ room_id: opts.r, assignee_type: 'student', assignee_id: sid }); roomUsed++; } }
         if (opts.p) await db.from('plan_assignments').insert({ plan_id: opts.p, student_id: sid, start_date: opts.ps, start_day: opts.pd, assigned_by: me.id });
         results.push({ ...x, pw, ok: true, note });
       } catch (e) { results.push({ ...x, ok: false, note: e.message }); }
@@ -1122,7 +1138,7 @@ SECTIONS.exams = el => {
   EX.tab = 'stages';
   if (EX.edit) { const sid = EX.edit, tab = EX.editTab || 'settings'; EX.edit = null;
     el.innerHTML = `${secHead('محرر الاختبار', 'الإعدادات والأسئلة والاستيراد من الإكسل والمعاينة', 'amber', `<button class="btn ghost sm" id="back">‹ كل الاختبارات</button>`)}
-      <iframe class="plan-frame" id="ef" src="exam.html?v=20261213c&embed=1&stage=${encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
+      <iframe class="plan-frame" id="ef" src="exam.html?v=20261213d&embed=1&stage=${encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#ef'), fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
     f.onload = () => { fit(); try { new ResizeObserver(fit).observe(f.contentDocument.body); } catch (e) {} };
@@ -1260,17 +1276,58 @@ const ACT_ST = ['بانتظار رد الطالب', 'رد الطالب', 'لم �
 const STU_APPLY = { 'متوقف': ['pause', 'إيقاف «{n}» مؤقتًا؟ تتجمد خطته: لا تعثر ولا واجب حتى تعيده للانتظام. ويبقى دخوله وسجلاته.', 'إيقاف'],
   'انسحب': ['withdrawn', 'تسجيل انسحاب «{n}»؟ تُنهى خطته ويُحفظ ملخصها، ويُزال من الغرف، ويتوقف دخوله، وتبقى سجلاته.', 'تسجيل الانسحاب'],
   'مفصول': ['dismissed', 'فصل «{n}»؟ تُنهى خطته ويُحفظ ملخصها، ويُزال من الغرف، ويتوقف دخوله، وتبقى سجلاته.', 'فصل'] };
-async function applyStudentStatus(s, st, reason) {
+async function applyStudentStatus(s, st, reason, date) {
   const x = STU_APPLY[st]; if (!x) return true;
-  if (!await confirmBox(x[1].replace('{n}', s.name), x[2])) return false;
-  const { error } = x[0] === 'pause' ? await db.rpc('pause_student', { p_student: s.id, p_reason: reason || null }) : await db.rpc('end_student', { p_student: s.id, p_kind: x[0], p_reason: reason || null });
-  if (error) { toast(error.message, true); return false; }
+  if (date && date > TODAY) { toast('التاريخ لا يكون في المستقبل', true); return false; }
+  if (!await confirmBox(x[1].replace('{n}', s.name) + (date && date !== TODAY ? ` بتاريخ ${A.greg(date)}.` : ''), x[2])) return false;
+  try { await statusRpc(s.id, x[0] === 'pause' ? 'paused' : x[0], { reason, date: date || TODAY }); } catch (e) { toast(e.message, true); return false; }
   return true;
 }
+// تغيير حالة الطالب من أي مكان (نافذة الطالب، لوحة الإجراءات، زر الإعادة): دالة واحدة بتاريخ فعلي
+// الإيقاف يجمّد الخطة من تاريخه، والانسحاب والفصل يغلقان فترة الاشتراك بتاريخهما وسببهما
+async function statusRpc(sid, st1, o = {}) {
+  const { error } = st1 === 'active' ? await db.rpc('restore_student_v2', { p_student: sid, p_mode: o.mode || 'resume', p_plan: o.plan || null, p_start_date: o.sd || null, p_start_day: o.sday || 1 })
+    : st1 === 'paused' ? await db.rpc('pause_student_on', { p_student: sid, p_reason: o.reason || null, p_date: o.date || TODAY })
+    : await db.rpc('end_student_on', { p_student: sid, p_kind: st1, p_reason: o.reason || null, p_date: o.date || TODAY });
+  if (error) throw error;
+  D.metrics = null;
+}
+// آخر فترة اشتراك مغلقة للطالب: تاريخ نهايتها وآخر يوم بلغه في الخطة
+async function lastPeriod(sid) {
+  const { data } = await db.from('plan_assignments').select('plan_id, start_date, start_day, end_date, ended_at, summary').eq('student_id', sid).not('ended_at', 'is', null).order('ended_at', { ascending: false }).limit(1);
+  return data?.[0] || null;
+}
+// حقول الإعادة للانتظام لطالب منسحب أو مفصول: استئناف، أو اشتراك جديد بفترة جديدة
+function restoreFields(lp, pre) {
+  const gap = lp?.end_date ? A.daysBetween(lp.end_date, TODAY) : 0, isNew = gap > 30;
+  const nextDay = Math.max(1, (+lp?.summary?.plan_day || (lp?.start_day || 1) - 1) + 1);
+  return `<div class="card c-gold" id="${pre}Box" style="margin-top:8px"><h3>الإعادة للانتظام</h3>
+    ${lp?.end_date ? `<p class="small muted" style="margin:4px 0">انتهت فترته السابقة في ${A.greg(lp.end_date)} (قبل ${gap} يومًا)${lp.summary?.plan_day ? ' وبلغ اليوم ' + lp.summary.plan_day : ''}.</p>` : ''}
+    <label class="small" style="display:block"><input type="radio" name="${pre}M" value="resume"${isNew ? '' : ' checked'}> <b>استئناف من حيث توقف</b>: تُفتح فترته السابقة، وأيام غيابه تُحسب إجازة لا تعثرًا</label>
+    <label class="small" style="display:block;margin-top:4px"><input type="radio" name="${pre}M" value="new"${isNew ? ' checked' : ''}> <b>اشتراك جديد</b>: تبقى الفترة السابقة محفوظة، وتبدأ فترة جديدة</label>
+    <div class="g2" id="${pre}New" style="margin-top:8px${isNew ? '' : ';display:none'}">
+      <label class="f">الخطة<select id="${pre}P">${planOpts(lp?.plan_id)}</select></label>
+      <label class="f">تاريخ البداية<input id="${pre}S" type="date" value="${TODAY}"></label>
+      <label class="f">يبدأ من يوم الخطة رقم<input id="${pre}D" type="number" min="1" value="${nextDay}"></label></div></div>`;
+}
+function bindRestore(root, pre) {
+  $$(`[name="${pre}M"]`, root).forEach(r => r.onchange = () => { $('#' + pre + 'New', root).style.display = $(`[name="${pre}M"]:checked`, root).value === 'new' ? '' : 'none'; });
+  return () => { const mode = $(`[name="${pre}M"]:checked`, root)?.value || 'resume';
+    return mode === 'new' ? { mode, plan: $('#' + pre + 'P', root).value, sd: $('#' + pre + 'S', root).value || TODAY, sday: Math.max(1, +$('#' + pre + 'D', root).value || 1) } : { mode }; };
+}
 async function restoreStudent(s) {
-  if (!await confirmBox(`إعادة «${s.name}» للانتظام؟ ${s.status === 'paused' ? 'تُستأنف خطته من حيث توقفت.' : 'تُعاد خطته ودخوله، وأيام غيابه لا تُحسب تعثرًا. أعد إسناده لغرفته إن لزم.'}`, 'إعادة للانتظام', false)) return;
-  const { error } = await db.rpc('restore_student', { p_student: s.id }); if (error) return toast(error.message, true);
-  toast('أُعيد للانتظام'); D.metrics = null; await loadCore(); route();
+  if (s.status === 'paused') {
+    if (!await confirmBox(`إعادة «${s.name}» للانتظام؟ تُستأنف خطته من حيث توقفت.`, 'إعادة للانتظام', false)) return;
+    try { await statusRpc(s.id, 'active'); } catch (e) { return toast(e.message, true); }
+    toast('أُعيد للانتظام'); await loadCore(); route(); return;
+  }
+  const lp = await lastPeriod(s.id);
+  drawer('إعادة للانتظام: ' + s.name, `${restoreFields(lp, 'rs')}
+    <p class="hint">بعد الإعادة أسنده إلى فترته من «الفترات والغرف الصوتية».</p><button class="btn" id="rsGo" type="button">إعادة للانتظام</button>`, root => {
+    const get = bindRestore(root, 'rs');
+    $('#rsGo', root).onclick = async () => { const b = $('#rsGo', root); b.disabled = true;
+      try { await statusRpc(s.id, 'active', get()); toast('أُعيد للانتظام'); closeDrawer(); await loadCore(); route(); } catch (e) { toast(e.message, true); b.disabled = false; } };
+  });
 }
 // التعثر والمستحق لطالب في مسار، في أيام محددة: عدد أيام التعثر، وأعلى مستوى بلغه ولم يُتخذ له إجراء
 const LEG_KIND = { alert: 0, warning: 1, dismissal: 2 };
@@ -1358,7 +1415,7 @@ async function actionPopup(s, ctx) {
       if (STU_APPLY[st] && !decision) return toast('اكتب سبب القرار', true);
       const mth0 = $('#apM', root).value;
       if (SENDS(mth0)) { if (!$('#apA', root).value.trim()) return toast('اكتب الرسالة التي تصل للطالب في الخانة المخصصة لها', true); if (!s.user_id) return toast('لا يوجد حساب للطالب لإرسال الإشعار', true); }
-      if (STU_APPLY[st] && !await applyStudentStatus(s, st, decision)) return;
+      if (STU_APPLY[st] && !await applyStudentStatus(s, st, decision, $('#apD', root).value || TODAY)) return;
       const reasonV = $('#apR', root).value.trim(), method = $('#apM', root).value, date = $('#apD', root).value || TODAY, summary = [$('#apA', root).value.trim(), decision ? 'سبب القرار: ' + decision : ''].filter(Boolean).join('\n'), trk = keys();
       const closes = status === 'أُغلق الإجراء' || !!STU_APPLY[status];
       let caseId = cur?.id;
@@ -1617,6 +1674,7 @@ async function caseDrawer(c) {
     ${open ? `<div class="card c-red" style="padding:10px 12px"><h3 style="margin-bottom:6px">إغلاق الحالة</h3>
       <div class="seg" id="co">${[['أغلقت الحالة', 'عاد للانتظام'], ['لم يتم التجاوب', 'لم يتجاوب'], ['متوقف', 'إيقاف مؤقت'], ['انسحب', 'انسحب'], ['مفصول', 'فصل الطالب']].map(([k, l]) => `<button type="button" data-co="${k}">${l}</button>`).join('')}</div>
       <label class="f" style="margin-top:8px">خلاصة الإغلاق<input id="coN" type="text" placeholder="مثال: التزم بعد التواصل"></label>
+      <label class="f" style="margin-top:8px">تاريخ القرار <span class="hint">للتوقف والانسحاب والفصل: تُغلق به فترة الطالب</span><input id="coD" type="date" value="${TODAY}" max="${TODAY}"></label>
       <p class="hint">«إيقاف مؤقت» يجمّد خطته دون إنهائها. «انسحب» و«فصل الطالب» يُنهيان التحاقه: تُنهى خطته ويُحفظ ملخصها، ويتوقف دخوله، وتبقى سجلاته. ويُرجَع أي منها بـ«إعادة للانتظام» من جدول الطلاب.</p></div>`
       : `<button class="btn ghost" id="reopen" type="button">إعادة فتح الحالة</button>`}</div>`, root => {
     let method = METHODS[0];
@@ -1634,7 +1692,7 @@ async function caseDrawer(c) {
     $$('[data-co]', root).forEach(b => b.onclick = async () => {
       const st = b.dataset.co, note = $('#coN', root).value.trim();
       if (STU_APPLY[st] && !note) return toast('اكتب سبب القرار في «خلاصة الإغلاق»', true);
-      if (STU_APPLY[st] && !await applyStudentStatus(s, st, note)) return;
+      if (STU_APPLY[st] && !await applyStudentStatus(s, st, note, $('#coD', root)?.value || TODAY)) return;
       const { error } = await db.from('follow_up_actions').update({ status: st, outcome: note || null, closed_at: new Date().toISOString() }).eq('id', f.id); if (error) return toast(error.message, true);
       toast('أُغلقت الحالة'); closeDrawer(); await loadCore(); route();
     });
@@ -1666,7 +1724,7 @@ SECTIONS.plans = async el => {
   const edit = SECTIONS.plans.edit, tab = SECTIONS.plans.tab; SECTIONS.plans.edit = null; SECTIONS.plans.tab = null;
   if (edit) {
     el.innerHTML = `${secHead(edit === 'new' ? 'خطة جديدة' : tab === 'assign' ? 'إضافة طلاب للخطة' : 'تعديل الخطة', 'التعديلات لا تؤثر على ما رُصد سابقًا', 'gold', `<button class="btn ghost sm" id="back">رجوع لقائمة الخطط</button>`)}
-      <iframe class="plan-frame" id="pf" src="plans.html?v=20261213c&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
+      <iframe class="plan-frame" id="pf" src="plans.html?v=20261213d&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#pf');
     const fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
