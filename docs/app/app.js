@@ -1010,7 +1010,7 @@
   // يحفظ اشتراك هذا الجهاز للمستخدم الحالي
   async function saveSubscription(reg) {
     let sub = await reg.pushManager.getSubscription();
-    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToU8(VAPID_PUBLIC) });
+    if (!sub) sub = await withTimeout(reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToU8(VAPID_PUBLIC) }), 12e3, 'تعذّر تسجيل الجهاز للإشعارات، تأكد من الاتصال وحاول مرة أخرى');
     const j = sub.toJSON();
     const { data: { user } } = await db.auth.getUser();
     const { data: me } = await db.from('users').select('id').eq('id', user.id).maybeSingle();
@@ -1019,18 +1019,49 @@
     // 23505: الجهاز نفسه مسجل لحساب آخر سجّل الدخول عليه سابقًا
     if (error && error.code !== '23505') throw error;
   }
+  // وعد بمهلة: لا يبقى زر التفعيل معلّقًا إن لم يُجب الجوال
+  const withTimeout = (pr, ms, msg) => Promise.race([pr, new Promise((_, rej) => setTimeout(() => rej(Object.assign(new Error(msg), { code: 'timeout' })), ms))]);
   async function enablePush() {
     const reg = await registerSW();
     if (!reg || !pushSupported()) throw new Error('هذا المتصفح لا يدعم الإشعارات');
-    const perm = await Notification.requestPermission();
-    if (perm !== 'granted') throw new Error(perm === 'denied' ? 'رُفض الإذن. فعّل الإشعارات لحفاظ من إعدادات الجوال' : 'لم يُمنح الإذن');
-    await navigator.serviceWorker.ready;
+    let perm;
+    try { perm = await withTimeout(Notification.requestPermission(), 12e3, 'noprompt'); }
+    catch (e) { if (e.code === 'timeout') perm = 'noprompt'; else throw e; }
+    if (perm !== 'granted') throw Object.assign(new Error(perm === 'denied' ? 'رُفض الإذن' : 'لم يُمنح الإذن'), { code: perm === 'denied' ? 'denied' : 'noprompt' });
+    await withTimeout(navigator.serviceWorker.ready, 12e3, 'تعذّر تجهيز الإشعارات، أغلق التطبيق وافتحه ثم حاول مرة أخرى');
     await saveSubscription(reg);
   }
+  // يحاول التفعيل ويعرض النافذة المناسبة إن لم يُمنح الإذن
+  async function tryEnable(b) {
+    const txt = b.textContent; b.disabled = true; b.textContent = 'جارٍ التفعيل…';
+    try { await enablePush(); closeSheet(); toast('فُعّلت الإشعارات على هذا الجهاز'); document.dispatchEvent(new Event('sonnan-push')); }
+    catch (e) {
+      b.disabled = false; b.textContent = txt;
+      if (e.code === 'denied' || Notification.permission === 'denied') return deniedSheet();
+      if (e.code === 'noprompt') return noPromptSheet();
+      toast(e.message, true);
+    }
+  }
+  // طلب الإذن لم يظهر أو أُغلق دون اختيار
+  function noPromptSheet() {
+    const steps = isIOS
+      ? '<li>افتح «الإعدادات» في الآيفون، ثم «الإشعارات» ثم «حفاظ».</li><li>فعّل «السماح بالإشعارات»، ثم ارجع إلى حفاظ.</li>'
+      : '<li>اضغط مطولًا على أيقونة حفاظ في الشاشة الرئيسية، ثم «معلومات التطبيق» (ⓘ).</li><li>اختر «الإشعارات» وفعّل «السماح».</li><li>وتأكد أن إشعارات تطبيق Chrome نفسه مفعّلة من إعدادات الجوال ← التطبيقات ← Chrome ← الإشعارات.</li><li>ارجع إلى حفاظ، وستُفعَّل تلقائيًا.</li>';
+    sheet(`<div class="pwa-head"><div class="pwa-bell">${ICON.bell}</div><div><b>لم يظهر طلب الإذن؟</b><p>اضغط «حاول مرة أخرى» واختر «سماح». وإن لم يظهر الطلب، فعّلها من إعدادات الجوال:</p></div></div>
+      <ol class="pwa-steps">${steps}</ol><button class="btn block" id="pushGo">حاول مرة أخرى</button><button class="btn ghost block" id="pushLater" style="margin-top:8px">لاحقًا</button>`, s => {
+      $('#pushGo', s).onclick = () => tryEnable($('#pushGo', s));
+      $('#pushLater', s).onclick = () => { ls.set('sonnan-push-snooze', Date.now()); closeSheet(); };
+    });
+  }
+  // عاد من الإعدادات بعد السماح: نحفظ الاشتراك ونخفي الشريط
+  document.addEventListener('visibilitychange', async () => {
+    if (document.visibilityState !== 'visible' || !pushSupported() || Notification.permission !== 'granted' || !$('.enable-bar,#pushGo')) return;
+    try { const reg = await registerSW(); if (!reg) return; await saveSubscription(reg); closeSheet(); document.dispatchEvent(new Event('sonnan-push')); toast('فُعّلت الإشعارات على هذا الجهاز'); } catch (e) {}
+  });
   function pushSheet() {
     sheet(`<div class="pwa-head"><div class="pwa-bell">${ICON.bell}</div><div><b>فعّل الإشعارات</b><p>تصلك رسائل المعلم والإدارة، وقرارات الاستئذان، والتنبيهات، حتى والتطبيق مغلق.</p></div></div>
       <button class="btn block" id="pushGo">تفعيل الإشعارات</button><button class="btn ghost block" id="pushLater" style="margin-top:8px">لاحقًا</button>`, s => {
-      $('#pushGo', s).onclick = async () => { const b = $('#pushGo', s); b.disabled = true; try { await enablePush(); closeSheet(); toast('فُعّلت الإشعارات على هذا الجهاز'); document.dispatchEvent(new Event('sonnan-push')); } catch (e) { b.disabled = false; toast(e.message, true); } };
+      $('#pushGo', s).onclick = () => tryEnable($('#pushGo', s));
       $('#pushLater', s).onclick = () => { ls.set('sonnan-push-snooze', Date.now()); closeSheet(); };
     });
   }

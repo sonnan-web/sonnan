@@ -1,3 +1,4 @@
+:root{color-scheme:only light}
 /* منصة سنن — لغة تصميم «لوحة تقارير التعليم عن بعد»:
    شريط علوي داكن بحد ذهبي، رؤوس أقسام داكنة بحد ملوّن، بطاقات بحد علوي ملوّن، Tajawal 13px */
 :root{--primary:#0F2F33;--secondary:#173F43;--gold:#CBB994;--bg:#E9EFEF;--card:#fff;--line:#D9E3E3;--soft-line:#E4ECEC;--track:#E6EDED;--muted:#5F7679;--ink:#0F2F33;--green:#2F9E6E;--amber:#E3A21A;--red:#D64550;--blue:#3C82C4;--teal:#2A8C8C;--violet:#7B6CC4;--orange:#E07B4F;--slate:#7A8788}
