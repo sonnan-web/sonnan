@@ -20,11 +20,11 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261213a">
+<link rel="stylesheet" href="app.css?v=20261213b">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="app.js?v=20261213a"></script>
-<script src="admissions.js?v=20261213a"></script>
+<script src="app.js?v=20261213b"></script>
+<script src="admissions.js?v=20261213b"></script>
 <style>
 .plan-frame{width:100%;min-height:80vh;border:0;border-radius:12px;background:transparent}
 .cols-chart{display:flex;gap:3px;height:150px;align-items:stretch;overflow-x:auto;padding-bottom:2px}
@@ -83,7 +83,7 @@ function drawNav(cur) {
 // ============ البيانات ============
 const D = { loaded: false };
 async function loadCore() {
-  const [users, students, teachers, rooms, ra, plans, pa, leaves, programs, holds] = await Promise.all([
+  const [users, students, teachers, rooms, ra, plans, pa, leaves, holds] = await Promise.all([
     fetchAll(() => db.from('users').select('id, name, email, role, phone, created_at').order('id')),
     fetchAll(() => db.from('students').select('*').order('id')),
     db.from('teachers').select('*').then(r => r.data || []),
@@ -92,10 +92,8 @@ async function loadCore() {
     db.from('program_plans').select('*').order('created_at').then(r => r.data || []),
     fetchAll(() => db.from('plan_assignments').select('*').is('ended_at', null).order('id')),
     db.from('leave_requests').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
-    db.from('programs').select('*').order('name').then(r => r.data || []),
     fetchAll(() => db.from('stage_holds').select('*').order('id'))
   ]);
-  D.programs = programs; D.programById = Object.fromEntries(programs.map(p => [p.id, p]));
   D.users = users; D.userById = Object.fromEntries(users.map(u => [u.id, u]));
   D.teachers = teachers.map(t => ({ ...t, name: D.userById[t.user_id]?.name || '—', email: D.userById[t.user_id]?.email }));
   D.teacherById = Object.fromEntries(D.teachers.map(t => [t.id, t]));
@@ -686,7 +684,7 @@ SECTIONS.students = async el => {
     A.exportXlsx('بيانات الطلاب - ' + TODAY, 'الطلاب', [
       ['الاسم', x => x.s.name], ['البريد الإلكتروني', x => x.s.email], ['رقم الجوال', x => x.s.phone], ['الجنسية', x => x.s.nationality], ['مكان الإقامة', x => x.s.residence], ['الجنس', x => x.s.gender],
       ['نوع الإثبات', x => pv[x.s.id]?.id_type], ['رقم الإثبات', x => pv[x.s.id]?.id_number], ['تاريخ الميلاد', x => x.s.birth_date], ['التعليم', x => x.s.education], ['حفظ القرآن', x => x.s.quran_parts],
-      ['الخطة', x => x.s.plan], ['الالتزام ٪', x => x.il], ['المعلم', x => x.s.teacher], ['الفترة', x => x.s.room], ['الحالة', x => x.status], ['حالة القبول', x => x.s.app_status], ['تاريخ الانضمام', x => x.s.join_date],
+      ['الخطة', x => x.s.plan], ['الالتزام ٪', x => x.il], ['المعلم', x => x.s.teacher], ['الفترة', x => x.s.room], ['الحالة', x => x.status], ['تاريخ الانضمام', x => x.s.join_date],
       ['مستوى الإنجاز ٪', x => x.pct], ['الختم المتوقع', x => x.fin || x.finT], ['أيام التعثر', x => x.stb], ['متوسط الدرجة', x => x.avg == null ? '' : Math.round(x.avg * 100) / 100], ['المحفوظ', x => x.st.memorized], ['عدد السجلات', x => x.count], ['آخر رصد', x => x.st.last], ['ملاحظات', x => x.s.notes]], out);
   };
   $('#archToggle').onclick = () => { SECTIONS.students.arch = !showArch; route(); };
@@ -722,10 +720,8 @@ async function studentForm(s) {
       <label class="f" for="sfBirth">تاريخ الميلاد<input id="sfBirth" type="date" value="${esc(v.birth_date || '')}"></label>
       <label class="f" for="sfEdu">التعليم<input id="sfEdu" type="text" value="${esc(v.education || '')}"></label>
       <label class="f" for="sfQ">حفظ القرآن <span class="hint">عدد الأجزاء</span><input id="sfQ" type="number" min="0" max="30" step="0.5" value="${v.quran_parts ?? ''}"></label>
-      <label class="f" for="sfApp">حالة القبول<input id="sfApp" type="text" list="appSt" value="${esc(v.app_status || '')}"><datalist id="appSt">${['مقبول', 'يختبر للقبول', 'بانتظار إكمال البيانات', 'أعاد الحفظ', 'انسحب', 'مفصول'].map(t => `<option value="${t}">`).join('')}</datalist></label>
     </div><label class="f" for="sfNotes" style="margin-top:8px">ملاحظات<textarea id="sfNotes">${esc(v.notes || '')}</textarea></label></div>
-    <div class="card c-blue"><h3>البرنامج والإسناد</h3><div class="g2" style="margin-top:8px">
-      <label class="f" for="sfProg">البرنامج<select id="sfProg"><option value="">—</option>${D.programs.map(p => opt(p.id, p.name, p.id === v.program_id)).join('')}</select></label>
+    <div class="card c-blue"><h3>الإسناد</h3><div class="g2" style="margin-top:8px">
       <label class="f" for="sfStatus">الحالة<select id="sfStatus">${Object.entries(STU_STATUS).map(([k, x]) => opt(k, x[0], k === (v.status || 'active'))).join('')}</select></label>
       ${(() => { const rm = isNew ? null : D.roomById[D.roomOfStudent[v.id]]; return `<label class="f" for="sfT">المعلم<select id="sfT"${rm ? ' disabled' : ''}><option value="">${rm ? 'بلا معلم — الجلسة ليس فيها معلم' : '—'}</option>${teacherOpts(v.teacher_id)}</select>${rm ? `<span class="hint" id="sfTh">يُحدَّد تلقائيًا من الجلسة «${esc(rm.name)}». لتغيير المعلم غيّر جلسة الطالب أو معلم الجلسة.</span>` : `<span class="hint" id="sfTh">بعد إسناد الطالب لجلسة يصبح معلمه معلم الجلسة تلقائيًا.</span>`}</label>`; })()}
       <label class="f" for="sfR">الفترة / الغرفة<select id="sfR"><option value="">—</option>${roomOpts(isNew ? null : D.roomOfStudent[v.id])}</select></label>
@@ -743,8 +739,8 @@ async function studentForm(s) {
         if (!name || !email || !phone) throw new Error('الاسم والبريد ورقم الجوال إلزامية');
         if (!EMAIL_RE.test(email)) throw new Error('البريد الإلكتروني غير صالح');
         const row = { phone, gender: val('sfGender') || null, nationality: val('sfNat') || null, residence: val('sfRes') || null, birth_date: val('sfBirth') || null,
-          education: val('sfEdu') || null, quran_parts: val('sfQ') === '' ? null : +val('sfQ'), app_status: val('sfApp') || null, notes: val('sfNotes') || null,
-          program_id: val('sfProg') || null, status: val('sfStatus') };
+          education: val('sfEdu') || null, quran_parts: val('sfQ') === '' ? null : +val('sfQ'), notes: val('sfNotes') || null,
+          status: val('sfStatus') };
         // الانسحاب والفصل والإيقاف والإعادة للانتظام لها دوالها: تُنهي الخطة أو تستأنفها، وتجعل فترة الغياب إجازة لا تعثرًا
         const st0 = isNew ? 'active' : (v.status || 'active'), st1 = row.status;
         const viaRpc = !isNew && st1 !== st0 && (['withdrawn', 'dismissed', 'paused'].includes(st1) || (st1 === 'active' && ['withdrawn', 'dismissed', 'paused'].includes(st0)));
@@ -840,7 +836,6 @@ function previewImport(root, fileName, aoa) {
     <div class="tbl-wrap" style="max-height:300px"><table><thead><tr><th>السطر</th><th>الاسم</th><th>البريد</th><th>الجوال</th><th>الجنسية</th><th>حفظ القرآن</th><th>الحالة</th></tr></thead><tbody>
       ${rows.map(r => `<tr><td class="num">${r.line}</td><td>${esc(r.name)}</td><td dir="ltr">${esc(r.email)}</td><td dir="ltr">${esc(r.phone)}</td><td>${esc(r.nationality)}</td><td class="num">${r.quran_parts ?? '—'}</td><td>${r.errors.length ? `<span class="pill bad">${esc(r.errors.join('، '))}</span>` : r.exists ? '<span class="pill plain">مسجل مسبقًا</span>' : '<span class="pill ok">جاهز</span>'}</td></tr>`).join('')}</tbody></table></div>
     <div class="card c-blue"><h3>إسناد اختياري لكل المستوردين</h3><div class="g2" style="margin-top:8px">
-      <label class="f" for="iProg">البرنامج<select id="iProg"><option value="">—</option>${D.programs.map(p => opt(p.id, p.name)).join('')}</select></label>
       <label class="f" for="iT">المعلم<select id="iT"><option value="">—</option>${teacherOpts()}</select></label>
       <label class="f" for="iR">الفترة<select id="iR"><option value="">—</option>${roomOpts()}</select></label>
       <label class="f" for="iP">الخطة<select id="iP"><option value="">—</option>${planOpts()}</select></label>
@@ -850,7 +845,7 @@ function previewImport(root, fileName, aoa) {
     <button class="btn" id="impGo" ${ok.length && !missingReq.length ? '' : 'disabled'}>استيراد ${ok.length} طالب</button><div id="impRes"></div>`;
   $('#impGo', root).onclick = async () => {
     const b = $('#impGo', root); b.disabled = true;
-    const opts = { prog: $('#iProg', root).value || null, t: $('#iT', root).value || null, r: $('#iR', root).value || null, p: $('#iP', root).value || null, ps: $('#iPS', root).value || TODAY, pd: Math.max(1, +$('#iPD', root).value || 1) };
+    const opts = { t: $('#iT', root).value || null, r: $('#iR', root).value || null, p: $('#iP', root).value || null, ps: $('#iPS', root).value || TODAY, pd: Math.max(1, +$('#iPD', root).value || 1) };
     const results = [];
     let roomUsed = opts.r ? D.ra.filter(x => x.room_id === opts.r && x.assignee_type === 'student').length : 0;
     const cap = opts.r ? D.roomById[opts.r].capacity : null;
@@ -860,7 +855,7 @@ function previewImport(root, fileName, aoa) {
       try {
         const { data: uid, error } = await db.rpc('admin_create_account', { p_email: x.email, p_name: x.name, p_role: 'student', p_password: pw }); if (error) throw error;
         await db.from('users').update({ phone: x.phone }).eq('id', uid);
-        const r = await db.from('students').insert({ user_id: uid, program_id: opts.prog, teacher_id: opts.t, phone: x.phone, gender: x.gender || null, nationality: x.nationality || null, residence: x.residence || null, birth_date: x.birth_date, education: x.education || null, quran_parts: x.quran_parts, app_status: 'مقبول' }).select('id').single();
+        const r = await db.from('students').insert({ user_id: uid, teacher_id: opts.t, phone: x.phone, gender: x.gender || null, nationality: x.nationality || null, residence: x.residence || null, birth_date: x.birth_date, education: x.education || null, quran_parts: x.quran_parts, app_status: 'مقبول' }).select('id').single();
         if (r.error) throw r.error;
         const sid = r.data.id;
         if (x.id_number || x.id_type) await db.from('student_private').insert({ student_id: sid, id_number: x.id_number || null, id_type: x.id_type || null });
@@ -1127,7 +1122,7 @@ SECTIONS.exams = el => {
   EX.tab = 'stages';
   if (EX.edit) { const sid = EX.edit, tab = EX.editTab || 'settings'; EX.edit = null;
     el.innerHTML = `${secHead('محرر الاختبار', 'الإعدادات والأسئلة والاستيراد من الإكسل والمعاينة', 'amber', `<button class="btn ghost sm" id="back">‹ كل الاختبارات</button>`)}
-      <iframe class="plan-frame" id="ef" src="exam.html?v=20261213a&embed=1&stage=${encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
+      <iframe class="plan-frame" id="ef" src="exam.html?v=20261213b&embed=1&stage=${encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#ef'), fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
     f.onload = () => { fit(); try { new ResizeObserver(fit).observe(f.contentDocument.body); } catch (e) {} };
@@ -1671,7 +1666,7 @@ SECTIONS.plans = async el => {
   const edit = SECTIONS.plans.edit, tab = SECTIONS.plans.tab; SECTIONS.plans.edit = null; SECTIONS.plans.tab = null;
   if (edit) {
     el.innerHTML = `${secHead(edit === 'new' ? 'خطة جديدة' : tab === 'assign' ? 'إضافة طلاب للخطة' : 'تعديل الخطة', 'التعديلات لا تؤثر على ما رُصد سابقًا', 'gold', `<button class="btn ghost sm" id="back">رجوع لقائمة الخطط</button>`)}
-      <iframe class="plan-frame" id="pf" src="plans.html?v=20261213a&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
+      <iframe class="plan-frame" id="pf" src="plans.html?v=20261213b&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#pf');
     const fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
@@ -2745,7 +2740,7 @@ SECTIONS.activity = async el => {
   const cols = [
     { key: 'sel', label: '', html: r => `<input type="checkbox" class="selbox" data-sel="${r.uid}"${ACT.sel.has(r.uid) ? ' checked' : ''} aria-label="تحديد ${esc(r.name)}">` },
     { key: 'name', label: 'الاسم' },
-    ...(isT ? [] : [{ key: 'plan', label: 'البرنامج', filter: true }, { key: 'teacher', label: 'المعلم', filter: true }, { key: 'room', label: 'الفترة', filter: true }]),
+    ...(isT ? [] : [{ key: 'plan', label: 'الخطة', filter: true }, { key: 'teacher', label: 'المعلم', filter: true }, { key: 'room', label: 'الفترة', filter: true }]),
     { key: 'last', label: 'آخر دخول', val: r => r.last || '', html: r => `<span class="${r.last ? '' : 'muted'}">${esc(lastTxt(r))}</span>` },
     { key: 'days30', label: 'أيام الدخول (30)', num: true },
     { key: 'instL', label: 'التطبيق', filter: true, val: r => !r.tracked ? '—' : r.inst ? 'مثبّت' : 'غير مثبّت' },
@@ -2763,7 +2758,7 @@ SECTIONS.activity = async el => {
     } });
   syncSel();
   $('#acExp').onclick = () => A.exportXlsx(`نشاط ${isT ? 'المعلمين' : 'الطلاب'} - ${TODAY}`, 'نشاط المستخدمين',
-    [['الاسم', r => r.name], ...(isT ? [] : [['البرنامج', r => r.plan], ['المعلم', r => r.teacher], ['الفترة', r => r.room]]), ['آخر دخول', r => r.last || 'لم يدخل'], ['أيام الدخول في 30 يومًا', r => r.days30],
+    [['الاسم', r => r.name], ...(isT ? [] : [['الخطة', r => r.plan], ['المعلم', r => r.teacher], ['الفترة', r => r.room]]), ['آخر دخول', r => r.last || 'لم يدخل'], ['أيام الدخول في 30 يومًا', r => r.days30],
      ['التطبيق', r => !r.tracked ? '' : r.inst ? 'مثبّت' : 'غير مثبّت'], ['الإشعارات', r => r.pushL], ['الدولة', r => r.country], ['الجهاز', r => r.platform], ...(isT ? [] : [['الجنسية', r => r.nat], ['الحالة', r => r.status]])], tbl.getRows());
   $('#acSend').onclick = () => {
     const sel = rows.filter(r => ACT.sel.has(r.uid));

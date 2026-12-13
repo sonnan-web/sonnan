@@ -202,7 +202,7 @@
         <div class="card c-green"><h3>فترات التسميع المتاحة للمتقدمين</h3>
           <p class="hint" style="margin-top:4px">اختر الفترات التي تظهر للمتقدم ليختار منها. إن لم تختر شيئًا تظهر كل الفترات النشطة. المقاعد المتبقية تُحسب من سعة الفترة.</p>
           <div class="adm-rooms" id="apRooms">${(ctx.D.rooms || []).filter(r => r.active).map(r => `<label><input type="checkbox" value="${esc(r.id)}"${(v.room_ids || []).includes(r.id) ? ' checked' : ''}> ${esc(r.name)}${r.capacity ? ` <span class="hint">(${r.capacity} مقعدًا)</span>` : ''}</label>`).join('') || '<span class="hint">لا توجد فترات نشطة</span>'}</div>
-          ${(ctx.D.programs || []).length > 1 ? `<label class="f" style="margin-top:8px">البرنامج الذي يُسجَّل فيه المقبول<select id="apProg"><option value="">—</option>${ctx.D.programs.map(g => `<option value="${esc(g.id)}"${v.program_id === g.id ? ' selected' : ''}>${esc(g.name)}</option>`).join('')}</select></label>` : ''}</div>
+          </div>
         <button class="btn" id="apSave">حفظ</button>`, root => {
         const syncMode = () => { $('#apOpensW', root).style.visibility = $('#apMode', root).value === 'scheduled' ? 'visible' : 'hidden'; };
         $('#apMode', root).onchange = syncMode; syncMode();
@@ -258,7 +258,7 @@
       </div>
       <div class="card"><div id="apxTbl"></div></div>`;
     $('#apxExp', el).onclick = () => A.exportXlsx('طلبات التسجيل', 'الطلبات', [
-      ['رقم الطلب', r => r.x.code], ['الاسم', r => r.x.name], ['البرنامج', r => r.plan], ['الحالة', r => r.st], ['السبب', r => r.x.status_note],
+      ['رقم الطلب', r => r.x.code], ['الاسم', r => r.x.name], ['الخطة', r => r.plan], ['الحالة', r => r.st], ['السبب', r => r.x.status_note],
       ['الجوال', r => r.x.phone], ['البريد الإلكتروني', r => r.x.email], ['الجنس', r => r.x.gender], ['تاريخ الميلاد', r => r.x.birth_date], ['العمر', r => r.age],
       ['الجنسية', r => r.x.nationality], ['مكان الإقامة', r => r.x.residence], ['التعليم', r => r.x.education], ['حفظ القرآن', r => r.x.quran_parts], ['العربية', r => r.x.arabic],
       ['الفترة', r => ctx.D.roomById?.[r.x.room_id]?.name], ['تاريخ الطلب', r => r.day], ['تاريخ البدء', r => r.x.start_date], ['ملاحظة المشرف', r => r.x.admin_note], ['حساب موجود', r => r.x.existing_user_id ? 'نعم' : '']], rows);
@@ -269,7 +269,7 @@
       cols: [
         { key: 'code', label: 'رقم الطلب', val: r => r.x.code, html: r => `<span dir="ltr" style="font-family:ui-monospace,monospace;font-weight:700">${esc(r.x.code)}</span>` },
         { key: 'name', label: 'الاسم', val: r => r.x.name, html: r => `<b>${esc(r.x.name)}</b>${r.x.existing_user_id ? ' <span class="pill warn" title="البريد مسجّل لحساب في المنصة">له حساب سابق</span>' : ''}` },
-        { key: 'plan', label: 'البرنامج', filter: true, val: r => r.plan },
+        { key: 'plan', label: 'الخطة', filter: true, val: r => r.plan },
         { key: 'st', label: 'الحالة', filter: true, val: r => r.st, html: r => `<span class="pill ${(APP_ST[r.x.status] || [, 'plain'])[1]}">${esc(r.st)}</span>` },
         { key: 'gender', label: 'الجنس', filter: true, val: r => r.x.gender },
         { key: 'age', label: 'العمر', num: true, val: r => r.age },
@@ -288,7 +288,7 @@
           ${x.status_note ? `<div class="hintbox">${esc(x.status_note)}</div>` : ''}
           ${x.existing_user_id ? '<div class="hintbox" style="margin-top:6px">هذا البريد مسجّل لحساب موجود في المنصة (قد يكون طالبًا سابقًا). راجع ملفه قبل القبول.</div>' : ''}
           <div style="margin-top:6px">
-          ${line('البرنامج', esc(plan))}${line('الجوال', `<a href="${esc(wa)}" target="_blank" rel="noopener" dir="ltr">+${esc(x.phone)}</a>`)}
+          ${line('الخطة', esc(plan))}${line('الجوال', `<a href="${esc(wa)}" target="_blank" rel="noopener" dir="ltr">+${esc(x.phone)}</a>`)}
           ${line('البريد', `<span dir="ltr">${esc(x.email)}</span>`)}${line('الجنس', esc(x.gender || '—'))}
           ${line('تاريخ الميلاد', x.birth_date ? `${esc(A.greg(x.birth_date))} (${age} سنة)` : '—')}${line('الجنسية', esc(x.nationality || '—'))}
           ${line('مكان الإقامة', esc(x.residence || '—'))}${line('التعليم', esc(x.education || '—'))}
