@@ -637,10 +637,11 @@
     const w = Math.min(380, window.innerWidth - 20), left = Math.max(10, Math.min(r.left + r.width / 2 - 24, window.innerWidth - w - 10));
     pop.style.top = (r.bottom + 10) + 'px'; pop.style.left = left + 'px'; pop.style.setProperty('--ax', Math.max(12, r.left + r.width / 2 - left - 6) + 'px');
     pop.innerHTML = `<div class="ih"><b>الإشعارات</b><span class="row" style="gap:6px">${(data || []).some(n => !n.read_at) ? '<button class="pillbtn" type="button" id="inAll">تعليم الكل كمقروء</button>' : ''}<button class="pillbtn" type="button" id="inClose" aria-label="إغلاق">✕</button></span></div>
-      <div class="ib">${(data || []).map(n => `<div class="inbox-item${n.read_at ? ' read' : ''}" data-id="${n.id}"><span class="dot"></span><div style="min-width:0"><div class="row"><b>${esc(n.title)}</b><span class="small muted">${greg(n.created_at.slice(0, 10))}</span></div><p class="small" style="margin-top:3px;line-height:1.8">${linkify(n.body)}</p>${n.link ? `<a class="btn ghost sm" href="${esc(n.link)}" target="_blank" rel="noopener" style="margin-top:4px">فتح الرابط</a>` : ''}</div></div>`).join('') || '<div class="empty" style="margin:12px 0">لا توجد إشعارات</div>'}</div>`;
+      <div class="ib">${(data || []).map(n => `<div class="inbox-item${n.read_at ? ' read' : ''}" data-id="${n.id}"><span class="dot"></span><div style="min-width:0"><div class="row"><b>${esc(n.title)}</b><span class="small muted">${greg(n.created_at.slice(0, 10))}</span></div><p class="small" style="margin-top:3px;line-height:1.8">${linkify(n.body)}</p>${n.link ? (/enable=1/.test(n.link) ? `<button class="btn sm enable-go" type="button" style="margin-top:4px">فعّل الآن</button>` : `<a class="btn ghost sm" href="${esc(n.link)}" target="_blank" rel="noopener" style="margin-top:4px">فتح الرابط</a>`) : ''}</div></div>`).join('') || '<div class="empty" style="margin:12px 0">لا توجد إشعارات</div>'}</div>`;
     document.body.append(shade, pop);
     const mark = async ids => { if (!ids.length) return; await db.from('notifications').update({ read_at: new Date().toISOString() }).in('id', ids); ids.forEach(id => $(`.inbox-item[data-id="${id}"]`, pop)?.classList.add('read')); refreshBell(); };
     $$('.inbox-item:not(.read)', pop).forEach(i => i.onclick = e => { if (e.target.closest('a')) return; mark([i.dataset.id]); });
+    $$('.enable-go', pop).forEach(b => b.addEventListener('click', () => closeInbox()));
     $('#inAll', pop) && ($('#inAll', pop).onclick = () => mark((data || []).filter(n => !n.read_at).map(n => n.id)));
     $('#inClose', pop).onclick = closeInbox;
     document.addEventListener('keydown', escInbox);
@@ -996,6 +997,34 @@
     });
   }
   const pushState = () => !pushSupported() ? (isIOS && !isStandalone() ? 'needs-install' : 'unsupported') : Notification.permission;
+  // رُفض الإذن: المتصفح لا يسمح بطلبه مرة أخرى، فنشرح التفعيل من إعدادات الجوال
+  function deniedSheet() {
+    const steps = isIOS
+      ? '<li>افتح «الإعدادات» في الآيفون.</li><li>اختر «الإشعارات» ثم «سنن».</li><li>فعّل «السماح بالإشعارات».</li><li>أغلق سنن وافتحه من جديد.</li>'
+      : '<li>اضغط مطولًا على أيقونة سنن في الشاشة الرئيسية، ثم «معلومات التطبيق» (ⓘ).</li><li>اختر «الإشعارات» وفعّل «السماح».</li><li>إن كنت تفتح المنصة من المتصفح: اضغط رمز القفل بجانب الرابط ← الأذونات ← الإشعارات ← سماح.</li><li>أغلق سنن وافتحه من جديد.</li>';
+    sheet(`<div class="pwa-head"><div class="pwa-bell">${ICON.bell}</div><div><b>الإشعارات مرفوضة على هذا الجهاز</b><p>لا تستطيع المنصة طلب الإذن مرة أخرى، فعّلها من الإعدادات بهذه الخطوات:</p></div></div>
+      <ol class="pwa-steps">${steps}</ol><button class="btn ghost block" id="pwaLater">حسنًا</button>`, s => { $('#pwaLater', s).onclick = closeSheet; });
+  }
+  // يفتح الخطوة المناسبة للجهاز: التثبيت، أو طلب الإذن، أو شرح التفعيل من الإعدادات
+  function enableFlow() {
+    const st = pushState();
+    if (st === 'needs-install') return installSheet();
+    if (st === 'default') return pushSheet();
+    if (st === 'denied') return deniedSheet();
+    if (st === 'granted' && isMobile && !isStandalone()) return installSheet();
+    toast(st === 'granted' ? 'الإشعارات مفعّلة على هذا الجهاز' : 'افتح المنصة من جوالك لتفعيل الإشعارات');
+  }
+  // شريط ثابت في صفحة الطالب والمعلم لمن لم يفعّل الإشعارات (على الجوال فقط)
+  function enableBanner() {
+    const st = pushState();
+    if (!isMobile || st === 'granted' || st === 'unsupported') return '';
+    const [msg, btn] = st === 'needs-install' ? ['ثبّت تطبيق سنن على جوالك لتصلك الإشعارات.', 'تثبيت']
+      : st === 'denied' ? ['الإشعارات مرفوضة على جهازك، فلا تصلك رسائل المعلم والإدارة.', 'طريقة التفعيل']
+      : ['فعّل الإشعارات لتصلك رسائل المعلم والإدارة.', 'تفعيل'];
+    return `<div class="notice blue enable-bar"><span>${msg}</span><button class="btn sm enable-go" type="button">${btn}</button></div>`;
+  }
+  document.addEventListener('click', e => { if (e.target.closest('.enable-go')) enableFlow(); });
+  document.addEventListener('sonnan-push', () => $$('.enable-bar').forEach(b => b.remove()));
   // نشاط المستخدم: يوم الدخول، وهل المنصة مثبّتة، وحالة الإشعارات، ونوع الجهاز، والمنطقة الزمنية (لا موقع ولا IP)
   const devicePlatform = () => isIOS ? 'iOS' : isAndroid ? 'Android' : /Windows/i.test(ua) ? 'Windows' : /Macintosh|Mac OS/i.test(ua) ? 'Mac' : /Linux/i.test(ua) ? 'Linux' : 'أخرى';
   let lastVisit = 0;
@@ -1021,6 +1050,9 @@
     const reg = await registerSW();
     // جهاز سبق أن سمح بالإشعارات: نتأكد أن اشتراكه محفوظ
     if (reg && pushSupported() && Notification.permission === 'granted') { try { await saveSubscription(reg); } catch (e) {} }
+    // رابط التذكير من المشرف (?enable=1): نفتح خطوة التفعيل مباشرة ولو سبق «لاحقًا»
+    const qp = new URLSearchParams(location.search);
+    if (qp.has('enable')) { qp.delete('enable'); history.replaceState(null, '', location.pathname + (qp.toString() ? '?' + qp : '') + location.hash); setTimeout(enableFlow, 600); return; }
     if (!ask || !isMobile) return;
     if (!isStandalone() && !snoozed('sonnan-install-snooze')) {
       if (isAndroid && !deferredPrompt) {
@@ -1046,7 +1078,7 @@
     document.body.appendChild(dl);
   });
 
-  window.App = { SUPABASE_URL, SUPABASE_KEY, exportXlsx, recordWidget, loadPlansFull, setupPWA, installSheet, pushSheet, enablePush, pushState, isIOS, isAndroid, isMobile, isStandalone, donut, tally, PALETTE, topIcons, refreshBell, openInbox, profileSection, ICON, db, $, $$, esc, norm, fmtNum, todayMakkah, nowMakkahHM, meetHref, dowMakkah, addDays, daysBetween, hijri, greg, dayName, DAYS, workdaysBetween,
+  window.App = { SUPABASE_URL, SUPABASE_KEY, exportXlsx, recordWidget, loadPlansFull, setupPWA, installSheet, pushSheet, enableFlow, enableBanner, enablePush, pushState, isIOS, isAndroid, isMobile, isStandalone, donut, tally, PALETTE, topIcons, refreshBell, openInbox, profileSection, ICON, db, $, $$, esc, norm, fmtNum, todayMakkah, nowMakkahHM, meetHref, dowMakkah, addDays, daysBetween, hijri, greg, dayName, DAYS, workdaysBetween,
     STATUS, statusPill, recStatus, STU_STATUS, toast, fetchAll, requireRole, homeOf, logout, dataTable, fullscreenBtn, drawer, closeDrawer, confirmBox,
     linkify, markStepper, wireSteppers, unionCount, planDayFor, loadTimeline, tlAt, tView, sepMode, measureSide, dueRange, holdOn, stageBounds, stageStatus, stagePanelHtml, daysAr, duePhrase, levelColor, levelPill, preTaskFor, oralExam, formName, studentPanel, finishDate, finishText, stumbleInfo, discRules, periodFor, periodName, ladder, ladderExample, discStatus, leaveInfo, ordinal, trackVisit, startTracking, zoneCountry, devicePlatform, BASIS, isRecitationDay, TASKS, taskName, unitOf, mainTask, groupTasks, fmtTaskVal, taskAmount, taskDetails, normWeights, taskWeight, gradeWeight, isViewOnly, gradedTasks, commitParties, commitTasks, dayDegrees, execTasks, dayExec, sessionScore, svg };
 })();

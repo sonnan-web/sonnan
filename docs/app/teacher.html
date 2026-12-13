@@ -20,9 +20,9 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261213b">
+<link rel="stylesheet" href="app.css?v=20261213c">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=20261213b"></script>
+<script src="app.js?v=20261213c"></script>
 <style>
 .wrap{max-width:1200px;margin:0 auto;padding:12px max(14px,env(safe-area-inset-left,0px)) calc(90px + env(safe-area-inset-bottom,0px))}
 .room-card{border:1px solid var(--line);border-radius:12px;background:#fff;overflow:hidden}
@@ -314,7 +314,8 @@ function route() {
   $('#tabbar').innerHTML = TABS.map(([h, l, ic]) => `<a href="#${h}" aria-current="${h === key ? 'page' : 'false'}">${A.svg(ic)}${l}</a>`).join('');
   const host = document.createElement('div');
   host.innerHTML = '<div class="loading">جارٍ التحميل…</div>';
-  $('#main').replaceChildren(host);
+  const bn = document.createElement('div'); bn.innerHTML = A.enableBanner();
+  $('#main').replaceChildren(...(bn.innerHTML ? [bn] : []), host);
   Promise.resolve(SECTIONS[key](host)).catch(e => { if (host.isConnected) host.innerHTML = `<div class="error">${esc(e.message || e)}</div>`; });
   window.scrollTo(0, 0);
 }

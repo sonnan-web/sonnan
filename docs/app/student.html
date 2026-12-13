@@ -20,9 +20,9 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261213b">
+<link rel="stylesheet" href="app.css?v=20261213c">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=20261213b"></script>
+<script src="app.js?v=20261213c"></script>
 <style>
 /* تصميم الجوال أولًا: بطاقات مضغوطة، مهام اليوم في الأعلى، والتنقل أسفل الشاشة */
 body{font-size:14px;-webkit-tap-highlight-color:transparent}
@@ -312,7 +312,6 @@ async function dash(el, view) {
   const viewOnly = t => t.executor === 'info' || t.single?.value_type === 'url';
   const doneN = visTasks.filter(t => !viewOnly(t) && t.cols.some(c => progress.has(c.id))).length; // عدد ما علّم عليه اليوم
   const execN = visTasks.filter(t => !viewOnly(t)).length;
-  const ps = A.pushState();
   el.innerHTML = `${view === 'home' ? `
     <section class="hello"><div style="min-width:0">
         <div class="date">${A.dayName(TODAY)} · ${A.hijri(TODAY)}</div>
@@ -330,7 +329,7 @@ async function dash(el, view) {
       <div class="st" style="--c:var(--teal)" title="ما سمّعته من المهمة الأساسية مقارنة بالمستحق حسب خطتك حتى أمس"><b>${M.ach}٪</b><span>مستوى الإنجاز</span></div>
       <div class="st" style="--c:var(--red)" title="أيام لم تُسمِّع فيها شيئًا من واجبك الأساسي${M.sb?.window ? ' في ' + M.sb.window : ''}"><b>${M.sb?.inWin ?? 0}</b><span>أيام التعثر</span></div>
     ` : ''}</div>
-    ${A.isMobile && (ps === 'default' || ps === 'needs-install') ? `<div class="notice blue"><span>${ps === 'needs-install' ? 'ثبّت التطبيق على جوالك لتصلك الإشعارات.' : 'فعّل الإشعارات لتصلك رسائل المعلم والإدارة.'}</span><button class="btn sm" id="enableBtn">${ps === 'needs-install' ? 'تثبيت' : 'تفعيل'}</button></div>` : ''}
+    ${A.enableBanner()}
     ${sessionCard()}${finishCard()}
     ${planLive ? `<a class="plancta" href="#plan"><div><b>${hold ? 'خطتك متوقفة حتى تختبر' : workToday ? 'مهام اليوم' : 'خطتك'}</b><span>${hold ? 'افتح الخطة لترى الاختبار' : workToday && execN && canExec ? `أنجزت ${doneN} من ${execN}` : `اليوم ${dayN} من ${nDays}`}</span></div><i>افتح الخطة ←</i></a>${nextRecCard()}` : ''}` : ''}${view === 'plan' ? `
     <div class="planhead"><div><b>${esc(P?.name || 'الخطة')}</b>${P?.book_name ? `<span>${esc(P.book_name)}</span>` : ''}</div>
@@ -362,7 +361,6 @@ async function dash(el, view) {
       ${isCur && A.isRecitationDay(P, TODAY) ? `<div class="notice gold">اليوم يوم تسميع${room ? ' في ' + esc(room.name) + ' الساعة ' + (room.start_time || '').slice(0, 5) + ' بتوقيت مكة' : ''}.</div>` : ''}`}
     ${hold ? '' : stageMeter()}${(() => { const L = `      
       ${P?.audio_url ? `<a href="${esc(P.audio_url)}" target="_blank" rel="noopener">${ico('mic')}السماع</a>` : ''}${P?.book_url ? `<a href="${esc(P.book_url)}" target="_blank" rel="noopener">${ico('book')}الكتاب</a>` : ''}${P?.whatsapp_url ? `<a href="${esc(P.whatsapp_url)}" target="_blank" rel="noopener">${ico('users')}مجموعة البرنامج</a>` : ''}${(P?.extra_links || []).filter(l => /^https?:\/\//i.test(l.url || '')).map(l => `<a href="${esc(l.url)}" target="_blank" rel="noopener">${ico('book')}${esc(l.label || 'رابط')}</a>`).join('')}`; return L.trim() ? `<div class="h3row"><h3>روابط</h3></div><div class="links">${L}</div>` : ''; })()}` : ''}`;
-  $('#enableBtn', el) && ($('#enableBtn', el).onclick = () => A.pushState() === 'needs-install' ? A.installSheet() : A.pushSheet());
   $$('[data-dn]', el).forEach(b => b.onclick = () => { const d = +b.dataset.dn; VDAY = d === 0 ? null : Math.min(nDays, Math.max(1, vN + d)); if (VDAY === dayN) VDAY = null; route(true); });
   $$('[data-cnt]', el).forEach(b => b.onclick = () => { const i = b.parentElement.querySelector('input'); i.value = Math.max(0, (+i.value || 0) + +b.dataset.d); });
   // علامة الإنجاز: تُوضع ولا تُلغى
