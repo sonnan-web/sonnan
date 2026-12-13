@@ -20,9 +20,9 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261213l">
+<link rel="stylesheet" href="app.css?v=20261213m">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=20261213l"></script>
+<script src="app.js?v=20261213m"></script>
 <style>
 /* تصميم الجوال أولًا: بطاقات مضغوطة، مهام اليوم في الأعلى، والتنقل أسفل الشاشة */
 body{font-size:14px;-webkit-tap-highlight-color:transparent}
@@ -39,6 +39,7 @@ body{font-size:14px;-webkit-tap-highlight-color:transparent}
 .ring{--p:0;width:78px;height:78px;border-radius:50%;background:conic-gradient(var(--gold) calc(var(--p)*1%),rgba(255,255,255,.14) 0);display:grid;place-items:center;flex:none}
 .ring div{width:62px;height:62px;border-radius:50%;background:var(--secondary);display:grid;place-items:center;text-align:center;line-height:1.1}
 .ring b{font-size:17px;color:#fff;font-variant-numeric:tabular-nums}.ring small{font-size:9.5px;color:#C9DADA}
+.ringw{display:flex;flex-direction:column;align-items:center;gap:5px;flex:none}.ringw .ringcap{font-size:10.5px;color:#C9DADA;white-space:nowrap}
 .stats3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0}
 .st{background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px 6px;text-align:center}
 .st b{display:block;font-size:19px;color:var(--c,var(--teal));font-variant-numeric:tabular-nums;line-height:1.3}
@@ -318,7 +319,7 @@ async function dash(el, view) {
         <h2>السلام عليكم، ${esc(me.name.split(' ')[0])}</h2>
         <div class="chipsm"><span title="الخطة">${ico('plan')}${esc(P?.name || 'لم تُسند خطة')}</span><span title="المعلم">${ico('teacher')}${esc(teacherName)}</span>${room ? `<span title="الفترة">${ico('room')}${esc(room.name)} · ${(room.start_time || '').slice(0, 5)}</span>` : ''}</div>
       </div>
-      <div class="ring" style="--p:${M.iltizam || 0}" aria-label="الالتزام"><div><span><b>${M.iltizam == null ? '—' : M.iltizam + '٪'}</b><br><small>الالتزام</small></span></div></div>
+      <div class="ringw"><div class="ring" style="--p:${M.iltizam || 0}" aria-label="الالتزام"><div><span><b>${M.iltizam == null ? '—' : M.iltizam + '٪'}</b><br><small>الالتزام</small></span></div></div><small class="ringcap">أداء مهام كل يوم</small></div>
     </section>
     <div class="stats3">
     ${(L => L.length ? `${L.map((x, i) => `<div class="st" style="--c:var(--${['green', 'teal', 'violet', 'gold', 'blue', 'orange'][i % 6]})"><b>${fmtNum(x.n, 1)}</b><span>${esc(x.name)}${x.unit ? ' · ' + esc(x.unit) : ''}</span></div>`).join('')}` : '')(taskStats())}
@@ -326,7 +327,6 @@ async function dash(el, view) {
       <div class="st" style="--c:var(--violet)"><b>${fmtNum(recs.filter(r => ['present', 'makeup'].includes(r.status)).length)}</b><span>جلسة تسميع</span></div>
 
     ${M.ach != null ? `
-      <div class="st" style="--c:var(--teal)" title="ما سمّعته من المهمة الأساسية مقارنة بالمستحق حسب خطتك حتى أمس"><b>${M.ach}٪</b><span>مستوى الإنجاز</span></div>
       <div class="st" style="--c:var(--red)" title="أيام لم تُسمِّع فيها شيئًا من واجبك الأساسي${M.sb?.window ? ' في ' + M.sb.window : ''}"><b>${M.sb?.inWin ?? 0}</b><span>أيام التعثر</span></div>
     ` : ''}</div>
     ${A.enableBanner()}
