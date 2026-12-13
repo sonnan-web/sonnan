@@ -13,9 +13,9 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261213k">
+<link rel="stylesheet" href="app.css?v=20261213l">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=20261213k"></script>
+<script src="app.js?v=20261213l"></script>
 <style>
 body{background:#DDE5E5}
 .toolbar{position:sticky;top:0;z-index:5;background:linear-gradient(110deg,var(--primary),var(--secondary));border-bottom:2px solid var(--gold);padding:8px max(16px,env(safe-area-inset-left,0px));display:flex;justify-content:space-between;align-items:center;gap:10px;color:#fff}
@@ -135,7 +135,7 @@ const fact = (l, v, ltr) => `<div><small>${l}</small><b${ltr ? ' dir="ltr" style
 const c = { present: 0, makeup: 0, catchup: 0, excused: 0 }; recs.forEach(r => { const k = A.recStatus(r); if (k in c) c[k]++; });
 document.title = 'ملف الطالب: ' + u.name;
 $('#sheet').innerHTML = `
-  <header class="letterhead"><div class="org"><span class="seal">سنن</span><div><h1>جمعية سنن التعليمية</h1><p>قسم التعليم عن بعد</p></div></div>
+  <header class="letterhead"><div class="org"><span class="seal">سنن</span><div><h1 data-brand="org">جمعية سنن التعليمية</h1><p>قسم التعليم عن بعد</p></div></div>
     <div class="doc">تاريخ الإصدار: ${A.greg(TODAY)}<br>${A.hijri(TODAY)}</div></header>
   <div class="title"><h2>ملف الطالب</h2></div>
   <p class="idline">${esc(u.name)} · ${esc(P?.book_name || '')} · الحالة: ${esc(st)}</p>
@@ -180,7 +180,7 @@ $('#sheet').innerHTML = `
   ${ex.length ? `<section class="block"><h3>الاختبارات المرحلية</h3><div class="tbl-wrap"><table><thead><tr><th>الاختبار</th><th>المجلد</th><th>المرحلة</th><th>الدرجة</th><th>التاريخ</th></tr></thead><tbody>${ex.map(x => `<tr><td>${esc(x.exam_name)}</td><td>${esc(x.volume || '')}</td><td>${x.stage ?? ''}</td><td>${x.score != null ? fmtNum(x.score, 2) : '—'}</td><td>${A.greg(x.date)}</td></tr>`).join('')}</tbody></table></div></section>` : ''}
   ${asg.length ? `<section class="block"><h3>فترات الاشتراك</h3><div class="tbl-wrap"><table><thead><tr><th>الخطة</th><th>من</th><th>إلى</th><th>من يوم</th><th>سبب النهاية</th></tr></thead><tbody>${asg.map(a => `<tr><td>${esc(a.program_plans?.name || '—')}</td><td>${A.greg(a.start_date)}</td><td>${a.ended_at ? A.greg(a.end_date || a.ended_at.slice(0, 10)) : 'الحالية'}</td><td>${a.start_day || 1}${a.summary?.plan_day ? ' ← ' + a.summary.plan_day : ''}</td><td>${a.ended_at ? ({ withdrawn: 'انسحاب', dismissed: 'فصل', plan_change: 'تغيير الخطة', graduated: 'ختم' }[a.end_reason] || '—') : ''}</td></tr>`).join('')}</tbody></table></div></section>` : ''}
   <div class="sign"><div>المعلم</div><div>مشرف البرنامج</div></div>
-  <p class="foot">صدر هذا الملف من منصة سنن للتعليم عن بعد · ${A.greg(TODAY)}</p>`;
+  <p class="foot">صدر هذا الملف من <span data-brand="platform">منصة سنن للتعليم عن بعد</span> · ${A.greg(TODAY)}</p>`;
 })();
 </script>
 </body>

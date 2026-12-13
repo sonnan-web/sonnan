@@ -20,9 +20,9 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261213k">
+<link rel="stylesheet" href="app.css?v=20261213l">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=20261213k"></script>
+<script src="app.js?v=20261213l"></script>
 <style>
 .pwbox{position:relative;display:block}.pwbox input{padding-left:44px}
 .pweye{position:absolute;left:6px;top:50%;transform:translateY(-50%);width:34px;height:34px;border:0;background:transparent;color:#5b6b6d;cursor:pointer;display:grid;place-items:center;border-radius:8px}
@@ -41,14 +41,13 @@ body{min-height:100vh;display:flex;flex-direction:column;background:linear-gradi
 </head>
 <body>
 <div class="wrap"><div class="box">
-  <div class="logo"><span class="m">سنن</span><h1>منصة سنن للتعليم عن بعد</h1><p>جمعية سنن التعليمية</p></div>
+  <div class="logo"><span class="m">سنن</span><h1 data-brand="platform">منصة سنن للتعليم عن بعد</h1><p data-brand="org">جمعية سنن التعليمية</p></div>
   <form class="card" id="f" novalidate>
     <div class="error" id="err" hidden></div>
     <label class="f" for="email">البريد الإلكتروني<input id="email" type="email" dir="ltr" autocomplete="email" required placeholder="name@example.com"></label>
     <label class="f" for="pw">كلمة المرور<span class="pwbox"><input id="pw" type="password" dir="ltr" autocomplete="current-password" required><button type="button" id="pwEye" class="pweye" aria-label="إظهار كلمة المرور" title="إظهار كلمة المرور" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path id="pwSlash" d="M3 3l18 18" style="display:none"/></svg></button></span></label>
     <button class="btn block" type="submit" id="go">دخول</button>
   </form>
-  <p class="roles-note">صفحة دخول واحدة للطالب والمعلم والمشرف، وتنقلك المنصة لصفحتك حسب حسابك.</p>
 </div></div>
 <script>
 (async () => {

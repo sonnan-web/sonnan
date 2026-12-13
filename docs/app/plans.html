@@ -133,7 +133,7 @@ td.emptyc{background:#FDE8E7;box-shadow:inset 0 0 0 1px #F1B9B5}
 <body>
 
 <header class="top" id="topbar">
-  <div class="brand"><span class="mark">سنن</span><div><b>خطط البرامج</b><small>منصة سنن</small></div></div>
+  <div class="brand"><span class="mark">سنن</span><div><b>خطط البرامج</b><small data-brand="platform">منصة سنن</small></div></div>
   <div class="row" style="gap:8px"><span id="who" class="small"></span><a href="admin.html">لوحة المشرف</a><button type="button" id="logout" hidden>خروج</button></div>
 </header>
 
@@ -1007,12 +1007,24 @@ boot();
       } else if (el.dataset.logo) { el.textContent = el.dataset.txt || 'سنن'; el.classList.remove('has-logo'); delete el.dataset.logo; }
     });
   };
+  // اسم المنصة واسم الجهة: كل عنصر عليه data-brand يأخذ نصه منهما، وعنوان التبويب بعد «—»
+  const NAMES_KEY = 'sonnan-brand-names';
+  const brandNames = { platform: 'منصة سنن للتعليم عن بعد', org: 'جمعية سنن التعليمية' };
+  try { Object.assign(brandNames, JSON.parse(localStorage.getItem(NAMES_KEY) || '{}')); } catch (e) { }
+  const paintNames = (root = document) => {
+    if (root && root.querySelectorAll) [...(root.matches && root.matches('[data-brand]') ? [root] : []), ...root.querySelectorAll('[data-brand]')].forEach(el => { const v = brandNames[el.dataset.brand]; if (v && el.textContent !== v) el.textContent = v; });
+    const t = document.title, i = t.lastIndexOf(' — '); if (i < 0) return;
+    const suf = t.slice(i + 3), kind = /جمعية/.test(suf) || suf === brandNames.org ? 'org' : /منصة|سنن/.test(suf) || suf === brandNames.platform ? 'platform' : null;
+    if (kind && suf !== brandNames[kind]) document.title = t.slice(0, i) + ' — ' + brandNames[kind];
+  };
+  const setBrandNames = (platform, org) => { if (platform) brandNames.platform = platform; if (org) brandNames.org = org; try { localStorage.setItem(NAMES_KEY, JSON.stringify(brandNames)); } catch (e) { } paintNames(); };
   const setBrand = url => { brandUrl = url || null; try { url ? localStorage.setItem(BRAND_KEY, url) : localStorage.removeItem(BRAND_KEY); } catch (e) { } paintBrand(); };
   const startBrand = () => {
     if (!document.getElementById('brandCss')) { const st = document.createElement('style'); st.id = 'brandCss'; st.textContent = '.has-logo{background:#fff!important;border-color:transparent!important;width:auto!important;min-width:0!important;padding:3px 7px!important;overflow:hidden;box-sizing:border-box}.has-logo{display:inline-flex!important;align-items:center;justify-content:center}.has-logo img{height:auto;width:auto;max-height:100%;max-width:170px;object-fit:contain;display:block}.topbar .has-logo,.top .has-logo,.wl-top .has-logo,.ap-top .has-logo{height:38px!important}.letterhead .seal.has-logo{padding:4px 8px!important}'; document.head.appendChild(st); }
-    paintBrand();
-    new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => n.nodeType === 1 && paintBrand(n)))).observe(document.body, { childList: true, subtree: true });
-    db.from('site_brand').select('logo_url').eq('id', 1).maybeSingle().then(({ data, error }) => { if (!error && (data?.logo_url || null) !== brandUrl) setBrand(data?.logo_url); });
+    paintBrand(); paintNames();
+    new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => { if (n.nodeType === 1) { paintBrand(n); paintNames(n); } }))).observe(document.body, { childList: true, subtree: true });
+    const tt = document.querySelector('title'); if (tt) new MutationObserver(() => paintNames(null)).observe(tt, { childList: true, characterData: true, subtree: true });
+    db.from('site_brand').select('logo_url,platform_name,org_name').eq('id', 1).maybeSingle().then(({ data, error }) => { if (error || !data) return; if ((data.logo_url || null) !== brandUrl) setBrand(data.logo_url); if (data.platform_name !== brandNames.platform || data.org_name !== brandNames.org) setBrandNames(data.platform_name, data.org_name); });
   };
   startBrand();
 })();

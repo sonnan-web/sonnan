@@ -78,12 +78,16 @@
     el.innerHTML = STYLE + secHead('الصفحة التعريفية', 'ما يراه الزائر قبل التسجيل', 'gold', `<a class="btn ghost sm" href="${esc(pageUrl)}" target="_blank" rel="noopener">فتح الصفحة المنشورة</a>`) + `
       <div class="hintbox" style="margin-bottom:10px">تعدّل هنا ثم تضغط «حفظ المسودة»، وتراها بزر «معاينة» قبل أن يراها الزوار، ثم «نشر» لتظهر للجميع. بطاقات البرامج تُبنى تلقائيًا من قسم «برامج التسجيل».<br>رابط الصفحة للمشاركة: <b dir="ltr">${esc(pageUrl)}</b></div>
       <div class="grid">
-        <div class="card span12 c-gold"><div class="head"><h3>شعار المنصة</h3><span class="hint">يُحفظ فورًا بلا «نشر»، لأنه يخص المنصة كلها</span></div>
+        <div class="card span12 c-gold"><div class="head"><h3>هوية المنصة</h3><span class="hint">الشعار والاسمان يُحفظون فورًا بلا «نشر»، لأنهم يخصون المنصة كلها</span></div>
           <div class="row" style="justify-content:flex-start;gap:14px;margin-top:8px;flex-wrap:wrap">
             <span class="mark adm-logo" id="lgLogo">سنن</span>
             <div style="flex:1;min-width:200px"><p class="hint" style="margin:0 0 8px;line-height:1.9">يظهر الشعار في أعلى كل الصفحات: لوحة المشرف، وصفحة المعلم، ولوحة الطالب، وصفحة الدخول، والصفحة التعريفية، وملفات الطلاب والمعلمين المطبوعة، على خلفية بيضاء صغيرة.<br><b>المقاسات المناسبة:</b> صورة أفقية أو مربعة، ارتفاعها 200 بكسل على الأقل (المقترح 800×400 بكسل)، والعرض لا يزيد على 3 أضعاف الارتفاع. بخلفية شفافة، بصيغة PNG أو SVG، وحجمها أقل من 1 ميغابايت. يُقص الفراغ حول الشعار تلقائيًا عند الرفع، والأوضح في الشريط العلوي الشعار بلا سطور صغيرة.</p>
               <input type="file" id="lgLogoF" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden>
-              <div class="row" style="justify-content:flex-start;gap:8px"><button class="btn sm" type="button" id="lgLogoUp">رفع شعار</button><button class="btn ghost sm" type="button" id="lgLogoDel">حذف الشعار</button></div></div></div></div>
+              <div class="row" style="justify-content:flex-start;gap:8px"><button class="btn sm" type="button" id="lgLogoUp">رفع شعار</button><button class="btn ghost sm" type="button" id="lgLogoDel">حذف الشعار</button></div></div></div>
+          <div class="g2" style="margin-top:12px">
+            <label class="f">اسم المنصة <span class="hint">في صفحة الدخول، وعناوين تبويبات المتصفح، وتذييل الملفات المطبوعة</span><input type="text" id="lgPName" maxlength="60" value="${esc(A.brandNames().platform)}"></label>
+            <label class="f">اسم الجهة <span class="hint">تحت اسم المنصة في صفحة الدخول، وفي ترويسة الملفات المطبوعة</span><input type="text" id="lgOName" maxlength="60" value="${esc(A.brandNames().org)}"></label></div>
+          <div class="row" style="justify-content:flex-start;margin-top:8px"><button class="btn sm" type="button" id="lgNamesSave">حفظ الاسمين</button></div></div>
         <div class="card span12"><div class="head"><h3>الواجهة</h3></div><div class="g2" style="margin-top:8px">
           <label class="f">العنوان الرئيسي<input type="text" id="lgTitle" value="${esc(D.hero_title || '')}"></label>
           <label class="f">رابط المقطع التعريفي <span class="hint">يوتيوب أو ملف فيديو، اختياري</span><input type="url" id="lgVideo" dir="ltr" value="${esc(D.video_url || '')}" placeholder="https://youtu.be/..."></label>
@@ -164,6 +168,16 @@
     db.from('site_brand').select('logo_url').eq('id', 1).maybeSingle().then(({ data }) => { logoUrl = data?.logo_url || null; A.setBrand(logoUrl); logoBtns(); });
     logoBtns();
     $('#lgLogoUp', el).onclick = () => $('#lgLogoF', el).click();
+    db.from('site_brand').select('platform_name,org_name').eq('id', 1).maybeSingle().then(({ data }) => { if (!data) return; $('#lgPName', el).value = data.platform_name || ''; $('#lgOName', el).value = data.org_name || ''; });
+    $('#lgNamesSave', el).onclick = async () => {
+      const pn = clean($('#lgPName', el).value), on = clean($('#lgOName', el).value);
+      if (!pn || !on) return toast('اكتب اسم المنصة واسم الجهة', true);
+      const btn = $('#lgNamesSave', el); btn.disabled = true;
+      const { error } = await db.from('site_brand').update({ platform_name: pn, org_name: on, updated_at: new Date().toISOString(), updated_by: ctx.me.id }).eq('id', 1);
+      btn.disabled = false;
+      if (error) return toast(arMsg(error), true);
+      A.setBrandNames(pn, on); toast('حُفظ الاسمان، وظهرا في كل المنصة');
+    };
     $('#lgLogoF', el).onchange = async e => {
       const f = e.target.files[0]; e.target.value = ''; if (!f) return;
       if (!/^image\/(png|jpeg|webp|svg\+xml)$/.test(f.type)) return toast('اختر صورة PNG أو JPG أو WEBP أو SVG', true);

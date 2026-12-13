@@ -40,12 +40,24 @@
       } else if (el.dataset.logo) { el.textContent = el.dataset.txt || 'سنن'; el.classList.remove('has-logo'); delete el.dataset.logo; }
     });
   };
+  // اسم المنصة واسم الجهة: كل عنصر عليه data-brand يأخذ نصه منهما، وعنوان التبويب بعد «—»
+  const NAMES_KEY = 'sonnan-brand-names';
+  const brandNames = { platform: 'منصة سنن للتعليم عن بعد', org: 'جمعية سنن التعليمية' };
+  try { Object.assign(brandNames, JSON.parse(localStorage.getItem(NAMES_KEY) || '{}')); } catch (e) { }
+  const paintNames = (root = document) => {
+    if (root && root.querySelectorAll) [...(root.matches && root.matches('[data-brand]') ? [root] : []), ...root.querySelectorAll('[data-brand]')].forEach(el => { const v = brandNames[el.dataset.brand]; if (v && el.textContent !== v) el.textContent = v; });
+    const t = document.title, i = t.lastIndexOf(' — '); if (i < 0) return;
+    const suf = t.slice(i + 3), kind = /جمعية/.test(suf) || suf === brandNames.org ? 'org' : /منصة|سنن/.test(suf) || suf === brandNames.platform ? 'platform' : null;
+    if (kind && suf !== brandNames[kind]) document.title = t.slice(0, i) + ' — ' + brandNames[kind];
+  };
+  const setBrandNames = (platform, org) => { if (platform) brandNames.platform = platform; if (org) brandNames.org = org; try { localStorage.setItem(NAMES_KEY, JSON.stringify(brandNames)); } catch (e) { } paintNames(); };
   const setBrand = url => { brandUrl = url || null; try { url ? localStorage.setItem(BRAND_KEY, url) : localStorage.removeItem(BRAND_KEY); } catch (e) { } paintBrand(); };
   const startBrand = () => {
     if (!document.getElementById('brandCss')) { const st = document.createElement('style'); st.id = 'brandCss'; st.textContent = '.has-logo{background:#fff!important;border-color:transparent!important;width:auto!important;min-width:0!important;padding:3px 7px!important;overflow:hidden;box-sizing:border-box}.has-logo{display:inline-flex!important;align-items:center;justify-content:center}.has-logo img{height:auto;width:auto;max-height:100%;max-width:170px;object-fit:contain;display:block}.topbar .has-logo,.top .has-logo,.wl-top .has-logo,.ap-top .has-logo{height:38px!important}.letterhead .seal.has-logo{padding:4px 8px!important}'; document.head.appendChild(st); }
-    paintBrand();
-    new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => n.nodeType === 1 && paintBrand(n)))).observe(document.body, { childList: true, subtree: true });
-    db.from('site_brand').select('logo_url').eq('id', 1).maybeSingle().then(({ data, error }) => { if (!error && (data?.logo_url || null) !== brandUrl) setBrand(data?.logo_url); });
+    paintBrand(); paintNames();
+    new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => { if (n.nodeType === 1) { paintBrand(n); paintNames(n); } }))).observe(document.body, { childList: true, subtree: true });
+    const tt = document.querySelector('title'); if (tt) new MutationObserver(() => paintNames(null)).observe(tt, { childList: true, characterData: true, subtree: true });
+    db.from('site_brand').select('logo_url,platform_name,org_name').eq('id', 1).maybeSingle().then(({ data, error }) => { if (error || !data) return; if ((data.logo_url || null) !== brandUrl) setBrand(data.logo_url); if (data.platform_name !== brandNames.platform || data.org_name !== brandNames.org) setBrandNames(data.platform_name, data.org_name); });
   };
   document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', startBrand) : startBrand();
 
@@ -1104,7 +1116,7 @@
     document.body.appendChild(dl);
   });
 
-  window.App = { SUPABASE_URL, SUPABASE_KEY, setBrand, paintBrand, brandUrl: () => brandUrl, exportXlsx, recordWidget, loadPlansFull, setupPWA, installSheet, pushSheet, enableFlow, enableBanner, enablePush, pushState, isIOS, isAndroid, isMobile, isStandalone, donut, tally, PALETTE, topIcons, refreshBell, openInbox, profileSection, ICON, db, $, $$, esc, norm, fmtNum, todayMakkah, nowMakkahHM, meetHref, dowMakkah, addDays, daysBetween, hijri, greg, dayName, DAYS, workdaysBetween,
+  window.App = { SUPABASE_URL, SUPABASE_KEY, setBrand, paintBrand, brandUrl: () => brandUrl, setBrandNames, brandNames: () => ({ ...brandNames }), exportXlsx, recordWidget, loadPlansFull, setupPWA, installSheet, pushSheet, enableFlow, enableBanner, enablePush, pushState, isIOS, isAndroid, isMobile, isStandalone, donut, tally, PALETTE, topIcons, refreshBell, openInbox, profileSection, ICON, db, $, $$, esc, norm, fmtNum, todayMakkah, nowMakkahHM, meetHref, dowMakkah, addDays, daysBetween, hijri, greg, dayName, DAYS, workdaysBetween,
     STATUS, statusPill, recStatus, STU_STATUS, toast, fetchAll, requireRole, homeOf, logout, dataTable, fullscreenBtn, drawer, closeDrawer, confirmBox,
     linkify, markStepper, wireSteppers, unionCount, planDayFor, loadTimeline, tlAt, tView, sepMode, measureSide, dueRange, holdOn, stageBounds, stageStatus, stagePanelHtml, daysAr, duePhrase, levelColor, levelPill, preTaskFor, oralExam, formName, studentPanel, finishDate, finishText, stumbleInfo, discRules, periodFor, periodName, ladder, ladderExample, discStatus, leaveInfo, ordinal, trackVisit, startTracking, zoneCountry, devicePlatform, BASIS, isRecitationDay, TASKS, taskName, unitOf, mainTask, groupTasks, fmtTaskVal, taskAmount, taskDetails, normWeights, taskWeight, gradeWeight, isViewOnly, gradedTasks, commitParties, commitTasks, dayDegrees, execTasks, dayExec, sessionScore, svg };
 })();
