@@ -60,7 +60,7 @@
     .adm-bar{position:sticky;bottom:0;z-index:5;display:flex;gap:8px;flex-wrap:wrap;align-items:center;background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:10px;box-shadow:0 -6px 18px rgba(15,47,51,.06)}
     .adm-bar .grow{flex:1;min-width:160px;font-size:12.5px;color:var(--muted);font-weight:700}
     .adm-val{font-size:12px;color:var(--muted);font-weight:700;align-self:center}
-    .adm-logo{width:76px;height:76px;border-radius:16px;border:2px solid var(--gold);color:var(--gold);background:var(--primary);display:grid;place-items:center;font-weight:800;font-size:22px;flex:none}
+    .adm-logo{min-width:76px;height:76px;border-radius:16px;border:2px solid var(--gold);color:var(--gold);background:var(--primary);display:grid;place-items:center;font-weight:800;font-size:22px;flex:none}
   </style>`;
 
   // ===== الصفحة التعريفية =====
@@ -132,6 +132,26 @@
     setState();
 
     // ===== الشعار =====
+    // يقص الهوامش الشفافة أو البيضاء حول الشعار حتى يملأ مكانه، ويعيد PNG
+    const trimImage = f => new Promise(res => {
+      const im = new Image(), u = URL.createObjectURL(f);
+      im.onload = () => {
+        try {
+          const W = im.naturalWidth, H = im.naturalHeight, c = document.createElement('canvas'); c.width = W; c.height = H;
+          const g = c.getContext('2d'); g.drawImage(im, 0, 0); const d = g.getImageData(0, 0, W, H).data;
+          const blank = i => d[i + 3] < 16 || (d[i] > 245 && d[i + 1] > 245 && d[i + 2] > 245);
+          let x0 = W, y0 = H, x1 = -1, y1 = -1;
+          for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (!blank((y * W + x) * 4)) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+          if (x1 < 0) { URL.revokeObjectURL(u); return res(f); }
+          const m = Math.round(Math.max(x1 - x0, y1 - y0) * 0.03), X = Math.max(0, x0 - m), Y = Math.max(0, y0 - m), w = Math.min(W, x1 + m + 1) - X, h = Math.min(H, y1 + m + 1) - Y;
+          if (w >= W * 0.97 && h >= H * 0.97) { URL.revokeObjectURL(u); return res(f); }
+          const o = document.createElement('canvas'); o.width = w; o.height = h; o.getContext('2d').drawImage(c, X, Y, w, h, 0, 0, w, h);
+          o.toBlob(b => { URL.revokeObjectURL(u); res(b && b.size <= 1048576 ? new File([b], 'logo.png', { type: 'image/png' }) : f); }, 'image/png');
+        } catch (e) { URL.revokeObjectURL(u); res(f); }
+      };
+      im.onerror = () => { URL.revokeObjectURL(u); res(f); };
+      im.src = u;
+    });
     let logoUrl = null;
     const logoBtns = () => { $('#lgLogoDel', el).hidden = !logoUrl; $('#lgLogoUp', el).textContent = logoUrl ? 'تغيير الشعار' : 'رفع شعار'; };
     const pathOf = u => { const i = String(u || '').indexOf('/branding/'); return i < 0 ? null : decodeURIComponent(u.slice(i + 10).split('?')[0]); };
@@ -150,9 +170,10 @@
       if (f.size > 1048576) return toast('حجم الصورة أكبر من 1 ميغابايت', true);
       const btn = $('#lgLogoUp', el); btn.disabled = true;
       try {
-        const ext = ({ 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/svg+xml': 'svg' })[f.type];
+        const up = f.type === 'image/svg+xml' ? f : await trimImage(f);
+        const ext = ({ 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/svg+xml': 'svg' })[up.type];
         const path = `logo-${Date.now()}.${ext}`;
-        const { error } = await db.storage.from('branding').upload(path, f, { contentType: f.type, cacheControl: '31536000', upsert: false });
+        const { error } = await db.storage.from('branding').upload(path, up, { contentType: up.type, cacheControl: '31536000', upsert: false });
         if (error) throw new Error(arMsg(error));
         await saveLogo(db.storage.from('branding').getPublicUrl(path).data.publicUrl);
         toast('حُفظ الشعار، وظهر في كل المنصة');

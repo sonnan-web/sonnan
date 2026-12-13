@@ -42,7 +42,7 @@
   };
   const setBrand = url => { brandUrl = url || null; try { url ? localStorage.setItem(BRAND_KEY, url) : localStorage.removeItem(BRAND_KEY); } catch (e) { } paintBrand(); };
   const startBrand = () => {
-    if (!document.getElementById('brandCss')) { const st = document.createElement('style'); st.id = 'brandCss'; st.textContent = '.has-logo{background:transparent!important;border-color:transparent!important;padding:0!important;overflow:hidden}.has-logo img{width:100%;height:100%;object-fit:contain;display:block}'; document.head.appendChild(st); }
+    if (!document.getElementById('brandCss')) { const st = document.createElement('style'); st.id = 'brandCss'; st.textContent = '.has-logo{background:#fff!important;border-color:transparent!important;width:auto!important;min-width:0!important;padding:3px 7px!important;overflow:hidden;box-sizing:border-box}.has-logo{display:inline-flex!important;align-items:center;justify-content:center}.has-logo img{height:auto;width:auto;max-height:100%;max-width:170px;object-fit:contain;display:block}.topbar .has-logo,.top .has-logo,.wl-top .has-logo,.ap-top .has-logo{height:38px!important}.letterhead .seal.has-logo{padding:4px 8px!important}'; document.head.appendChild(st); }
     paintBrand();
     new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => n.nodeType === 1 && paintBrand(n)))).observe(document.body, { childList: true, subtree: true });
     db.from('site_brand').select('logo_url').eq('id', 1).maybeSingle().then(({ data, error }) => { if (!error && (data?.logo_url || null) !== brandUrl) setBrand(data?.logo_url); });
