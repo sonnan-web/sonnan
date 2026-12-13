@@ -16,7 +16,7 @@ self.addEventListener('fetch', e => {
 self.addEventListener('push', e => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (err) { d = { body: e.data ? e.data.text() : '' }; }
-  const title = d.title || 'منصة سنن';
+  const title = d.title || 'منصة حفاظ';
   e.waitUntil(self.registration.showNotification(title, {
     body: d.body || '',
     icon: 'icons/icon-192.png',

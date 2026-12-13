@@ -994,9 +994,9 @@
   const shareIcon = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-4px"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>';
   const addIcon = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="vertical-align:-4px"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8v8M8 12h8"/></svg>';
   function installSheet() {
-    const head = `<div class="pwa-head"><img src="icons/icon-192.png" alt="" width="56" height="56"><div><b>ثبّت تطبيق سنن على جوالك</b><p>يفتح بضغطة من الشاشة الرئيسية، وتصلك عليه الإشعارات.</p></div></div>`;
+    const head = `<div class="pwa-head"><img src="icons/icon-192.png" alt="" width="56" height="56"><div><b>ثبّت تطبيق حفاظ على جوالك</b><p>يفتح بضغطة من الشاشة الرئيسية، وتصلك عليه الإشعارات.</p></div></div>`;
     if (isIOS) {
-      sheet(`${head}<ol class="pwa-steps"><li>اضغط زر المشاركة ${shareIcon} أسفل المتصفح (في سفاري).</li><li>اختر «إضافة إلى الشاشة الرئيسية» ${addIcon}</li><li>اضغط «إضافة»، ثم افتح سنن من الشاشة الرئيسية وسجّل دخولك.</li></ol>
+      sheet(`${head}<ol class="pwa-steps"><li>اضغط زر المشاركة ${shareIcon} أسفل المتصفح (في سفاري).</li><li>اختر «إضافة إلى الشاشة الرئيسية» ${addIcon}</li><li>اضغط «إضافة»، ثم افتح حفاظ من الشاشة الرئيسية وسجّل دخولك.</li></ol>
         <p class="hint">على الآيفون لا تعمل الإشعارات إلا بعد التثبيت بهذه الطريقة.</p><button class="btn ghost block" id="pwaLater">لاحقًا</button>`, s => { $('#pwaLater', s).onclick = () => { ls.set('sonnan-install-snooze', Date.now()); closeSheet(); }; });
     } else if (deferredPrompt) {
       sheet(`${head}<button class="btn block" id="pwaGo">تثبيت التطبيق</button><button class="btn ghost block" id="pwaLater" style="margin-top:8px">لاحقًا</button>`, s => {
@@ -1023,7 +1023,7 @@
     const reg = await registerSW();
     if (!reg || !pushSupported()) throw new Error('هذا المتصفح لا يدعم الإشعارات');
     const perm = await Notification.requestPermission();
-    if (perm !== 'granted') throw new Error(perm === 'denied' ? 'رُفض الإذن. فعّل الإشعارات لسنن من إعدادات الجوال' : 'لم يُمنح الإذن');
+    if (perm !== 'granted') throw new Error(perm === 'denied' ? 'رُفض الإذن. فعّل الإشعارات لحفاظ من إعدادات الجوال' : 'لم يُمنح الإذن');
     await navigator.serviceWorker.ready;
     await saveSubscription(reg);
   }
@@ -1038,8 +1038,8 @@
   // رُفض الإذن: المتصفح لا يسمح بطلبه مرة أخرى، فنشرح التفعيل من إعدادات الجوال
   function deniedSheet() {
     const steps = isIOS
-      ? '<li>افتح «الإعدادات» في الآيفون.</li><li>اختر «الإشعارات» ثم «سنن».</li><li>فعّل «السماح بالإشعارات».</li><li>أغلق سنن وافتحه من جديد.</li>'
-      : '<li>اضغط مطولًا على أيقونة سنن في الشاشة الرئيسية، ثم «معلومات التطبيق» (ⓘ).</li><li>اختر «الإشعارات» وفعّل «السماح».</li><li>إن كنت تفتح المنصة من المتصفح: اضغط رمز القفل بجانب الرابط ← الأذونات ← الإشعارات ← سماح.</li><li>أغلق سنن وافتحه من جديد.</li>';
+      ? '<li>افتح «الإعدادات» في الآيفون.</li><li>اختر «الإشعارات» ثم «حفاظ».</li><li>فعّل «السماح بالإشعارات».</li><li>أغلق سنن وافتحه من جديد.</li>'
+      : '<li>اضغط مطولًا على أيقونة حفاظ في الشاشة الرئيسية، ثم «معلومات التطبيق» (ⓘ).</li><li>اختر «الإشعارات» وفعّل «السماح».</li><li>إن كنت تفتح المنصة من المتصفح: اضغط رمز القفل بجانب الرابط ← الأذونات ← الإشعارات ← سماح.</li><li>أغلق سنن وافتحه من جديد.</li>';
     sheet(`<div class="pwa-head"><div class="pwa-bell">${ICON.bell}</div><div><b>الإشعارات مرفوضة على هذا الجهاز</b><p>لا تستطيع المنصة طلب الإذن مرة أخرى، فعّلها من الإعدادات بهذه الخطوات:</p></div></div>
       <ol class="pwa-steps">${steps}</ol><button class="btn ghost block" id="pwaLater">حسنًا</button>`, s => { $('#pwaLater', s).onclick = closeSheet; });
   }
@@ -1056,7 +1056,7 @@
   function enableBanner() {
     const st = pushState();
     if (!isMobile || st === 'granted' || st === 'unsupported') return '';
-    const [msg, btn] = st === 'needs-install' ? ['ثبّت تطبيق سنن على جوالك لتصلك الإشعارات.', 'تثبيت']
+    const [msg, btn] = st === 'needs-install' ? ['ثبّت تطبيق حفاظ على جوالك لتصلك الإشعارات.', 'تثبيت']
       : st === 'denied' ? ['الإشعارات مرفوضة على جهازك، فلا تصلك رسائل المعلم والإدارة.', 'طريقة التفعيل']
       : ['فعّل الإشعارات لتصلك رسائل المعلم والإدارة.', 'تفعيل'];
     return `<div class="notice blue enable-bar"><span>${msg}</span><button class="btn sm enable-go" type="button">${btn}</button></div>`;
