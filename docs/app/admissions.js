@@ -81,7 +81,7 @@
         <div class="card span12 c-gold"><div class="head"><h3>شعار المنصة</h3><span class="hint">يُحفظ فورًا بلا «نشر»، لأنه يخص المنصة كلها</span></div>
           <div class="row" style="justify-content:flex-start;gap:14px;margin-top:8px;flex-wrap:wrap">
             <span class="mark adm-logo" id="lgLogo">سنن</span>
-            <div style="flex:1;min-width:200px"><p class="hint" style="margin:0 0 8px;line-height:1.9">يظهر مكان مربع «سنن» في أعلى كل الصفحات: لوحة المشرف، وصفحة المعلم، ولوحة الطالب، وصفحة الدخول، والصفحة التعريفية، وملفات الطلاب والمعلمين المطبوعة. الأفضل صورة مربعة بخلفية شفافة (PNG أو SVG)، وحجمها أقل من 1 ميغابايت.</p>
+            <div style="flex:1;min-width:200px"><p class="hint" style="margin:0 0 8px;line-height:1.9">يظهر الشعار في أعلى كل الصفحات: لوحة المشرف، وصفحة المعلم، ولوحة الطالب، وصفحة الدخول، والصفحة التعريفية، وملفات الطلاب والمعلمين المطبوعة، على خلفية بيضاء صغيرة.<br><b>المقاسات المناسبة:</b> صورة أفقية أو مربعة، ارتفاعها 200 بكسل على الأقل (المقترح 800×400 بكسل)، والعرض لا يزيد على 3 أضعاف الارتفاع. بخلفية شفافة، بصيغة PNG أو SVG، وحجمها أقل من 1 ميغابايت. يُقص الفراغ حول الشعار تلقائيًا عند الرفع، والأوضح في الشريط العلوي الشعار بلا سطور صغيرة.</p>
               <input type="file" id="lgLogoF" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden>
               <div class="row" style="justify-content:flex-start;gap:8px"><button class="btn sm" type="button" id="lgLogoUp">رفع شعار</button><button class="btn ghost sm" type="button" id="lgLogoDel">حذف الشعار</button></div></div></div></div>
         <div class="card span12"><div class="head"><h3>الواجهة</h3></div><div class="g2" style="margin-top:8px">
