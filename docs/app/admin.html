@@ -20,11 +20,11 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261213j">
+<link rel="stylesheet" href="app.css?v=20261213k">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="app.js?v=20261213j"></script>
-<script src="admissions.js?v=20261213j"></script>
+<script src="app.js?v=20261213k"></script>
+<script src="admissions.js?v=20261213k"></script>
 <style>
 .plan-frame{width:100%;min-height:80vh;border:0;border-radius:12px;background:transparent}
 .cols-chart{display:flex;gap:3px;height:150px;align-items:stretch;overflow-x:auto;padding-bottom:2px}
@@ -33,6 +33,13 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
 .cols-chart .bw{flex:1;width:100%;display:flex;align-items:flex-end;justify-content:center}
 .cols-chart .b{width:72%;min-height:2px;border-radius:4px 4px 0 0;background:var(--teal)}
 .cols-chart .l{font-size:9px;color:var(--muted);white-space:nowrap}
+.cols-chart .m{font-size:9.5px;font-weight:800;color:var(--teal);min-height:13px;white-space:nowrap;line-height:13px;align-self:flex-start}
+.cols-chart .l bdi{unicode-bidi:isolate}
+.cols-chart .col.sep{border-inline-start:1px dashed #c9d6d6;padding-inline-start:2px}
+.cols-chart .col.off .bw{background:rgba(15,47,51,.035);border-radius:4px 4px 0 0}
+.cols-chart.wide .col{min-width:36px}
+.tc-bar{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:-2px 0 8px}
+.tc-bar .seg button{padding:2px 10px;font-size:11.5px}
 #sTbl td{white-space:normal;min-width:70px}
 #sTbl td:first-child{min-width:130px}
 #sTbl .opts{display:flex;flex-wrap:wrap;gap:4px;min-width:150px}
@@ -165,6 +172,43 @@ window.addEventListener('hashchange', route);
 const secHead = (title, sub, color, acts) => `<div class="sec-h" style="--c:var(--${color || 'gold'})"><b>${esc(title)}</b>${sub ? `<span>${sub}</span>` : ''}${acts ? `<div class="acts">${acts}</div>` : ''}</div>`;
 const mini = (label, val, color, small) => `<div class="mini" style="--c:var(--${color})"><span>${esc(label)}</span><b>${val}</b>${small ? `<small>${small}</small>` : ''}</div>`;
 const cardFull = el => { const h = el.querySelector('.head'); if (h) h.appendChild(fullscreenBtn(el)); };
+// مخطط زمني للجلسات: يومي حتى 45 يومًا، أسبوعي حتى 180، وشهري لما فوقها، مع أزرار للتبديل
+const monL = iso => new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn', { month: 'long' }).format(new Date(iso + 'T12:00:00Z'));
+const monS = iso => new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn', { month: 'short' }).format(new Date(iso + 'T12:00:00Z'));
+const dowOf = iso => new Date(iso + 'T12:00:00Z').getUTCDay();
+function timeChart(host, recs, from, to, noun = 'جلسة') {
+  if (!host) return;
+  const days = []; for (let d = from; d <= to; d = A.addDays(d, 1)) days.push(d);
+  const cnt = {}; recs.forEach(r => { cnt[r.rec_date] = (cnt[r.rec_date] || 0) + 1; });
+  const key = from + '|' + to, auto = days.length <= 45 ? 'day' : days.length <= 180 ? 'week' : 'month';
+  let g = host.dataset.tcKey === key && host.dataset.tcG ? host.dataset.tcG : auto;
+  const GL = { day: 'يومي', week: 'أسبوعي', month: 'شهري' };
+  const worked = days.filter(d => cnt[d]).length, total = recs.length;
+  const draw = () => {
+    host.dataset.tcKey = key; host.dataset.tcG = g;
+    let cols;
+    if (g === 'day') cols = days.map((d, i) => { const n = cnt[d] || 0, first = i === 0 || d.slice(8) === '01', w = dowOf(d);
+      return { n, lab: d.slice(8), sub: first ? monL(d) : '', sep: first && i > 0, off: w === 5 || w === 6, tip: `${A.dayName(d)} ${A.greg(d)}: ${fmtNum(n)} ${noun}` }; });
+    else {
+      const m = new Map();
+      days.forEach(d => { const k = g === 'week' ? A.addDays(d, -dowOf(d)) : d.slice(0, 7); if (!m.has(k)) m.set(k, { a: d, b: d, n: 0 }); const o = m.get(k); o.b = d; o.n += cnt[d] || 0; });
+      const arr = [...m.values()];
+      cols = arr.map((o, i) => {
+        const prev = arr[i - 1];
+        if (g === 'week') { const newM = !prev || prev.a.slice(5, 7) !== o.a.slice(5, 7);
+          return { n: o.n, lab: o.a === o.b ? `${+o.a.slice(8)}` : `${+o.a.slice(8)}–${+o.b.slice(8)}`, ltr: true, sub: newM ? monS(o.a) : '', sep: newM && i > 0, tip: `الأسبوع ${A.greg(o.a)} – ${A.greg(o.b)}: ${fmtNum(o.n)} ${noun}` }; }
+        const newY = !prev || prev.a.slice(0, 4) !== o.a.slice(0, 4);
+        return { n: o.n, lab: monS(o.a), sub: newY ? o.a.slice(0, 4) : '', sep: newY && i > 0, tip: `${monL(o.a)} ${o.a.slice(0, 4)}: ${fmtNum(o.n)} ${noun}` };
+      });
+    }
+    const mx = Math.max(1, ...cols.map(c => c.n));
+    const info = `${A.greg(from)} – ${A.greg(to)} · تجميع ${GL[g]}${worked ? ` · متوسط ${fmtNum(total / worked, 1)} ${noun} في يوم العمل` : ''}`;
+    host.innerHTML = `<div class="tc-bar"><span class="hint">${info}</span><div class="seg">${Object.entries(GL).map(([k, l]) => `<button type="button" data-tcg="${k}" aria-pressed="${g === k}">${l}</button>`).join('')}</div></div>
+      <div class="cols-chart${g === 'day' ? '' : ' wide'}">${cols.map(c => `<div class="col${c.sep ? ' sep' : ''}${c.off ? ' off' : ''}" title="${esc(c.tip)}"><span class="v">${c.n || ''}</span><span class="bw"><span class="b" style="height:${(c.n / mx * 100).toFixed(1)}%"></span></span><span class="l">${c.ltr ? `<bdi dir="ltr">${esc(c.lab)}</bdi>` : esc(c.lab)}</span><span class="m">${esc(c.sub)}</span></div>`).join('')}</div>`;
+    host.querySelectorAll('[data-tcg]').forEach(b => b.onclick = () => { g = b.dataset.tcg; draw(); });
+  };
+  draw();
+}
 function bars(items, color, fmt) {
   const max = Math.max(1, ...items.map(i => i[1]));
   return `<div class="bars">${items.map(([l, v, c]) => `<div class="br"><span class="lb" title="${esc(l)}">${esc(l)}</span><span class="t"><span class="f" style="width:${(v / max * 100).toFixed(1)}%;background:${c || color || 'var(--teal)'}"></span></span><span class="n">${fmt ? fmt(v) : fmtNum(v)}</span></div>`).join('') || '<div class="empty">لا توجد بيانات</div>'}</div>`;
@@ -1142,7 +1186,7 @@ SECTIONS.exams = el => {
   EX.tab = 'stages';
   if (EX.edit) { const sid = EX.edit, tab = EX.editTab || 'settings'; EX.edit = null;
     el.innerHTML = `${secHead('محرر الاختبار', 'الإعدادات والأسئلة والاستيراد من الإكسل والمعاينة', 'amber', `<button class="btn ghost sm" id="back">‹ كل الاختبارات</button>`)}
-      <iframe class="plan-frame" id="ef" src="exam.html?v=20261213j&embed=1&stage=${encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
+      <iframe class="plan-frame" id="ef" src="exam.html?v=20261213k&embed=1&stage=${encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#ef'), fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
     f.onload = () => { fit(); try { new ResizeObserver(fit).observe(f.contentDocument.body); } catch (e) {} };
@@ -1728,7 +1772,7 @@ SECTIONS.plans = async el => {
   const edit = SECTIONS.plans.edit, tab = SECTIONS.plans.tab; SECTIONS.plans.edit = null; SECTIONS.plans.tab = null;
   if (edit) {
     el.innerHTML = `${secHead(edit === 'new' ? 'خطة جديدة' : tab === 'assign' ? 'إضافة طلاب للخطة' : 'تعديل الخطة', 'التعديلات لا تؤثر على ما رُصد سابقًا', 'gold', `<button class="btn ghost sm" id="back">رجوع لقائمة الخطط</button>`)}
-      <iframe class="plan-frame" id="pf" src="plans.html?v=20261213j&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
+      <iframe class="plan-frame" id="pf" src="plans.html?v=20261213k&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#pf');
     const fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
@@ -2282,9 +2326,6 @@ SECTIONS.reports = async el => {
   const avgPct = (() => { const v = per.map(x => x.st.pct).filter(x => x != null); return v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length) : null; })();
   const tBars = D.teachers.map(t => { const rs = recs.filter(r => r.teacher_id === t.id); const sc = rs.filter(r => r.score != null).map(r => +r.score); return [t.name, rs.length, sc.length ? sc.reduce((a, b) => a + b, 0) / sc.length : 0]; }).filter(x => x[1]).sort((a, b) => b[1] - a[1]);
   const rBars = D.rooms.map(r => [r.name, recs.filter(x => x.room_id === r.id).length]).filter(x => x[1]).sort((a, b) => b[1] - a[1]);
-  const daysList = []; for (let d = st.from; d <= st.to && daysList.length < 120; d = A.addDays(d, 1)) daysList.push(d);
-  const perDay = daysList.map(d => [d, recs.filter(r => r.rec_date === d).length]);
-  const maxDay = Math.max(1, ...perDay.map(x => x[1]));
   // بيانات الطلاب: كل غير المؤرشفين (مع فلتر الحالة وفلاتر المعلم والفترة والخطة)
   const SC = studentProfileCards(studs);
   const pctBands = [['90٪ فأكثر', per.filter(x => x.st.pct >= 90).length, 'var(--green)'], ['70–89٪', per.filter(x => x.st.pct >= 70 && x.st.pct < 90).length, 'var(--teal)'], ['50–69٪', per.filter(x => x.st.pct >= 50 && x.st.pct < 70).length, 'var(--amber)'], ['أقل من 50٪', per.filter(x => x.st.pct != null && x.st.pct < 50).length, 'var(--red)']];
@@ -2305,13 +2346,14 @@ SECTIONS.reports = async el => {
       <div class="card span4 c-green"><div class="head"><h3>نسبة الإنجاز للطلاب</h3><span class="hint">في الفترة</span></div>${donut(pctBands, 'طالب')}<p class="note">مستوى الإنجاز = ما رُصد من «المهمة الأساسية» ÷ المستحق حسب الخطة في الفترة، بعد طرح الاستئذان وأيام التوقف.</p></div>
     </div>
     <div class="grid">
+      <div class="card span12 c-amber"><div class="head"><h3>الجلسات اليومية</h3></div><div id="repTime"></div></div>
       <div class="card span6 c-blue"><div class="head"><h3>الجلسات حسب المعلم</h3></div>${bars(tBars.map(x => [x[0], x[1]]), 'var(--blue)')}</div>
       <div class="card span6 c-violet"><div class="head"><h3>متوسط الدرجة حسب المعلم</h3></div>${bars(tBars.map(x => [x[0], x[2]]), 'var(--violet)', v => fmtNum(v, 2))}</div>
-      <div class="card span12 c-amber"><div class="head"><h3>الجلسات اليومية</h3></div><div class="cols-chart">${perDay.map(([d, n]) => `<div class="col" title="${A.greg(d)}: ${n}"><span class="v">${n || ''}</span><span class="bw"><span class="b" style="height:${(n / maxDay * 100).toFixed(1)}%"></span></span><span class="l">${d.slice(8)}</span></div>`).join('')}</div></div>
       <div class="card span12 c-teal"><div class="head"><h3>الجلسات حسب الفترة</h3></div>${bars(rBars, 'var(--teal)')}</div>
     </div>
     <div class="sec-h" style="--c:var(--green)"><b>إنجاز الطلاب</b><span>اضغط على العنوان للترتيب، وعلى الطالب لفتح ملفه</span></div>
     <div class="card c-green" id="achCard"><div class="head"><h3>جدول الإنجاز</h3></div><div id="achTbl"></div></div></div>`;
+  timeChart($('#repTime'), recs, st.from, st.to);
   const DCr = await loadDayCounts(st.from, st.to);
   dataTable($('#achTbl'), { rows: per.map(x => { const c = dcOf(DCr, x.s.id); return { s: x.s, name: x.s.name, teacher: x.s.teacher, room: x.s.room, expected: x.st.expected, ach: c.done + c.madeup, present: c.done, makeup: c.madeup, excused: c.leave, absent: c.stumble, pct: x.st.pct, avg: x.st.avg, mem: x.st.memorized, last: x.st.last }; }), sortKey: 'pct', dir: -1, pageSize: 300, onRow: r => studentFile(r.s.id), cols: [
     { key: 'name', label: 'الطالب' }, { key: 'teacher', label: 'المعلم', filter: true }, { key: 'room', label: 'الفترة', filter: true }, { key: 'expected', label: 'أيام الخطة', num: true }, { key: 'ach', label: 'أيام الحضور', num: true },
@@ -2592,9 +2634,7 @@ SECTIONS.tsess = async el => {
   $('#tsBars').innerHTML = bars(rows.filter(r => r.sessions).sort((a, b) => b.sessions - a.sessions).map(r => [r.name, r.sessions]), 'var(--blue)', v => fmtNum(v) + ' جلسة');
   if (st.mode === 'range') {
     $('#tsChartT').textContent = 'الجلسات اليومية';
-    const per = datesBetween(from, to).slice(-120).map(d => [d, recs.filter(r => r.rec_date === d).length]);
-    const mx = Math.max(1, ...per.map(x => x[1]));
-    $('#tsChart').innerHTML = `<div class="cols-chart">${per.map(([d, n]) => `<div class="col" title="${A.dayName(d)} ${A.greg(d)}: ${n}"><span class="v">${n || ''}</span><span class="bw"><span class="b" style="height:${(n / mx * 100).toFixed(1)}%"></span></span><span class="l">${d.slice(8)}</span></div>`).join('')}</div>`;
+    timeChart($('#tsChart'), recs, from, to);
   } else {
     $('#tsChartT').textContent = 'الجلسات حسب الساعة';
     const hrs = {}; recs.forEach(r => { if (!r.created_at) return; const h = hhmm(r.created_at).slice(0, 2); hrs[h] = (hrs[h] || 0) + 1; });
