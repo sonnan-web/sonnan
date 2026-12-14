@@ -21,11 +21,11 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261214j">
+<link rel="stylesheet" href="app.css?v=20261214k">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="app.js?v=20261214j"></script>
-<script src="admissions.js?v=20261214j"></script>
+<script src="app.js?v=20261214k"></script>
+<script src="admissions.js?v=20261214k"></script>
 <style>
 .plan-frame{width:100%;min-height:80vh;border:0;border-radius:12px;background:transparent}
 .cols-chart{display:flex;gap:3px;height:150px;align-items:stretch;overflow-x:auto;padding-bottom:2px}
@@ -1189,7 +1189,7 @@ SECTIONS.exams = el => {
   EX.tab = 'stages';
   if (EX.edit) { const sid = EX.edit, tab = EX.editTab || 'settings'; EX.edit = null;
     el.innerHTML = `${secHead('محرر الاختبار', 'الإعدادات والأسئلة والاستيراد من الإكسل والمعاينة', 'amber', `<button class="btn ghost sm" id="back">‹ كل الاختبارات</button>`)}
-      <iframe class="plan-frame" id="ef" src="exam.html?v=20261214j&embed=1&stage=${encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
+      <iframe class="plan-frame" id="ef" src="exam.html?v=20261214k&embed=1&stage=${encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#ef'), fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
     f.onload = () => { fit(); try { new ResizeObserver(fit).observe(f.contentDocument.body); } catch (e) {} };
@@ -1435,16 +1435,21 @@ async function actionPopup(s, ctx) {
     <label class="f" id="apPw" hidden>رد الطالب <span class="hint">مطلوب</span><textarea id="apP" rows="3" placeholder="اكتب ما ردّ به الطالب"></textarea></label>
     <label class="f" id="apXw" hidden><span id="apXl">سبب القرار</span> <span class="hint">مطلوب، ويُكتب في ملف الطالب</span><textarea id="apX" rows="3"></textarea></label>
     <p class="hint" id="apXh" hidden></p>
+    <label class="f" id="apCw" hidden><span id="apCl">تاريخ الإغلاق</span><input id="apC" type="date" value="${TODAY}" max="${TODAY}"></label>
     ${s.phone ? `<a class="btn ghost" id="apWa" target="_blank" rel="noopener" href="#">فتح محادثة واتساب برسالة جاهزة</a>` : ''}
     <button class="btn" id="apGo" type="button">تسجيل الإجراء</button>
     <p class="hint">يُسجَّل صفًا مستقلًا في «سجل الإجراءات». «أُغلق الإجراء» يُغلق حالة الطالب المفتوحة.</p></div>`, root => {
-    let st = ACT_ST[0], edited = false;
+    let st = ACT_ST[0], edited = false, cEdited = false;
+    $('#apC', root).oninput = () => cEdited = true;
+    $('#apD', root).addEventListener('change', () => { if (!cEdited) $('#apC', root).value = $('#apD', root).value; });
     const keys = () => $$('[data-trk]:checked', root).map(x => x.dataset.trk);
     $('#apR', root).oninput = () => edited = true;
     $$('[data-trk]', root).forEach(x => x.onchange = () => { if (!edited) $('#apR', root).value = reasonOf(keys()); });
-    const XH = { 'متوقف': 'تتجمد خطته: لا تعثر ولا واجب، ويختفي من المتابعة والرصد ولوحة الشرف، ويبقى دخوله. يُعاد بـ«إعادة للانتظام».', 'انسحب': 'تُنهى خطته ويُحفظ ملخصها، ويُزال من الغرف، ويُمنع دخوله، وتبقى سجلاته.', 'مفصول': 'تُنهى خطته ويُحفظ ملخصها، ويُزال من الغرف، ويُمنع دخوله، وتبقى سجلاته.' };
+    const XH = { 'متوقف': 'يتوقف الطالب مؤقتًا من هذا التاريخ: لا يُحسب عليه تعثر ولا واجبات، ويبقى حسابه ومقعده في فترته وسجلاته. وحين يعود تعيده للانتظام من ملفه.', 'انسحب': 'تُنهى خطته ويُحفظ ملخصها، ويُزال من الغرف، ويُمنع دخوله، وتبقى سجلاته.', 'مفصول': 'تُنهى خطته ويُحفظ ملخصها، ويُزال من الغرف، ويُمنع دخوله، وتبقى سجلاته.' };
     $$('[data-st]', root).forEach(b => b.onclick = () => { st = b.dataset.st; $$('[data-st]', root).forEach(x => x.setAttribute('aria-pressed', x === b));
       $('#apO', root).hidden = st !== 'أخرى'; $('#apPw', root).hidden = st !== 'رد الطالب'; $('#apXw', root).hidden = !STU_APPLY[st]; $('#apXh', root).hidden = !STU_APPLY[st];
+      $('#apCw', root).hidden = !(st === 'أُغلق الإجراء' || STU_APPLY[st]);
+      $('#apCl', root).textContent = st === 'متوقف' ? 'تاريخ الإيقاف' : st === 'انسحب' ? 'تاريخ الانسحاب' : st === 'مفصول' ? 'تاريخ الفصل' : 'تاريخ الإغلاق';
       if (STU_APPLY[st]) { $('#apXl', root).textContent = 'سبب ' + (st === 'متوقف' ? 'الإيقاف' : st === 'انسحب' ? 'الانسحاب' : 'الفصل'); $('#apXh', root).textContent = XH[st]; }
       if (st === 'أخرى') $('#apO', root).focus(); if (st === 'رد الطالب') $('#apP', root).focus(); });
     // إشعار المنصة والبريد: نص الرسالة هو ما يصل للطالب، ويُملأ بنص جاهز يمكن تعديله
@@ -1468,13 +1473,15 @@ async function actionPopup(s, ctx) {
       if (STU_APPLY[st] && !decision) return toast('اكتب سبب القرار', true);
       const mth0 = $('#apM', root).value;
       if (SENDS(mth0)) { if (!$('#apA', root).value.trim()) return toast('اكتب الرسالة التي تصل للطالب في الخانة المخصصة لها', true); if (!s.user_id) return toast('لا يوجد حساب للطالب لإرسال الإشعار', true); }
-      if (STU_APPLY[st] && !await applyStudentStatus(s, st, decision, $('#apD', root).value || TODAY)) return;
+      const cDate = $('#apC', root).value || $('#apD', root).value || TODAY;
+      if ((st === 'أُغلق الإجراء' || STU_APPLY[st]) && cDate > TODAY) return toast('التاريخ لا يكون في المستقبل', true);
+      if (STU_APPLY[st] && !await applyStudentStatus(s, st, decision, cDate)) return;
       const reasonV = $('#apR', root).value.trim(), method = $('#apM', root).value, date = $('#apD', root).value || TODAY, summary = [$('#apA', root).value.trim(), decision ? 'سبب القرار: ' + decision : ''].filter(Boolean).join('\n'), trk = keys();
       const closes = status === 'أُغلق الإجراء' || !!STU_APPLY[status];
       let caseId = cur?.id;
       if (!caseId) { const { data, error } = await db.from('follow_up_actions').insert({ student_id: s.id, case_date: date, reason: reasonV || null, status, created_by: me.id }).select('id').single(); if (error) return toast(error.message, true); caseId = data.id; }
       const { error } = await db.from('follow_up_contacts').insert({ action_id: caseId, contact_date: date, method, summary: summary || null, reply: reply || null, status, reason: reasonV || null, tracks: trk.length ? trk : null, created_by: me.id }); if (error) return toast(error.message, true);
-      await db.from('follow_up_actions').update({ status, ...(closes ? { closed_at: new Date().toISOString(), outcome: decision || summary || null } : {}) }).eq('id', caseId);
+      await db.from('follow_up_actions').update({ status, ...(closes ? { closed_at: closedAtOf(cDate), outcome: decision || summary || null } : {}) }).eq('id', caseId);
       // يُسجَّل المستوى المستحق كي لا يُستحق مرة ثانية في المدة نفسها
       for (const d of dues.filter(d => trk.includes(d.key) && d.pend)) await db.from('discipline_events').insert({ student_id: s.id, plan_id: P.id, kind: d.pend.kind, level: d.pend.level, label: d.pend.label, track: d.key, seq: d.pend.seq, event_date: date, reason: reasonV, details: { stumble_dates: d.dates, from, to, action: caseId }, created_by: me.id });
       let nErr = null;
@@ -1688,6 +1695,10 @@ function actionsLog(box, X, only) {
     ...X.fc.map(c => { const f = caseById[c.action_id] || {}, s = D.studentById[f.student_id] || {}; return { c, f, s, caseDate: f.case_date || '', date: (c.contact_date || c.created_at || '').slice(0, 10), name: s.name || '—', teacher: s.teacher || '—', reason: c.reason || f.reason || '', status: c.status || f.status || '', method: c.method || '', reply: c.reply || '', summary: c.summary || '' }; }),
     ...X.fa.filter(f => f.contact_date).map(f => { const s = D.studentById[f.student_id] || {}; return { f, s, caseDate: f.case_date || '', date: f.contact_date, name: s.name || '—', teacher: s.teacher || '—', reason: f.reason || '', status: f.status || '', method: f.contact_method || '', reply: f.student_reply || '', summary: f.action_summary || '' }; })];
   if (only) for (let i = rows.length - 1; i >= 0; i--) if (!only.has(rows[i].f.student_id)) rows.splice(i, 1);
+  // آخر صف في كل حالة يعرض وضع الحالة نفسها، وما قبله «رد الطالب» إن كان عليه رد
+  const ord = r => (r.date || '') + (r.c?.created_at || '');
+  const lastOf = {}; rows.forEach(r => { const k = r.f.id; if (k && (!lastOf[k] || ord(r) >= ord(lastOf[k]))) lastOf[k] = r; });
+  rows.forEach(r => { if (r.f.id && lastOf[r.f.id] === r) r.status = r.f.status || r.status; else if (r.reply) r.status = 'رد الطالب'; r.closed = riyDate(r.f.closed_at); });
   const sts = [...new Set(rows.map(r => r.status).filter(Boolean))];
   box.innerHTML = `<div class="card c-orange" id="lgCard"><div class="head"><h3>سجل الإجراءات</h3><span class="hint">كل إجراء صف مستقل</span></div>
     <div class="tbl-tools" style="margin:0 0 8px;flex-wrap:wrap"><input type="search" id="lgQ" placeholder="اسم الطالب" value="${esc(AC.lq || '')}" style="width:200px">
@@ -1699,23 +1710,29 @@ function actionsLog(box, X, only) {
     { key: 'date', label: 'تاريخ الإجراء', html: r => r.date ? A.greg(r.date) : '—' }, { key: 'name', label: 'اسم الطالب', html: r => esc(r.name) + (r.s?.status && r.s.status !== 'active' ? ` <span class="pill ${(A.STU_STATUS?.[r.s.status] || [])[1] || 'plain'}">${esc((A.STU_STATUS?.[r.s.status] || [r.s.status])[0])}</span>` : '') }, { key: 'reason', label: 'سبب التعثر', html: r => cut(r.reason, 90) },
     { key: 'method', label: 'طريقة التواصل' },
     { key: 'summary', label: 'خلاصة إجراء المشرف', html: r => cut(r.summary, 90) }, { key: 'reply', label: 'خلاصة رد الطالب', html: r => cut(r.reply, 90) },
-    { key: 'status', label: 'حالة الإجراء', html: r => `<span class="pill ${CASE_ST[r.status] || 'plain'}">${esc(r.status || '—')}</span>` }] });
+    { key: 'status', label: 'حالة الإجراء', html: r => `<span class="pill ${CASE_ST[r.status] || 'plain'}">${esc(r.status || '—')}</span>` },
+    { key: 'closed', label: 'تاريخ الإغلاق', html: r => r.closed && lastOf[r.f.id] === r ? A.greg(r.closed) : '<span class="muted">—</span>' }] });
   draw();
   $('#lgQ').oninput = e => { AC.lq = e.target.value.trim(); draw(); };
   $('#lgS').onchange = e => { AC.status = e.target.value; draw(); };
-  $('#lgExp').onclick = () => A.exportXlsx('سجل إجراءات المشرف - ' + TODAY, 'سجل إجراءات المشرف', [['تاريخ الإجراء', r => r.date], ['اسم الطالب', r => r.name], ['سبب التعثر', r => r.reason], ['طريقة التواصل', r => r.method], ['خلاصة اجراء المشرف', r => r.summary], ['خلاصة رد الطالب', r => r.reply], ['حالة الإجراء', r => r.status]], list());
+  $('#lgExp').onclick = () => A.exportXlsx('سجل إجراءات المشرف - ' + TODAY, 'سجل إجراءات المشرف', [['تاريخ الإجراء', r => r.date], ['اسم الطالب', r => r.name], ['سبب التعثر', r => r.reason], ['طريقة التواصل', r => r.method], ['خلاصة اجراء المشرف', r => r.summary], ['خلاصة رد الطالب', r => r.reply], ['حالة الإجراء', r => r.status], ['تاريخ الإغلاق', r => lastOf[r.f.id] === r ? r.closed : '']], list());
   cardFull($('#lgCard'));
 }
 let X_openCache = [];
 const X_open = sid => X_openCache.some(f => f.student_id === sid && !f.closed_at);
 // تفاصيل الحالة: بطاقة مختصرة، ثم سجل التواصل (ولكل تواصل رد الطالب عليه)، ثم خطوة واحدة: تواصل جديد أو تسجيل رد أو إغلاق
 const followTpl = s => `السلام عليكم ورحمة الله ${s.name.split(' ')[0]}،\nنطمئن عليك ونذكّرك برسالتنا السابقة. نحن هنا لمساعدتك حتى تواصل بإذن الله، فطمئنّا عليك.\nإدارة برنامج ${s.plan !== '—' ? s.plan : 'السنة'}`;
+// خيارات إغلاق الحالة: [الحالة المحفوظة، الزر، الشرح، اسم خانة النص (null بلا نص)]
 const CLOSE_OUT = [
-  ['أغلقت الحالة', 'عاد للانتظام', 'تُغلق الحالة، ويبقى الطالب منتظمًا في خطته.'],
-  ['لم يتم التجاوب', 'لم يتجاوب', 'تُغلق الحالة على أنه لم يتجاوب، ويبقى الطالب في خطته.'],
-  ['متوقف', 'إيقاف مؤقت', 'تتجمد خطته دون إنهائها: لا تعثر ولا واجب حتى تعيده للانتظام. ويبقى دخوله وسجلاته.'],
-  ['انسحب', 'انسحب', 'يُنهى التحاقه: تُنهى خطته ويُحفظ ملخصها، ويتوقف دخوله، وتبقى سجلاته.'],
-  ['مفصول', 'فصل الطالب', 'يُنهى التحاقه: تُنهى خطته ويُحفظ ملخصها، ويتوقف دخوله، وتبقى سجلاته.']];
+  ['أغلقت الحالة', 'رد الطالب', 'تُغلق الحالة ويُحفظ رد الطالب في سجل التواصل.', 'رد الطالب'],
+  ['لم يتم التجاوب', 'لم يرد الطالب', 'تُغلق الحالة على أن الطالب لم يرد، ويبقى في خطته.', null],
+  ['متوقف', 'إيقاف مؤقت', 'يتوقف الطالب مؤقتًا من هذا التاريخ: لا يُحسب عليه تعثر ولا واجبات، ويبقى حسابه ومقعده في فترته وسجلاته. وحين يعود تعيده للانتظام من ملفه.', 'سبب الإيقاف'],
+  ['انسحب', 'انسحب', 'يُنهى التحاقه: تُنهى خطته ويُحفظ ملخصها، ويتوقف دخوله، وتبقى سجلاته.', 'سبب الانسحاب'],
+  ['مفصول', 'مفصول', 'يُنهى التحاقه: تُنهى خطته ويُحفظ ملخصها، ويتوقف دخوله، وتبقى سجلاته.', 'سبب الفصل'],
+  ['أخرى', 'أخرى', 'تُغلق الحالة فقط، دون أي أثر على الطالب.', 'نتيجة الإغلاق']];
+// تاريخ الإغلاق: اليوم بالوقت الحالي، وغيره ظهر ذلك اليوم بتوقيت الرياض
+const closedAtOf = d => !d || d === TODAY ? new Date().toISOString() : d + 'T12:00:00+03:00';
+const riyDate = t => t ? new Date(t).toLocaleDateString('en-CA', { timeZone: 'Asia/Riyadh' }) : '';
 async function caseDrawer(c, step) {
   const f = c.f, s = c.s || D.studentById[f.student_id] || {};
   const { data: cs0 } = await db.from('follow_up_contacts').select('*').eq('action_id', f.id).order('created_at', { ascending: true });
@@ -1740,14 +1757,14 @@ async function caseDrawer(c, step) {
     close: `<div class="seg" id="co">${CLOSE_OUT.map(([k, l]) => `<button type="button" data-co="${k}" aria-pressed="false">${l}</button>`).join('')}</div>
       <p class="hint" id="coH" style="margin-top:6px">اختر نتيجة الحالة.</p>
       <div id="coF" hidden>
-        <label class="f">خلاصة الإغلاق <span class="hint" id="coNH">اختياري</span><input id="coN" type="text" placeholder="مثال: التزم بعد التواصل"></label>
-        <label class="f" id="coDW" hidden>تاريخ القرار <span class="hint">تُغلق به فترة الطالب</span><input id="coD" type="date" value="${TODAY}" max="${TODAY}"></label>
+        <label class="f" id="coNW"><span id="coNL">النص</span> <span class="hint">مطلوب</span><textarea id="coN" rows="2"></textarea></label>
+        <label class="f"><span id="coDL">تاريخ الإغلاق</span><input id="coD" type="date" value="${TODAY}" max="${TODAY}"></label>
         <button class="btn danger block" id="coGo" type="button" style="margin-top:4px">إغلاق الحالة</button></div>`
   };
   const STEPS = [['contact', 'تواصل جديد'], ['reply', 'تسجيل رد الطالب'], ['close', 'إغلاق الحالة']];
   drawer(`حالة: ${s.name || ''}`, `<div class="stack">
     <div class="card" style="padding:8px 12px"><div class="row"><b>${esc(f.reason || 'بلا سبب محدد')}</b><span class="pill ${CASE_ST[f.status] || 'plain'}">${esc(f.status)}</span></div>
-      <div class="hint">فُتحت ${A.greg(f.case_date)}${[s.teacher, s.plan].filter(x => x && x !== '—').map(x => ' · ' + esc(x)).join('')}${s.phone ? ` · <span dir="ltr">${esc(s.phone)}</span>` : ''}${f.outcome ? ' · الخاتمة: ' + esc(f.outcome) : ''}</div></div>
+      <div class="hint">فُتحت: ${A.greg(f.case_date)}${f.closed_at ? ` · أُغلقت: ${A.greg(riyDate(f.closed_at))}` : ''}${[s.teacher, s.plan].filter(x => x && x !== '—').map(x => ' · ' + esc(x)).join('')}${s.phone ? ` · <span dir="ltr">${esc(s.phone)}</span>` : ''}${f.outcome ? ' · الخاتمة: ' + esc(f.outcome) : ''}</div></div>
     <div class="card" style="padding:10px 12px"><h3 style="margin-bottom:6px">سجل التواصل (${log.length})</h3>
       ${log.map(entry).join('') || '<div class="empty">لا يوجد تواصل بعد.</div>'}</div>
     ${open ? `<div class="card c-blue" style="padding:10px 12px"><h3 style="margin-bottom:6px">الخطوة التالية</h3>
@@ -1780,8 +1797,8 @@ async function caseDrawer(c, step) {
       b.disabled = true;
       try {
         if (method === 'إشعار في المنصة' || method === 'بريد إلكتروني') { if (!s.user_id) throw new Error('لا يوجد حساب للطالب'); await notify([s.user_id], 'follow_up', 'رسالة من إدارة البرنامج', msg, method === 'بريد إلكتروني' ? ['email', 'inbox'] : ['inbox', 'push'], null, { action: f.id }); }
-        const { error } = await db.from('follow_up_contacts').insert({ action_id: f.id, method, summary: msg, reply: rep || null, created_by: me.id }); if (error) throw error;
         const nst = rep ? 'رد الطالب' : 'بانتظار رد الطالب';
+        const { error } = await db.from('follow_up_contacts').insert({ action_id: f.id, method, summary: msg, reply: rep || null, status: nst, created_by: me.id }); if (error) throw error;
         await db.from('follow_up_actions').update({ status: nst }).eq('id', f.id); f.status = nst;
       } catch (e) { b.disabled = false; return toast(e.message || String(e), true); }
       toast('سُجّل التواصل'); caseDrawer({ ...c, f }); after();
@@ -1792,26 +1809,43 @@ async function caseDrawer(c, step) {
       const txt = $('#rTxt', root).value.trim(); if (!txt) return toast('اكتب رد الطالب', true);
       const x = $('#rTo', root) ? log[+$('#rTo', root).value] : pending[0]; b.disabled = true;
       const { error } = x.legacy ? await db.from('follow_up_actions').update({ student_reply: txt, status: 'رد الطالب' }).eq('id', f.id)
-        : await db.from('follow_up_contacts').update({ reply: txt }).eq('id', x.id);
+        : await db.from('follow_up_contacts').update({ reply: txt, status: 'رد الطالب' }).eq('id', x.id);
       if (error) { b.disabled = false; return toast(error.message, true); }
       if (x.legacy) f.student_reply = txt; else await db.from('follow_up_actions').update({ status: 'رد الطالب' }).eq('id', f.id);
       f.status = 'رد الطالب'; toast('حُفظ رد الطالب'); caseDrawer({ ...c, f }, 'contact'); after();
     });
-    // إغلاق الحالة: اختيار النتيجة ثم التأكيد
+    // إغلاق الحالة: اختيار النتيجة ثم خاناتها ثم التأكيد
     let out = null;
     $$('[data-co]', root).forEach(b => b.onclick = () => {
       out = b.dataset.co; $$('[data-co]', root).forEach(x => x.setAttribute('aria-pressed', x === b));
       const o = CLOSE_OUT.find(x => x[0] === out); $('#coH', root).textContent = o[2]; $('#coF', root).hidden = false;
-      $('#coDW', root).hidden = !STU_APPLY[out]; $('#coNH', root).textContent = STU_APPLY[out] ? 'مطلوب' : 'اختياري';
+      $('#coNW', root).hidden = !o[3]; if (o[3]) $('#coNL', root).textContent = o[3];
+      $('#coDL', root).textContent = out === 'متوقف' ? 'تاريخ الإيقاف' : out === 'انسحب' ? 'تاريخ الانسحاب' : out === 'مفصول' ? 'تاريخ الفصل' : 'تاريخ الإغلاق';
       $('#coGo', root).textContent = 'إغلاق الحالة: ' + o[1];
     });
     $('#coGo', root) && ($('#coGo', root).onclick = async () => {
       const b = $('#coGo', root); if (!out || b.disabled) return;
-      const note = $('#coN', root).value.trim();
-      if (STU_APPLY[out] && !note) return toast('اكتب سبب القرار في «خلاصة الإغلاق»', true);
+      const o = CLOSE_OUT.find(x => x[0] === out), note = o[3] ? $('#coN', root).value.trim() : '', date = $('#coD', root).value || TODAY;
+      if (o[3] && !note) return toast('اكتب ' + o[3], true);
+      if (date > TODAY) return toast('التاريخ لا يكون في المستقبل', true);
+      if (date < (f.case_date || '')) return toast('تاريخ الإغلاق قبل تاريخ فتح الحالة', true);
+      const lastD = log.length ? log[log.length - 1].contact_date || '' : ''; if (date < lastD) return toast('تاريخ الإغلاق قبل آخر تواصل (' + A.greg(lastD) + ')', true);
       b.disabled = true;
-      if (STU_APPLY[out] && !await applyStudentStatus(s, out, note, $('#coD', root)?.value || TODAY)) { b.disabled = false; return; }
-      const { error } = await db.from('follow_up_actions').update({ status: out, outcome: note || null, closed_at: new Date().toISOString() }).eq('id', f.id); if (error) { b.disabled = false; return toast(error.message, true); }
+      if (STU_APPLY[out] && !await applyStudentStatus(s, out, note, date)) { b.disabled = false; return; }
+      const status = out === 'أخرى' ? note : out;
+      try {
+        const last = log[log.length - 1], noRep = [...log].reverse().find(x => !x.reply);
+        let r = { error: null };
+        if (out === 'أغلقت الحالة') {
+          if (noRep?.legacy) r = await db.from('follow_up_actions').update({ student_reply: note }).eq('id', f.id);
+          else if (noRep) r = await db.from('follow_up_contacts').update({ reply: note, status: noRep === last ? status : 'رد الطالب' }).eq('id', noRep.id);
+          else r = await db.from('follow_up_contacts').insert({ action_id: f.id, contact_date: date, method: 'إغلاق', reply: note, status, created_by: me.id });
+          if (!r.error && noRep && noRep !== last && !last.legacy) r = await db.from('follow_up_contacts').update({ status }).eq('id', last.id);
+        } else if (last && !last.legacy) r = await db.from('follow_up_contacts').update({ status }).eq('id', last.id);
+        else if (!last) r = await db.from('follow_up_contacts').insert({ action_id: f.id, contact_date: date, method: 'إغلاق', summary: note || null, status, created_by: me.id });
+        if (r.error) throw r.error;
+        const { error } = await db.from('follow_up_actions').update({ status, outcome: out === 'أغلقت الحالة' ? null : (note || null), closed_at: closedAtOf(date) }).eq('id', f.id); if (error) throw error;
+      } catch (e) { b.disabled = false; return toast(e.message || String(e), true); }
       toast('أُغلقت الحالة'); closeDrawer(); await loadCore(); route();
     });
     $('#reopen', root) && ($('#reopen', root).onclick = async () => { await db.from('follow_up_actions').update({ status: 'مفتوحة', closed_at: null }).eq('id', f.id); f.status = 'مفتوحة'; f.closed_at = null; caseDrawer({ ...c, f }); route(); });
@@ -1842,7 +1876,7 @@ SECTIONS.plans = async el => {
   const edit = SECTIONS.plans.edit, tab = SECTIONS.plans.tab; SECTIONS.plans.edit = null; SECTIONS.plans.tab = null;
   if (edit) {
     el.innerHTML = `${secHead(edit === 'new' ? 'خطة جديدة' : tab === 'assign' ? 'إضافة طلاب للخطة' : 'تعديل الخطة', 'التعديلات لا تؤثر على ما رُصد سابقًا', 'gold', `<button class="btn ghost sm" id="back">رجوع لقائمة الخطط</button>`)}
-      <iframe class="plan-frame" id="pf" src="plans.html?v=20261214j&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
+      <iframe class="plan-frame" id="pf" src="plans.html?v=20261214k&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#pf');
     const fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
