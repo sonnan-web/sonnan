@@ -22,9 +22,9 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261213t">
+<link rel="stylesheet" href="app.css?v=20261214a">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=20261213t"></script>
+<script src="app.js?v=20261214a"></script>
 <style>
 body{background:var(--bg);font-size:15px;-webkit-tap-highlight-color:transparent}
 .wl-top{position:sticky;top:0;z-index:20;background:rgba(15,47,51,.96);backdrop-filter:blur(8px);color:#fff;border-bottom:2px solid var(--gold);padding:max(8px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-left,0px)) 8px;display:flex;align-items:center;gap:10px}
@@ -126,7 +126,7 @@ function progCard(p) {
     p.book ? `الكتاب: ${esc(p.book)}` : '',
     p.days ? `مدة الخطة: ${fmtNum(p.days)} يومًا دراسيًا` : '',
     p.workdays?.length ? `أيام الدراسة: ${esc(daysList(p.workdays))}` : '',
-    p.recitation ? `تسميع مباشر مع معلم${p.recitation_days?.length ? ` (${esc(daysList(p.recitation_days))})` : ''}` : 'بلا جلسات تسميع',
+    p.recitation ? `تسميع مباشر مع معلم${p.recitation_mode === 'daily' ? ' في كل أيام الدراسة' : p.recitation_mode === 'days' && p.recitation_days?.length ? ` (${esc(daysList(p.recitation_days))})` : ''}` : 'بلا جلسات تسميع',
     esc(TEST[p.test_type] || TEST.none)
   ].filter(Boolean);
   return `<article class="prog">
