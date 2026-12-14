@@ -21,11 +21,11 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261214l">
+<link rel="stylesheet" href="app.css?v=20261214m">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="app.js?v=20261214l"></script>
-<script src="admissions.js?v=20261214l"></script>
+<script src="app.js?v=20261214m"></script>
+<script src="admissions.js?v=20261214m"></script>
 <style>
 .plan-frame{width:100%;min-height:80vh;border:0;border-radius:12px;background:transparent}
 .cols-chart{display:flex;gap:3px;height:150px;align-items:stretch;overflow-x:auto;padding-bottom:2px}
@@ -1189,7 +1189,7 @@ SECTIONS.exams = el => {
   EX.tab = 'stages';
   if (EX.edit) { const sid = EX.edit, tab = EX.editTab || 'settings'; EX.edit = null;
     el.innerHTML = `${secHead('محرر الاختبار', 'الإعدادات والأسئلة والاستيراد من الإكسل والمعاينة', 'amber', `<button class="btn ghost sm" id="back">‹ كل الاختبارات</button>`)}
-      <iframe class="plan-frame" id="ef" src="exam.html?v=20261214l&embed=1&stage=${encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
+      <iframe class="plan-frame" id="ef" src="exam.html?v=20261214m&embed=1&stage=${encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#ef'), fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
     f.onload = () => { fit(); try { new ResizeObserver(fit).observe(f.contentDocument.body); } catch (e) {} };
@@ -1866,7 +1866,7 @@ SECTIONS.plans = async el => {
   const edit = SECTIONS.plans.edit, tab = SECTIONS.plans.tab; SECTIONS.plans.edit = null; SECTIONS.plans.tab = null;
   if (edit) {
     el.innerHTML = `${secHead(edit === 'new' ? 'خطة جديدة' : tab === 'assign' ? 'إضافة طلاب للخطة' : 'تعديل الخطة', 'التعديلات لا تؤثر على ما رُصد سابقًا', 'gold', `<button class="btn ghost sm" id="back">رجوع لقائمة الخطط</button>`)}
-      <iframe class="plan-frame" id="pf" src="plans.html?v=20261214l&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
+      <iframe class="plan-frame" id="pf" src="plans.html?v=20261214m&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#pf');
     const fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
@@ -3000,7 +3000,7 @@ SECTIONS.activity = async el => {
     { key: 'pushL', label: 'الإشعارات', filter: true },
     { key: 'country', label: 'الدولة', filter: true },
     { key: 'platform', label: 'الجهاز', filter: true },
-    ...(isT ? [] : [{ key: 'nat', label: 'الجنسية', filter: true }, { key: 'status', label: 'الحالة', filter: true }]),
+    ...(isT ? [] : [{ key: 'status', label: 'الحالة', filter: true }]),
   ];
   const tbl = dataTable($('#acTbl'), { rows: shown, cols, sortKey: 'last', dir: -1, pageSize: 200,
     tools: `<button class="btn ghost sm" id="acAll" type="button">تحديد الظاهرين</button><button class="btn ghost sm" id="acNone" type="button">إلغاء التحديد</button>`,
@@ -3012,7 +3012,7 @@ SECTIONS.activity = async el => {
   syncSel();
   $('#acExp').onclick = () => A.exportXlsx(`نشاط ${isT ? 'المعلمين' : 'الطلاب'} - ${TODAY}`, 'نشاط المستخدمين',
     [['الاسم', r => r.name], ...(isT ? [] : [['الخطة', r => r.plan], ['المعلم', r => r.teacher], ['الفترة', r => r.room]]), ['آخر دخول', r => r.last || 'لم يدخل'], ['أيام الدخول في 30 يومًا', r => r.days30],
-     ['التطبيق', r => !r.tracked ? '' : r.inst ? 'مثبّت' : 'غير مثبّت'], ['الإشعارات', r => r.pushL], ['الدولة', r => r.country], ['الجهاز', r => r.platform], ...(isT ? [] : [['الجنسية', r => r.nat], ['الحالة', r => r.status]])], tbl.getRows());
+     ['التطبيق', r => !r.tracked ? '' : r.inst ? 'مثبّت' : 'غير مثبّت'], ['الإشعارات', r => r.pushL], ['الدولة', r => r.country], ['الجهاز', r => r.platform], ...(isT ? [] : [['الحالة', r => r.status]])], tbl.getRows());
   $('#acSend').onclick = () => {
     const sel = rows.filter(r => ACT.sel.has(r.uid));
     drawer(`إرسال إشعار (${sel.length})`, `<div class="stack">
