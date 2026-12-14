@@ -51,3 +51,24 @@ body{background:var(--bg);font-size:15px;-webkit-tap-highlight-color:transparent
 .room b{color:var(--primary);font-size:15.5px}.room span{color:var(--muted);font-size:13.5px;line-height:1.7}
 .room em{font-style:normal;font-weight:800;font-size:12.5px;color:var(--green)}.room em.few{color:#9A6A08}.room em.full{color:var(--muted)}
 .room:hover:not(:disabled){border-color:var(--gold)}.room:disabled{opacity:.55;cursor:default}
+
+/* اختيار بالبحث */
+.ap .pickbtn{width:100%;min-height:44px;text-align:start;padding:10px 12px;border:1px solid #d6dfe0;border-radius:12px;background:#fff;color:inherit;font:inherit;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:6px}
+.ap .pickbtn::after{content:'';border:5px solid transparent;border-top-color:#7a8b8e;margin-top:5px;flex:none}
+.ap .pickbtn .ph{color:#8a9799}
+.ap .pickbtn.dial{direction:ltr;justify-content:space-between}
+.pickov{position:fixed;inset:0;background:rgba(15,47,51,.45);z-index:1000;display:flex;align-items:flex-end;justify-content:center}
+.picksh{background:#fff;width:100%;max-width:520px;max-height:82vh;border-radius:18px 18px 0 0;display:flex;flex-direction:column;padding:12px 14px calc(12px + env(safe-area-inset-bottom));box-shadow:0 -8px 30px rgba(0,0,0,.2)}
+@media (min-width:700px){.pickov{align-items:center}.picksh{border-radius:18px;max-height:70vh}}
+.pickhd{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.pickx{border:0;background:#eef2f2;border-radius:50%;width:36px;height:36px;font-size:16px;cursor:pointer}
+.pickq{width:100%;padding:11px 12px;border:1px solid #d6dfe0;border-radius:12px;font:inherit;font-size:16px;margin-bottom:8px}
+.pickl{overflow-y:auto;display:grid;gap:2px}
+.picki{text-align:start;padding:11px 12px;border:0;border-radius:10px;background:transparent;font:inherit;cursor:pointer}
+.picki:hover,.picki:focus{background:#f1f5f5;outline:none}
+.picki.on{background:#e6f0f0;font-weight:800}
+.picki.other{color:#0f5d63;font-weight:800;border:1px dashed #9fb8ba;margin-top:4px}
+/* إظهار كلمة المرور */
+.pwwrap{position:relative;display:block}
+.pwwrap input{width:100%;padding-inline-end:48px}
+.pweye{position:absolute;inset-inline-end:2px;top:50%;transform:translateY(-50%);width:44px;height:44px;border:0;background:transparent;color:#5b6d70;cursor:pointer;display:grid;place-items:center}
