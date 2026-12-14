@@ -207,6 +207,64 @@
     });
   }
 
+  // قبل بدء الاختبار الإلكتروني: تعليمات وتحذير، ولا يبدأ حتى يُقرّ بقراءتها
+  const qWord = n => n === 1 ? 'سؤال واحد' : n === 2 ? 'سؤالان' : n <= 10 ? n + ' أسئلة' : n + ' سؤالًا';
+  const minWord = n => n === 1 ? 'دقيقة واحدة' : n === 2 ? 'دقيقتان' : n <= 10 ? n + ' دقائق' : n + ' دقيقة';
+  function examIntro(info = {}) {
+    return new Promise(res => {
+      const meta = [info.questions ? `<li>عدد الأسئلة: <b>${qWord(+info.questions)}</b></li>` : '',
+        `<li>المدة: <b>${info.minutes ? minWord(+info.minutes) + '</b>، تبدأ من ضغطك «ابدأ الاختبار» ولا تتوقف' : 'بلا وقت محدد</b>'}</li>`,
+        info.max ? `<li>المحاولة: <b>${info.attemptNo || 1} من ${info.max}</b></li>` : '',
+        info.pass != null ? `<li>درجة النجاح: <b>${+info.pass}٪</b></li>` : ''].join('');
+      drawer('قبل أن تبدأ الاختبار', `<div style="display:grid;gap:12px;font-size:14px;line-height:1.9">
+        ${info.title ? `<b style="font-size:16px">${esc(info.title)}</b>` : ''}
+        <ul style="margin:0;padding-inline-start:20px">${meta}</ul>
+        <div role="alert" style="border:2px solid #b42318;background:#fde8e6;color:#7a1a12;border-radius:12px;padding:10px 12px">
+          <b>تنبيه مهم</b>
+          <ul style="margin:6px 0 0;padding-inline-start:20px">
+            <li>بمجرد ضغطك «ابدأ الاختبار» تُحتسب لك محاولة.</li>
+            <li>لا تخرج من صفحة الاختبار حتى تسلّم: لا تبدّل التطبيق، ولا تفتح إشعارًا أو رسالة، ولا تقفل الشاشة، ولا تحدّث الصفحة ولا ترجع.</li>
+            <li><b>أي خروج من الصفحة يسلّم اختبارك فورًا بما أجبت عنه</b>، ويُصحَّح، وما لم تُجب عنه لا درجة له.</li>
+            <li>قبل البدء: فعّل وضع «عدم الإزعاج»، وتأكد من الإنترنت وشحن جهازك.</li>
+          </ul></div>
+        ${info.instructions ? `<p style="white-space:pre-line;margin:0">${esc(info.instructions)}</p>` : ''}
+        <label style="display:flex;gap:8px;align-items:center;font-weight:800;cursor:pointer"><input type="checkbox" id="exAgree" style="width:20px;height:20px"> قرأت التعليمات وفهمتها</label>
+        <div class="row" style="justify-content:flex-start;gap:8px"><button class="btn" type="button" id="exGo" disabled>ابدأ الاختبار</button><button class="btn ghost" type="button" id="exNo">ليس الآن</button></div></div>`, root => {
+        $('#exAgree', root).onchange = e => { $('#exGo', root).disabled = !e.target.checked; };
+        $('#exGo', root).onclick = () => { closeDrawer(); res(true); };
+        $('#exNo', root).onclick = () => { closeDrawer(); res(false); };
+        const cl = $('#drawerClose'), bk = $('#drawerBack');
+        if (cl) cl.onclick = () => { closeDrawer(); res(false); };
+        if (bk) bk.onclick = () => { closeDrawer(); res(false); };
+      });
+    });
+  }
+  // طلب يصل ولو أُغلقت الصفحة (keepalive): للتسليم عند الخروج من الاختبار
+  function rpcBeacon(fn, args, token) {
+    const h = { apikey: SUPABASE_KEY, 'Content-Type': 'application/json' };
+    if (token) h.Authorization = 'Bearer ' + token;
+    return fetch(SUPABASE_URL + '/rest/v1/rpc/' + fn, { method: 'POST', keepalive: true, headers: h, body: JSON.stringify(args) })
+      .then(r => r.ok ? r.json() : null).catch(() => null);
+  }
+  // مراقبة الخروج من صفحة الاختبار: إخفاء الصفحة، أو مغادرتها، أو تغيير القسم، أو ترك نافذتها ثانية كاملة
+  function examGuard(onLeave) {
+    let fired = false, bt = null;
+    const fire = why => { if (fired) return; fired = true; off(); onLeave(why); };
+    const vis = () => { if (document.visibilityState === 'hidden') fire('hidden'); };
+    const hide = () => fire('pagehide');
+    const hash = () => fire('hash');
+    const blur = () => { clearTimeout(bt); bt = setTimeout(() => { if (!document.hasFocus() && document.visibilityState !== 'hidden') fire('blur'); }, 1000); };
+    const focus = () => clearTimeout(bt);
+    const off = () => { clearTimeout(bt); document.removeEventListener('visibilitychange', vis); window.removeEventListener('pagehide', hide);
+      window.removeEventListener('hashchange', hash); window.removeEventListener('blur', blur); window.removeEventListener('focus', focus); window.onbeforeunload = null; };
+    document.addEventListener('visibilitychange', vis); window.addEventListener('pagehide', hide);
+    window.addEventListener('hashchange', hash); window.addEventListener('blur', blur); window.addEventListener('focus', focus);
+    window.onbeforeunload = e => { e.preventDefault(); e.returnValue = ''; };
+    return { off, get fired() { return fired; } };
+  }
+  // شريط التنبيه أثناء الاختبار
+  const examStayBar = '<div role="alert" style="background:#b42318;color:#fff;font-weight:800;font-size:13px;text-align:center;padding:6px 10px;border-radius:10px;margin-top:6px">لا تخرج من هذه الصفحة حتى تسلّم، وإلا سُلّم اختبارك بما أجبت عنه</div>';
+
   // اتحاد نطاقات الحفظ (يقبل الكسور، لا يعد المكرر مرتين)
   function unionCount(ranges) {
     const rs = ranges.filter(r => r[0] != null && r[1] != null && r[0] > 0).map(([a, b]) => [Math.min(a, b) - 0.5, Math.max(a, b) + 0.5]).sort((a, b) => a[0] - b[0]);
@@ -1167,6 +1225,6 @@
   });
 
   window.App = { SUPABASE_URL, SUPABASE_KEY, setBrand, paintBrand, brandUrl: () => brandUrl, setBrandNames, brandNames: () => ({ ...brandNames }), exportXlsx, recordWidget, loadPlansFull, setupPWA, installSheet, pushSheet, enableFlow, enableBanner, enablePush, pushState, isIOS, isAndroid, isMobile, isStandalone, donut, tally, PALETTE, topIcons, refreshBell, openInbox, profileSection, ICON, db, $, $$, esc, norm, fmtNum, todayMakkah, nowMakkahHM, meetHref, dowMakkah, addDays, daysBetween, hijri, greg, dayName, DAYS, workdaysBetween,
-    STATUS, statusPill, recStatus, STU_STATUS, toast, fetchAll, requireRole, homeOf, logout, dataTable, fullscreenBtn, drawer, closeDrawer, confirmBox,
+    STATUS, statusPill, recStatus, STU_STATUS, toast, fetchAll, requireRole, homeOf, logout, dataTable, fullscreenBtn, drawer, closeDrawer, confirmBox, examIntro, examGuard, rpcBeacon, examStayBar,
     linkify, markStepper, wireSteppers, unionCount, planDayFor, loadTimeline, tlAt, tView, sepMode, measureSide, dueRange, holdOn, stageBounds, stageStatus, stagePanelHtml, daysAr, duePhrase, levelColor, levelPill, preTaskFor, oralExam, formName, studentPanel, finishDate, finishText, stumbleInfo, discRules, periodFor, periodName, ladder, ladderExample, discStatus, leaveInfo, ordinal, trackVisit, startTracking, zoneCountry, devicePlatform, BASIS, isRecitationDay, TASKS, taskName, unitOf, mainTask, groupTasks, fmtTaskVal, taskAmount, taskDetails, normWeights, taskWeight, gradeWeight, isViewOnly, gradedTasks, commitParties, commitTasks, dayDegrees, execTasks, dayExec, sessionScore, svg };
 })();

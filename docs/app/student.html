@@ -21,9 +21,9 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261214q">
+<link rel="stylesheet" href="app.css?v=20261214r">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=20261214q"></script>
+<script src="app.js?v=20261214r"></script>
 <style>
 /* تصميم الجوال أولًا: بطاقات مضغوطة، مهام اليوم في الأعلى، والتنقل أسفل الشاشة */
 body{font-size:14px;-webkit-tap-highlight-color:transparent}
@@ -202,7 +202,7 @@ function examCard(hold) {
   const pre = A.preTaskFor(asg, STG, TODAY);
   if (pre) action = e.mode === 'oral' ? '<p class="small">بعد أيام المهمة المطلوبة قبل الاختبار يختبرك معلمك: يسألك ويرصد نتيجتك.</p>' : '<p class="small">بعد أيام المهمة المطلوبة قبل الاختبار يُفتح لك الاختبار.</p>';
   else if (e.mode === 'oral') action = '<p class="small">يُختبر هذا الاختبار عند معلمك: يسألك ويرصد نتيجتك. تواصل معه لتحديد الموعد.</p>';
-  else if (cur) action = `<a class="btn block" href="#exam">أكمل الاختبار</a>`;
+  else if (cur) action = `<p class="small" style="color:var(--red)">خرجت من صفحة الاختبار قبل التسليم، فتُسلَّم محاولتك بما أجبت عنه.</p><a class="btn block" href="#exam">عرض النتيجة</a>`;
   else if (pend) action = '<p class="small">سلّمت الاختبار، وهو بانتظار التصحيح. يصلك إشعار بالنتيجة.</p>';
   else if (left <= 0) action = '<p class="small" style="color:var(--red)">انتهت محاولاتك، وأُحيل أمرك لإدارة البرنامج.</p>';
   else if (EXOPEN[e.id] && TODAY < EXOPEN[e.id]) action = `<p class="small">يُفتح اختبارك يوم <b>${A.dayName(EXOPEN[e.id])} ${A.greg(EXOPEN[e.id])}</b>${(n => n > 0 ? ` (بعد ${n} ${n > 2 && n < 11 ? 'أيام' : 'يوم'})` : '')(A.daysBetween(TODAY, EXOPEN[e.id]))}. راجع ما حفظت استعدادًا له.</p>`;
@@ -304,12 +304,24 @@ SECTIONS.room = async el => {
 SECTIONS.exam = async el => {
   const hold = A.holdOn(asg, TODAY), e = hold && EXM[hold.stage_id];
   if (!e || e.mode !== 'online') { location.hash = 'home'; return; }
+  const mine = ATT.filter(a => a.exam_id === e.id), cur0 = mine.find(a => a.status === 'in_progress');
+  const resultHtml = (r, left) => `<div class="card" style="text-align:center;padding:20px">${left ? '<div class="error" style="text-align:start">خرجت من صفحة الاختبار، فسُلّم بما أجبت عنه.</div>' : ''}${r && r.status === 'graded' ? `<h2>${r.passed ? '🎉 مبارك! اجتزت الاختبار' : 'لم تجتز هذه المرة'}</h2><p style="font-size:28px;margin:10px 0"><b>${fmtNum(r.score, 1)}٪</b></p><p class="small">${r.passed ? 'استُؤنفت خطتك، وتظهر مهامك من جديد.' : 'راجع جيدًا، ويمكنك الإعادة حسب المحاولات المتاحة.'}</p>`
+      : r && r.status === 'submitted' ? '<h2>سُلّم الاختبار</h2><p class="small">في الاختبار أسئلة يصححها المعلم، ويصلك إشعار بالنتيجة.</p>' : '<h2>سُلّم الاختبار</h2>'}<a class="btn block" href="#home" style="margin-top:10px">العودة للرئيسية</a></div>`;
+  if (!cur0) {
+    el.innerHTML = '<div class="card"><p class="small">اقرأ التعليمات قبل البدء.</p><a class="btn ghost block" href="#home">رجوع</a></div>';
+    const go = await A.examIntro({ title: e.title, questions: e.question_count, minutes: e.duration_min, attemptNo: mine.length + 1, max: e.max_attempts, pass: e.pass_score, instructions: e.instructions });
+    if (!go) { location.hash = 'home'; return; }
+    el.innerHTML = '<div class="skeleton">جارٍ تجهيز الاختبار…</div>';
+  } else el.innerHTML = '<div class="skeleton">جارٍ تسليم محاولتك…</div>';
   const { data: paper, error } = await db.rpc('start_exam', { p_exam: e.id });
   if (error) { el.innerHTML = `<div class="error">${esc(error.message)}</div><a class="btn ghost block" href="#home">رجوع</a>`; return; }
+  if (paper && paper.left) { el.innerHTML = resultHtml(paper, true); setTimeout(() => location.reload(), 4000); return; }
+  let tok = (await db.auth.getSession()).data.session?.access_token;
+  const authSub = db.auth.onAuthStateChange((ev, ss) => { if (ss?.access_token) tok = ss.access_token; }).data?.subscription;
   const KEY = 'exam-' + paper.attempt; let ans = {}; try { ans = Object.assign({}, paper.answers || {}, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (x) {}
   const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(ans)); } catch (x) {} };
   el.innerHTML = `<div class="card" style="position:sticky;top:0;z-index:5;padding:10px 12px;margin-bottom:10px"><div class="row"><b>${esc(paper.title)}</b><span id="tmr" class="pill gold">${paper.deadline ? '' : 'بلا وقت'}</span></div>
-      <div class="hint">المحاولة ${paper.attempt_no} من ${paper.max_attempts} · النجاح ${+paper.pass_score}٪ · تُحفظ إجاباتك في جهازك حتى تسلّم</div></div>
+      <div class="hint">المحاولة ${paper.attempt_no} من ${paper.max_attempts} · النجاح ${+paper.pass_score}٪</div>${A.examStayBar}</div>
     ${paper.instructions ? `<div class="notice gold">${esc(paper.instructions)}</div>` : ''}
     <form id="exf" class="stack">${paper.questions.map((q, i) => `<div class="card" style="padding:10px 12px"><b class="ml">${i + 1}. ${esc(q.text)}</b> <span class="hint">(${+q.points} درجة)</span>
       <div style="margin-top:8px">${q.kind === 'multi' ? '<div class="hint">قد تكون أكثر من إجابة صحيحة؛ حدّد كل ما تراه صحيحًا</div>' + q.options.map((o, k) => `<label class="opt"><input type="checkbox" name="q${q.id}" value="${k}"${(ans[q.id] || []).includes?.(k) ? ' checked' : ''}> <span class="ml">${esc(o)}</span></label>`).join('')
@@ -318,17 +330,26 @@ SECTIONS.exam = async el => {
         : `<textarea name="q${q.id}" rows="${q.kind === 'essay' ? 5 : 2}" placeholder="اكتب إجابتك">${esc(ans[q.id] || '')}</textarea>`}</div></div>`).join('')}
       <button class="btn block" type="submit">تسليم الاختبار</button></form>`;
   const kinds = Object.fromEntries(paper.questions.map(q => [q.id, q.kind]));
-  $('#exf', el).addEventListener('input', ev => { const n = ev.target.name; if (!n?.startsWith('q')) return; const id = n.slice(1), k = kinds[id]; ans[id] = k === 'multi' ? [...el.querySelectorAll(`input[name="${n}"]:checked`)].map(x => +x.value) : k === 'mcq' ? +ev.target.value : k === 'tf' ? ev.target.value === '1' : ev.target.value; keep(); });
-  let done = false;
+  $('#exf', el).addEventListener('input', ev => { const n = ev.target.name; if (!n?.startsWith('q')) return; const id = n.slice(1), k = kinds[id]; ans[id] = k === 'multi' ? [...el.querySelectorAll(`input[name="${n}"]:checked`)].map(x => +x.value) : k === 'mcq' ? +ev.target.value : k === 'tf' ? ev.target.value === '1' : ev.target.value; keep(); saveSoon(); });
+  let done = false, st = null;
+  const saveSoon = () => { clearTimeout(st); st = setTimeout(() => { if (!done) db.rpc('exam_save', { p_attempt: paper.attempt, p_answers: ans }).then(() => {}, () => {}); }, 1000); };
+  const finish = () => { done = true; clearInterval(timer); clearTimeout(st); guard.off(); authSub?.unsubscribe(); try { localStorage.removeItem(KEY); } catch (x) {} };
+  // أي خروج من الصفحة: تُسلَّم المحاولة فورًا بما أجاب عنه
+  const guard = A.examGuard(async () => {
+    if (done) return; finish();
+    const pr = A.rpcBeacon('exam_leave', { p_attempt: paper.attempt, p_answers: ans }, tok);
+    el.innerHTML = resultHtml(null, true).replace('<h2>سُلّم الاختبار</h2>', '<h2>سُلّم الاختبار</h2><p class="small">جارٍ عرض النتيجة…</p>');
+    const r = await pr; el.innerHTML = resultHtml(r, true); setTimeout(() => location.reload(), 4000);
+  });
   const submit = async auto => {
     if (done) return;
-    if (!auto) { const empty = paper.questions.filter(q => ans[q.id] == null || ans[q.id] === '').length; if (!confirm(empty ? `بقي ${empty} سؤال بلا إجابة. تسليم الاختبار؟` : 'تسليم الاختبار؟ لا يمكن التعديل بعد التسليم.')) return; }
+    if (!auto) { const empty = paper.questions.filter(q => ans[q.id] == null || ans[q.id] === '' || (Array.isArray(ans[q.id]) && !ans[q.id].length)).length; if (!await A.confirmBox(empty ? `بقي ${empty} سؤال بلا إجابة. تسليم الاختبار؟` : 'تسليم الاختبار؟ لا يمكن التعديل بعد التسليم.', 'تسليم', false)) return; }
+    if (done) return;
     done = true; clearInterval(timer);
     const { data: r, error: err } = await db.rpc('submit_exam', { p_attempt: paper.attempt, p_answers: ans });
     if (err) { done = false; return toast('لم يُسلَّم: ' + err.message, true); }
-    try { localStorage.removeItem(KEY); } catch (x) {}
-    el.innerHTML = `<div class="card" style="text-align:center;padding:20px">${r.status === 'graded' ? `<h2>${r.passed ? '🎉 مبارك! اجتزت الاختبار' : 'لم تجتز هذه المرة'}</h2><p style="font-size:28px;margin:10px 0"><b>${fmtNum(r.score, 1)}٪</b></p><p class="small">${r.passed ? 'استُؤنفت خطتك، وتظهر مهامك من جديد.' : 'راجع جيدًا، ويمكنك الإعادة حسب المحاولات المتاحة.'}</p>`
-      : '<h2>سُلّم الاختبار</h2><p class="small">في الاختبار أسئلة يصححها المعلم، ويصلك إشعار بالنتيجة.</p>'}<a class="btn block" href="#home" style="margin-top:10px">العودة للرئيسية</a></div>`;
+    finish();
+    el.innerHTML = resultHtml(r, false);
     setTimeout(() => location.reload(), 1500);
   };
   $('#exf', el).onsubmit = ev => { ev.preventDefault(); submit(false); };
