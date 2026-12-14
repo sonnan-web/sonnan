@@ -22,11 +22,11 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261214n">
+<link rel="stylesheet" href="app.css?v=20261214o">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=20261214n"></script>
-<link rel="stylesheet" href="apply.css?v=20261214n">
-<script src="apply.js?v=20261214n"></script>
+<script src="app.js?v=20261214o"></script>
+<link rel="stylesheet" href="apply.css?v=20261214o">
+<script src="apply.js?v=20261214o"></script>
 </head>
 <body>
 <header class="ap-top"><a class="mark" href="welcome.html" aria-label="الصفحة الرئيسية">سنن</a><b>التسجيل في برنامج</b><a class="lnk" href="request.html">طلبي</a></header>
@@ -50,7 +50,7 @@ const TEST = { none: 'بلا اختبار قبول', session: 'اختبار قب
 const conds = [
   F.gender_rule !== 'all' ? (F.gender_rule === 'ذكر' ? 'للذكور' : 'للإناث') : '',
   +F.min_parts > 0 ? `حفظ ${+F.min_parts} من أجزاء القرآن على الأقل` : '',
-  TEST[F.test_type] || '',
+  TEST[F.test_type] ? TEST[F.test_type] + (F.test_type === 'questions' ? ` (تحله من صفحة «طلبي» فور تسجيلك${F.test_minutes ? '، مدته ' + F.test_minutes + ' دقيقة' : ''})` : '') : '',
   F.closes_on ? `آخر يوم للتسجيل ${dateTxt(F.closes_on)}` : ''
 ].filter(Boolean);
 const EDU = ['ابتدائي', 'متوسط', 'ثانوي', 'دبلوم', 'بكالوريوس', 'ماجستير', 'دكتوراه', 'غير ذلك'];

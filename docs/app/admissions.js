@@ -248,8 +248,9 @@
       after: host => $$('tbody tr[data-i]', host).forEach(tr => { const b = $('[data-edit]', tr); if (b) b.onclick = () => editPlan(rows[+tr.dataset.i]); })
     });
 
-    function editPlan({ p, a }) {
+    async function editPlan({ p, a }) {
       const v = a || { listed: false, reg_mode: 'closed', test_type: 'none', start_after_days: 1, sort: 0 };
+      const { data: admEx } = await db.from('exams').select('id, title, active').eq('kind', 'admission').order('created_at');
       A.drawer('إعداد التسجيل: ' + p.name, `
         ${p.status !== 'active' ? '<div class="error">هذه الخطة موقوفة في «خطط البرامج»، فلن تظهر للزوار حتى تُفعَّل هناك.</div>' : ''}
         <div class="card"><h3>الظهور</h3>
@@ -268,7 +269,11 @@
         <div class="card c-blue"><h3>القبول</h3><div class="g2" style="margin-top:8px">
           <label class="f">اختبار القبول<select id="apTest">${Object.entries(TEST).map(([k, l]) => `<option value="${k}"${v.test_type === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
           <label class="f">يبدأ الطالب بعد قبوله بـ <span class="hint">0 = يوم القبول نفسه</span><input type="number" id="apStart" min="0" max="60" value="${v.start_after_days ?? 1}"></label>
-        </div><p class="hint" style="margin-top:6px">الاختبار يُجرى خارج المنصة: تتواصلين مع المتقدم وتختبرينه، ثم تقبلين الناجح من «طلبات التسجيل» وتختارين فترته، أو ترفضين طلبه. ولا يختار المتقدم فترته بنفسه حين يكون للخطة اختبار.</p></div>
+        </div>
+        <div class="g2" id="apQW" style="margin-top:8px">
+          <label class="f">نموذج الاختبار <span class="hint">من «نماذج الاختبارات» ← «اختبارات القبول»</span><select id="apExam"><option value="">اختر النموذج</option>${(admEx || []).map(e => `<option value="${e.id}"${v.test_exam_id === e.id ? ' selected' : ''}>${esc(e.title)}${e.active ? '' : ' (غير مفعّل)'}</option>`).join('')}</select></label>
+          <label class="f">عدد المحاولات المسموحة <span class="hint">1 = محاولة واحدة بلا إعادة</span><input type="number" id="apTries" min="1" max="5" value="${v.test_attempts ?? 1}"></label>
+        </div><p class="hint" id="apTestH" style="margin-top:6px"></p></div>
         <div class="card c-amber"><h3>شروط التسجيل (فرز تلقائي)</h3><div class="g2" style="margin-top:8px">
           <label class="f">البرنامج مخصص لـ<select id="apGender">${[['all', 'الذكور والإناث'], ['ذكر', 'الذكور فقط'], ['أنثى', 'الإناث فقط']].map(([k, l]) => `<option value="${k}"${(v.gender_rule || 'all') === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
           <label class="f">أقل حفظ من القرآن <span class="hint">بالأجزاء، 0 = لا يُشترط</span><input type="number" id="apMinParts" min="0" max="30" step="0.5" value="${v.min_parts ?? 0}"></label>
@@ -279,6 +284,12 @@
           <div class="adm-rooms" id="apRooms">${(ctx.D.rooms || []).filter(r => r.active).map(r => `<label><input type="checkbox" value="${esc(r.id)}"${(v.room_ids || []).includes(r.id) ? ' checked' : ''}> ${esc(r.name)}${r.capacity ? ` <span class="hint">(${r.capacity} مقعدًا)</span>` : ''}</label>`).join('') || '<span class="hint">لا توجد فترات نشطة</span>'}</div>
           </div>
         <button class="btn" id="apSave">حفظ</button>`, root => {
+        const TH = { none: 'بلا اختبار: يختار المتقدم فترته من صفحة «طلبي»، ثم تعتمدين القبول.',
+          session: 'الاختبار يُجرى خارج المنصة: تتواصلين مع المتقدم وتختبرينه، ثم تقبلين الناجح من «طلبات التسجيل» وتختارين فترته، أو ترفضين طلبه. ولا يختار المتقدم فترته بنفسه حين يكون للخطة اختبار.',
+          questions: 'يحل المتقدم الاختبار من صفحة «طلبي» فور تسجيله، ويُصحَّح تلقائيًا، ولا يرى درجته. من نجح يُفتح له اختيار فترته، ثم تعتمدين القبول. وتظهر لك الدرجة والإجابات في «طلبات التسجيل».' };
+        const syncTest = () => { const t = $('#apTest', root).value; $('#apQW', root).hidden = t !== 'questions'; $('#apTestH', root).textContent = TH[t] || '';
+          if (t === 'questions' && !(admEx || []).length) $('#apTestH', root).textContent += ' لا توجد نماذج قبول بعد: أنشئ واحدًا من «نماذج الاختبارات» ← «اختبارات القبول».'; };
+        $('#apTest', root).onchange = syncTest; syncTest();
         const syncMode = () => { $('#apOpensW', root).style.visibility = $('#apMode', root).value === 'scheduled' ? 'visible' : 'hidden'; };
         $('#apMode', root).onchange = syncMode; syncMode();
         $('#apSave', root).onclick = async () => {
@@ -292,7 +303,10 @@
             const minParts = +$('#apMinParts', root).value || 0, cand = clean($('#apCand', root).value);
             if (!(minParts >= 0 && minParts <= 30)) throw new Error('أقل حفظ بين 0 و30 جزءًا');
             if (cand && !/^https?:\/\//i.test(cand)) throw new Error('رابط القروب يبدأ بـ https://');
-            const rec = { plan_id: p.id, listed: $('#apListed', root).checked, reg_mode: mode, opens_on: mode === 'scheduled' ? opens : null, closes_on: closes,
+            const tt = $('#apTest', root).value, tex = $('#apExam', root).value || null, tries = Math.round(+$('#apTries', root).value || 1);
+            if (tt === 'questions' && !tex) throw new Error('اختر نموذج اختبار القبول');
+            if (!(tries >= 1 && tries <= 5)) throw new Error('عدد المحاولات بين 1 و5');
+            const rec = { test_exam_id: tt === 'questions' ? tex : (v.test_exam_id || null), test_attempts: tries, plan_id: p.id, listed: $('#apListed', root).checked, reg_mode: mode, opens_on: mode === 'scheduled' ? opens : null, closes_on: closes,
               title: clean($('#apTitle', root).value) || null, summary: clean($('#apSum', root).value) || null, test_type: $('#apTest', root).value,
               start_after_days: start, sort: Math.round(+$('#apSort', root).value || 0), updated_at: new Date().toISOString(), updated_by: ctx.me.id,
               gender_rule: $('#apGender', root).value, min_parts: minParts, candidates_url: cand || null,
@@ -316,15 +330,24 @@
 
   async function applications(el, ctx) {
     el.innerHTML = secHead('طلبات التسجيل', 'المتقدمون من نموذج التسجيل العام (ليسوا طلابًا بعد)', 'blue') + '<div class="card"><p class="hint">جارٍ التحميل…</p></div>';
-    const [{ data: apps, error }, { data: adm }] = await Promise.all([
+    const [{ data: apps, error }, { data: adm }, { data: atts }] = await Promise.all([
       db.from('applications').select('*').order('created_at', { ascending: false }).limit(5000),
-      db.from('plan_admission').select('*')
+      db.from('plan_admission').select('*'),
+      db.from('exam_attempts').select('id, application_id, exam_id, attempt_no, status, score, passed, started_at, submitted_at, notes').not('application_id', 'is', null).order('started_at')
     ]);
+    // محاولات اختبار القبول لكل طلب، وملخصها: لم يبدأ / جارٍ / النسبة ونتيجتها
+    const attOf = {}; (atts || []).forEach(t => (attOf[t.application_id] = attOf[t.application_id] || []).push(t));
+    const testOf = x => { const a = admByPlan0[x.plan_id]; if (a?.test_type !== 'questions') return null; const L = attOf[x.id] || [];
+      if (!L.length) return { t: 'لم يبدأ', c: 'plain', v: -1 }; const best = L.filter(t => t.status === 'graded').sort((p, q) => +q.score - +p.score)[0], cur = L.find(t => t.status === 'in_progress');
+      if (!best) return { t: cur ? 'جارٍ الآن' : 'بانتظار التصحيح', c: 'warn', v: -0.5 };
+      return { t: `${+best.score}٪ · ${best.passed ? 'ناجح' : 'راسب'}${L.length > 1 ? ` (${L.length} محاولات)` : ''}`, c: best.passed ? 'ok' : 'bad', v: +best.score, passed: best.passed }; };
     if (error) { el.innerHTML = secHead('طلبات التسجيل', '', 'blue') + `<div class="error">${esc(arMsg(error))}</div>`; return; }
+    const admByPlan0 = Object.fromEntries((adm || []).map(a => [a.plan_id, a]));
     const titleOf = Object.fromEntries((ctx.D.plans || []).map(p => [p.id, p.name]));
     (adm || []).forEach(a => { if (a.title) titleOf[a.plan_id] = a.title; });
-    const admByPlan = Object.fromEntries((adm || []).map(a => [a.plan_id, a]));
-    const rows = (apps || []).map(x => ({ x, plan: titleOf[x.plan_id] || '—', st: (APP_ST[x.status] || [x.status])[0], age: ageOf(x.birth_date), day: atMakkah(x.created_at) }));
+    const admByPlan = admByPlan0;
+    const rows = (apps || []).map(x => ({ x, plan: titleOf[x.plan_id] || '—', st: (APP_ST[x.status] || [x.status])[0], age: ageOf(x.birth_date), day: atMakkah(x.created_at), test: testOf(x) }));
+    const anyTest = rows.some(r => r.test);
     const n = k => rows.filter(r => r.x.status === k).length;
 
     el.innerHTML = STYLE + secHead('طلبات التسجيل', 'المتقدمون من نموذج التسجيل العام (ليسوا طلابًا بعد، ولا يظهرون في أي قائمة أخرى)', 'blue',
@@ -338,7 +361,7 @@
       ['رقم الطلب', r => r.x.code], ['الاسم', r => r.x.name], ['الخطة', r => r.plan], ['الحالة', r => r.st], ['السبب', r => r.x.status_note],
       ['الجوال', r => r.x.phone], ['البريد الإلكتروني', r => r.x.email], ['الجنس', r => r.x.gender], ['تاريخ الميلاد', r => r.x.birth_date], ['العمر', r => r.age],
       ['الجنسية', r => r.x.nationality], ['مكان الإقامة', r => r.x.residence], ['التعليم', r => r.x.education], ['حفظ القرآن', r => r.x.quran_parts], ['العربية', r => r.x.arabic],
-      ['الفترة', r => ctx.D.roomById?.[r.x.room_id]?.name], ['تاريخ الطلب', r => r.day], ['تاريخ البدء', r => r.x.start_date], ['ملاحظة المشرف', r => r.x.admin_note], ['حساب موجود', r => r.x.existing_user_id ? 'نعم' : '']], rows);
+      ['اختبار القبول', r => r.test?.t || ''], ['الفترة', r => ctx.D.roomById?.[r.x.room_id]?.name], ['تاريخ الطلب', r => r.day], ['تاريخ البدء', r => r.x.start_date], ['ملاحظة المشرف', r => r.x.admin_note], ['حساب موجود', r => r.x.existing_user_id ? 'نعم' : '']], rows);
 
     A.dataTable($('#apxTbl', el), {
       rows, sortKey: 'created', dir: -1,
@@ -351,13 +374,34 @@
         { key: 'gender', label: 'الجنس', filter: true, val: r => r.x.gender },
         { key: 'age', label: 'العمر', num: true, val: r => r.age },
         { key: 'nat', label: 'الجنسية', filter: true, val: r => r.x.nationality },
+        ...(anyTest ? [{ key: 'test', label: 'اختبار القبول', num: true, val: r => r.test ? r.test.v : null, html: r => r.test ? `<span class="pill ${r.test.c}">${esc(r.test.t)}</span>` : '<span class="hint">—</span>' }] : []),
         { key: 'room', label: 'الفترة', filter: true, val: r => ctx.D.roomById?.[r.x.room_id]?.name || '' },
         { key: 'parts', label: 'الحفظ (جزء)', num: true, val: r => r.x.quran_parts == null ? null : +r.x.quran_parts },
         { key: 'created', label: 'تاريخ الطلب', num: true, val: r => r.x.created_at, html: r => `<span class="hint">${esc(A.greg(r.day))}</span>` }
       ]
     });
 
-    function openApp({ x, plan, st, age }) {
+    // إجابات المتقدم: كل سؤال وإجابته والإجابة الصحيحة ودرجته (ورقة المشرف من exam_paper)
+    async function showAnswers(attId, x) {
+      const { data: pp, error } = await db.rpc('exam_paper', { p_attempt: attId });
+      if (error) return toast(arMsg(error), true);
+      const ans = pp.answers || {}, mk = pp.marks || {};
+      const optTxt = (q, i) => i == null || i === '' ? '<span class="hint">بلا إجابة</span>' : esc(q.kind === 'tf' ? (i === true ? 'صح' : i === false ? 'خطأ' : '') : q.kind === 'short' ? String(i) : (q.options || [])[i] ?? '');
+      const show = (q, v) => q.kind === 'multi' ? (Array.isArray(v) && v.length ? v.map(i => optTxt(q, i)).join('، ') : optTxt(q, null)) : optTxt(q, v);
+      A.drawer(`إجابات ${x.name} · المحاولة ${pp.attempt_no}`, `<div class="stack">${pp.questions.map((q, i) => { const got = +(mk[q.id] ?? 0), full = got >= +q.points;
+        return `<div class="card" style="padding:10px 12px;border-inline-start:4px solid ${full ? '#3a9a6a' : got > 0 ? '#c9a227' : '#c0504d'}"><b>${i + 1}. ${esc(q.text)}</b>
+          <div class="small" style="margin-top:6px">إجابته: ${show(q, ans[q.id])}</div><div class="small">الصحيحة: <b>${show(q, q.answer)}</b></div>
+          <div class="hint">الدرجة ${got} من ${+q.points}</div></div>`; }).join('')}</div>`);
+    }
+    function openApp({ x, plan, st, age, test }) {
+      const myAtt = attOf[x.id] || [];
+      const ATT_T = { in_progress: 'جارٍ الآن', submitted: 'بانتظار التصحيح', graded: 'مصحّح' };
+      const testCard = test ? `<div class="card c-amber"><div class="head"><h3>اختبار القبول</h3><span class="pill ${test.c}">${esc(test.t)}</span></div>
+          ${myAtt.length ? `<div style="margin-top:6px">${myAtt.map(t => `<div class="row" style="justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--soft-line)">
+            <span>المحاولة ${t.attempt_no} · <span class="hint">${esc(A.greg(atMakkah(t.submitted_at || t.started_at)))}</span>${t.notes ? ` <span class="hint">(${esc(t.notes)})</span>` : ''}</span>
+            <span>${t.status === 'graded' ? `<b>${+t.score}٪</b> <span class="pill ${t.passed ? 'ok' : 'bad'}">${t.passed ? 'ناجح' : 'راسب'}</span>` : `<span class="pill warn">${ATT_T[t.status] || t.status}</span>`}
+            ${t.status !== 'in_progress' ? ` <button class="btn ghost sm" type="button" data-axatt="${t.id}">عرض الإجابات</button>` : ''}</span></div>`).join('')}</div>`
+            : '<p class="hint" style="margin-top:6px">لم يبدأ المتقدم الاختبار بعد. يظهر له في صفحة «طلبي» فور تسجيله.</p>'}</div>` : '';
       const wa = 'https://wa.me/' + encodeURIComponent(x.phone);
       const line = (l, v) => `<div class="row" style="justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--soft-line)"><span class="hint" style="font-size:12.5px">${l}</span><b style="text-align:left">${v}</b></div>`;
       A.drawer('طلب ' + x.code, `
@@ -372,9 +416,11 @@
           ${line('حفظ القرآن', x.quran_parts == null ? '—' : String(+x.quran_parts) + ' جزء')}${line('إجادة العربية', esc(x.arabic || '—'))}
           ${line('تاريخ الطلب', esc(A.hijri(atMakkah(x.created_at)) + ' · ' + A.greg(atMakkah(x.created_at))))}
           </div></div>
+        ${testCard}
         <div class="card c-violet"><h3>ملاحظة للمشرفين</h3><textarea id="axNote" rows="3" style="margin-top:6px" placeholder="لا يراها المتقدم">${esc(x.admin_note || '')}</textarea>
           <button class="btn ghost sm" type="button" id="axSaveNote" style="margin-top:6px;justify-self:start">حفظ الملاحظة</button></div>
         ${x.status === 'new' ? `<div class="card c-green"><h3>قبول الطلب</h3>
+          ${test && !test.passed ? `<div class="hintbox" style="margin-top:6px;border-color:#e0b4b4">لم ينجح هذا المتقدم في اختبار القبول${test.v === -1 ? ' (لم يبدأه بعد)' : ''}. يمكنك قبوله مع ذلك إن رأيتِ.</div>` : ''}
           <p class="hint" style="margin-top:4px">ينشئ حساب الطالب ويسنده للمعلم والفترة والخطة كما في «إضافة طالب». لا يُرسَل له شيء؛ يضع كلمة المرور بنفسه من صفحة «طلبي».</p>
           <div class="g2" style="margin-top:8px">
             <label class="f">الفترة <span class="hint">${x.room_id ? 'اختيار المتقدم محدد مسبقًا' : 'لم يختر المتقدم فترة بعد'}</span><select id="axRoom"><option value="">— بلا فترة —</option></select></label>
@@ -398,6 +444,7 @@
           if (error) return toast(arMsg(error), true);
           toast(msg); A.closeDrawer(); applications(el, ctx);
         };
+ $$('[data-axatt]', root).forEach(b => b.onclick = () => showAnswers(b.dataset.axatt, x));
         $('#axSaveNote', root).onclick = () => save({ admin_note: clean($('#axNote', root).value) || null }, 'حُفظت الملاحظة');
         const rj = $('#axReject', root); if (rj) rj.onclick = async () => {
           if (!await A.confirmBox(`رفض طلب ${x.name}؟ سيرى المتقدم في صفحة «طلبي» أن طلبه لم يُقبل.`, 'رفض')) return;

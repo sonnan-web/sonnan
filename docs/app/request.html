@@ -22,11 +22,11 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261214n">
+<link rel="stylesheet" href="app.css?v=20261214o">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=20261214n"></script>
-<link rel="stylesheet" href="apply.css?v=20261214n">
-<script src="apply.js?v=20261214n"></script>
+<script src="app.js?v=20261214o"></script>
+<link rel="stylesheet" href="apply.css?v=20261214o">
+<script src="apply.js?v=20261214o"></script>
 </head>
 <body>
 <header class="ap-top"><a class="mark" href="welcome.html" aria-label="الصفحة الرئيسية">سنن</a><b>طلبي</b><a class="lnk" href="welcome.html#programs">البرامج</a></header>
@@ -52,14 +52,77 @@ const roomTxt = r => `${(r.days || []).join('، ')} · ${timeTxt(r.start)}`;
 const dateTxt = d => d ? `${A.hijri(d)} (${A.greg(d)})` : '';
 
 // خطوات الرحلة وحالة الطلب
+// اختبار القبول الإلكتروني: سطر الحالة، وبطاقة البدء
+const qTxt = n => n === 1 ? 'سؤال واحد' : n === 2 ? 'سؤالان' : n <= 10 ? n + ' أسئلة' : n + ' سؤالًا';
+const minTxt = n => n === 1 ? 'دقيقة واحدة' : n === 2 ? 'دقيقتان' : n <= 10 ? n + ' دقائق' : n + ' دقيقة';
+const testLine = T => T.available === false ? 'الاختبار غير متاح الآن، وسيُفتح قريبًا بإذن الله.'
+  : T.in_progress ? 'بدأت الاختبار ولم تسلّمه بعد. أكمله قبل انتهاء وقته.'
+  : T.can_start && T.used ? `يمكنك إعادة الاختبار (المحاولة ${T.used + 1} من ${T.max}).`
+  : T.retry_on ? `يمكنك إعادة الاختبار ابتداءً من ${dateTxt(T.retry_on)}.`
+  : T.submitted ? 'استلمنا إجاباتك.'
+  : `اختبار إلكتروني من ${qTxt(T.questions)}${T.minutes ? `، مدته ${minTxt(T.minutes)}` : ''}. تحله الآن من هذه الصفحة.`;
+const examCard = (r, T) => `<div class="pw" style="border-color:#c9a227">
+    <b>${esc(T.title || 'اختبار القبول')}</b>
+    <p class="hint">${qTxt(T.questions)}${T.minutes ? ` · المدة ${minTxt(T.minutes)} تبدأ من ضغطك «ابدأ»` : ' · بلا وقت محدد'}${T.max > 1 ? ` · المحاولة ${T.in_progress ? T.used : T.used + 1} من ${T.max}` : ''}</p>
+    ${T.instructions ? `<p class="hint" style="white-space:pre-line">${esc(T.instructions)}</p>` : ''}
+    <p class="hint">أجب وحدك، وتُحفظ إجاباتك في جهازك حتى تضغط «تسليم».</p>
+    <button class="btn gold block big" type="button" data-exam="${esc(r.code)}">${T.in_progress ? 'أكمل الاختبار' : T.used ? 'إعادة الاختبار' : 'ابدأ الاختبار'}</button></div>`;
+
+// صفحة الاختبار: الأسئلة بعداد وقت، والإجابات محفوظة في الجهاز حتى التسليم
+async function takeExam(code) {
+  const s = P.store.all().find(x => x.code === code); if (!s) return render();
+  if (!await A.confirmBox('بدء اختبار القبول الآن؟ إن كان له وقت محدد فإنه يبدأ من الآن ولا يتوقف.', 'ابدأ')) return;
+  $('#page').innerHTML = '<div class="skeleton">جارٍ تجهيز الاختبار…</div>';
+  const { data: paper, error } = await db.rpc('apply_exam_start', { p_code: code, p_phone: s.phone });
+  if (error) { A.toast(P.arMsg(error), true); return render(); }
+  history.replaceState(null, '', '#exam-' + code);
+  const KEY = 'adm-exam-' + paper.attempt; let ans = {}; try { ans = Object.assign({}, paper.answers || {}, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (x) {}
+  const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(ans)); } catch (x) {} };
+  const chk = (q, k) => q.kind === 'multi' ? (Array.isArray(ans[q.id]) && ans[q.id].includes(k)) : ans[q.id] === k;
+  $('#page').innerHTML = `<section class="ap-card" style="position:sticky;top:0;z-index:5"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>${esc(paper.title)}</b><span id="tmr" class="code" style="font-size:18px;padding:4px 10px">${paper.deadline ? '' : 'بلا وقت'}</span></div>
+      <span class="hint">${paper.max_attempts > 1 ? `المحاولة ${paper.attempt_no} من ${paper.max_attempts} · ` : ''}أجب ثم اضغط «تسليم» في آخر الصفحة</span></section>
+    ${paper.instructions ? `<section class="ap-card"><p style="white-space:pre-line">${esc(paper.instructions)}</p></section>` : ''}
+    <form id="exf" style="display:grid;gap:12px">${paper.questions.map((q, i) => `<section class="ap-card"><b>${i + 1}. ${esc(q.text)}</b>
+      <div style="display:grid;gap:6px;margin-top:6px">${q.kind === 'multi' ? '<span class="hint">قد تكون أكثر من إجابة صحيحة؛ حدّد كل ما تراه صحيحًا</span>' + (q.options || []).map((o, k) => `<label class="opt"><input type="checkbox" name="q${q.id}" value="${k}"${chk(q, k) ? ' checked' : ''}> ${esc(o)}</label>`).join('')
+        : q.kind === 'mcq' ? (q.options || []).map((o, k) => `<label class="opt"><input type="radio" name="q${q.id}" value="${k}"${chk(q, k) ? ' checked' : ''}> ${esc(o)}</label>`).join('')
+        : q.kind === 'tf' ? `<label class="opt"><input type="radio" name="q${q.id}" value="1"${ans[q.id] === true ? ' checked' : ''}> صح</label><label class="opt"><input type="radio" name="q${q.id}" value="0"${ans[q.id] === false ? ' checked' : ''}> خطأ</label>`
+        : `<textarea name="q${q.id}" rows="2" placeholder="اكتب إجابتك">${esc(ans[q.id] || '')}</textarea>`}</div></section>`).join('')}
+      <button class="btn gold block big" type="submit">تسليم الاختبار</button></form>`;
+  const kinds = Object.fromEntries(paper.questions.map(q => [q.id, q.kind]));
+  $('#exf').addEventListener('input', ev => { const n = ev.target.name; if (!n?.startsWith('q')) return; const id = n.slice(1), k = kinds[id];
+    ans[id] = k === 'multi' ? [...document.querySelectorAll(`input[name="${n}"]:checked`)].map(x => +x.value) : k === 'mcq' ? +ev.target.value : k === 'tf' ? ev.target.value === '1' : ev.target.value; keep(); });
+  let done = false, timer = null;
+  const submit = async auto => {
+    if (done) return;
+    if (!auto) { const empty = paper.questions.filter(q => ans[q.id] == null || ans[q.id] === '' || (Array.isArray(ans[q.id]) && !ans[q.id].length)).length;
+      if (!await A.confirmBox(empty ? `بقي ${qTxt(empty)} بلا إجابة. تسليم الاختبار الآن؟` : 'تسليم الاختبار الآن؟ لا يمكن التعديل بعد التسليم.', 'تسليم')) return; }
+    done = true; clearInterval(timer);
+    const { error: err } = await db.rpc('apply_exam_submit', { p_code: code, p_phone: s.phone, p_attempt: paper.attempt, p_answers: ans });
+    if (err) { done = false; return A.toast('لم يُسلَّم: ' + P.arMsg(err), true); }
+    try { localStorage.removeItem(KEY); } catch (x) {}
+    history.replaceState(null, '', location.pathname + location.search);
+    $('#page').innerHTML = `<section class="ap-card" style="text-align:center"><h2>استلمنا إجاباتك</h2><p>جزاك الله خيرًا. ستظهر نتيجة طلبك في هذه الصفحة بإذن الله.</p>
+      <button class="btn block big" type="button" id="exBack">العودة إلى طلبي</button></section>`;
+    $('#exBack').onclick = () => render(); window.scrollTo(0, 0);
+  };
+  $('#exf').onsubmit = ev => { ev.preventDefault(); submit(false); };
+  if (paper.deadline) { const tick = () => { const ms = new Date(paper.deadline) - Date.now(), t = $('#tmr'); if (!t) return clearInterval(timer);
+    if (ms <= 0) { t.textContent = 'انتهى الوقت'; clearInterval(timer); return submit(true); }
+    const m = Math.floor(ms / 60000), sc = Math.floor(ms % 60000 / 1000); t.textContent = `${m}:${String(sc).padStart(2, '0')}`; if (ms < 60000) t.style.color = '#b42318'; };
+    tick(); timer = setInterval(tick, 1000); }
+  window.scrollTo(0, 0);
+}
+
 function view(r) {
   const st = r.status, steps = [['استلام الطلب', `وصل طلبك ${when(r.created_at)}.`, 'done']];
-  if (TEST[r.test_type]) steps.push([TEST[r.test_type], st === 'new' ? 'بعد مراجعة طلبك نتواصل معك على جوالك أو بريدك لتحديد موعد الاختبار.' : '', st === 'accepted' ? 'done' : st === 'new' ? 'now' : 'stop']);
-  steps.push(['اختيار فترة التسميع', r.room ? `${esc(r.room.name)}: ${esc(roomTxt(r.room))}` : TEST[r.test_type] ? 'تُحدَّد فترتك بعد اجتياز الاختبار.' : 'تختار الفترة المناسبة لك من الفترات المتاحة.',
-    st === 'accepted' || r.room ? 'done' : st === 'new' ? (TEST[r.test_type] ? '' : 'now') : 'stop']);
+  const T = r.test_type === 'questions' ? r.test || {} : null;
+  if (T) steps.push([TEST.questions, st !== 'new' ? '' : testLine(T), st === 'accepted' || r.can_choose ? 'done' : st === 'new' ? 'now' : 'stop']);
+  else if (TEST[r.test_type]) steps.push([TEST[r.test_type], st === 'new' ? 'بعد مراجعة طلبك نتواصل معك على جوالك أو بريدك لتحديد موعد الاختبار.' : '', st === 'accepted' ? 'done' : st === 'new' ? 'now' : 'stop']);
+  steps.push(['اختيار فترة التسميع', r.room ? `${esc(r.room.name)}: ${esc(roomTxt(r.room))}` : T && !r.can_choose ? 'تختار فترتك بعد اجتياز الاختبار.' : TEST[r.test_type] && !T ? 'تُحدَّد فترتك بعد اجتياز الاختبار.' : 'تختار الفترة المناسبة لك من الفترات المتاحة.',
+    st === 'accepted' || r.room ? 'done' : st === 'new' ? (TEST[r.test_type] && !r.can_choose ? '' : 'now') : 'stop']);
   steps.push(['قبول الطلب وبدء الدراسة', st === 'accepted' ? `تبدأ دراستك ${dateTxt(r.start_date)}.` : 'بعد قبول طلبك تدخل المنصة ببريدك وكلمة المرور التي اخترتها عند التسجيل.',
     st === 'accepted' ? 'done' : st === 'new' && r.room ? 'now' : st === 'new' ? '' : 'stop']);
-  const box = st === 'new' ? `<div class="state-box wait">${r.room ? 'اخترت فترتك. طلبك الآن بانتظار الاعتماد، وستظهر لك النتيجة هنا بإذن الله.' : r.can_choose ? 'الخطوة التالية: اختر فترة التسميع المناسبة لك.' : TEST[r.test_type] ? 'طلبك قيد المراجعة. سنتواصل معك لتحديد موعد اختبار القبول بإذن الله.' : 'طلبك قيد المراجعة. ستظهر لك الخطوة التالية في هذه الصفحة بإذن الله.'}</div>`
+  const box = st === 'new' ? `<div class="state-box wait">${r.room ? 'اخترت فترتك. طلبك الآن بانتظار الاعتماد، وستظهر لك النتيجة هنا بإذن الله.' : r.can_choose ? 'الخطوة التالية: اختر فترة التسميع المناسبة لك.' : T && T.can_start ? 'الخطوة التالية: اختبار القبول الإلكتروني.' : T && T.submitted ? 'استلمنا إجاباتك. طلبك قيد المراجعة، وستظهر لك النتيجة هنا بإذن الله.' : T ? 'طلبك قيد المراجعة. ستظهر لك الخطوة التالية في هذه الصفحة بإذن الله.' : TEST[r.test_type] ? 'طلبك قيد المراجعة. سنتواصل معك لتحديد موعد اختبار القبول بإذن الله.' : 'طلبك قيد المراجعة. ستظهر لك الخطوة التالية في هذه الصفحة بإذن الله.'}</div>`
     : st === 'accepted' ? `<div class="state-box ok">مبارك، قُبل طلبك${r.start_date ? `، وتبدأ دراستك ${dateTxt(r.start_date)}` : ''}.</div>`
     : st === 'ineligible' ? `<div class="state-box bad">نشكر اهتمامك، لكن طلبك لا يستوفي شروط البرنامج${r.note ? `: ${esc(r.note)}` : ''}.</div>`
     : st === 'withdrawn' ? `<div class="state-box bad">سُحب هذا الطلب.</div>`
@@ -82,7 +145,7 @@ function view(r) {
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost" type="button" data-copy="${esc(r.code)}">نسخ رقم الطلب</button>
       ${r.candidates_url ? `<a class="btn ok" href="${esc(r.candidates_url)}" target="_blank" rel="noopener">انضم لقروب المرشحين</a>` : ''}
       ${r.group_url ? `<a class="btn ok" href="${esc(r.group_url)}" target="_blank" rel="noopener">انضم لقروب البرنامج</a>` : ''}</div>
-    ${box}${acc}${choose}
+    ${box}${acc}${st === 'new' && T && T.can_start ? examCard(r, T) : ''}${choose}
     <ol class="steps">${steps.map(([t, s, c]) => `<li class="${c}"><div><b>${esc(t)}</b><span>${s}</span></div></li>`).join('')}</ol>
     <button class="btn ghost sm" type="button" data-forget="${esc(r.code)}" style="justify-self:start">إزالة الطلب من هذا الجهاز</button>
   </section>`;
@@ -139,6 +202,7 @@ async function render() {
     + (rows.length ? `<details class="ap-card"><summary style="font-weight:800;cursor:pointer">متابعة طلب آخر</summary>${lookupForm()}</details>` : lookupForm());
   P.installCard(rows.length ? $('#install') : null);
   document.querySelectorAll('[data-goto]').forEach(a => a.onclick = e => { e.preventDefault(); const sec = document.querySelector(`section[data-code="${a.dataset.goto}"]`); if (!sec) return; const d = sec.closest('details'); if (d) d.open = true; sec.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+  document.querySelectorAll('[data-exam]').forEach(b => b.onclick = () => takeExam(b.dataset.exam));
   document.querySelectorAll('[data-rooms]').forEach(b => b.onclick = () => { b.hidden = true; showRooms(b.dataset.rooms, b.parentElement.querySelector('[data-list]')); });
   P.pwEyes($('#page'));
   document.querySelectorAll('[data-pw]').forEach(f => f.onsubmit = async e => {
@@ -174,6 +238,9 @@ async function render() {
   };
 }
 await render();
+// رجوع لاختبار جارٍ بعد إعادة تحميل الصفحة
+const hx = (location.hash.match(/^#exam-([A-Z0-9]{8})$/) || [])[1];
+if (hx && P.store.all().some(x => x.code === hx)) { const s0 = P.store.all().find(x => x.code === hx); const { data } = await db.rpc('apply_track', { p_code: hx, p_phone: s0.phone }); if (data?.test?.in_progress) takeExam(hx); }
 })();
 </script>
 </body>
