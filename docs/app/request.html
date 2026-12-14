@@ -22,11 +22,11 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261214c">
+<link rel="stylesheet" href="app.css?v=20261214d">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=20261214c"></script>
-<link rel="stylesheet" href="apply.css?v=20261214c">
-<script src="apply.js?v=20261214c"></script>
+<script src="app.js?v=20261214d"></script>
+<link rel="stylesheet" href="apply.css?v=20261214d">
+<script src="apply.js?v=20261214d"></script>
 </head>
 <body>
 <header class="ap-top"><a class="mark" href="welcome.html" aria-label="الصفحة الرئيسية">سنن</a><b>طلبي</b><a class="lnk" href="welcome.html#programs">البرامج</a></header>
@@ -75,7 +75,7 @@ function view(r) {
       <button class="btn gold block big" type="submit">حفظ كلمة المرور</button></form>`
     : `<div class="pw"><p>ادخل المنصة ببريدك <b dir="ltr">${esc(r.email)}</b> وكلمة المرور.</p><a class="btn gold block big" href="index.html">الدخول إلى المنصة</a></div>`;
   return `<section class="ap-card head" data-code="${esc(r.code)}">
-    ${isNew && qs.get('code') === r.code ? '<div class="state-box ok">وصل طلبك بنجاح. احتفظ برقم الطلب، فبه تتابع طلبك من أي جهاز مع رقم جوالك.</div>' : ''}
+    ${isNew && qs.get('code') === r.code ? '<div class="state-box ok">وصل طلبك بنجاح. احتفظ برقم الطلب، وتتابع طلبك من أي جهاز برقم الطلب أو بريدك مع رقم جوالك.</div>' : ''}
     <h1>${esc(r.title)}</h1>
     <p>${esc(r.name)}</p>
     <div><div class="hint" style="margin-bottom:4px">رقم الطلب</div><div class="code">${esc(r.code)}</div></div>
@@ -110,8 +110,8 @@ async function showRooms(code, host) {
 
 const lookupForm = (msg = '') => `<form class="ap-card" id="lk" novalidate>
     <h2>تابع طلبك</h2>
-    <p>اكتب رقم طلبك ورقم الجوال الذي سجّلت به.</p>
-    <label class="f">رقم الطلب<input id="lCode" type="text" dir="ltr" autocapitalize="characters" autocomplete="off" maxlength="8" placeholder="مثل: 4H5X2D7K" style="letter-spacing:2px;text-align:center;font-weight:800"></label>
+    <p>اكتب رقم طلبك أو بريدك، ورقم الجوال الذي سجّلت به.</p>
+    <label class="f">رقم الطلب أو البريد الإلكتروني<input id="lCode" type="text" dir="ltr" autocapitalize="none" autocomplete="email" maxlength="120" placeholder="4H5X2D7K أو name@mail.com" style="text-align:center;font-weight:800"></label>
     <div class="f" style="display:grid;gap:6px;font-weight:700;font-size:14px">رقم الجوال<div class="phone">${P.dialSelect('lDial')}<input id="lPhone" type="tel" inputmode="numeric" placeholder="5XXXXXXXX" aria-label="رقم الجوال"></div></div>
     <p class="err" id="lErr" role="alert" ${msg ? '' : 'hidden'}>${esc(msg)}</p>
     <button class="btn block big" type="submit">عرض الطلب</button>
@@ -142,20 +142,23 @@ async function render() {
   });
   document.querySelectorAll('[data-copy]').forEach(b => b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.copy); A.toast('نُسخ رقم الطلب'); } catch (e) { A.toast(b.dataset.copy); } });
   document.querySelectorAll('[data-forget]').forEach(b => b.onclick = async () => {
-    if (!await A.confirmBox('إزالة الطلب من هذا الجهاز؟ يبقى طلبك محفوظًا عندنا، وتستطيع عرضه لاحقًا برقم الطلب والجوال.', 'إزالة')) return;
+    if (!await A.confirmBox('إزالة الطلب من هذا الجهاز؟ يبقى طلبك محفوظًا عندنا، وتستطيع عرضه لاحقًا برقم الطلب أو البريد مع الجوال.', 'إزالة')) return;
     P.store.remove(b.dataset.forget); render();
   });
   const f = $('#lk'); if (!f) return;
   f.onsubmit = async e => {
     e.preventDefault();
-    const code = P.toWestern($('#lCode').value).toUpperCase().replace(/[^A-Z0-9]/g, ''), phone = P.phoneOf($('#lDial').value, $('#lPhone').value);
+    const raw = P.toWestern($('#lCode').value).trim(), phone = P.phoneOf($('#lDial').value, $('#lPhone').value);
     const err = $('#lErr'), show = m => { err.textContent = m; err.hidden = false; };
-    if (code.length !== 8) return show('رقم الطلب 8 خانات من حروف إنجليزية وأرقام.');
+    const isMail = raw.includes('@'), key = isMail ? raw.toLowerCase() : raw.toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (isMail ? !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(key) : key.length !== 8) return show('اكتب رقم الطلب (8 خانات من حروف إنجليزية وأرقام) أو بريدك الإلكتروني.');
     if (phone.length < 8) return show('اكتب رقم الجوال.');
-    const { data, error } = await db.rpc('apply_track', { p_code: code, p_phone: phone });
-    if (error) return show(P.arMsg(error));
-    if (!data) return show('لم نجد طلبًا بهذا الرقم وهذا الجوال. تأكد منهما.');
-    P.store.add({ code, phone, title: data.title }); render();
+    const b = f.querySelector('button[type=submit]'); b.disabled = true;
+    const { data: codes, error } = await db.rpc('apply_find', { p_key: key, p_phone: phone });
+    if (error) { b.disabled = false; return show(P.arMsg(error)); }
+    if (!codes?.length) { b.disabled = false; return show('لم نجد طلبًا بهذه البيانات وهذا الجوال. تأكد منهما.'); }
+    for (const code of codes) { const { data } = await db.rpc('apply_track', { p_code: code, p_phone: phone }); if (data) P.store.add({ code, phone, title: data.title }); }
+    render();
   };
 }
 await render();

@@ -376,7 +376,7 @@
           <p class="hint" style="margin-top:4px">ينشئ حساب الطالب ويسنده للمعلم والفترة والخطة كما في «إضافة طالب». لا يُرسَل له شيء؛ يضع كلمة المرور بنفسه من صفحة «طلبي».</p>
           <div class="g2" style="margin-top:8px">
             <label class="f">الفترة <span class="hint">${x.room_id ? 'اختيار المتقدم محدد مسبقًا' : 'لم يختر المتقدم فترة بعد'}</span><select id="axRoom"><option value="">— بلا فترة —</option></select></label>
-            <label class="f">المعلم<select id="axTeacher"><option value="">—</option>${(ctx.D.teachers || []).filter(t => !t.is_archived).map(t => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('')}</select></label>
+            <div class="f">المعلم <span class="hint">يتحدد تلقائيًا من الفترة</span><div id="axTeacher" style="padding:10px 12px;border:1px solid var(--line,#dde3e5);border-radius:10px;background:#f6f8f8;font-weight:700">—</div></div>
             <label class="f">تاريخ البدء في الخطة<input type="date" id="axStart"></label>
           </div>
           <button class="btn ok" type="button" id="axAccept" style="margin-top:8px">قبول وإنشاء الحساب</button></div>` : ''}
@@ -404,21 +404,22 @@
         const ro = $('#axReopen', root); if (ro) ro.onclick = () => save({ status: 'new', status_note: null }, 'أُعيد الطلب إلى قيد المراجعة');
         const acc = $('#axAccept', root);
         if (acc) {
-          const roomSel = $('#axRoom', root), tSel = $('#axTeacher', root), startIn = $('#axStart', root);
+          const roomSel = $('#axRoom', root), tBox = $('#axTeacher', root), startIn = $('#axStart', root);
           const pa = admByPlan[x.plan_id] || {};
           startIn.value = A.addDays(A.todayMakkah(), pa.start_after_days ?? 1);
           const teacherOfRoom = id => (ctx.D.ra || []).find(a => a.room_id === id && a.assignee_type === 'teacher' && !ctx.D.teacherById?.[a.assignee_id]?.is_archived)?.assignee_id || '';
-          roomSel.onchange = () => { tSel.value = teacherOfRoom(roomSel.value); };
+          const showT = () => { const t = teacherOfRoom(roomSel.value); tBox.innerHTML = roomSel.value ? (t ? esc(ctx.D.teacherById?.[t]?.name || '—') : '<span style="color:#b42318">لا معلم في هذه الفترة</span>') : '<span class="hint" style="font-weight:400">بلا معلم — يختار الطالب فترته من صفحته ويعتمدها المشرف</span>'; };
+          roomSel.onchange = showT; showT();
           db.rpc('admission_rooms_of', { p_plan: x.plan_id, p_except: x.id }).then(({ data }) => {
             const list = data || [];
             if (x.room_id && !list.some(r => r.id === x.room_id) && ctx.D.roomById?.[x.room_id]) list.unshift({ id: x.room_id, name: ctx.D.roomById[x.room_id].name, left: null });
             roomSel.innerHTML = '<option value="">— بلا فترة —</option>' + list.map(r => `<option value="${esc(r.id)}"${r.left != null && r.left <= 0 && r.id !== x.room_id ? ' disabled' : ''}>${esc(r.name)}${r.left != null ? ` (متبقٍ ${Math.max(0, r.left)})` : ''}</option>`).join('');
-            roomSel.value = x.room_id || ''; tSel.value = teacherOfRoom(roomSel.value);
+            roomSel.value = x.room_id || ''; showT();
           });
           acc.onclick = async () => {
             if (!await A.confirmBox(`قبول ${x.name} وإنشاء حسابه طالبًا؟`, 'قبول', false)) return;
             acc.disabled = true;
-            const { data, error } = await db.rpc('admission_accept', { p_app: x.id, p_room: roomSel.value || null, p_teacher: tSel.value || null, p_start: startIn.value || null });
+            const { data, error } = await db.rpc('admission_accept', { p_app: x.id, p_room: roomSel.value || null, p_teacher: teacherOfRoom(roomSel.value) || null, p_start: startIn.value || null });
             if (error) { acc.disabled = false; return toast(arMsg(error), true); }
             toast(data.account_new ? 'قُبل الطالب. أرسل له رسالة القبول ليضع كلمة المرور' : 'قُبل الطالب على حسابه السابق');
             A.closeDrawer();
