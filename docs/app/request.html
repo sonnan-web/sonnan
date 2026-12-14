@@ -22,11 +22,11 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261214e">
+<link rel="stylesheet" href="app.css?v=20261214f">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=20261214e"></script>
-<link rel="stylesheet" href="apply.css?v=20261214e">
-<script src="apply.js?v=20261214e"></script>
+<script src="app.js?v=20261214f"></script>
+<link rel="stylesheet" href="apply.css?v=20261214f">
+<script src="apply.js?v=20261214f"></script>
 </head>
 <body>
 <header class="ap-top"><a class="mark" href="welcome.html" aria-label="الصفحة الرئيسية">سنن</a><b>طلبي</b><a class="lnk" href="welcome.html#programs">البرامج</a></header>
@@ -57,7 +57,7 @@ function view(r) {
   if (TEST[r.test_type]) steps.push([TEST[r.test_type], st === 'new' ? 'يُفتح لك حجز الموعد هنا بعد مراجعة طلبك.' : '', st === 'accepted' ? 'done' : st === 'new' ? 'now' : 'stop']);
   steps.push(['اختيار فترة التسميع', r.room ? `${esc(r.room.name)}: ${esc(roomTxt(r.room))}` : 'تختار الفترة المناسبة لك من الفترات المتاحة.',
     st === 'accepted' || r.room ? 'done' : st === 'new' ? (TEST[r.test_type] ? '' : 'now') : 'stop']);
-  steps.push(['قبول الطلب وبدء الدراسة', st === 'accepted' ? `تبدأ دراستك ${dateTxt(r.start_date)}.` : 'بعد قبول طلبك تضع كلمة المرور وتدخل المنصة طالبًا.',
+  steps.push(['قبول الطلب وبدء الدراسة', st === 'accepted' ? `تبدأ دراستك ${dateTxt(r.start_date)}.` : 'بعد قبول طلبك تدخل المنصة ببريدك وكلمة المرور التي اخترتها عند التسجيل.',
     st === 'accepted' ? 'done' : st === 'new' && r.room ? 'now' : st === 'new' ? '' : 'stop']);
   const box = st === 'new' ? `<div class="state-box wait">${r.room ? 'اخترت فترتك. طلبك الآن بانتظار الاعتماد، وستظهر لك النتيجة هنا بإذن الله.' : r.can_choose ? 'الخطوة التالية: اختر فترة التسميع المناسبة لك.' : 'طلبك قيد المراجعة. ستظهر لك الخطوة التالية في هذه الصفحة بإذن الله.'}</div>`
     : st === 'accepted' ? `<div class="state-box ok">مبارك، قُبل طلبك${r.start_date ? `، وتبدأ دراستك ${dateTxt(r.start_date)}` : ''}.</div>`

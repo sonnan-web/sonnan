@@ -311,6 +311,8 @@
   const atMakkah = t => t ? new Date(t).toLocaleDateString('en-CA', { timeZone: 'Asia/Riyadh' }) : '';
 
   const acceptMsg = (x, plan) => `السلام عليكم ${x.name}\nمبارك، قُبل طلبك في ${plan}.\nافتح صفحة «طلبي» واكتب رقم طلبك ${x.code} ورقم جوالك${x.account_new === false ? '' : '، ثم أنشئ كلمة المرور وادخل المنصة'}:\n${location.href.replace(/admin\.html.*$/, 'request.html')}`;
+  const acceptMsgOf = (x, plan) => x.account_new !== false && !x.password_set_at ? acceptMsg(x, plan)
+    : `السلام عليكم ${x.name}\nمبارك، قُبل طلبك في ${plan}.\nادخل المنصة ببريدك ${x.email} و${x.account_new === false ? 'كلمة مرورك المعتادة' : 'كلمة المرور التي اخترتها عند التسجيل'}:\n${location.href.replace(/admin\.html.*$/, 'index.html')}`;
 
   async function applications(el, ctx) {
     el.innerHTML = secHead('طلبات التسجيل', 'المتقدمون من نموذج التسجيل العام (ليسوا طلابًا بعد)', 'blue') + '<div class="card"><p class="hint">جارٍ التحميل…</p></div>';
@@ -384,7 +386,7 @@
           ${line('تاريخ القبول', esc(A.greg(atMakkah(x.accepted_at))))}${line('يبدأ في الخطة', x.start_date ? esc(A.hijri(x.start_date) + ' · ' + A.greg(x.start_date)) : '—')}
           ${line('الفترة', esc(ctx.D.roomById?.[x.room_id]?.name || '—'))}
           ${line('كلمة المرور', x.account_new === false ? 'حساب سابق (كلمة مروره القديمة)' : x.password_set_at ? 'وضعها الطالب' : '<span class="pill warn">لم يضعها بعد</span>')}</div>
-          <a class="btn ghost sm" style="margin-top:8px" target="_blank" rel="noopener" href="https://wa.me/${encodeURIComponent(x.phone)}?text=${encodeURIComponent(acceptMsg(x, plan))}">إرسال رسالة القبول بالواتساب</a></div>` : ''}
+          <a class="btn ghost sm" style="margin-top:8px" target="_blank" rel="noopener" href="https://wa.me/${encodeURIComponent(x.phone)}?text=${encodeURIComponent(acceptMsgOf(x, plan))}">إرسال رسالة القبول بالواتساب</a></div>` : ''}
         <div class="card c-red"><h3>القرار</h3>
           ${x.status === 'rejected' || x.status === 'ineligible' || x.status === 'withdrawn'
             ? `<button class="btn ghost" type="button" id="axReopen" style="margin-top:8px">إعادة الطلب إلى «قيد المراجعة»</button>`

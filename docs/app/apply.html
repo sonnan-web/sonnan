@@ -22,11 +22,11 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261214e">
+<link rel="stylesheet" href="app.css?v=20261214f">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=20261214e"></script>
-<link rel="stylesheet" href="apply.css?v=20261214e">
-<script src="apply.js?v=20261214e"></script>
+<script src="app.js?v=20261214f"></script>
+<link rel="stylesheet" href="apply.css?v=20261214f">
+<script src="apply.js?v=20261214f"></script>
 </head>
 <body>
 <header class="ap-top"><a class="mark" href="welcome.html" aria-label="الصفحة الرئيسية">سنن</a><b>التسجيل في برنامج</b><a class="lnk" href="request.html">طلبي</a></header>
@@ -77,6 +77,11 @@ $('#page').innerHTML = `
     <div class="f" style="display:grid;gap:6px;font-weight:700;font-size:14px">رقم الجوال (واتساب)<div class="phone">${P.dialSelect('fDial')}<input id="fPhone" type="tel" inputmode="numeric" autocomplete="tel-national" required placeholder="5XXXXXXXX" aria-label="رقم الجوال"></div></div>
     <label class="f">البريد الإلكتروني <span class="hint">تدخل به المنصة بعد قبولك، فاكتبه بدقة</span><input id="fEmail" type="email" dir="ltr" autocomplete="email" required maxlength="120" placeholder="name@example.com"></label>
     <div class="row2">
+      <label class="f">كلمة المرور <span class="hint">4 أحرف على الأقل</span><input id="fPw" type="password" autocomplete="new-password" required maxlength="72"></label>
+      <label class="f">أعد كتابتها<input id="fPw2" type="password" autocomplete="new-password" required maxlength="72"></label>
+    </div>
+    <p class="hint" style="margin:-4px 0 0">تدخل بها المنصة ببريدك بعد قبولك، فاحفظها. إن كان لك حساب سابق في المنصة فستدخل بكلمة مرورك القديمة.</p>
+    <div class="row2">
       <label class="f">المستوى التعليمي<select id="fEdu">${opts(EDU, 'اختر')}</select></label>
       <label class="f">إجادة العربية<select id="fAr">${opts(AR, 'اختر')}</select></label>
     </div>
@@ -106,12 +111,14 @@ $('#fm').onsubmit = async e => {
   if (!v('fRes')) return show('اكتب بلد الإقامة.');
   if (phone.length < 8 || phone.length > 15) return show('رقم الجوال غير صحيح.');
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v('fEmail'))) return show('البريد الإلكتروني غير صحيح.');
+  if ($('#fPw').value.length < 4) return show('اكتب كلمة مرور من 4 أحرف على الأقل.');
+  if ($('#fPw').value !== $('#fPw2').value) return show('كلمتا المرور غير متطابقتين.');
   if (parts === '' || isNaN(+parts) || +parts < 0 || +parts > 30) return show('اكتب مقدار حفظك من القرآن رقمًا من 0 إلى 30.');
   if (!($('#pT').checked && $('#pP').checked && $('#pD').checked)) return show('يلزم الإقرار بالبنود الثلاثة.');
   const b = $('#send'); b.disabled = true; b.textContent = 'جارٍ الإرسال…';
   const { data, error } = await db.rpc('apply_submit', { p: {
     plan_id: planId, name: v('fName'), gender: g, birth_date: v('fBirth'), nationality: v('fNat'), residence: v('fRes'),
-    phone, email: v('fEmail'), education: v('fEdu'), arabic: v('fAr'), quran_parts: parts,
+    phone, email: v('fEmail'), password: $('#fPw').value, education: v('fEdu'), arabic: v('fAr'), quran_parts: parts,
     pledges: { terms: true, phone: true, daily: true } } });
   if (error || !data) { b.disabled = false; b.textContent = 'إرسال الطلب'; return show(P.arMsg(error)); }
   P.store.add({ code: data.code, phone, title: F.title });
