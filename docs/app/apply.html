@@ -22,11 +22,11 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261214g">
+<link rel="stylesheet" href="app.css?v=20261214h">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=20261214g"></script>
-<link rel="stylesheet" href="apply.css?v=20261214g">
-<script src="apply.js?v=20261214g"></script>
+<script src="app.js?v=20261214h"></script>
+<link rel="stylesheet" href="apply.css?v=20261214h">
+<script src="apply.js?v=20261214h"></script>
 </head>
 <body>
 <header class="ap-top"><a class="mark" href="welcome.html" aria-label="الصفحة الرئيسية">سنن</a><b>التسجيل في برنامج</b><a class="lnk" href="request.html">طلبي</a></header>
@@ -66,7 +66,7 @@ $('#page').innerHTML = `
   </section>
   <form class="ap-card" id="fm" novalidate>
     <h2>بياناتك</h2>
-    <p>لا تحتاج حسابًا الآن. بعد الإرسال يظهر لك <b>رقم طلب</b> تتابع به طلبك.</p>
+    <p>اكتب بياناتك واختر كلمة مرور تدخل بها المنصة بعد قبولك. بعد الإرسال يظهر لك <b>رقم طلب</b>، وتتابع طلبك به أو ببريدك مع رقم جوالك من صفحة «طلبي».</p>
     <label class="f">الاسم الرباعي<input id="fName" type="text" autocomplete="name" required maxlength="120" placeholder="الاسم كما في الهوية"></label>
     <div class="f" style="display:grid;gap:6px;font-weight:700;font-size:14px">الجنس<div class="seg" role="radiogroup" aria-label="الجنس">
       <label><input type="radio" name="g" value="ذكر"> ذكر</label><label><input type="radio" name="g" value="أنثى"> أنثى</label></div></div>
