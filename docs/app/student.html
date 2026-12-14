@@ -21,9 +21,9 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261213r">
+<link rel="stylesheet" href="app.css?v=20261213s">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=20261213r"></script>
+<script src="app.js?v=20261213s"></script>
 <style>
 /* تصميم الجوال أولًا: بطاقات مضغوطة، مهام اليوم في الأعلى، والتنقل أسفل الشاشة */
 body{font-size:14px;-webkit-tap-highlight-color:transparent}
@@ -238,9 +238,12 @@ function finishCard() {
   const done = M.ach_total - (M.ach_left || 0), pct = Math.max(0, Math.min(100, Math.round(done / M.ach_total * 100)));
   const wd = P.workdays || [0, 1, 2, 3, 4], expDay = (asg.start_day || 1) + (M.elapsed || 0) - 1, leftPlan = Math.max(0, nDays - expDay);
   let pl = TODAY, n = leftPlan, g = 0; while (n > 0 && g++ < 4000) { pl = A.addDays(pl, 1); if (wd.includes(new Date(pl + 'T12:00:00Z').getUTCDay())) n--; }
-  const diff = M.fin?.date ? A.daysBetween(pl, M.fin.date) : null;
-  const pace = M.fin?.done ? '<span class="pill ok">ختمت الخطة</span>' : diff == null ? '' : diff > 0 ? `<span class="pill bad">متأخر عن الخطة ${diff} ${diff > 2 && diff < 11 ? 'أيام' : 'يومًا'}</span>` : diff < 0 ? `<span class="pill ok">متقدم على الخطة ${-diff} ${-diff > 2 && -diff < 11 ? 'أيام' : 'يومًا'}</span>` : '<span class="pill ok">على موعد الخطة</span>';
   const u = (cols.find(c => c.is_progress)?.header.match(/(?:من|إلى)\s+([^\s\d]+)/) || [])[1] || '';
+  // الشارة من موقعه الآن: المنجز مقارنة بالمستحق حتى أمس (لا من توقع الختم)
+  const gap = M.ach_due == null ? null : Math.round((M.ach_days || 0) - M.ach_due), perDay = nDays ? M.ach_total / nDays : 0;
+  const gd = gap && perDay ? Math.round(Math.abs(gap) / perDay) : 0, dTxt = gd < 1 ? '' : ` (${gd === 1 ? 'يوم واحد' : gd === 2 ? 'يومان' : gd + (gd <= 10 ? ' أيام' : ' يومًا')} تقريبًا)`;
+  const amt = n => u === 'حديث' && n === 1 ? 'حديثًا واحدًا' : u === 'حديث' && n === 2 ? 'حديثين' : `${fmtNum(n)}${u ? ' ' + esc(unitN(n, u)) : ''}`;
+  const pace = M.fin?.done ? '<span class="pill ok">ختمت الخطة</span>' : gap == null ? '' : gap < 0 ? `<span class="pill bad">متأخر عن الخطة ${amt(-gap)}${dTxt}</span>` : gap > 0 ? `<span class="pill ok">متقدم على الخطة ${amt(gap)}${dTxt}</span>` : '<span class="pill ok">على موعد الخطة</span>';
   return `<div class="card" style="padding:10px 12px;margin-bottom:10px"><div class="row"><b>${ico('star')} الطريق إلى الختم</b>${pace}</div>
     <div style="height:14px;border-radius:8px;background:#E6EDED;margin-top:8px;overflow:hidden;display:flex"><div style="width:${pct}%;background:var(--green)"></div></div>
     <div class="row small" style="margin-top:4px"><span style="color:var(--green)">أنجزت <b>${fmtNum(done)}</b> ${esc(unitN(done, u))}</span><b>${pct}٪ من الخطة</b><span class="muted">باقي <b>${fmtNum(M.ach_left || 0)}</b></span></div>
