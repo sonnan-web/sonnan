@@ -22,11 +22,11 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261214p">
+<link rel="stylesheet" href="app.css?v=20261214q">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=20261214p"></script>
-<link rel="stylesheet" href="apply.css?v=20261214p">
-<script src="apply.js?v=20261214p"></script>
+<script src="app.js?v=20261214q"></script>
+<link rel="stylesheet" href="apply.css?v=20261214q">
+<script src="apply.js?v=20261214q"></script>
 </head>
 <body>
 <header class="ap-top"><a class="mark" href="welcome.html" aria-label="الصفحة الرئيسية">سنن</a><b>طلبي</b><a class="lnk" href="welcome.html#programs">البرامج</a></header>
@@ -36,7 +36,7 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
 'use strict';
 const A = App, { db, $, esc } = A, P = Apply;
 const qs = new URLSearchParams(location.search), isNew = qs.has('new');
-const TEST = { session: 'اختبار القبول (جلسة تسميع مع معلم)', questions: 'اختبار القبول (أسئلة إلكترونية)' };
+const TEST = { session: 'اختبار القبول (جلسة تسميع مع معلم)', questions: 'اختبار القبول' };
 const when = t => { const d = new Date(t).toLocaleDateString('en-CA', { timeZone: 'Asia/Riyadh' }); return `${A.hijri(d)} (${A.greg(d)})`; };
 
 // الوقت بتوقيت مكة، وبتوقيت المتقدم إن اختلف
@@ -115,14 +115,19 @@ async function takeExam(code) {
 
 function view(r) {
   const st = r.status, steps = [['استلام الطلب', `وصل طلبك ${when(r.created_at)}.`, 'done']];
-  const T = r.test_type === 'questions' ? r.test || {} : null;
-  if (T) steps.push([TEST.questions, st !== 'new' ? '' : testLine(T), st === 'accepted' || r.can_choose ? 'done' : st === 'new' ? 'now' : 'stop']);
+  const T = r.test_type === 'questions' ? r.test || {} : null, oral = T && T.mode === 'oral';
+  // الاختبار عند المعلم: يختار المتقدم فترته أولًا، ثم يتواصل معه المعلم ويختبره، ومن نجح يُقبل تلقائيًا
+  if (oral) {
+    steps.push(['اختيار فترة التسميع', r.room ? `${esc(r.room.name)}: ${esc(roomTxt(r.room))}` : 'اختر الفترة المناسبة لك، ثم يتواصل معك المعلم لاختبار القبول.', st === 'accepted' || r.room ? 'done' : st === 'new' ? 'now' : 'stop']);
+    steps.push(['اختبار القبول مع المعلم', st !== 'new' ? '' : !r.room ? 'بعد اختيار فترتك يتواصل معك المعلم على جوالك ويختبرك.' : T.in_progress ? 'المعلم يختبرك الآن.' : T.used ? `يتواصل معك المعلم لإعادة الاختبار (المحاولة ${T.used + 1} من ${T.max}).` : 'سيتواصل معك المعلم على جوالك لاختبار القبول، فاحرص أن يكون متاحًا.', st === 'accepted' ? 'done' : st === 'new' ? (r.room ? 'now' : '') : 'stop']);
+  }
+  else if (T) steps.push([TEST.questions, st !== 'new' ? '' : testLine(T), st === 'accepted' || r.can_choose ? 'done' : st === 'new' ? 'now' : 'stop']);
   else if (TEST[r.test_type]) steps.push([TEST[r.test_type], st === 'new' ? 'بعد مراجعة طلبك نتواصل معك على جوالك أو بريدك لتحديد موعد الاختبار.' : '', st === 'accepted' ? 'done' : st === 'new' ? 'now' : 'stop']);
-  steps.push(['اختيار فترة التسميع', r.room ? `${esc(r.room.name)}: ${esc(roomTxt(r.room))}` : T && !r.can_choose ? 'تختار فترتك بعد اجتياز الاختبار.' : TEST[r.test_type] && !T ? 'تُحدَّد فترتك بعد اجتياز الاختبار.' : 'تختار الفترة المناسبة لك من الفترات المتاحة.',
+  if (!oral) steps.push(['اختيار فترة التسميع', r.room ? `${esc(r.room.name)}: ${esc(roomTxt(r.room))}` : T && !r.can_choose ? 'تختار فترتك بعد اجتياز الاختبار.' : TEST[r.test_type] && !T ? 'تُحدَّد فترتك بعد اجتياز الاختبار.' : 'تختار الفترة المناسبة لك من الفترات المتاحة.',
     st === 'accepted' || r.room ? 'done' : st === 'new' ? (TEST[r.test_type] && !r.can_choose ? '' : 'now') : 'stop']);
-  steps.push(['قبول الطلب وبدء الدراسة', st === 'accepted' ? `تبدأ دراستك ${dateTxt(r.start_date)}.` : 'بعد قبول طلبك تدخل المنصة ببريدك وكلمة المرور التي اخترتها عند التسجيل.',
-    st === 'accepted' ? 'done' : st === 'new' && r.room ? 'now' : st === 'new' ? '' : 'stop']);
-  const box = st === 'new' ? `<div class="state-box wait">${r.room ? 'اخترت فترتك. طلبك الآن بانتظار الاعتماد، وستظهر لك النتيجة هنا بإذن الله.' : r.can_choose ? 'الخطوة التالية: اختر فترة التسميع المناسبة لك.' : T && T.can_start ? 'الخطوة التالية: اختبار القبول الإلكتروني.' : T && T.submitted ? 'استلمنا إجاباتك. طلبك قيد المراجعة، وستظهر لك النتيجة هنا بإذن الله.' : T ? 'طلبك قيد المراجعة. ستظهر لك الخطوة التالية في هذه الصفحة بإذن الله.' : TEST[r.test_type] ? 'طلبك قيد المراجعة. سنتواصل معك لتحديد موعد اختبار القبول بإذن الله.' : 'طلبك قيد المراجعة. ستظهر لك الخطوة التالية في هذه الصفحة بإذن الله.'}</div>`
+  steps.push(['قبول الطلب وبدء الدراسة', st === 'accepted' ? `تبدأ دراستك ${dateTxt(r.start_date)}.` : T ? 'تُقبل تلقائيًا بعد اجتيازك الاختبار، ثم تدخل المنصة ببريدك وكلمة المرور التي اخترتها عند التسجيل.' : 'بعد قبول طلبك تدخل المنصة ببريدك وكلمة المرور التي اخترتها عند التسجيل.',
+    st === 'accepted' ? 'done' : st === 'new' && r.room && !oral ? 'now' : st === 'new' ? '' : 'stop']);
+  const box = st === 'new' ? `<div class="state-box wait">${oral ? (r.room ? 'اخترت فترتك. سيتواصل معك المعلم على جوالك لاختبار القبول، وتظهر نتيجة طلبك هنا بإذن الله.' : 'الخطوة التالية: اختر فترة التسميع المناسبة لك، ثم يتواصل معك المعلم لاختبار القبول.') : r.room ? 'اخترت فترتك. طلبك الآن بانتظار الاعتماد، وستظهر لك النتيجة هنا بإذن الله.' : r.can_choose ? 'الخطوة التالية: اختر فترة التسميع المناسبة لك.' : T && T.can_start ? 'الخطوة التالية: اختبار القبول الإلكتروني.' : T && T.submitted ? 'استلمنا إجاباتك. طلبك قيد المراجعة، وستظهر لك النتيجة هنا بإذن الله.' : T ? 'طلبك قيد المراجعة. ستظهر لك الخطوة التالية في هذه الصفحة بإذن الله.' : TEST[r.test_type] ? 'طلبك قيد المراجعة. سنتواصل معك لتحديد موعد اختبار القبول بإذن الله.' : 'طلبك قيد المراجعة. ستظهر لك الخطوة التالية في هذه الصفحة بإذن الله.'}</div>`
     : st === 'accepted' ? `<div class="state-box ok">مبارك، قُبل طلبك${r.start_date ? `، وتبدأ دراستك ${dateTxt(r.start_date)}` : ''}.</div>`
     : st === 'ineligible' ? `<div class="state-box bad">نشكر اهتمامك، لكن طلبك لا يستوفي شروط البرنامج${r.note ? `: ${esc(r.note)}` : ''}.</div>`
     : st === 'withdrawn' ? `<div class="state-box bad">سُحب هذا الطلب.</div>`

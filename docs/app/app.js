@@ -336,15 +336,16 @@
       box.classList.toggle('done', inp.value !== '');
     });
   }
+  // stu.appId: متقدم (اختبار القبول عند المعلم) بدل طالب
   async function oralExam(stu, exam, onDone) {
-    const { data: paper, error } = await db.rpc('start_oral_exam', { p_exam: exam.id, p_student: stu.id });
+    const { data: paper, error } = stu.appId ? await db.rpc('start_app_oral_exam', { p_app: stu.appId }) : await db.rpc('start_oral_exam', { p_exam: exam.id, p_student: stu.id });
     if (error) return toast(error.message, true);
     const qs = paper.questions || [], mk = {};
     Object.entries(paper.marks || {}).forEach(([k, v]) => mk[k] = v);
     const isOk = (q, k) => Array.isArray(q.answer) ? q.answer.includes(k) : k === q.answer;
     const ansTxt = q => q.kind === 'mcq' ? (q.options || [])[q.answer] : q.kind === 'tf' ? (q.answer === true ? 'صح' : q.answer === false ? 'خطأ' : '') : q.answer;
     drawer(`${paper.title}: ${stu.name}`, `<div class="stack">
-      <div class="hintbox">المحاولة ${paper.attempt_no} من ${paper.max_attempts}${paper.form ? ' · النموذج ' + formName(paper.form) : ''} · النجاح من ${+paper.pass_score}٪. اسأل الطالب، ثم حدّد درجة كل سؤال: «كاملة» أو «صفر» أو جزء منها بـ+ و−.</div>
+      <div class="hintbox">المحاولة ${paper.attempt_no} من ${paper.max_attempts}${paper.form ? ' · النموذج ' + formName(paper.form) : ''} · النجاح من ${+paper.pass_score}٪. ${stu.appId ? 'من نجح يُقبل تلقائيًا في فترته. اسأل المتقدم' : 'اسأل الطالب'}، ثم حدّد درجة كل سؤال: «كاملة» أو «صفر» أو جزء منها بـ+ و−.</div>
       ${qs.map((q, i) => `<div class="hist" data-q="${q.id}"><b class="ml">${i + 1}. ${esc(q.text)}</b> <span class="hint">(${+q.points} درجة)</span>
         ${q.kind === 'mcq' || q.kind === 'multi' ? `${q.kind === 'multi' ? `<div class="hint">أكثر من إجابة صحيحة · التصحيح ${q.grading === 'all' ? 'الكل أو لا شيء' : 'جزئي'}</div>` : ''}<div class="small">${(ml => (q.options || []).map((o, k) => `<span class="ml" style="${ml ? 'display:block;padding:3px 0;border-top:1px dashed var(--soft-line);' : ''}${isOk(q, k) ? 'color:var(--green);font-weight:700' : ''}">${isOk(q, k) ? '✓ ' : ''}${esc(o)}</span>`).join(ml ? '' : ' · '))((q.options || []).some(o => String(o).includes('\n')))}</div>` : ansTxt(q) ? `<div class="small ml" style="color:var(--green);font-weight:700">الإجابة: ${esc(ansTxt(q))}</div>` : '<div class="small muted">إجابة مفتوحة يقدّرها المعلم</div>'}
         ${markStepper(q, mk[q.id])}</div>`).join('') || '<div class="empty">لا توجد أسئلة في هذا الاختبار.</div>'}
@@ -358,6 +359,8 @@
       $('#oxGo', root).onclick = async () => {
         if (qs.some(q => mk[q.id] == null)) return toast('حدّد درجة كل سؤال', true);
         const { error } = await db.rpc('grade_attempt', { p_attempt: paper.attempt, p_marks: mk, p_notes: $('#oxN', root).value.trim() || null }); if (error) return toast(error.message, true);
+        if (stu.appId) { const got = qs.reduce((x, q) => x + (+mk[q.id] || 0), 0), ok = total && got / total * 100 >= +paper.pass_score;
+          toast(ok ? 'نجح المتقدم، ويُقبل تلقائيًا في فترته' : 'سُجّلت النتيجة: غير مجتاز'); closeDrawer(); onDone && onDone(); return; }
         const { data: r2 } = await db.from('exam_attempts').select('score, passed').eq('id', paper.attempt).single();
         // إشعار الطالب بالنتيجة يُرسل من الخادم داخل grade_attempt
         toast(r2?.passed ? 'اجتاز الطالب، واستُؤنفت خطته' : 'سُجّلت النتيجة: غير مجتاز'); closeDrawer(); onDone && onDone();

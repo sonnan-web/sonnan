@@ -21,9 +21,9 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261214p">
+<link rel="stylesheet" href="app.css?v=20261214q">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=20261214p"></script>
+<script src="app.js?v=20261214q"></script>
 <style>
 .wrap{max-width:1200px;margin:0 auto;padding:12px max(14px,env(safe-area-inset-left,0px)) calc(90px + env(safe-area-inset-bottom,0px))}
 .room-card{border:1px solid var(--line);border-radius:12px;background:#fff;overflow:hidden}
@@ -305,14 +305,38 @@ SECTIONS.rooms = async el => {
   });
 };
 
+// ============ اختبارات القبول: المتقدمون الذين يختبرهم المعلم ============
+let ADM = null;
+const admLoad = async () => { const { data, error } = await db.rpc('teacher_admission_list'); if (error) throw error; ADM = data || []; return ADM; };
+SECTIONS.admtests = async el => {
+  const list = await admLoad();
+  const wait = list.filter(x => x.status === 'new'), done = list.filter(x => x.status !== 'new');
+  const roomTxt = r => r ? `${esc(r.name)} · ${esc((r.days || []).join('، '))} ${esc(r.start || '')}–${esc(r.end || '')}` : '—';
+  const attTxt = x => (x.attempts || []).filter(t => t.status === 'graded').map(t => `${+t.score}٪ ${t.passed ? 'ناجح' : 'راسب'}`).join(' · ');
+  const card = x => { const n = (x.attempts || []).length, cur = (x.attempts || []).some(t => t.status === 'in_progress');
+    return `<div class="card" style="margin-bottom:8px"><div class="head"><h3>${esc(x.name)}</h3>${x.status === 'new' ? `<span class="pill warn">بانتظار الاختبار</span>` : x.status === 'accepted' ? '<span class="pill ok">قُبل</span>' : '<span class="pill bad">لم يُقبل</span>'}</div>
+      <div class="small" style="display:grid;gap:4px;margin-top:6px"><span>الخطة: <b>${esc(x.plan)}</b> · الاختبار: ${esc(x.exam)}</span><span>الفترة: ${roomTxt(x.room)}</span>
+        <span>المحاولة ${x.status === 'new' ? Math.min(n + (cur ? 0 : 1), x.max) : n} من ${x.max}${attTxt(x) ? ` · <span class="hint">${attTxt(x)}</span>` : ''}</span>
+        ${x.auto_note && x.status === 'new' ? `<span class="error">${esc(x.auto_note)} — أبلغ المشرف.</span>` : ''}</div>
+      ${x.status === 'new' ? `<div class="row" style="justify-content:flex-start;gap:6px;margin-top:8px;flex-wrap:wrap">
+        <a class="btn sm ghost" href="https://wa.me/${encodeURIComponent(x.phone)}" target="_blank" rel="noopener">واتساب</a><a class="btn sm ghost" href="tel:+${esc(x.phone)}" dir="ltr">+${esc(x.phone)}</a>
+        <button class="btn sm gold" type="button" data-admx="${x.id}">${cur ? 'أكمل الاختبار' : 'اختبار المتقدم الآن'}</button></div>` : ''}</div>`; };
+  el.innerHTML = `<div class="card c-violet" style="margin-bottom:10px"><div class="head"><h3>اختبارات القبول</h3><span class="hint">متقدمون اختاروا فتراتهم وينتظرون أن تختبرهم. تواصل مع المتقدم، ثم اضغط «اختبار المتقدم الآن» وارصد درجة كل سؤال. من نجح يُقبل تلقائيًا في فترته، ومن استنفد محاولاته يُرفض تلقائيًا.</span></div></div>
+    ${wait.length ? wait.map(card).join('') : '<div class="empty">لا يوجد متقدمون بانتظار الاختبار الآن.</div>'}
+    ${done.length ? `<details class="card" style="margin-top:10px"><summary style="font-weight:800;cursor:pointer">من اختبرتهم خلال 30 يومًا (${done.length})</summary><div style="margin-top:8px">${done.map(card).join('')}</div></details>` : ''}`;
+  $$('[data-admx]', el).forEach(b => b.onclick = () => { const x = wait.find(y => y.id === b.dataset.admx); if (x) A.oralExam({ appId: x.id, name: x.name }, { id: x.exam_id }, () => SECTIONS.admtests(el)); });
+};
+
 // ============ الملف الشخصي ============
 SECTIONS.profile = el => A.profileSection(el, me, { extra: true });
 
 const TABS = [['reports', 'التقارير', 'report'], ['rooms', 'الغرف الصوتية', 'room'], ['record', 'رصد جلسة التسميع', 'mic']];
+try { await admLoad(); } catch (e) { ADM = []; }
 function route() {
   const k = (location.hash || '#reports').slice(1);
   const key = SECTIONS[k] ? k : 'reports';
-  $('#tabbar').innerHTML = TABS.map(([h, l, ic]) => `<a href="#${h}" aria-current="${h === key ? 'page' : 'false'}">${A.svg(ic)}${l}</a>`).join('');
+  const tabs = ADM?.length || key === 'admtests' ? [...TABS, ['admtests', 'اختبارات القبول', 'exam']] : TABS;
+  $('#tabbar').innerHTML = tabs.map(([h, l, ic]) => `<a href="#${h}" aria-current="${h === key ? 'page' : 'false'}">${A.svg(ic)}${l}</a>`).join('');
   const host = document.createElement('div');
   host.innerHTML = '<div class="loading">جارٍ التحميل…</div>';
   const bn = document.createElement('div'); bn.innerHTML = A.enableBanner();

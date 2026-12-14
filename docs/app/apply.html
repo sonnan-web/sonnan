@@ -22,11 +22,11 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261214p">
+<link rel="stylesheet" href="app.css?v=20261214q">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=20261214p"></script>
-<link rel="stylesheet" href="apply.css?v=20261214p">
-<script src="apply.js?v=20261214p"></script>
+<script src="app.js?v=20261214q"></script>
+<link rel="stylesheet" href="apply.css?v=20261214q">
+<script src="apply.js?v=20261214q"></script>
 </head>
 <body>
 <header class="ap-top"><a class="mark" href="welcome.html" aria-label="الصفحة الرئيسية">سنن</a><b>التسجيل في برنامج</b><a class="lnk" href="request.html">طلبي</a></header>
@@ -46,11 +46,11 @@ if (!F) return fail('هذا البرنامج غير متاح للتسجيل.');
 document.title = `التسجيل في ${F.title} — جمعية سنن`;
 if (F.state !== 'open') return fail(F.state === 'soon' ? `التسجيل في «${esc(F.title)}» يفتح ${dateTxt(F.opens_on)} بإذن الله.` : `التسجيل في «${esc(F.title)}» مغلق حاليًا.`);
 
-const TEST = { none: 'بلا اختبار قبول', session: 'اختبار قبول: جلسة تسميع مع معلم', questions: 'اختبار قبول: أسئلة إلكترونية' };
+const TEST = { none: 'بلا اختبار قبول', session: 'اختبار قبول: جلسة تسميع مع معلم', questions: 'اختبار قبول' };
 const conds = [
   F.gender_rule !== 'all' ? (F.gender_rule === 'ذكر' ? 'للذكور' : 'للإناث') : '',
   +F.min_parts > 0 ? `حفظ ${+F.min_parts} من أجزاء القرآن على الأقل` : '',
-  TEST[F.test_type] ? TEST[F.test_type] + (F.test_type === 'questions' ? ` (تحله من صفحة «طلبي» فور تسجيلك${F.test_minutes ? '، مدته ' + F.test_minutes + ' دقيقة' : ''})` : '') : '',
+  TEST[F.test_type] ? TEST[F.test_type] + (F.test_type === 'questions' ? (F.test_mode && F.test_mode !== 'online' ? ' مع معلم (تختار فترتك بعد التسجيل، ثم يتواصل معك المعلم ويختبرك)' : ` (تحله من صفحة «طلبي» فور تسجيلك${F.test_minutes ? '، مدته ' + F.test_minutes + ' دقيقة' : ''})`) : '') : '',
   F.closes_on ? `آخر يوم للتسجيل ${dateTxt(F.closes_on)}` : ''
 ].filter(Boolean);
 const EDU = ['ابتدائي', 'متوسط', 'ثانوي', 'دبلوم', 'بكالوريوس', 'ماجستير', 'دكتوراه', 'غير ذلك'];

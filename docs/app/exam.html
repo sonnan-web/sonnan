@@ -224,7 +224,7 @@ function toRow(q, i) {
 }
 const oralEx = () => !!S.ex && S.ex.mode !== 'online';
 const taRows = t => Math.min(6, Math.max(1, String(t || '').split('\n').length + Math.floor(String(t || '').length / 110)));
-const qProblem = q => !q.text.trim() ? 'اكتب نص السؤال' : S.adm && (q.kind === 'essay' || (q.kind === 'short' && !String(q.correct || '').trim())) ? 'اختبار القبول يُصحَّح تلقائيًا: اكتب الإجابة الصحيحة أو اختر نوعًا آخر للسؤال' : q.kind === 'multi' && !(q.cor || []).some(x => x.trim()) ? 'اكتب إجابة صحيحة واحدة على الأقل' : q.kind === 'multi' && !oralEx() && !q.wrong.some(x => x.trim()) ? 'أضف إجابة خاطئة واحدة على الأقل' : q.kind === 'mcq' && !q.correct.trim() ? 'اكتب الإجابة الصحيحة' : q.kind === 'mcq' && !q.wrong.some(x => x.trim()) ? 'أضف إجابة خاطئة واحدة على الأقل' : q.kind === 'tf' && q.tf == null ? 'اختر صح أو خطأ' : '';
+const qProblem = q => !q.text.trim() ? 'اكتب نص السؤال' : S.adm && !oralEx() && q.kind === 'short' && !String(q.correct || '').trim() ? 'اكتب الإجابة الصحيحة، أو اختر «مقالي» ليصححه المشرف' : q.kind === 'multi' && !(q.cor || []).some(x => x.trim()) ? 'اكتب إجابة صحيحة واحدة على الأقل' : q.kind === 'multi' && !oralEx() && !q.wrong.some(x => x.trim()) ? 'أضف إجابة خاطئة واحدة على الأقل' : q.kind === 'mcq' && !q.correct.trim() ? 'اكتب الإجابة الصحيحة' : q.kind === 'mcq' && !q.wrong.some(x => x.trim()) ? 'أضف إجابة خاطئة واحدة على الأقل' : q.kind === 'tf' && q.tf == null ? 'اختر صح أو خطأ' : '';
 
 // ============ الدخول والتحميل ============
 async function boot() {
@@ -265,7 +265,7 @@ const formsBar = F => `<div class="forms"><b class="small">النموذج:</b>${
 // ============ العرض ============
 function render() {
   const st = S.stage, plan = S.plans.find(p => p.id === st.plan_id), e = S.ex;
-  const timing = S.adm ? 'يحله المتقدم من صفحة «طلبي» فور تسجيله، ويُصحَّح تلقائيًا، ولا يرى درجته. تختار هذا النموذج لخطة من «إعداد التسجيل»، وهناك تحدد عدد المحاولات.' : !st.hold_enabled ? 'المرحلة بلا توقف، فلا يُطلب الاختبار للاستمرار.' : st.pre_mode === 'task' && +st.pre_days > 0 ? `يظهر الاختبار للطالب بعد ${st.pre_days} ${+st.pre_days > 2 && +st.pre_days < 11 ? 'أيام' : 'يومًا'} من أيام الخطة يُنفّذ فيها المهمة المطلوبة قبل الاختبار.` : 'يظهر الاختبار للطالب فور إتمامه المرحلة.';
+  const timing = S.adm ? (oralEx() ? 'يختار المتقدم فترته بعد التسجيل، فيظهر لمعلم الفترة (أو المختبِر الذي تحدده للخطة) في صفحته بأسئلته وإجاباتها، فيختبره ويرصد درجة كل سؤال. من نجح يُقبل تلقائيًا، ومن استنفد محاولاته يُرفض تلقائيًا.' : 'يحله المتقدم من صفحة «طلبي» فور تسجيله، ويُصحَّح تلقائيًا (والمقالي يصححه المشرف من «طلبات التسجيل»)، ولا يرى درجته. من نجح يختار فترته فيُقبل تلقائيًا، ومن استنفد محاولاته يُرفض تلقائيًا.') + ' تختار هذا النموذج لخطة من «إعداد التسجيل»، وهناك تحدد عدد المحاولات.' : !st.hold_enabled ? 'المرحلة بلا توقف، فلا يُطلب الاختبار للاستمرار.' : st.pre_mode === 'task' && +st.pre_days > 0 ? `يظهر الاختبار للطالب بعد ${st.pre_days} ${+st.pre_days > 2 && +st.pre_days < 11 ? 'أيام' : 'يومًا'} من أيام الخطة يُنفّذ فيها المهمة المطلوبة قبل الاختبار.` : 'يظهر الاختبار للطالب فور إتمامه المرحلة.';
   $('#app').innerHTML = `<div class="layout"${EMBED ? ' style="grid-template-columns:minmax(0,1fr);padding:0"' : ''}>
     ${EMBED ? '' : `<aside class="card grid"><h3>الخطط ومراحلها</h3>${S.plans.map(p => { const sts = S.stages.filter(s => s.plan_id === p.id); return sts.length ? `<div><b class="small">${esc(p.name)}</b><div class="stage-list">${sts.map(s => `<button type="button" data-st="${s.id}" aria-current="${s.id === st.id}">${esc(s.name)}<small>${S.exams[s.id] ? `${S.qcount[S.exams[s.id].id] || 0} سؤال` : 'لا يوجد اختبار بعد'}</small></button>`).join('')}</div></div>` : ''; }).join('')}
       <p class="hint">المراحل تُضاف من «خطط البرامج» ← «٤. الاختبارات».</p></aside>`}
@@ -290,11 +290,9 @@ function tabSettings() {
   $('#tab').innerHTML = `<div class="grid">
     <fieldset class="c-gold"><legend>اسم الاختبار</legend><label class="f">العنوان كما يراه الطالب والمعلم<input type="text" data-e="title" value="${esc(e.title)}"></label>
       <label class="f">تعليمات تظهر قبل البدء <span class="hint">اختياري</span><textarea data-e="instructions" rows="2">${esc(e.instructions || '')}</textarea></label></fieldset>
-    ${S.adm ? `<fieldset class="c-teal"><legend>١. مدة الاختبار</legend><label class="f" style="max-width:260px">مدة الاختبار بالدقائق <span class="hint">فارغ = بلا وقت</span><input type="number" min="1" data-e="duration_min" value="${e.duration_min ?? ''}"></label>
-      <p class="hint">يحله المتقدم وحده من صفحة «طلبي»، ويُصحَّح تلقائيًا. لذلك لا تُقبل فيه الأسئلة المقالية، والإجابة القصيرة تحتاج إجابة صحيحة.</p></fieldset>` : ''}
-    <div${S.adm ? ' hidden' : ''}>
-    <fieldset class="c-teal"><legend>١. أين يُختبر الطالب؟</legend>
-      ${radio('mode', e.mode, [['online', 'عند الطالب', 'يختبر وحده من صفحته، ويُصحَّح تلقائيًا إلا الأسئلة المقالية.'], ['oral', 'عند المعلم', 'يظهر الاختبار للمعلم في صفحته بأسئلته وإجاباتها الصحيحة، فيسأل الطالب ويرصد صح أو خطأ لكل سؤال.']])}
+    <div>
+    <fieldset class="c-teal"><legend>١. أين ${S.adm ? 'يُختبر المتقدم' : 'يُختبر الطالب'}؟</legend>
+      ${radio('mode', e.mode, S.adm ? [['online', 'عند المتقدم', 'يحله وحده من صفحة «طلبي» فور تسجيله، ويُصحَّح تلقائيًا إلا المقالي فيصححه المشرف.'], ['oral', 'عند المعلم', 'يختار المتقدم فترته، فيظهر للمعلم في صفحته بأسئلته وإجاباتها الصحيحة، فيتواصل معه ويختبره ويرصد درجة كل سؤال.']] : [['online', 'عند الطالب', 'يختبر وحده من صفحته، ويُصحَّح تلقائيًا إلا الأسئلة المقالية.'], ['oral', 'عند المعلم', 'يظهر الاختبار للمعلم في صفحته بأسئلته وإجاباتها الصحيحة، فيسأل الطالب ويرصد صح أو خطأ لكل سؤال.']])}
       ${e.mode === 'online' ? `<label class="f" style="max-width:260px">مدة الاختبار بالدقائق <span class="hint">فارغ = بلا وقت</span><input type="number" min="1" data-e="duration_min" value="${e.duration_min ?? ''}"></label>` : ''}</fieldset>
     </div>
     <fieldset class="c-blue"><legend>٢. كيف تُوزَّع الأسئلة على الطلاب؟</legend>
@@ -358,7 +356,7 @@ function tabQuestions() {
 function qCard(q, i, n, manual) {
   const prob = qProblem(q);
   return `<div class="qcard" data-i="${i}"><div class="qh"><span class="qn">${n + 1}</span>
-      <select data-kind style="width:auto">${Object.entries(KIND).filter(([k]) => !S.adm || k !== 'essay' || q.kind === 'essay').map(([k, [l]]) => `<option value="${k}"${q.kind === k ? ' selected' : ''}>${l}</option>`).join('')}</select>
+      <select data-kind style="width:auto">${Object.entries(KIND).map(([k, [l]]) => `<option value="${k}"${q.kind === k ? ' selected' : ''}>${l}</option>`).join('')}</select>
       <span class="hint">${kindHint(q.kind)}</span>
       <span class="qk row" style="gap:4px">${manual ? `<label class="small">الدرجة <input type="number" min="0" step="0.5" data-q="points" value="${q.points}" style="width:70px"></label>` : ''}<button class="btn sm ghost" type="button" data-up title="نقل لأعلى">↑</button><button class="btn sm danger" type="button" data-delq>حذف</button></span></div>
     <label class="f">نص السؤال<textarea data-q="text" rows="2">${esc(q.text)}</textarea></label>
@@ -486,7 +484,7 @@ async function save() {
   if (bad.length) { S.tab = 'questions'; S.form = S.qs[bad[0][0]].form || 1; render(); return toast(`${bad.length} سؤال ناقص (${bad[0][1]}). أكمله قبل الحفظ.`, true); }
   const btn = $('#saveEx'); btn.disabled = true; btn.textContent = 'جارٍ الحفظ…';
   try {
-    const row = { stage_id: S.adm ? null : S.stage.id, kind: S.adm ? 'admission' : 'stage', title: e.title.trim(), mode: S.adm ? 'online' : e.mode, duration_min: S.adm || e.mode === 'online' ? e.duration_min : null, pass_score: e.pass_score ?? 60, max_attempts: e.max_attempts || 1, retry_wait_days: e.retry_wait_days ?? 0,
+    const row = { stage_id: S.adm ? null : S.stage.id, kind: S.adm ? 'admission' : 'stage', title: e.title.trim(), mode: e.mode, duration_min: e.mode === 'online' ? e.duration_min : null, pass_score: e.pass_score ?? 60, max_attempts: e.max_attempts || 1, retry_wait_days: e.retry_wait_days ?? 0,
       question_count: e.dist === 'bank' ? e.question_count : null, shuffle: !!e.shuffle, opt_shuffle: e.opt_shuffle !== false, dist: e.dist, points_mode: e.points_mode, instructions: (e.instructions || '').trim() || null, active: !!e.active, open_after_days: null };
     if (e.id) { const r = await db.from('exams').update(row).eq('id', e.id); if (r.error) throw r.error; }
     else { const r = await db.from('exams').insert(row).select('*').single(); if (r.error) throw r.error; S.ex = { ...S.ex, ...r.data }; }
