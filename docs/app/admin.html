@@ -21,11 +21,11 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261214o">
+<link rel="stylesheet" href="app.css?v=20261214p">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="app.js?v=20261214o"></script>
-<script src="admissions.js?v=20261214o"></script>
+<script src="app.js?v=20261214p"></script>
+<script src="admissions.js?v=20261214p"></script>
 <style>
 .plan-frame{width:100%;min-height:80vh;border:0;border-radius:12px;background:transparent}
 .cols-chart{display:flex;gap:3px;height:150px;align-items:stretch;overflow-x:auto;padding-bottom:2px}
@@ -1189,7 +1189,7 @@ SECTIONS.exams = el => {
   EX.tab = 'stages';
   if (EX.edit) { const sid = EX.edit, tab = EX.editTab || 'settings'; EX.edit = null;
     el.innerHTML = `${secHead('محرر الاختبار', 'الإعدادات والأسئلة والاستيراد من الإكسل والمعاينة', 'amber', `<button class="btn ghost sm" id="back">‹ كل الاختبارات</button>`)}
-      <iframe class="plan-frame" id="ef" src="exam.html?v=20261214o&embed=1&${String(sid).startsWith('adm:') ? (sid === 'adm:new' ? 'admission=1' : 'exam=' + encodeURIComponent(sid.slice(4))) : 'stage=' + encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
+      <iframe class="plan-frame" id="ef" src="exam.html?v=20261214p&embed=1&${String(sid).startsWith('adm:') ? (sid === 'adm:new' ? 'admission=1' : 'exam=' + encodeURIComponent(sid.slice(4))) : 'stage=' + encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#ef'), fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
     f.onload = () => { fit(); try { new ResizeObserver(fit).observe(f.contentDocument.body); } catch (e) {} };
@@ -1880,7 +1880,7 @@ SECTIONS.plans = async el => {
   const edit = SECTIONS.plans.edit, tab = SECTIONS.plans.tab; SECTIONS.plans.edit = null; SECTIONS.plans.tab = null;
   if (edit) {
     el.innerHTML = `${secHead(edit === 'new' ? 'خطة جديدة' : tab === 'assign' ? 'إضافة طلاب للخطة' : 'تعديل الخطة', 'التعديلات لا تؤثر على ما رُصد سابقًا', 'gold', `<button class="btn ghost sm" id="back">رجوع لقائمة الخطط</button>`)}
-      <iframe class="plan-frame" id="pf" src="plans.html?v=20261214o&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
+      <iframe class="plan-frame" id="pf" src="plans.html?v=20261214p&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#pf');
     const fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
@@ -2106,9 +2106,9 @@ async function roomReminderCard(box) {
     ${foldHelp('كيف يعمل إشعار تذكير الطلاب؟', [
       'يظهر للمعلم زر <b>«🔔 إشعار تذكير الطلاب»</b> بجانب «ادخل الغرفة» في صفحة «الغرف الصوتية».',
       'يُفعَّل لكل جلسة على حدة من «تعديل» الجلسة ← قسم «إشعار تذكير الطلاب».',
-      'يظهر الزر <b>في أيام الجلسة فقط</b>، من قبل بدايتها بعدد الدقائق الذي تحددينه حتى نهايتها.',
+      'يظهر الزر <b>في أيام الجلسة فقط</b>، من قبل بدايتها بعدد الدقائق الذي تحدده حتى نهايتها.',
       'يصل الإشعار <b>فقط للطلاب الذين لم يُرصدوا اليوم</b>: لا يصل لمن سمّع، ولا لمن رُصد غيابه أو استئذانه، ولا لمن عنده إجازة مقبولة اليوم. ويرى المعلم قبل الإرسال كم طالبًا سيصله.',
-      '<b>الإشعار الجماعي</b> له حد يومي لكل جلسة (تحددينه). بعد الإرسال يتحول الزر إلى «أُرسل ✓» مع الوقت.',
+      '<b>الإشعار الجماعي</b> له حد يومي لكل جلسة (تحدده). بعد الإرسال يتحول الزر إلى «أُرسل ✓» مع الوقت.',
       '<b>الجرس الصغير 🔔 أمام اسم الطالب</b> يذكّر طالبًا واحدًا فقط، مرة واحدة في اليوم لكل طالب.',
       'يصل الإشعار إلى صندوق إشعارات الطالب في المنصة، وإلى جواله إن كان مفعّلًا للإشعارات. وعند الضغط عليه تُفتح غرفة الجلسة مباشرة.',
       'المعلم لا يستطيع إرسال تذكير إلا لطلاب جلساته المسندة إليه، ولا يتجاوز الحد، لأن التحقق يتم في الخادم.'])}
@@ -2167,7 +2167,7 @@ function roomForm(r) {
   drawer(r ? 'تعديل الفترة' : 'فترة جديدة', `<div class="g2"><label class="f" for="rN">الاسم<input id="rN" type="text" value="${esc(x.name)}"></label><label class="f" for="rU">رابط الغرفة<input id="rU" type="url" dir="ltr" value="${esc(x.meet_url || '')}"></label>
     <label class="f" for="rS">من (بتوقيت مكة)<input id="rS" type="time" value="${(x.start_time || '').slice(0, 5)}"></label><label class="f" for="rE">إلى<input id="rE" type="time" value="${(x.end_time || '').slice(0, 5)}"></label>
     <label class="f" for="rC">السعة<input id="rC" type="number" min="1" value="${x.capacity ?? ''}"></label><label class="f" for="rB">زر الدخول خارج الوقت<select id="rB">${opt('disabled', 'يظهر معطلًا', x.outside_behavior === 'disabled')}${opt('hidden', 'لا يظهر', x.outside_behavior === 'hidden')}${opt('always_visible', 'يعمل دائمًا', x.outside_behavior === 'always_visible')}</select></label></div>
-    <div><b class="small">الخطط</b> <span class="hint">لأي خطة هذه الفترة؟ عند إسناد الطلاب تظهر طلاب هذه الخطط أولًا، ويظهر اسمها في جدول الفترات ويمكن الفرز به. اتركيها بلا اختيار لتكون الفترة <b>عامة لكل الخطط</b> (مثلًا لغرفة اختبار أو قرآن). لا تؤثر على الرصد ولا الاختبارات ولا الانضباط.</span>
+    <div><b class="small">الخطط</b> <span class="hint">لأي خطة هذه الفترة؟ عند إسناد الطلاب تظهر طلاب هذه الخطط أولًا، ويظهر اسمها في جدول الفترات ويمكن الفرز به. اتركها بلا اختيار لتكون الفترة <b>عامة لكل الخطط</b> (مثلًا لغرفة اختبار أو قرآن). لا تؤثر على الرصد ولا الاختبارات ولا الانضباط.</span>
       <div class="chips" style="margin-top:6px">${D.plans.filter(pl => pl.status !== 'archived' || (x.plan_ids || []).includes(pl.id)).map(pl => `<label><input type="checkbox" data-pl="${pl.id}"${(x.plan_ids || []).includes(pl.id) ? ' checked' : ''}>${esc(pl.name)}</label>`).join('')}</div></div>
     <div><b class="small">الأيام</b><div class="chips" style="margin-top:6px">${A.DAYS.map(d => `<label><input type="checkbox" data-d="${d}"${(x.days || []).includes(d) ? ' checked' : ''}>${d}</label>`).join('')}</div></div>
     <div class="chips"><label><input type="checkbox" id="rA"${x.active ? ' checked' : ''}>مفعّلة</label></div>
