@@ -72,3 +72,27 @@ body{background:var(--bg);font-size:15px;-webkit-tap-highlight-color:transparent
 .pwwrap{position:relative;display:block}
 .pwwrap input{width:100%;padding-inline-end:48px}
 .pweye{position:absolute;inset-inline-end:2px;top:50%;transform:translateY(-50%);width:44px;height:44px;border:0;background:transparent;color:#5b6d70;cursor:pointer;display:grid;place-items:center}
+
+/* شرائح تعريف البرنامج قبل التسجيل */
+.slides{padding:0;overflow:hidden;gap:0;border-top:3px solid var(--gold)}
+.sl-track{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;outline:none}
+.sl-track::-webkit-scrollbar{display:none}
+.sl{flex:0 0 100%;scroll-snap-align:start;padding:26px 20px 16px;display:grid;gap:12px;align-content:center;justify-items:center;text-align:center;min-height:min(62vh,520px)}
+.sl h2{font-size:21px;font-weight:800;color:var(--primary);line-height:1.5}
+.sl p{color:var(--muted);line-height:1.95;font-size:15px;white-space:pre-line;max-width:520px}
+.sl-ico{width:74px;height:74px;border-radius:22px;display:grid;place-items:center;font-size:38px;background:linear-gradient(135deg,color-mix(in srgb,var(--gold) 28%,#fff),#fff);border:1px solid color-mix(in srgb,var(--gold) 45%,#fff);box-shadow:0 8px 22px rgba(15,47,51,.08)}
+.sl-img{max-width:100%;max-height:220px;border-radius:14px;object-fit:cover}
+.sl .facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;width:100%;margin-top:4px}
+.sl .fact{display:grid;gap:2px;justify-items:center;padding:10px 8px;border:1px solid var(--line);border-radius:14px;background:#FBFCFC}
+.sl .fact i{font-style:normal;font-size:22px}.sl .fact span{font-size:12.5px;color:var(--muted);font-weight:700}.sl .fact b{font-size:14px;color:var(--primary);line-height:1.6}
+.sl .conds{justify-content:center}
+.sl .btn{max-width:360px;width:100%}
+.sl-nav{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;border-top:1px solid var(--line);background:#fff}
+.sl-nav .btn{min-height:44px;min-width:84px}
+.sl-dots{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+.sl-dots button{width:9px;height:9px;border-radius:99px;border:0;padding:0;background:var(--line);cursor:pointer;transition:width .2s,background .2s}
+.sl-dots button.on{width:24px;background:var(--gold)}
+.sl-dots button:disabled{cursor:default}
+.sl-count{text-align:center;font-size:12px;color:var(--muted);padding:0 0 10px;background:#fff}
+.lnkbtn{background:none;border:0;padding:0;color:var(--primary);font:inherit;font-size:13px;font-weight:700;text-decoration:underline;cursor:pointer;justify-self:start}
+@media (prefers-reduced-motion:reduce){.sl-dots button{transition:none}}

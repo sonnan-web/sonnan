@@ -260,6 +260,10 @@
             <label class="f">الترتيب <span class="hint">الأصغر أولًا</span><input type="number" id="apSort" value="${v.sort ?? 0}"></label>
           </div>
           <label class="f" style="margin-top:8px">وصف مختصر في البطاقة <span class="hint">اتركه فارغًا ليظهر وصف الخطة</span><textarea id="apSum" rows="3" placeholder="${esc(p.description || '')}">${esc(v.summary || '')}</textarea></label></div>
+        <div class="card c-violet"><h3>تعريف البرنامج (شرائح قبل التسجيل)</h3>
+          <p class="hint" style="margin-top:4px">يمر عليها المتقدم شريحة شريحة قبل نموذج التسجيل. الشريحة الأولى «لمحة عن البرنامج» تُبنى تلقائيًا من الخطة (الكتاب، المدة، أيام الدراسة، التسميع، الاختبار، موعد البدء)، والأخيرة «جاهز؟» فيها زر التسجيل. اكتب هنا ما بينهما بالترتيب: المقدار اليومي، الواجبات، طريقة التسميع، التنفيذ…</p>
+          <div id="apIntro" style="margin-top:8px"></div>
+          ${v.listed ? `<a class="btn ghost sm" href="apply.html?plan=${encodeURIComponent(p.id)}" target="_blank" rel="noopener" id="apPrev" style="margin-top:6px">معاينة الشرائح (بعد الحفظ)</a>` : '<p class="hint" style="margin-top:6px">المعاينة متاحة بعد إظهار البرنامج في الصفحة التعريفية.</p>'}</div>
         <div class="card c-teal"><h3>حالة التسجيل</h3><div class="g2" style="margin-top:8px">
           <label class="f">التسجيل<select id="apMode">${Object.entries(MODE).map(([k, l]) => `<option value="${k}"${v.reg_mode === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
           <span></span>
@@ -295,6 +299,10 @@
           $('#apTestH', root).textContent = t === 'questions' ? TH[m ? (m === 'online' ? 'online' : 'oral') : 'questions'] : TH[t] || '';
           if (t === 'questions' && !(admEx || []).length) $('#apTestH', root).textContent += ' لا توجد نماذج قبول بعد: أنشئ واحدًا من «نماذج الاختبارات» ← «اختبارات القبول».'; };
         $('#apTest', root).onchange = syncTest; $('#apExam', root).onchange = syncTest; syncTest();
+        const INTRO = (Array.isArray(v.intro) ? v.intro : []).map(x => ({ icon: x.icon || '⭐', title: x.title || '', body: x.body || '', image: x.image || '' }));
+        const ICONS = { '⭐': '⭐ نجمة', '📖': '📖 كتاب', '📅': '📅 تقويم', '🎙️': '🎙️ تسميع', '✅': '✅ مهمة', '📝': '📝 اختبار', '⏰': '⏰ وقت', '🎯': '🎯 هدف', '🤲': '🤲 دعاء', '🏆': '🏆 إنجاز' };
+        listEditor($('#apIntro', root), INTRO, [{ k: 'icon', label: 'الأيقونة', type: 'select', options: ICONS, def: '⭐' }, { k: 'title', label: 'العنوان', ph: 'مثلًا: المقدار اليومي' },
+          { k: 'body', label: 'الشرح', type: 'textarea' }, { k: 'image', label: 'رابط صورة (اختياري)', ph: 'https://...' }], 'إضافة شريحة');
         const syncMode = () => { $('#apOpensW', root).style.visibility = $('#apMode', root).value === 'scheduled' ? 'visible' : 'hidden'; };
         $('#apMode', root).onchange = syncMode; syncMode();
         $('#apSave', root).onclick = async () => {
@@ -311,11 +319,15 @@
             const tt = $('#apTest', root).value, tex = $('#apExam', root).value || null, tries = Math.round(+$('#apTries', root).value || 1);
             if (tt === 'questions' && !tex) throw new Error('اختر نموذج اختبار القبول');
             if (!(tries >= 1 && tries <= 5)) throw new Error('عدد المحاولات بين 1 و5');
+            const intro = INTRO.map(x => ({ icon: x.icon || '⭐', title: clean(x.title), body: clean(x.body), image: clean(x.image) })).filter(x => x.title || x.body)
+              .map(x => { if (!x.image) delete x.image; return x; });
+            if (intro.some(x => x.image && !/^https:\/\//i.test(x.image))) throw new Error('رابط الصورة يبدأ بـ https://');
+            if (intro.length > 20) throw new Error('الحد 20 شريحة');
             const rec = { test_exam_id: tt === 'questions' ? tex : (v.test_exam_id || null), test_attempts: tries, test_teacher_id: $('#apTester', root).value || null, plan_id: p.id, listed: $('#apListed', root).checked, reg_mode: mode, opens_on: mode === 'scheduled' ? opens : null, closes_on: closes,
               title: clean($('#apTitle', root).value) || null, summary: clean($('#apSum', root).value) || null, test_type: $('#apTest', root).value,
               start_after_days: start, sort: Math.round(+$('#apSort', root).value || 0), updated_at: new Date().toISOString(), updated_by: ctx.me.id,
               gender_rule: $('#apGender', root).value, min_parts: minParts, candidates_url: cand || null,
-              room_ids: $$('#apRooms input:checked', root).map(i => i.value), program_id: ($('#apProg', root) || {}).value || null };
+              room_ids: $$('#apRooms input:checked', root).map(i => i.value), intro, program_id: ($('#apProg', root) || {}).value || null };
             const { error } = await db.from('plan_admission').upsert(rec); if (error) throw new Error(arMsg(error));
             toast('حُفظ إعداد التسجيل'); A.closeDrawer(); admPlans(el, ctx);
           } catch (e) { toast(arMsg(e), true); b.disabled = false; }
