@@ -268,7 +268,7 @@
         <div class="card c-blue"><h3>القبول</h3><div class="g2" style="margin-top:8px">
           <label class="f">اختبار القبول<select id="apTest">${Object.entries(TEST).map(([k, l]) => `<option value="${k}"${v.test_type === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
           <label class="f">يبدأ الطالب بعد قبوله بـ <span class="hint">0 = يوم القبول نفسه</span><input type="number" id="apStart" min="0" max="60" value="${v.start_after_days ?? 1}"></label>
-        </div><p class="hint" style="margin-top:6px">تفاصيل الاختبار ومواعيده تُضبط في المرحلة القادمة.</p></div>
+        </div><p class="hint" style="margin-top:6px">الاختبار يُجرى خارج المنصة: تتواصلين مع المتقدم وتختبرينه، ثم تقبلين الناجح من «طلبات التسجيل» وتختارين فترته، أو ترفضين طلبه. ولا يختار المتقدم فترته بنفسه حين يكون للخطة اختبار.</p></div>
         <div class="card c-amber"><h3>شروط التسجيل (فرز تلقائي)</h3><div class="g2" style="margin-top:8px">
           <label class="f">البرنامج مخصص لـ<select id="apGender">${[['all', 'الذكور والإناث'], ['ذكر', 'الذكور فقط'], ['أنثى', 'الإناث فقط']].map(([k, l]) => `<option value="${k}"${(v.gender_rule || 'all') === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
           <label class="f">أقل حفظ من القرآن <span class="hint">بالأجزاء، 0 = لا يُشترط</span><input type="number" id="apMinParts" min="0" max="30" step="0.5" value="${v.min_parts ?? 0}"></label>
