@@ -21,11 +21,11 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261214b">
+<link rel="stylesheet" href="app.css?v=20261214c">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="app.js?v=20261214b"></script>
-<script src="admissions.js?v=20261214b"></script>
+<script src="app.js?v=20261214c"></script>
+<script src="admissions.js?v=20261214c"></script>
 <style>
 .plan-frame{width:100%;min-height:80vh;border:0;border-radius:12px;background:transparent}
 .cols-chart{display:flex;gap:3px;height:150px;align-items:stretch;overflow-x:auto;padding-bottom:2px}
@@ -85,13 +85,13 @@ const NAV = [
 ];
 const TITLES = Object.fromEntries(NAV.flatMap(g => g[1].map(x => [x[0], x[1]])));
 function drawNav(cur) {
-  $('#side').innerHTML = NAV.map(([g, items]) => `<div class="grp">${g}</div>${items.map(([k, l, ic]) => `<a href="#${k}" aria-current="${cur === k ? 'page' : 'false'}">${svg(ic)}<span>${l}</span>${k === 'leaves' && D.pendingLeaves ? `<span class="badge">${D.pendingLeaves}</span>` : ''}${k === 'rooms' && D.pendingRooms ? `<span class="badge">${D.pendingRooms}</span>` : ''}</a>`).join('')}`).join('');
+  $('#side').innerHTML = NAV.map(([g, items]) => `<div class="grp">${g}</div>${items.map(([k, l, ic]) => `<a href="#${k}" aria-current="${cur === k ? 'page' : 'false'}">${svg(ic)}<span>${l}</span>${k === 'leaves' && D.pendingLeaves ? `<span class="badge">${D.pendingLeaves}</span>` : ''}${k === 'rooms' && D.pendingRooms ? `<span class="badge">${D.pendingRooms}</span>` : ''}${k === 'apps' && D.pendingApps ? `<span class="badge">${D.pendingApps}</span>` : ''}</a>`).join('')}`).join('');
 }
 
 // ============ البيانات ============
 const D = { loaded: false };
 async function loadCore() {
-  const [users, students, teachers, rooms, ra, plans, pa, leaves, holds, rreq] = await Promise.all([
+  const [users, students, teachers, rooms, ra, plans, pa, leaves, holds, rreq, apps] = await Promise.all([
     fetchAll(() => db.from('users').select('id, name, email, role, phone, created_at').order('id')),
     fetchAll(() => db.from('students').select('*').order('id')),
     db.from('teachers').select('*').then(r => r.data || []),
@@ -101,7 +101,8 @@ async function loadCore() {
     fetchAll(() => db.from('plan_assignments').select('*').is('ended_at', null).order('id')),
     db.from('leave_requests').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
     fetchAll(() => db.from('stage_holds').select('*').order('id')),
-    db.from('room_requests').select('id', { count: 'exact', head: true }).eq('status', 'pending')
+    db.from('room_requests').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
+    db.from('applications').select('id', { count: 'exact', head: true }).eq('status', 'new')
   ]);
   D.users = users; D.userById = Object.fromEntries(users.map(u => [u.id, u]));
   D.teachers = teachers.map(t => ({ ...t, name: D.userById[t.user_id]?.name || '—', email: D.userById[t.user_id]?.email }));
@@ -117,7 +118,7 @@ async function loadCore() {
   ra.forEach(a => { if (a.assignee_type === 'student') D.roomOfStudent[a.assignee_id] = a.room_id; else (D.roomsOfTeacher[a.assignee_id] ||= []).push(a.room_id); });
   D.students = students.map(s => { const u = D.userById[s.user_id] || {}; const a = D.assignByStudent[s.id]; return { ...s, name: u.name || '—', email: u.email, teacher: D.teacherById[s.teacher_id]?.name || '—', room: D.roomById[D.roomOfStudent[s.id]]?.name || '—', plan: a ? (D.planById[a.plan_id]?.name || '—') : '—', planObj: a ? D.planById[a.plan_id] : null, assign: a, statusLabel: (STU_STATUS[s.status] || [s.status])[0] }; });
   D.studentById = Object.fromEntries(D.students.map(s => [s.id, s]));
-  D.pendingLeaves = leaves.count || 0; D.pendingRooms = rreq.count || 0;
+  D.pendingLeaves = leaves.count || 0; D.pendingRooms = rreq.count || 0; D.pendingApps = apps.count || 0;
   D.loaded = true;
 }
 async function loadRecs(force) {
@@ -1188,7 +1189,7 @@ SECTIONS.exams = el => {
   EX.tab = 'stages';
   if (EX.edit) { const sid = EX.edit, tab = EX.editTab || 'settings'; EX.edit = null;
     el.innerHTML = `${secHead('محرر الاختبار', 'الإعدادات والأسئلة والاستيراد من الإكسل والمعاينة', 'amber', `<button class="btn ghost sm" id="back">‹ كل الاختبارات</button>`)}
-      <iframe class="plan-frame" id="ef" src="exam.html?v=20261214b&embed=1&stage=${encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
+      <iframe class="plan-frame" id="ef" src="exam.html?v=20261214c&embed=1&stage=${encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#ef'), fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
     f.onload = () => { fit(); try { new ResizeObserver(fit).observe(f.contentDocument.body); } catch (e) {} };
@@ -1779,7 +1780,7 @@ SECTIONS.plans = async el => {
   const edit = SECTIONS.plans.edit, tab = SECTIONS.plans.tab; SECTIONS.plans.edit = null; SECTIONS.plans.tab = null;
   if (edit) {
     el.innerHTML = `${secHead(edit === 'new' ? 'خطة جديدة' : tab === 'assign' ? 'إضافة طلاب للخطة' : 'تعديل الخطة', 'التعديلات لا تؤثر على ما رُصد سابقًا', 'gold', `<button class="btn ghost sm" id="back">رجوع لقائمة الخطط</button>`)}
-      <iframe class="plan-frame" id="pf" src="plans.html?v=20261214b&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
+      <iframe class="plan-frame" id="pf" src="plans.html?v=20261214c&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#pf');
     const fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
@@ -2964,7 +2965,7 @@ SECTIONS.profile = async el => {
 // قسم القبول والتسجيل (في ملف admissions.js)
 SECTIONS.landing = el => window.Admissions.landing(el, { me, D });
 SECTIONS.admplans = el => window.Admissions.admPlans(el, { me, D });
-SECTIONS.apps = el => window.Admissions.applications(el, { me, D, reload: () => loadCore(true) });
+SECTIONS.apps = el => window.Admissions.applications(el, { me, D, reload: async () => { await loadCore(true); drawNav('apps'); } });
 route();
 })();
 </script>
