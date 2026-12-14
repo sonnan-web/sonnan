@@ -22,11 +22,11 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261214d">
+<link rel="stylesheet" href="app.css?v=20261214e">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=20261214d"></script>
-<link rel="stylesheet" href="apply.css?v=20261214d">
-<script src="apply.js?v=20261214d"></script>
+<script src="app.js?v=20261214e"></script>
+<link rel="stylesheet" href="apply.css?v=20261214e">
+<script src="apply.js?v=20261214e"></script>
 </head>
 <body>
 <header class="ap-top"><a class="mark" href="welcome.html" aria-label="الصفحة الرئيسية">سنن</a><b>طلبي</b><a class="lnk" href="welcome.html#programs">البرامج</a></header>
@@ -126,8 +126,19 @@ async function render() {
     if (error) { $('#page').innerHTML = '<section class="ap-card"><p>تعذّر الاتصال. تأكد من الإنترنت وأعد المحاولة.</p><button class="btn" type="button" onclick="location.reload()">إعادة المحاولة</button></section>'; return; }
     if (data) rows.push(data); else P.store.remove(s.code);
   }
-  $('#page').innerHTML = rows.map(view).join('') + (rows.length ? `<details class="ap-card"><summary style="font-weight:800;cursor:pointer">متابعة طلب آخر</summary>${lookupForm()}</details>` : lookupForm());
+  rows.sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+  const live = rows.filter(r => r.status === 'new' || r.status === 'accepted'), old = rows.filter(r => !live.includes(r));
+  const ST = { new: ['قيد المراجعة', '#8a5a00', '#fff4d6'], accepted: ['مقبول', '#146c43', '#e3f5ea'], rejected: ['لم يُقبل', '#b42318', '#fde8e6'], ineligible: ['غير مستوفٍ', '#b42318', '#fde8e6'], withdrawn: ['مسحوب', '#555', '#eee'] };
+  const pill = st => { const x = ST[st] || [st, '#555', '#eee']; return `<span style="display:inline-block;padding:2px 10px;border-radius:99px;font-size:12px;font-weight:800;color:${x[1]};background:${x[2]}">${x[0]}</span>`; };
+  const nTxt = n => n === 2 ? 'طلبان' : n <= 10 ? n + ' طلبات' : n + ' طلبًا';
+  const summary = rows.length > 1 ? `<section class="ap-card"><b>لك ${nTxt(rows.length)}</b>
+    <div style="display:grid;gap:6px;margin-top:6px">${rows.map(r => `<a href="#ap-${esc(r.code)}" data-goto="${esc(r.code)}" style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;border:1px solid #dde3e5;border-radius:10px;color:inherit;text-decoration:none">
+      <span><b>${esc(r.title)}</b><br><span class="hint">${when(r.created_at)} · <span dir="ltr">${esc(r.code)}</span></span></span>${pill(r.status)}</a>`).join('')}</div></section>` : '';
+  $('#page').innerHTML = summary + live.map(view).join('')
+    + (old.length ? (live.length ? `<details class="ap-card" id="apOld"><summary style="font-weight:800;cursor:pointer">طلبات سابقة (${old.length})</summary><div style="display:grid;gap:12px;margin-top:10px">${old.map(view).join('')}</div></details>` : old.map(view).join('')) : '')
+    + (rows.length ? `<details class="ap-card"><summary style="font-weight:800;cursor:pointer">متابعة طلب آخر</summary>${lookupForm()}</details>` : lookupForm());
   P.installCard(rows.length ? $('#install') : null);
+  document.querySelectorAll('[data-goto]').forEach(a => a.onclick = e => { e.preventDefault(); const sec = document.querySelector(`section[data-code="${a.dataset.goto}"]`); if (!sec) return; const d = sec.closest('details'); if (d) d.open = true; sec.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
   document.querySelectorAll('[data-rooms]').forEach(b => b.onclick = () => { b.hidden = true; showRooms(b.dataset.rooms, b.parentElement.querySelector('[data-list]')); });
   document.querySelectorAll('[data-pw]').forEach(f => f.onsubmit = async e => {
     e.preventDefault();
