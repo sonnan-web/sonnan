@@ -21,11 +21,11 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261214a">
+<link rel="stylesheet" href="app.css?v=20261214b">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="app.js?v=20261214a"></script>
-<script src="admissions.js?v=20261214a"></script>
+<script src="app.js?v=20261214b"></script>
+<script src="admissions.js?v=20261214b"></script>
 <style>
 .plan-frame{width:100%;min-height:80vh;border:0;border-radius:12px;background:transparent}
 .cols-chart{display:flex;gap:3px;height:150px;align-items:stretch;overflow-x:auto;padding-bottom:2px}
@@ -85,13 +85,13 @@ const NAV = [
 ];
 const TITLES = Object.fromEntries(NAV.flatMap(g => g[1].map(x => [x[0], x[1]])));
 function drawNav(cur) {
-  $('#side').innerHTML = NAV.map(([g, items]) => `<div class="grp">${g}</div>${items.map(([k, l, ic]) => `<a href="#${k}" aria-current="${cur === k ? 'page' : 'false'}">${svg(ic)}<span>${l}</span>${k === 'leaves' && D.pendingLeaves ? `<span class="badge">${D.pendingLeaves}</span>` : ''}</a>`).join('')}`).join('');
+  $('#side').innerHTML = NAV.map(([g, items]) => `<div class="grp">${g}</div>${items.map(([k, l, ic]) => `<a href="#${k}" aria-current="${cur === k ? 'page' : 'false'}">${svg(ic)}<span>${l}</span>${k === 'leaves' && D.pendingLeaves ? `<span class="badge">${D.pendingLeaves}</span>` : ''}${k === 'rooms' && D.pendingRooms ? `<span class="badge">${D.pendingRooms}</span>` : ''}</a>`).join('')}`).join('');
 }
 
 // ============ البيانات ============
 const D = { loaded: false };
 async function loadCore() {
-  const [users, students, teachers, rooms, ra, plans, pa, leaves, holds] = await Promise.all([
+  const [users, students, teachers, rooms, ra, plans, pa, leaves, holds, rreq] = await Promise.all([
     fetchAll(() => db.from('users').select('id, name, email, role, phone, created_at').order('id')),
     fetchAll(() => db.from('students').select('*').order('id')),
     db.from('teachers').select('*').then(r => r.data || []),
@@ -100,7 +100,8 @@ async function loadCore() {
     db.from('program_plans').select('*').order('created_at').then(r => r.data || []),
     fetchAll(() => db.from('plan_assignments').select('*').is('ended_at', null).order('id')),
     db.from('leave_requests').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
-    fetchAll(() => db.from('stage_holds').select('*').order('id'))
+    fetchAll(() => db.from('stage_holds').select('*').order('id')),
+    db.from('room_requests').select('id', { count: 'exact', head: true }).eq('status', 'pending')
   ]);
   D.users = users; D.userById = Object.fromEntries(users.map(u => [u.id, u]));
   D.teachers = teachers.map(t => ({ ...t, name: D.userById[t.user_id]?.name || '—', email: D.userById[t.user_id]?.email }));
@@ -116,7 +117,7 @@ async function loadCore() {
   ra.forEach(a => { if (a.assignee_type === 'student') D.roomOfStudent[a.assignee_id] = a.room_id; else (D.roomsOfTeacher[a.assignee_id] ||= []).push(a.room_id); });
   D.students = students.map(s => { const u = D.userById[s.user_id] || {}; const a = D.assignByStudent[s.id]; return { ...s, name: u.name || '—', email: u.email, teacher: D.teacherById[s.teacher_id]?.name || '—', room: D.roomById[D.roomOfStudent[s.id]]?.name || '—', plan: a ? (D.planById[a.plan_id]?.name || '—') : '—', planObj: a ? D.planById[a.plan_id] : null, assign: a, statusLabel: (STU_STATUS[s.status] || [s.status])[0] }; });
   D.studentById = Object.fromEntries(D.students.map(s => [s.id, s]));
-  D.pendingLeaves = leaves.count || 0;
+  D.pendingLeaves = leaves.count || 0; D.pendingRooms = rreq.count || 0;
   D.loaded = true;
 }
 async function loadRecs(force) {
@@ -1187,7 +1188,7 @@ SECTIONS.exams = el => {
   EX.tab = 'stages';
   if (EX.edit) { const sid = EX.edit, tab = EX.editTab || 'settings'; EX.edit = null;
     el.innerHTML = `${secHead('محرر الاختبار', 'الإعدادات والأسئلة والاستيراد من الإكسل والمعاينة', 'amber', `<button class="btn ghost sm" id="back">‹ كل الاختبارات</button>`)}
-      <iframe class="plan-frame" id="ef" src="exam.html?v=20261214a&embed=1&stage=${encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
+      <iframe class="plan-frame" id="ef" src="exam.html?v=20261214b&embed=1&stage=${encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#ef'), fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
     f.onload = () => { fit(); try { new ResizeObserver(fit).observe(f.contentDocument.body); } catch (e) {} };
@@ -1778,7 +1779,7 @@ SECTIONS.plans = async el => {
   const edit = SECTIONS.plans.edit, tab = SECTIONS.plans.tab; SECTIONS.plans.edit = null; SECTIONS.plans.tab = null;
   if (edit) {
     el.innerHTML = `${secHead(edit === 'new' ? 'خطة جديدة' : tab === 'assign' ? 'إضافة طلاب للخطة' : 'تعديل الخطة', 'التعديلات لا تؤثر على ما رُصد سابقًا', 'gold', `<button class="btn ghost sm" id="back">رجوع لقائمة الخطط</button>`)}
-      <iframe class="plan-frame" id="pf" src="plans.html?v=20261214a&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
+      <iframe class="plan-frame" id="pf" src="plans.html?v=20261214b&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#pf');
     const fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
@@ -1918,7 +1919,9 @@ SECTIONS.rooms = async el => {
   el.innerHTML = `${secHead('الفترات والغرف الصوتية', 'الأوقات بتوقيت مكة', 'teal', `<button class="btn gold sm" id="addR">+ إضافة فترة</button>`)}
     <div class="hintbox" style="margin-bottom:10px">إسناد الطلاب للغرفة: اضغط «الطلاب» أمام الغرفة واختر الطلاب، أو من «تعديل» في ملف الطالب (خانة الفترة / الغرفة)، أو عند استيراد الطلاب. وإسناد المعلم من «إسناد غرفة» في قسم المعلمين.</div>
     <div class="card c-teal" id="roCard"><div class="head"><h3>الفترات</h3></div><div id="roTbl"></div></div>
+    <div class="card c-amber" id="rqCard" style="margin-top:12px"></div>
     <div class="card c-blue" id="rrCard" style="margin-top:12px"></div>`;
+  roomRequestsCard($('#rqCard'));
   roomReminderCard($('#rrCard'));
   dataTable($('#roTbl'), { rows, sortKey: 'ord', cols: [{ key: 'ord', label: 'الترتيب', num: true, html: r => `<span class="mvw"><button class="mvb" type="button" data-mv="${r.ord - 1}|-1"${r.ord === 1 ? ' disabled' : ''} aria-label="تحريك لأعلى" title="لأعلى">▲</button><b>${r.ord}</b><button class="mvb" type="button" data-mv="${r.ord - 1}|1"${r.ord === RO.length ? ' disabled' : ''} aria-label="تحريك لأسفل" title="لأسفل">▼</button></span>` }, { key: 'name', label: 'الفترة', html: r => `${esc(r.name)}${r.r.reminder_enabled ? ' <span title="إشعار تذكير الطلاب مفعّل">🔔</span>' : ''}` }, { key: 'time', label: 'الوقت' }, { key: 'days', label: 'الأيام' }, { key: 'plan', label: 'الخطة', filter: true, html: r => (r.r.plan_ids || []).length ? esc(r.plan) : '<span class="muted">عامة (كل الخطط)</span>' }, { key: 'teachers', label: 'المعلم', html: r => r.teachers ? esc(r.teachers) : (r.used && r.r.active ? '<span class="pill bad" title="طلاب هذه الجلسة بلا معلم">⚠ بلا معلم</span>' : '—') }, { key: 'used', label: 'الطلاب', num: true }, { key: 'cap', label: 'السعة', num: true }, { key: 'free', label: 'المتبقي', num: true, html: r => r.free == null ? '—' : `<b style="color:${r.free <= 0 ? 'var(--red)' : 'var(--green)'}">${r.free}</b>` }, { key: 'state', label: 'الحالة', filter: true },
     { key: 'act', label: 'خيارات', html: r => `<span class="opts"><button class="btn gold sm" data-rs="${r.r.id}">الطلاب</button><button class="btn sm" data-re="${r.r.id}">تعديل</button></span>` }],
@@ -1936,6 +1939,57 @@ SECTIONS.rooms = async el => {
   cardFull($('#roCard'));
   $('#addR').onclick = () => roomForm(null);
 };
+// طلبات الفترة: الطالب يختار فترته أو يطلب تغييرها، والمشرف يعتمد
+const RQ = { tab: 'pending' };
+async function roomRequestsCard(box) {
+  const { data, error } = await db.from('room_requests').select('*').order('created_at', { ascending: false }).limit(2000);
+  if (error) { box.innerHTML = `<div class="error">${esc(error.message)}</div>`; return; }
+  const L = data || [], pend = L.filter(q => q.status === 'pending');
+  if (D.pendingRooms !== pend.length) { D.pendingRooms = pend.length; drawNav('rooms'); }
+  const used = id => D.ra.filter(a => a.room_id === id && a.assignee_type === 'student').length;
+  const leftOf = id => { const r = D.roomById[id]; return r?.capacity == null ? null : r.capacity - used(id) - pend.filter(q => q.to_room_id === id).length; };
+  const noRoom = actives().filter(s => D.assignByStudent[s.id] && !D.roomOfStudent[s.id]);
+  const noRoomNoReq = noRoom.filter(s => !pend.some(q => q.student_id === s.id));
+  const ST = { pending: ['معلّق', 'warn'], approved: ['معتمد', 'ok'], rejected: ['مرفوض', 'bad'], cancelled: ['ألغاه الطالب', 'plain'] };
+  const rows = L.filter(q => RQ.tab === 'pending' ? q.status === 'pending' : q.status !== 'pending').map(q => { const s = D.studentById[q.student_id] || {}; const lf = leftOf(q.to_room_id);
+    return { q, name: s.name || '—', type: q.from_room_id ? 'تغيير' : 'اختيار أول', from: D.roomById[q.from_room_id]?.name || (q.from_room_id ? '—' : 'بلا فترة'), to: D.roomById[q.to_room_id]?.name || '—', reason: q.reason || '', left: lf, at: q.created_at, st: ST[q.status]?.[0] || q.status, note: q.admin_note || '' }; });
+  box.innerHTML = `<div class="head"><h3>طلبات الفترة</h3><span class="hint">الطالب يختار فترته من صفحته أو يطلب تغييرها، وتتغير فترته ومعلمه عند الاعتماد، ويصله إشعار بالقرار.</span></div>
+    <div class="row" style="flex-wrap:wrap;gap:6px;margin-bottom:8px"><span class="opts"><button class="btn sm${RQ.tab === 'pending' ? ' gold' : ' ghost'}" data-rqt="pending">المعلّقة (${pend.length})</button><button class="btn sm${RQ.tab === 'done' ? ' gold' : ' ghost'}" data-rqt="done">السابقة (${L.length - pend.length})</button></span>
+      <span class="hint">طلاب لهم خطة بلا فترة: <b>${noRoom.length}</b>${noRoomNoReq.length !== noRoom.length ? ` (منهم ${noRoom.length - noRoomNoReq.length} أرسلوا طلبًا)` : ''}</span>
+      ${noRoomNoReq.length ? `<button class="btn ghost sm" id="rqRem">تذكير من لم يختر فترة (${noRoomNoReq.length})</button>` : ''}</div>
+    <div id="rqTbl"></div>`;
+  dataTable($('#rqTbl', box), { rows, sortKey: 'at', dir: -1, pageSize: 100, cols: [
+    { key: 'name', label: 'الطالب' }, { key: 'type', label: 'النوع', filter: true }, { key: 'from', label: 'من' }, { key: 'to', label: 'إلى', filter: true },
+    { key: 'reason', label: 'السبب' },
+    ...(RQ.tab === 'pending' ? [{ key: 'left', label: 'المقاعد المتبقية', num: true, html: r => r.left == null ? 'بلا حد' : `<span class="pill ${r.left < 0 ? 'bad' : r.left === 0 ? 'warn' : 'ok'}">${r.left}</span>` }] : [{ key: 'st', label: 'القرار', filter: true }, { key: 'note', label: 'ملاحظة' }]),
+    { key: 'at', label: 'التاريخ', html: r => A.greg(String(r.at).slice(0, 10)) },
+    ...(RQ.tab === 'pending' ? [{ key: 'act', label: '', html: r => `<span class="opts"><button class="btn ok sm" data-rqa="${r.q.id}">اعتماد</button><button class="btn danger sm" data-rqr="${r.q.id}">رفض</button></span>` }] : [])],
+    after: root => {
+      $$('[data-rqa]', root).forEach(b => b.onclick = () => decideRoomReq(b.dataset.rqa, true, box));
+      $$('[data-rqr]', root).forEach(b => b.onclick = () => decideRoomReq(b.dataset.rqr, false, box));
+    } });
+  $$('[data-rqt]', box).forEach(b => b.onclick = () => { RQ.tab = b.dataset.rqt; roomRequestsCard(box); });
+  const rem = $('#rqRem', box); if (rem) rem.onclick = async () => {
+    if (!await confirmBox(`إرسال إشعار لـ${noRoomNoReq.length} طالب لهم خطة ولم يختاروا فترة تسميع؟ يصلهم في المنصة وعلى الجوال.`, 'إرسال', false)) return;
+    rem.disabled = true;
+    try { await notify(noRoomNoReq.map(s => s.user_id).filter(Boolean), 'room_choose', 'اختر فترة التسميع', 'لم تُحدَّد لك فترة تسميع بعد. افتح صفحتك واختر الفترة المناسبة لك، ويعتمدها المشرف.', ['inbox', 'push'], 'roomchoose:' + A.todayMakkah(), { link: 'student.html#room' }); toast('أُرسل التذكير'); }
+    catch (e) { rem.disabled = false; toast(e.message, true); }
+  };
+}
+function decideRoomReq(id, ok, box) {
+  drawer(ok ? 'اعتماد طلب الفترة' : 'رفض طلب الفترة', `<p class="hint">${ok ? 'تتغير فترة الطالب ومعلمه الآن، وتبقى رصوده السابقة كما هي، ويصله إشعار.' : 'يصل الطالب إشعار بالرفض مع ملاحظتك.'}</p>
+    <label class="f" for="rqN">ملاحظة للطالب <span class="hint">${ok ? 'اختياري' : 'يُستحسن ذكر السبب'}</span><textarea id="rqN" rows="2"></textarea></label>
+    <button class="btn ${ok ? 'ok' : 'danger'} block" id="rqGo">${ok ? 'اعتماد' : 'رفض'}</button>`, root => {
+    $('#rqGo', root).onclick = async () => {
+      const b = $('#rqGo', root); if (b.disabled) return; b.disabled = true;
+      const { error } = await db.rpc('decide_room_request', { p_id: id, p_approve: ok, p_note: $('#rqN', root).value.trim() || null });
+      if (error) { b.disabled = false; return toast(error.message, true); }
+      db.functions.invoke('send-push', { body: {} }).catch(() => {});
+      toast(ok ? 'اعتُمد الطلب' : 'رُفض الطلب'); closeDrawer();
+      if (ok) { D.loaded = false; route(); } else roomRequestsCard(box);
+    };
+  });
+}
 // إشعار تذكير الطلاب: نص الرسالة، وشرح، وسجل الاستخدام
 async function roomReminderCard(box) {
   const since = A.addDays(A.todayMakkah(), -30);
