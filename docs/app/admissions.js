@@ -52,7 +52,6 @@
 
   const STYLE = `<style>
     .adm-row{display:flex;gap:8px;align-items:flex-start;padding:8px;border:1px solid var(--line);border-radius:10px;margin-bottom:8px;background:#FBFCFC}
-    .adm-sort{width:64px!important;min-height:32px;padding:4px 6px;text-align:center}
     .adm-rooms{display:flex;gap:6px;margin-top:8px;overflow-x:auto;padding-bottom:2px}.adm-rooms label{flex:1 1 0;min-width:118px;display:flex;gap:6px;align-items:flex-start;font-weight:700;font-size:12.5px;line-height:1.5;border:1px solid var(--line);border-radius:9px;padding:6px 8px;background:#fff}.adm-rooms input{width:auto;margin-top:3px}.adm-rooms .hint{display:block;font-weight:400;white-space:nowrap}
     .adm-row3{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;align-items:end}.adm-row3 [hidden]{display:none}
     .adm-fields{flex:1;display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;min-width:0}
@@ -245,10 +244,12 @@
       <div class="hintbox" style="margin-bottom:10px">اختر الخطة واضغط «إعداد التسجيل». الخطة التي تُفعّل لها «تظهر في الصفحة التعريفية» تصبح بطاقة يراها الزوار، وعليها حالة التسجيل: مفتوح، أو يفتح في تاريخ، أو مغلق. والخطط الموقوفة لا تظهر للزوار.</div>
       <div class="card"><div id="apTbl"></div></div>`;
     const rows = plans.map(p => { const a = byPlan[p.id]; const st = a?.listed && p.status === 'active' ? stateOf(a, today) : null; return { p, a, st }; });
+    // الترتيب: الخطط التي لها إعداد تسجيل تُرقَّم 1..N حسب ترتيبها الحالي، وتُحرَّك بالأسهم
+    const RO = rows.filter(x => x.a); RO.forEach((x, k) => x.ord = k + 1);
     A.dataTable($('#apTbl', el), {
       rows, noTools: rows.length < 8,
       cols: [
-        { key: 'sort', label: 'الترتيب', num: true, val: r => r.a ? r.a.sort ?? 0 : null, html: r => r.a ? `<input type="number" class="adm-sort" data-sort value="${r.a.sort ?? 0}" step="1" aria-label="ترتيب ${esc(r.p.name)}">` : '<span class="hint">بعد إعداد التسجيل</span>' },
+        { key: 'ord', label: 'الترتيب', num: true, val: r => r.ord ?? null, html: r => r.ord ? `<span class="mvw"><button class="mvb" type="button" data-mv="${r.ord - 1}|-1"${r.ord === 1 ? ' disabled' : ''} aria-label="تحريك لأعلى" title="لأعلى">▲</button><b>${r.ord}</b><button class="mvb" type="button" data-mv="${r.ord - 1}|1"${r.ord === RO.length ? ' disabled' : ''} aria-label="تحريك لأسفل" title="لأسفل">▼</button></span>` : '<span class="hint">—</span>' },
         { key: 'name', label: 'الخطة', val: r => r.p.name, html: r => `<b>${esc(r.p.name)}</b>${r.a?.title ? `<div class="hint">يظهر باسم: ${esc(r.a.title)}</div>` : ''}` },
         { key: 'shown', label: 'في الصفحة التعريفية', val: r => r.a?.listed ? 'تظهر' : 'لا تظهر', html: r => r.p.status !== 'active' ? '<span class="pill plain">الخطة موقوفة</span>' : r.a?.listed ? '<span class="pill ok">تظهر</span>' : '<span class="pill plain">لا تظهر</span>' },
         { key: 'state', label: 'التسجيل', val: r => r.st ? STATE[r.st][0] : '—', html: r => r.st ? `<span class="pill ${STATE[r.st][1]}">${STATE[r.st][0]}</span>${r.st === 'soon' ? `<div class="hint">${dt(r.a.opens_on)}</div>` : r.st === 'open' && r.a.closes_on ? `<div class="hint">حتى ${dt(r.a.closes_on)}</div>` : ''}` : '—' },
@@ -257,11 +258,14 @@
         { key: 'days', label: 'أيام الخطة', num: true, val: r => daysOf[r.p.id] ?? null, html: r => daysOf[r.p.id] ? fmtNum(daysOf[r.p.id]) : '—' },
         { key: 'act', label: '', html: () => '<button class="btn sm" type="button" data-edit>إعداد التسجيل</button>' }
       ],
-      after: host => $$('tbody tr[data-i]', host).forEach(tr => { const r = rows[+tr.dataset.i], b = $('[data-edit]', tr), s = $('[data-sort]', tr); if (b) b.onclick = () => editPlan(r);
-        if (s) s.onchange = async () => { const n = Math.round(+s.value || 0), old = r.a.sort ?? 0; if (n === old || s.disabled) return; s.disabled = true; r.a.sort = n;
-          const { error } = await db.from('plan_admission').update({ sort: n, updated_at: new Date().toISOString(), updated_by: ctx.me.id }).eq('plan_id', r.p.id);
-          if (error) { r.a.sort = old; s.disabled = false; s.value = old; return toast(arMsg(error), true); }
-          toast('حُفظ الترتيب'); admPlans(el, ctx); }; })
+      after: host => { $$('tbody tr[data-i]', host).forEach(tr => { const r = rows[+tr.dataset.i], b = $('[data-edit]', tr); if (b) b.onclick = () => editPlan(r); });
+        $$('[data-mv]', host).forEach(b => b.onclick = async () => {
+          const [i, d] = b.dataset.mv.split('|').map(Number), j = i + d; if (j < 0 || j >= RO.length) return;
+          const L = RO.slice(); [L[i], L[j]] = [L[j], L[i]]; $$('[data-mv]', host).forEach(x => x.disabled = true);
+          const ch = L.map((x, k) => ({ x, k: k + 1 })).filter(y => y.x.a.sort !== y.k);
+          const res = await Promise.all(ch.map(y => db.from('plan_admission').update({ sort: y.k }).eq('plan_id', y.x.p.id)));
+          const err = res.find(y => y.error); if (err) toast(arMsg(err.error), true);
+          admPlans(el, ctx); }); }
     });
 
     // إعداد التسجيل: صفحة كاملة بتبويبات مثل محرر الخطة (كل التبويبات في الصفحة وتُخفى، فلا يضيع ما كُتب عند التنقل)
