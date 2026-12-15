@@ -392,7 +392,7 @@
           state: stateOf({ reg_mode: mode, opens_on: mode === 'scheduled' ? opens : null, closes_on: closes }, today), opens_on: opens, closes_on: closes,
           test_type: tt, test_mode: tt === 'questions' ? ex?.mode || null : null, test_minutes: tt === 'questions' ? ex?.duration_min || null : null,
           gender_rule: $('#apGender', root).value, min_parts: +$('#apMinParts', root).value || 0,
-          book: p.book_name, workdays: p.workdays, recitation: (p.recitation_mode || 'none') !== 'none', recitation_mode: p.recitation_mode, recitation_days: p.recitation_mode === 'days' ? p.recitation_days : null,
+          book: p.book_name, logo: p.logo_url || null, workdays: p.workdays, recitation: (p.recitation_mode || 'none') !== 'none', recitation_mode: p.recitation_mode, recitation_days: p.recitation_mode === 'days' ? p.recitation_days : null,
           days: daysOf[p.id] || 0, start_after_days: Math.round(+$('#apStart', root).value || 0),
           stages: stageIds.length, stage_pass: passes.length ? Math.min(...passes) : null, seats: seatsNow(), duties: duties || [],
           intro: INTRO.map(x => ({ ...x, icon: x.icon ?? '⭐' })), faq: FAQ, intro_opts: optsNow() }; };

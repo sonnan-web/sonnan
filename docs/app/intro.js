@@ -85,7 +85,7 @@
     const go = preview ? '<button class="btn gold block big" type="button" id="slGo" disabled>سجّل الآن (معاينة)</button>'
       : cm ? '<a class="btn ghost block big" href="welcome.html#programs">البرامج المتاحة</a>' : '<button class="btn gold block big" type="button" id="slGo">سجّل الآن</button>';
     return [
-      o.hide_overview ? null : `${ico('✨')}<h2>${esc(F.title)}</h2>${F.summary ? rich(F.summary) : ''}${fs.length ? `<div class="facts">${fs.map(f => `<div class="fact${f[3] ? ' wide' : ''}"><i>${f[0]}</i><span>${f[1]}</span><b>${f[2]}</b></div>`).join('')}</div>` : ''}`,
+      o.hide_overview ? null : `${F.logo && /^https:\/\//i.test(F.logo) ? `<div class="sl-ico logo"><img src="${esc(F.logo)}" alt=""></div>` : ico('✨')}<h2>${esc(F.title)}</h2>${F.summary ? rich(F.summary) : ''}${fs.length ? `<div class="facts">${fs.map(f => `<div class="fact${f[3] ? ' wide' : ''}"><div class="fh"><i>${f[0]}</i><span>${f[1]}</span></div><b>${f[2]}</b></div>`).join('')}</div>` : ''}`,
       ...own.map(x => `${ico(x.icon == null ? '⭐' : x.icon)}${x.title ? `<h2>${esc(x.title)}</h2>` : ''}${x.image && /^https:\/\//i.test(x.image) ? `<img class="sl-img" src="${esc(x.image)}" alt="" loading="lazy">` : ''}${x.body ? rich(x.body) : ''}`),
       faq.length ? `${ico('❓')}<h2>أسئلة شائعة</h2><div class="faq">${faq.map(x => `<details><summary>${esc(x.q)}</summary>${rich(x.a)}</details>`).join('')}</div>` : null,
       `${ico('🤝')}<h2>جاهز؟</h2><p>${cm ? cm : 'إن ناسبك البرنامج فسجّل الآن، وتتابع طلبك من صفحة «طلبي».'}</p>
