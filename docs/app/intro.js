@@ -102,16 +102,19 @@
           <div class="sl-dots">${S.map((_, i) => `<button type="button" data-i="${i}" aria-label="الشريحة ${i + 1}"></button>`).join('')}</div>
           <button class="btn" type="button" data-sl="next">التالي</button></div>
         <div class="sl-count"></div></section>`;
-    const q = s => host.querySelector(s), tr = q('.sl-track'), W = () => tr.clientWidth, dots = [...host.querySelectorAll('.sl-dots button')];
+    const q = s => host.querySelector(s), tr = q('.sl-track'), W = () => tr.clientWidth, dots = [...host.querySelectorAll('.sl-dots button')], els = [...host.querySelectorAll('.sl')];
     let cur = 0;
+    // ارتفاع البطاقة على قدر الشريحة الحالية (والطويلة تُمرَّر داخل حدها الأعلى)
+    const fit = () => { const e = els[cur]; if (e) tr.style.height = e.offsetHeight + 'px'; };
     const paint = () => { q('[data-sl=prev]').disabled = cur === 0; q('[data-sl=next]').style.visibility = cur === N - 1 ? 'hidden' : ''; q('.sl-count').textContent = `${cur + 1} من ${N}`;
-      dots.forEach((b, i) => { b.classList.toggle('on', i === cur); b.disabled = !preview && i > cur + 1; }); const g = q('#slGo'); if (g && !preview) g.disabled = cur !== N - 1; };
+      dots.forEach((b, i) => { b.classList.toggle('on', i === cur); b.disabled = !preview && i > cur + 1; }); const g = q('#slGo'); if (g && !preview) g.disabled = cur !== N - 1; fit(); };
     const go = i => { cur = Math.max(0, Math.min(N - 1, i)); tr.scrollTo({ left: -cur * W(), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); paint(); };
     let t = null; tr.addEventListener('scroll', () => { clearTimeout(t); t = setTimeout(() => { const i = Math.round(Math.abs(tr.scrollLeft) / W()); if (i !== cur) { cur = i; paint(); } }, 80); });
     q('[data-sl=prev]').onclick = () => go(cur - 1); q('[data-sl=next]').onclick = () => go(cur + 1);
     dots.forEach(b => b.onclick = () => go(+b.dataset.i));
     tr.addEventListener('keydown', e => { if (e.key === 'ArrowLeft') { e.preventDefault(); go(cur + 1); } if (e.key === 'ArrowRight') { e.preventDefault(); go(cur - 1); } });
     const g = q('#slGo'); if (g && !preview && onGo) g.onclick = onGo;
+    if (window.ResizeObserver) { const ro = new ResizeObserver(fit); els.forEach(e => ro.observe(e)); }
     paint();
     return { count: N, go };
   };
