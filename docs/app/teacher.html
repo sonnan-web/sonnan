@@ -21,9 +21,9 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261215n">
+<link rel="stylesheet" href="app.css?v=20261215o">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=20261215n"></script>
+<script src="app.js?v=20261215o"></script>
 <style>
 .wa-ic{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:50%;background:#25D366;color:#fff;flex:none;text-decoration:none;box-shadow:0 1px 3px rgba(0,0,0,.15)}.wa-ic:hover{background:#1ebe5a}
 .wrap{max-width:1200px;margin:0 auto;padding:12px max(14px,env(safe-area-inset-left,0px)) calc(90px + env(safe-area-inset-bottom,0px))}
@@ -86,11 +86,8 @@ const TODAY = A.todayMakkah();
 $('#who').textContent = me.name;
 A.topIcons($('#icons'));
 
-const { data: T } = await db.from('teachers').select('*').eq('user_id', me.id).maybeSingle();
-if (!T) { $('#main').innerHTML = '<div class="error">حسابك غير مرتبط بملف معلم. تواصل مع المشرف.</div>'; return; }
-if (T.is_archived) { $('#main').innerHTML = '<div class="error">حسابك موقوف مؤقتًا. تواصل مع المشرف.</div>'; return; }
-
-const [studs, users, assigns, ra, rooms, tchs] = await Promise.all([
+// كل الطلبات المستقلة تبدأ معًا (لا ننتظر ملف المعلم ثم كل دفعة على حدة)
+const coreP = Promise.all([
   A.fetchAll(() => db.from('students').select('*').eq('is_archived', false).order('id')),
   A.fetchAll(() => db.from('users').select('id, name, email, role').order('id')),
   A.fetchAll(() => db.from('plan_assignments').select('*').is('ended_at', null).order('id')),
@@ -98,19 +95,28 @@ const [studs, users, assigns, ra, rooms, tchs] = await Promise.all([
   db.from('audio_rooms').select('*').order('sort').then(r => r.data || []),
   db.from('teachers').select('id, user_id').then(r => r.data || [])
 ]);
+const holdsP = A.fetchAll(() => db.from('stage_holds').select('*').order('id'));
+const tlP = A.timelineRows();
+const plansP = coreP.then(([, , as]) => A.loadPlansFull([...new Set(as.map(a => a.plan_id))]));
+[coreP, holdsP, tlP, plansP].forEach(p => p.catch(() => {}));
+const { data: T } = await db.from('teachers').select('*').eq('user_id', me.id).maybeSingle();
+if (!T) { $('#main').innerHTML = '<div class="error">حسابك غير مرتبط بملف معلم. تواصل مع المشرف.</div>'; return; }
+if (T.is_archived) { $('#main').innerHTML = '<div class="error">حسابك موقوف مؤقتًا. تواصل مع المشرف.</div>'; return; }
+
+const [studs, users, assigns, ra, rooms, tchs] = await coreP;
 const uById = Object.fromEntries(users.map(u => [u.id, u]));
 const teacherName = Object.fromEntries(tchs.map(t => [t.id, uById[t.user_id]?.name || '']));
 // توقفات الاختبار مع كل إسناد (لتوقف تقدّم الخطة أثناء انتظار الاختبار)
-const holdsAll = await A.fetchAll(() => db.from('stage_holds').select('*').order('id'));
+const holdsAll = await holdsP;
 assigns.forEach(a => a.holds = holdsAll.filter(h => h.student_id === a.student_id));
-await A.loadTimeline(assigns);
+await A.loadTimeline(assigns, null, tlP);
 const assignOf = Object.fromEntries(assigns.map(a => [a.student_id, a]));
 const roomOf = Object.fromEntries(ra.filter(a => a.assignee_type === 'student').map(a => [a.assignee_id, a.room_id]));
 const roomById = Object.fromEntries(rooms.map(r => [r.id, r]));
 const allStudents = studs.map(s => ({ ...s, name: uById[s.user_id]?.name || '—', email: uById[s.user_id]?.email || '' })).sort((a, b) => a.name.localeCompare(b.name, 'ar'));
 // «طلابي» في التقارير ولوحة الشرف: المسندون إلى هذا المعلم
 const students = allStudents.filter(s => s.teacher_id === T.id);
-const PLANS = await A.loadPlansFull([...new Set(assigns.map(a => a.plan_id))]);
+const PLANS = await plansP;
 const SECTIONS = {};
 
 // ============ التقارير ============
