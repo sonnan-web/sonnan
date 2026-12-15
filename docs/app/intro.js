@@ -32,6 +32,26 @@
     return last;
   };
 
+  // «الواجبات اليومية»: من ملخص plan_duties (متوسطات أيام الخطة)، وأسماء الواجبات من نوع العمود أو اسمه المخصص
+  const TASK_D = { memo: 'حفظ', link: 'ربط', review: 'مراجعة', repeat: 'تكرار', explain: 'قراءة الشرح', listen: 'سماع', custom: 'مهمة' };
+  const UNITS = { 'حديث': ['حديث واحد', 'حديثان', 'أحاديث', 'حديثًا'], 'آية': ['آية واحدة', 'آيتان', 'آيات', 'آية'], 'صفحة': ['صفحة واحدة', 'صفحتان', 'صفحات', 'صفحة'],
+    'بيت': ['بيت واحد', 'بيتان', 'أبيات', 'بيتًا'], 'سطر': ['سطر واحد', 'سطران', 'أسطر', 'سطرًا'], 'وجه': ['وجه واحد', 'وجهان', 'أوجه', 'وجهًا'],
+    'جزء': ['جزء واحد', 'جزءان', 'أجزاء', 'جزءًا'], 'حزب': ['حزب واحد', 'حزبان', 'أحزاب', 'حزبًا'], 'باب': ['باب واحد', 'بابان', 'أبواب', 'بابًا'] };
+  const unitOf = h => (String(h || '').match(/من\s+(\S+)\s*$/) || [])[1] || '';
+  const count = (x, u) => { const n = x >= 3 ? Math.round(x) : Math.round(x * 10) / 10, f = UNITS[u];
+    if (!f) return u ? `${n} ${u}` : String(n);
+    return n === 1 ? f[0] : n === 2 ? f[1] : Number.isInteger(n) && n <= 10 ? `${n} ${f[2]}` : `${n} ${f[3]}`; };
+  const times = n => { n = Math.round(n); return n === 1 ? 'مرة واحدة' : n === 2 ? 'مرتين' : n <= 10 ? n + ' مرات' : n + ' مرة'; };
+  const dutiesTxt = D => { if (!Array.isArray(D) || !D.length) return '';
+    const hasMemo = D.some(d => d.task === 'memo');
+    return D.filter(d => +d.filled > 0).map(d => {
+      let t = d.label || (d.task === 'repeat' && hasMemo ? 'تكرار الحفظ' : TASK_D[d.task] || 'مهمة');
+      if (d.avg != null) t += ` نحو ${count(+d.avg, unitOf(d.unit))}`;
+      else if (d.num != null) t += d.task === 'repeat' ? ` ${times(+d.num)}` : ` (${Math.round(+d.num * 10) / 10})`;
+      const r = +d.days ? +d.filled / +d.days : 1;
+      if (r < .95) t += r >= .5 ? ' (في أغلب الأيام)' : ' (في بعض الأيام)';
+      return esc(t); }).join('، '); };
+
   // بنود «لمحة»: base تظهر ما لم تُخفَ، وextra لا تظهر إلا إن فُعّلت
   const FACTS = [
     { k: 'book', icon: '📖', label: 'الكتاب', val: F => F.book ? esc(F.book) : '' },
@@ -42,11 +62,12 @@
     { k: 'start', icon: '🚀', label: 'متى تبدأ', val: F => F.start_after_days == null ? '' : +F.start_after_days === 0 ? 'يوم قبولك' : +F.start_after_days === 1 ? 'في اليوم التالي لقبولك' : `بعد ${+F.start_after_days} أيام من قبولك` },
     { k: 'finish', extra: true, icon: '🏁', label: 'تختم تقريبًا', val: F => { const d = finishDate(F); return d ? `${esc(A.hijri(d))} إن قُبلت اليوم` : ''; } },
     { k: 'stages', extra: true, icon: '🧩', label: 'المراحل', val: F => +F.stages ? nStages(+F.stages) + (F.stage_pass != null ? `، يُشترط في اختبار كل منها ${+F.stage_pass}٪` : '') : '' },
+    { k: 'duties', extra: true, icon: '📋', label: 'الواجبات اليومية', wide: true, val: F => dutiesTxt(F.duties) },
     { k: 'seats', extra: true, icon: '💺', label: 'المقاعد المتبقية', val: F => F.seats == null ? '' : +F.seats > 0 ? `${+F.seats} مقعدًا` : 'اكتملت المقاعد' }
   ];
   const opts = F => { const o = F.intro_opts && typeof F.intro_opts === 'object' ? F.intro_opts : {}; return { hide_overview: !!o.hide_overview, hide: o.hide || [], extra: o.extra || [] }; };
   const shown = (f, o) => f.extra ? o.extra.includes(f.k) : !o.hide.includes(f.k);
-  const facts = F => { const o = opts(F); return FACTS.filter(f => shown(f, o)).map(f => [f.icon, f.label, f.val(F)]).filter(f => f[2]); };
+  const facts = F => { const o = opts(F); return FACTS.filter(f => shown(f, o)).map(f => [f.icon, f.label, f.val(F), f.wide]).filter(f => f[2]); };
 
   const TEST = { none: 'بلا اختبار قبول', session: 'اختبار قبول: جلسة تسميع مع معلم', questions: 'اختبار قبول' };
   const conds = F => [
@@ -65,7 +86,7 @@
     const go = preview ? '<button class="btn gold block big" type="button" id="slGo" disabled>سجّل الآن (معاينة)</button>'
       : cm ? '<a class="btn ghost block big" href="welcome.html#programs">البرامج المتاحة</a>' : '<button class="btn gold block big" type="button" id="slGo">سجّل الآن</button>';
     return [
-      o.hide_overview ? null : `${ico('✨')}<h2>${esc(F.title)}</h2>${F.summary ? rich(F.summary) : ''}${fs.length ? `<div class="facts">${fs.map(f => `<div class="fact"><i>${f[0]}</i><span>${f[1]}</span><b>${f[2]}</b></div>`).join('')}</div>` : ''}`,
+      o.hide_overview ? null : `${ico('✨')}<h2>${esc(F.title)}</h2>${F.summary ? rich(F.summary) : ''}${fs.length ? `<div class="facts">${fs.map(f => `<div class="fact${f[3] ? ' wide' : ''}"><i>${f[0]}</i><span>${f[1]}</span><b>${f[2]}</b></div>`).join('')}</div>` : ''}`,
       ...own.map(x => `${ico(x.icon == null ? '⭐' : x.icon)}${x.title ? `<h2>${esc(x.title)}</h2>` : ''}${x.image && /^https:\/\//i.test(x.image) ? `<img class="sl-img" src="${esc(x.image)}" alt="" loading="lazy">` : ''}${x.body ? rich(x.body) : ''}`),
       faq.length ? `${ico('❓')}<h2>أسئلة شائعة</h2><div class="faq">${faq.map(x => `<details><summary>${esc(x.q)}</summary>${rich(x.a)}</details>`).join('')}</div>` : null,
       `${ico('🤝')}<h2>جاهز؟</h2><p>${cm ? cm : 'إن ناسبك البرنامج فسجّل الآن، وتتابع طلبك من صفحة «طلبي».'}</p>

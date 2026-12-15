@@ -262,10 +262,11 @@
     async function editPlan({ p, a }, tab0) {
       const v = a || { listed: false, reg_mode: 'closed', test_type: 'none', start_after_days: 1, sort: 0 };
       const roomsAct = (ctx.D.rooms || []).filter(r => r.active);
-      const [{ data: admEx }, { data: stg }, seatsArr] = await Promise.all([
+      const [{ data: admEx }, { data: stg }, seatsArr, { data: duties }] = await Promise.all([
         db.from('exams').select('id, title, active, mode, duration_min').eq('kind', 'admission').order('created_at'),
         db.from('plan_stages').select('id').eq('plan_id', p.id),
-        Promise.all(roomsAct.map(r => db.rpc('room_seats_left', { p_room: r.id }).then(x => [r.id, x.error ? null : x.data])))]);
+        Promise.all(roomsAct.map(r => db.rpc('room_seats_left', { p_room: r.id }).then(x => [r.id, x.error ? null : x.data]))),
+        db.rpc('plan_duties', { p_plan: p.id })]);
       const stageIds = (stg || []).map(s => s.id);
       const { data: stEx } = stageIds.length ? await db.from('exams').select('pass_score').in('stage_id', stageIds) : { data: [] };
       const seatsLeft = Object.fromEntries(seatsArr);
@@ -393,7 +394,7 @@
           gender_rule: $('#apGender', root).value, min_parts: +$('#apMinParts', root).value || 0,
           book: p.book_name, workdays: p.workdays, recitation: (p.recitation_mode || 'none') !== 'none', recitation_mode: p.recitation_mode, recitation_days: p.recitation_mode === 'days' ? p.recitation_days : null,
           days: daysOf[p.id] || 0, start_after_days: Math.round(+$('#apStart', root).value || 0),
-          stages: stageIds.length, stage_pass: passes.length ? Math.min(...passes) : null, seats: seatsNow(),
+          stages: stageIds.length, stage_pass: passes.length ? Math.min(...passes) : null, seats: seatsNow(), duties: duties || [],
           intro: INTRO.map(x => ({ ...x, icon: x.icon ?? '⭐' })), faq: FAQ, intro_opts: optsNow() }; };
 
       // ===== بنود «لمحة» =====
