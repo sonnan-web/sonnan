@@ -2,11 +2,13 @@
 .slides{background:#fff;border:1px solid var(--line);border-radius:16px;padding:0;overflow:hidden;gap:0;border-top:3px solid var(--gold);display:flex;flex-direction:column;height:calc(100vh - 110px);height:calc(100dvh - 110px);min-height:420px;max-height:820px}
 .sl-track{display:flex;flex:1;min-height:0;align-items:stretch;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;outline:none}
 .sl-track::-webkit-scrollbar{display:none}
-.sl{flex:0 0 100%;scroll-snap-align:start;padding:22px 18px 16px;display:grid;gap:12px;align-content:start;justify-items:center;text-align:center;overflow-y:auto;overscroll-behavior:contain;min-height:0}
+.sl{flex:0 0 100%;scroll-snap-align:start;padding:22px 18px 16px;display:flex;flex-direction:column;gap:12px;align-items:center;text-align:center;overflow-y:auto;overscroll-behavior:contain;min-height:0}
 .sl h2{font-size:21px;font-weight:800;color:var(--primary);line-height:1.5}
 .sl p{color:var(--muted);line-height:1.95;font-size:15px;white-space:pre-line;max-width:520px}
 .sl-ico{width:74px;height:74px;border-radius:22px;display:grid;place-items:center;font-size:38px;background:linear-gradient(135deg,color-mix(in srgb,var(--gold) 28%,#fff),#fff);border:1px solid color-mix(in srgb,var(--gold) 45%,#fff);box-shadow:0 8px 22px rgba(15,47,51,.08)}
 .sl-img{max-width:100%;max-height:220px;border-radius:14px;object-fit:cover}
+.sl>:first-child{margin-top:auto}.sl>:last-child{margin-bottom:auto}
+.sl>*{flex-shrink:0}
 .sl .facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;width:100%;margin-top:4px}
 .sl .fact.wide{grid-column:1/-1}
 ul.duties{list-style:none;margin:4px 0 0;padding:0;display:grid;gap:4px;text-align:start;justify-self:stretch;font-weight:700}ul.duties li{position:relative;padding-inline-start:14px;line-height:1.6}ul.duties li::before{content:'';position:absolute;inset-inline-start:2px;top:.62em;width:6px;height:6px;border-radius:50%;background:#2a8c82}ul.duties small{font-weight:400;opacity:.7;font-size:.88em}
