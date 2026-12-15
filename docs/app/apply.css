@@ -96,3 +96,10 @@ body{background:var(--bg);font-size:15px;-webkit-tap-highlight-color:transparent
 .sl-count{text-align:center;font-size:12px;color:var(--muted);padding:0 0 10px;background:#fff}
 .lnkbtn{background:none;border:0;padding:0;color:var(--primary);font:inherit;font-size:13px;font-weight:700;text-decoration:underline;cursor:pointer;justify-self:start}
 @media (prefers-reduced-motion:reduce){.sl-dots button{transition:none}}
+.sl-body{width:100%;max-width:520px;text-align:start;display:grid;gap:6px;font-size:15px;line-height:1.9;color:var(--muted)}
+.sl-body p{margin:0;text-align:start}
+.sl-body ul,.sl-body ol{margin:0;padding-inline-start:22px;display:grid;gap:4px}
+.sl-body li{line-height:1.85}
+.sl-body ul li::marker{color:var(--gold)}
+.sl-body ol li::marker{color:var(--gold);font-weight:800}
+.sl b{color:var(--primary);font-weight:800}

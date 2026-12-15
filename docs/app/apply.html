@@ -22,11 +22,11 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261214s">
+<link rel="stylesheet" href="app.css?v=20261215a">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=20261214s"></script>
-<link rel="stylesheet" href="apply.css?v=20261214s">
-<script src="apply.js?v=20261214s"></script>
+<script src="app.js?v=20261215a"></script>
+<link rel="stylesheet" href="apply.css?v=20261215a">
+<script src="apply.js?v=20261215a"></script>
 </head>
 <body>
 <header class="ap-top"><a class="mark" href="welcome.html" aria-label="الصفحة الرئيسية">سنن</a><b>التسجيل في برنامج</b><a class="lnk" href="request.html">طلبي</a></header>
@@ -63,6 +63,20 @@ const SEEN = 'sonnan-intro-' + planId;
 let seen = false; try { seen = sessionStorage.getItem(SEEN) === '1'; } catch (x) {}
 const daysTxt = arr => (arr || []).slice().sort((a, b) => a - b).map(d => A.DAYS[d]).filter(Boolean).join('، ');
 const nDays = n => n === 1 ? 'يوم دراسي واحد' : n === 2 ? 'يومان دراسيان' : n <= 10 ? n + ' أيام دراسية' : n + ' يومًا دراسيًا';
+// نص الشريحة: **غامق**، والأسطر التي تبدأ بنقطة أو رقم تصير قائمة محاذاة لبداية السطر
+const rich = t => { const b = x => esc(x).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+  const lines = String(t || '').split(/\n/).map(l => l.trim()).filter(Boolean);
+  const isLi = l => /^([•\-–]|\d+[.)\-]|[٠-٩]+[.)\-])\s*/.test(l);
+  if (!lines.some(isLi)) return `<p>${b(lines.join('\n'))}</p>`;
+  let h = '', list = null;
+  for (const l of lines) {
+    if (isLi(l)) { const num = /^(\d+|[٠-٩]+)[.)\-]/.test(l); const tag = num ? 'ol' : 'ul';
+      if (list !== tag) { if (list) h += `</${list}>`; h += `<${tag}>`; list = tag; }
+      h += `<li>${b(l.replace(/^([•\-–]|\d+[.)\-]|[٠-٩]+[.)\-])\s*/, ''))}</li>`; }
+    else { if (list) { h += `</${list}>`; list = null; } h += `<p>${b(l)}</p>`; }
+  }
+  if (list) h += `</${list}>`;
+  return `<div class="sl-body">${h}</div>`; };
 function introSlides() {
   return new Promise(done => {
     const facts = [
@@ -75,8 +89,8 @@ function introSlides() {
     ].filter(Boolean);
     const own = (Array.isArray(F.intro) ? F.intro : []).filter(x => x && (x.title || x.body));
     const slides = [
-      `<div class="sl-ico">✨</div><h2>${esc(F.title)}</h2>${F.summary ? `<p>${esc(F.summary)}</p>` : ''}<div class="facts">${facts.map(f => `<div class="fact"><i>${f[0]}</i><span>${f[1]}</span><b>${f[2]}</b></div>`).join('')}</div>`,
-      ...own.map(x => `<div class="sl-ico">${esc(x.icon || '⭐')}</div>${x.title ? `<h2>${esc(x.title)}</h2>` : ''}${x.image && /^https:\/\//i.test(x.image) ? `<img class="sl-img" src="${esc(x.image)}" alt="" loading="lazy">` : ''}${x.body ? `<p>${esc(x.body)}</p>` : ''}`),
+      `<div class="sl-ico">✨</div><h2>${esc(F.title)}</h2>${F.summary ? rich(F.summary) : ''}<div class="facts">${facts.map(f => `<div class="fact"><i>${f[0]}</i><span>${f[1]}</span><b>${f[2]}</b></div>`).join('')}</div>`,
+      ...own.map(x => `<div class="sl-ico">${esc(x.icon || '⭐')}</div>${x.title ? `<h2>${esc(x.title)}</h2>` : ''}${x.image && /^https:\/\//i.test(x.image) ? `<img class="sl-img" src="${esc(x.image)}" alt="" loading="lazy">` : ''}${x.body ? rich(x.body) : ''}`),
       `<div class="sl-ico">🤝</div><h2>جاهز؟</h2><p>${closedMsg ? closedMsg : 'إن ناسبك البرنامج فسجّل الآن، وتتابع طلبك من صفحة «طلبي».'}</p>
         ${conds.length ? `<div class="conds">${conds.map(c => `<span class="pill gold">${esc(c)}</span>`).join('')}</div>` : ''}
         ${closedMsg ? '<a class="btn ghost block big" href="welcome.html#programs">البرامج المتاحة</a>' : '<button class="btn gold block big" type="button" id="slGo">سجّل الآن</button>'}`];
