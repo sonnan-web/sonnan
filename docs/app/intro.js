@@ -33,7 +33,7 @@
   };
 
   // «الواجبات اليومية»: من ملخص plan_duties (متوسطات أيام الخطة)، وأسماء الواجبات من نوع العمود أو اسمه المخصص
-  const TASK_D = { memo: 'حفظ', link: 'ربط', review: 'مراجعة', repeat: 'تكرار', explain: 'قراءة الشرح', listen: 'سماع', custom: 'مهمة' };
+  const TASK_D = { memo: 'الحفظ', link: 'الربط', review: 'المراجعة', repeat: 'التكرار', explain: 'قراءة الشرح', listen: 'السماع', custom: 'مهمة' };
   const UNITS = { 'حديث': ['حديث واحد', 'حديثان', 'أحاديث', 'حديثًا'], 'آية': ['آية واحدة', 'آيتان', 'آيات', 'آية'], 'صفحة': ['صفحة واحدة', 'صفحتان', 'صفحات', 'صفحة'],
     'بيت': ['بيت واحد', 'بيتان', 'أبيات', 'بيتًا'], 'سطر': ['سطر واحد', 'سطران', 'أسطر', 'سطرًا'], 'وجه': ['وجه واحد', 'وجهان', 'أوجه', 'وجهًا'],
     'جزء': ['جزء واحد', 'جزءان', 'أجزاء', 'جزءًا'], 'حزب': ['حزب واحد', 'حزبان', 'أحزاب', 'حزبًا'], 'باب': ['باب واحد', 'بابان', 'أبواب', 'بابًا'] };
@@ -44,13 +44,12 @@
   const times = n => { n = Math.round(n); return n === 1 ? 'مرة واحدة' : n === 2 ? 'مرتين' : n <= 10 ? n + ' مرات' : n + ' مرة'; };
   const dutiesTxt = D => { if (!Array.isArray(D) || !D.length) return '';
     const hasMemo = D.some(d => d.task === 'memo');
-    return D.filter(d => +d.filled > 0).map(d => {
-      let t = d.label || (d.task === 'repeat' && hasMemo ? 'تكرار الحفظ' : TASK_D[d.task] || 'مهمة');
-      if (d.avg != null) t += ` نحو ${count(+d.avg, unitOf(d.unit))}`;
-      else if (d.num != null) t += d.task === 'repeat' ? ` ${times(+d.num)}` : ` (${Math.round(+d.num * 10) / 10})`;
-      const r = +d.days ? +d.filled / +d.days : 1;
-      if (r < .95) t += r >= .5 ? ' (في أغلب الأيام)' : ' (في بعض الأيام)';
-      return esc(t); }).join('، '); };
+    const li = D.filter(d => +d.filled > 0).map(d => {
+      const name = d.label || (d.task === 'repeat' && hasMemo ? 'تكرار الحفظ' : TASK_D[d.task] || 'مهمة');
+      const amt = d.avg != null ? `${count(+d.avg, unitOf(d.unit))} تقريبًا` : d.num != null ? (d.task === 'repeat' ? times(+d.num) : String(Math.round(+d.num * 10) / 10)) : '';
+      const r = +d.days ? +d.filled / +d.days : 1, oft = r < .95 ? (r >= .5 ? 'في أغلب الأيام' : 'في بعض الأيام') : '';
+      return `<li>${esc(name)}${amt ? `: ${esc(amt)}` : ''}${oft ? ` <small>· ${oft}</small>` : ''}</li>`; });
+    return li.length ? `<ul class="duties">${li.join('')}</ul>` : ''; };
 
   // بنود «لمحة»: base تظهر ما لم تُخفَ، وextra لا تظهر إلا إن فُعّلت
   const FACTS = [
