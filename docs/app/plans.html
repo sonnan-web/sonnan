@@ -27,6 +27,7 @@ a{color:var(--secondary)}
 
 .top{background:linear-gradient(110deg,var(--primary),var(--secondary));color:#fff;padding:7px max(20px,env(safe-area-inset-left,0px));border-bottom:2px solid var(--gold);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .top .brand{display:flex;align-items:center;gap:9px}
+.logo-row{display:flex;gap:12px;align-items:center}.plogo{width:60px;height:60px;border-radius:17px;display:grid;place-items:center;font-size:28px;border:1px solid var(--line);background:#fff;overflow:hidden;flex:none;padding:5px}.plogo img{width:100%;height:100%;object-fit:contain}
 .top .mark{width:30px;height:30px;border-radius:8px;border:1.5px solid var(--gold);color:var(--gold);display:grid;place-items:center;font-weight:800;font-size:12px}
 .top b{font-size:14.5px}.top small{color:var(--gold);display:inline;font-size:12px;font-weight:700;margin-inline-start:7px}
 .top a,.top button{color:#DCE8E8;background:transparent;border:1px solid rgba(255,255,255,.22);border-radius:20px;padding:2px 12px;text-decoration:none;font-size:11.5px;font-weight:700}
@@ -241,6 +242,7 @@ async function openPlan(id) {
   ]);
   if (p.error) return toast('تعذّر فتح الخطة', true);
   S.plan = p.data;
+  S.savedLogo = p.data.logo_url || null;
   S.plan.score_rules = S.plan.score_rules || blankPlan().score_rules;
   S.plan.discipline_rules = Object.assign(blankPlan().discipline_rules, S.plan.discipline_rules || {});
   S.cols = c.data || [];
@@ -250,8 +252,10 @@ async function openPlan(id) {
   S.imported = null; S.dirty = false; S.previewDay = 1; S.previewTicks = {}; S.previewDed = {};
   render();
 }
+const logoPath = u => { const i = String(u || '').indexOf('/branding/'); return i < 0 ? null : decodeURIComponent(u.slice(i + 10).split('?')[0]); };
 function startNew() {
   S.plan = blankPlan();
+  S.savedLogo = null;
   S.cols = [
     newCol({ header: 'الحفظ من حديث', task: 'memo', range_role: 'start' }),
     newCol({ header: 'الحفظ إلى حديث', task: 'memo', range_role: 'end' })
@@ -314,6 +318,10 @@ function tabRules() {
         <label class="f" for="pName">اسم الخطة <span class="hint">يظهر للمشرف والمعلم والطالب</span><input id="pName" type="text" value="${esc(P.name)}" placeholder="مثال: الجمع بين الصحيحين — المجلد الثاني"></label>
         <label class="f" for="pBook">الكتاب<input id="pBook" type="text" value="${esc(P.book_name)}"></label>
       </div>
+      ${'logo_url' in P ? `<div class="logo-row"><div class="plogo" id="pLogoPv"></div>
+        <div><b class="small">شعار الخطة</b> <span class="hint">اختياري؛ يظهر في شريحة «لمحة» وعلى بطاقة البرنامج في الصفحة التعريفية. PNG أو JPG أو WEBP أو SVG حتى 1 ميغابايت.</span>
+          <div class="row" style="gap:6px;margin-top:6px;justify-content:flex-start"><button class="btn sm ghost" type="button" id="pLogoUp"></button><button class="btn sm danger" type="button" id="pLogoDel">إزالة الشعار</button>
+          <input type="file" id="pLogoF" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden></div></div></div>` : ''}
       <label class="f" for="pDesc">وصف مختصر <span class="hint">اختياري، يظهر للطالب أعلى خطته</span><input id="pDesc" type="text" value="${esc(P.description)}"></label>
       <div class="g3">
         <label class="f" for="pAudio">رابط السماع <span class="hint">يظهر للطالب في صفحته</span><input id="pAudio" type="url" dir="ltr" value="${esc(P.audio_url)}"></label>
@@ -375,6 +383,25 @@ function tabRules() {
 
   const bindTxt = (id, key) => $('#' + id).addEventListener('input', e => { P[key] = e.target.value; markDirty(); });
   bindTxt('pName', 'name'); bindTxt('pBook', 'book_name'); bindTxt('pDesc', 'description'); bindTxt('pAudio', 'audio_url'); bindTxt('pBookUrl', 'book_url'); bindTxt('pWa', 'whatsapp_url');
+  // شعار الخطة: يُرفع إلى مخزن «branding» فورًا، ويُحفظ رابطه مع الخطة؛ والملف القديم يُحذف بعد الحفظ
+  const drawLogo = () => { $('#pLogoPv').innerHTML = P.logo_url ? `<img src="${esc(P.logo_url)}" alt="شعار الخطة">` : '✨';
+    $('#pLogoUp').textContent = P.logo_url ? 'تغيير الشعار' : 'رفع شعار'; $('#pLogoDel').hidden = !P.logo_url; };
+  const dropTmp = () => { const pth = logoPath(P.logo_url); if (pth && P.logo_url !== S.savedLogo) db.storage.from('branding').remove([pth]); };
+  if ($('#pLogoPv')) { drawLogo();
+  $('#pLogoUp').onclick = () => $('#pLogoF').click();
+  $('#pLogoDel').onclick = () => { dropTmp(); P.logo_url = null; drawLogo(); markDirty(); };
+  $('#pLogoF').onchange = async e => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    if (!/^image\/(png|jpeg|webp|svg\+xml)$/.test(f.type)) return toast('اختر صورة PNG أو JPG أو WEBP أو SVG', true);
+    if (f.size > 1048576) return toast('حجم الصورة أكبر من 1 ميغابايت', true);
+    const btn = $('#pLogoUp'); btn.disabled = true; btn.textContent = 'جارٍ الرفع…';
+    const ext = ({ 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/svg+xml': 'svg' })[f.type], path = `plan-${Date.now()}.${ext}`;
+    const { error } = await db.storage.from('branding').upload(path, f, { contentType: f.type, cacheControl: '31536000', upsert: false });
+    btn.disabled = false;
+    if (error) { drawLogo(); return toast('تعذّر رفع الشعار: ' + error.message, true); }
+    dropTmp(); P.logo_url = db.storage.from('branding').getPublicUrl(path).data.publicUrl; drawLogo(); markDirty();
+    toast('رُفع الشعار؛ اضغط «حفظ الخطة» ليظهر');
+  }; }
   P.extra_links ||= [];
   const drawLinks = () => {
     $('#xLinks').innerHTML = P.extra_links.map((l, i) => `<div class="g2" style="grid-template-columns:1fr 2fr auto;align-items:end"><label class="f">اسم الرابط<input type="text" data-li="${i}" data-lk="label" value="${esc(l.label || '')}" placeholder="مثال: شرح الشيخ"></label><label class="f">الرابط<input type="url" dir="ltr" data-li="${i}" data-lk="url" value="${esc(l.url || '')}" placeholder="https://"></label><button class="btn sm danger" type="button" data-ldel="${i}">حذف</button></div>`).join('') || '<div class="hint">لا توجد روابط إضافية.</div>';
@@ -958,7 +985,7 @@ async function savePlan() {
   if (P.recitation_mode !== 'none' && P.student_execution === 'counts' && P.execution_weight != null && P.recitation_weight != null && P.execution_weight + P.recitation_weight !== 100) { S.tab = 'rules'; render(); return toast('مجموع وزن التنفيذ ووزن التسميع يجب أن يكون 100', true); }
   const btn = $('#savePlan'); btn.disabled = true; btn.textContent = 'جارٍ الحفظ…';
   try {
-    const row = { name: P.name.trim(), description: P.description || null, book_name: P.book_name || null, audio_url: P.audio_url || null, book_url: P.book_url || null, whatsapp_url: P.whatsapp_url || null, extra_links: (P.extra_links || []).filter(l => (l.url || '').trim()).map(l => ({ label: (l.label || '').trim() || 'رابط', url: l.url.trim() })), status: P.status,
+    const row = { name: P.name.trim(), description: P.description || null, ...('logo_url' in P ? { logo_url: P.logo_url || null } : {}), book_name: P.book_name || null, audio_url: P.audio_url || null, book_url: P.book_url || null, whatsapp_url: P.whatsapp_url || null, extra_links: (P.extra_links || []).filter(l => (l.url || '').trim()).map(l => ({ label: (l.label || '').trim() || 'رابط', url: l.url.trim() })), status: P.status,
       workdays: P.workdays, recitation_mode: P.recitation_mode, progress_by: progressBy(), recitation_days: P.recitation_days, student_execution: P.student_execution, student_input: P.student_input || 'check',
       pointer_mode: P.recitation_mode !== 'none' && P.student_execution !== 'none' ? (P.pointer_mode || 'auto') : 'auto', measure_by: P.measure_by || 'recitation',
       execution_weight: P.execution_weight, recitation_weight: P.recitation_weight, score_rules: P.score_rules, discipline_rules: P.discipline_rules };
@@ -978,6 +1005,7 @@ async function savePlan() {
     if (drop.length) { r = await db.from('plan_days').delete().in('id', drop); if (r.error) throw r.error; }
     for (let i = 0; i < dayRows.length; i += 500) { r = await db.from('plan_days').upsert(dayRows.slice(i, i + 500), { onConflict: 'plan_id,day_number' }); if (r.error) throw r.error; }
     S.dirty = false;
+    if ('logo_url' in P && S.savedLogo !== (P.logo_url || null)) { const old = logoPath(S.savedLogo); if (old) db.storage.from('branding').remove([old]); S.savedLogo = P.logo_url || null; }
     await loadPlans();
     toast('حُفظت الخطة');
     tellParent('saved', { id: planId });
