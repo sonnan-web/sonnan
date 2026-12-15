@@ -318,10 +318,10 @@ function tabRules() {
         <label class="f" for="pName">اسم الخطة <span class="hint">يظهر للمشرف والمعلم والطالب</span><input id="pName" type="text" value="${esc(P.name)}" placeholder="مثال: الجمع بين الصحيحين — المجلد الثاني"></label>
         <label class="f" for="pBook">الكتاب<input id="pBook" type="text" value="${esc(P.book_name)}"></label>
       </div>
-      ${'logo_url' in P ? `<div class="logo-row"><div class="plogo" id="pLogoPv"></div>
+      <div class="logo-row"><div class="plogo" id="pLogoPv"></div>
         <div><b class="small">شعار الخطة</b> <span class="hint">اختياري؛ يظهر في شريحة «لمحة» وعلى بطاقة البرنامج في الصفحة التعريفية. PNG أو JPG أو WEBP أو SVG حتى 1 ميغابايت.</span>
           <div class="row" style="gap:6px;margin-top:6px;justify-content:flex-start"><button class="btn sm ghost" type="button" id="pLogoUp"></button><button class="btn sm danger" type="button" id="pLogoDel">إزالة الشعار</button>
-          <input type="file" id="pLogoF" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden></div></div></div>` : ''}
+          <input type="file" id="pLogoF" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden></div></div></div>
       <label class="f" for="pDesc">وصف مختصر <span class="hint">اختياري، يظهر للطالب أعلى خطته</span><input id="pDesc" type="text" value="${esc(P.description)}"></label>
       <div class="g3">
         <label class="f" for="pAudio">رابط السماع <span class="hint">يظهر للطالب في صفحته</span><input id="pAudio" type="url" dir="ltr" value="${esc(P.audio_url)}"></label>
@@ -985,7 +985,7 @@ async function savePlan() {
   if (P.recitation_mode !== 'none' && P.student_execution === 'counts' && P.execution_weight != null && P.recitation_weight != null && P.execution_weight + P.recitation_weight !== 100) { S.tab = 'rules'; render(); return toast('مجموع وزن التنفيذ ووزن التسميع يجب أن يكون 100', true); }
   const btn = $('#savePlan'); btn.disabled = true; btn.textContent = 'جارٍ الحفظ…';
   try {
-    const row = { name: P.name.trim(), description: P.description || null, ...('logo_url' in P ? { logo_url: P.logo_url || null } : {}), book_name: P.book_name || null, audio_url: P.audio_url || null, book_url: P.book_url || null, whatsapp_url: P.whatsapp_url || null, extra_links: (P.extra_links || []).filter(l => (l.url || '').trim()).map(l => ({ label: (l.label || '').trim() || 'رابط', url: l.url.trim() })), status: P.status,
+    const row = { name: P.name.trim(), description: P.description || null, logo_url: P.logo_url || null, book_name: P.book_name || null, audio_url: P.audio_url || null, book_url: P.book_url || null, whatsapp_url: P.whatsapp_url || null, extra_links: (P.extra_links || []).filter(l => (l.url || '').trim()).map(l => ({ label: (l.label || '').trim() || 'رابط', url: l.url.trim() })), status: P.status,
       workdays: P.workdays, recitation_mode: P.recitation_mode, progress_by: progressBy(), recitation_days: P.recitation_days, student_execution: P.student_execution, student_input: P.student_input || 'check',
       pointer_mode: P.recitation_mode !== 'none' && P.student_execution !== 'none' ? (P.pointer_mode || 'auto') : 'auto', measure_by: P.measure_by || 'recitation',
       execution_weight: P.execution_weight, recitation_weight: P.recitation_weight, score_rules: P.score_rules, discipline_rules: P.discipline_rules };
@@ -1005,7 +1005,7 @@ async function savePlan() {
     if (drop.length) { r = await db.from('plan_days').delete().in('id', drop); if (r.error) throw r.error; }
     for (let i = 0; i < dayRows.length; i += 500) { r = await db.from('plan_days').upsert(dayRows.slice(i, i + 500), { onConflict: 'plan_id,day_number' }); if (r.error) throw r.error; }
     S.dirty = false;
-    if ('logo_url' in P && S.savedLogo !== (P.logo_url || null)) { const old = logoPath(S.savedLogo); if (old) db.storage.from('branding').remove([old]); S.savedLogo = P.logo_url || null; }
+    if (S.savedLogo !== (P.logo_url || null)) { const old = logoPath(S.savedLogo); if (old) db.storage.from('branding').remove([old]); S.savedLogo = P.logo_url || null; }
     await loadPlans();
     toast('حُفظت الخطة');
     tellParent('saved', { id: planId });
