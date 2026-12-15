@@ -52,7 +52,8 @@
 
   const STYLE = `<style>
     .adm-row{display:flex;gap:8px;align-items:flex-start;padding:8px;border:1px solid var(--line);border-radius:10px;margin-bottom:8px;background:#FBFCFC}
-    .adm-rooms{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:6px;margin-top:8px}.adm-rooms label{display:flex;gap:6px;align-items:center;font-weight:700;font-size:12.5px;border:1px solid var(--line);border-radius:9px;padding:6px 8px;background:#fff}.adm-rooms input{width:auto}
+    .adm-rooms{display:flex;gap:6px;margin-top:8px;overflow-x:auto;padding-bottom:2px}.adm-rooms label{flex:1 1 0;min-width:118px;display:flex;gap:6px;align-items:flex-start;font-weight:700;font-size:12.5px;line-height:1.5;border:1px solid var(--line);border-radius:9px;padding:6px 8px;background:#fff}.adm-rooms input{width:auto;margin-top:3px}.adm-rooms .hint{display:block;font-weight:400;white-space:nowrap}
+    .adm-row3{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;align-items:end}.adm-row3 [hidden]{display:none}
     .adm-fields{flex:1;display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;min-width:0}
     .adm-acts{display:flex;flex-direction:column;gap:4px}
     .adm-acts .pillbtn{width:30px;height:26px;padding:0;display:grid;place-items:center;background:#fff;color:var(--primary);border:1px solid var(--line);border-radius:7px}
@@ -292,9 +293,8 @@
                 <label class="f">الترتيب <span class="hint">الأصغر أولًا</span><input type="number" id="apSort" value="${v.sort ?? 0}"></label>
               </div>
               <label class="f" style="margin-top:8px">وصف مختصر في البطاقة وفي شريحة «لمحة» <span class="hint">اتركه فارغًا ليظهر وصف الخطة</span><textarea id="apSum" rows="3" placeholder="${esc(p.description || '')}">${esc(v.summary || '')}</textarea></label></div>
-            <div class="card c-teal" style="margin-top:10px"><h3>حالة التسجيل</h3><div class="g2" style="margin-top:8px">
+            <div class="card c-teal" style="margin-top:10px"><h3>حالة التسجيل</h3><div class="adm-row3" style="margin-top:8px">
               <label class="f">التسجيل<select id="apMode">${Object.entries(MODE).map(([k, l]) => `<option value="${k}"${v.reg_mode === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
-              <span></span>
               <label class="f" id="apOpensW">يفتح يوم<input type="date" id="apOpens" value="${esc(v.opens_on || '')}"></label>
               <label class="f">يُغلق بعد يوم <span class="hint">اختياري؛ يُغلق تلقائيًا بعده</span><input type="date" id="apCloses" value="${esc(v.closes_on || '')}"></label>
             </div></div>
@@ -320,7 +320,7 @@
               <label class="f" style="margin-top:8px">رابط قروب المرشحين <span class="hint">اختياري؛ يظهر للمتقدم المستوفي بعد إرسال طلبه</span><input type="url" id="apCand" dir="ltr" value="${esc(v.candidates_url || '')}" placeholder="https://chat.whatsapp.com/..."></label></div>
             <div class="card c-green" style="margin-top:10px"><h3>فترات التسميع المتاحة للمتقدمين</h3>
               <p class="hint" style="margin-top:4px">اختر الفترات التي تظهر للمتقدم ليختار منها. إن لم تختر شيئًا تظهر كل الفترات النشطة. المقاعد المتبقية تُحسب من سعة الفترة.</p>
-              <div class="adm-rooms" id="apRooms">${roomsAct.map(r => `<label><input type="checkbox" value="${esc(r.id)}"${(v.room_ids || []).includes(r.id) ? ' checked' : ''}> ${esc(r.name)}${r.capacity ? ` <span class="hint">(${seatsLeft[r.id] != null ? `متبقٍ ${Math.max(0, seatsLeft[r.id])} من ` : ''}${r.capacity})</span>` : ''}</label>`).join('') || '<span class="hint">لا توجد فترات نشطة</span>'}</div>
+              <div class="adm-rooms" id="apRooms">${roomsAct.map(r => `<label><input type="checkbox" value="${esc(r.id)}"${(v.room_ids || []).includes(r.id) ? ' checked' : ''}> <span>${esc(r.name)}${r.capacity ? `<span class="hint">${seatsLeft[r.id] != null ? `متبقٍ ${Math.max(0, seatsLeft[r.id])} من ${r.capacity}` : `السعة ${r.capacity}`}</span>` : ''}</span></label>`).join('') || '<span class="hint">لا توجد فترات نشطة</span>'}</div>
             </div>
           </div>
 
@@ -375,7 +375,7 @@
         $('#apTestH', root).textContent = t === 'questions' ? TH[m ? (m === 'online' ? 'online' : 'oral') : 'questions'] : TH[t] || '';
         if (t === 'questions' && !(admEx || []).length) $('#apTestH', root).textContent += ' لا توجد نماذج قبول بعد: أنشئ واحدًا من «نماذج الاختبارات» ← «اختبارات القبول».'; };
       $('#apTest', root).addEventListener('change', syncTest); $('#apExam', root).addEventListener('change', syncTest); syncTest();
-      const syncMode = () => { $('#apOpensW', root).style.visibility = $('#apMode', root).value === 'scheduled' ? 'visible' : 'hidden'; };
+      const syncMode = () => { $('#apOpensW', root).hidden = $('#apMode', root).value !== 'scheduled'; };
       $('#apMode', root).addEventListener('change', syncMode); syncMode();
 
       // ===== بيانات العرض من المدخلات الحالية (للمعاينة ولقيم بنود «لمحة») =====
