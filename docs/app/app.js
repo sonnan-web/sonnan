@@ -280,7 +280,7 @@
   // أيام التوقف للاختبار (assign.holds) لا تُقدّم الخطة
   // مسار الطالب حسب التنفيذ الفعلي (plan_timeline): صف لكل يوم عمل فيه يوم الخطة الذي كان عليه، وكم تقدّم، وما بلغه في المهمة الأساسية
   // صفوف المسار: لطالب واحد صفحة واحدة، ولكل الطلاب عدة صفحات معًا
-  const timelineRows = studentId => fetchAll(() => db.rpc('plan_timeline_u', { p_student: studentId || null, p_plan: null }).order('student_id').order('dt'), 1000, studentId ? 1 : 6);
+  const timelineRows = studentId => fetchAll(() => db.rpc('plan_timeline_u', { p_student: studentId || null, p_plan: null }).order('student_id').order('dt'), 1000, studentId ? 1 : 2);
   // rowsP: وعد صفوف بدأ تحميلها مسبقًا (حتى تُحمَّل بالتوازي مع بقية البيانات)
   async function loadTimeline(assigns, studentId, rowsP) {
     const list = (assigns || []).filter(Boolean); if (!list.length) { if (rowsP) rowsP.catch(() => {}); return; }
