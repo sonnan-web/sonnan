@@ -319,7 +319,7 @@ function tabRules() {
         <label class="f" for="pBook">الكتاب<input id="pBook" type="text" value="${esc(P.book_name)}"></label>
       </div>
       <div class="logo-row"><div class="plogo" id="pLogoPv"></div>
-        <div><b class="small">شعار الخطة</b> <span class="hint">اختياري؛ يظهر في شريحة «لمحة» وعلى بطاقة البرنامج في الصفحة التعريفية. PNG أو JPG أو WEBP أو SVG حتى 1 ميغابايت.</span>
+        <div><b class="small">شعار الخطة</b> <span class="hint">اختياري؛ يظهر في شريحة «لمحة» وعلى بطاقة البرنامج في الصفحة التعريفية. المقاس: صورة <b>مربعة 512×512 بكسل</b> (لا تقل عن 256×256)، بخلفية شفافة أو بيضاء. PNG أو JPG أو WEBP أو SVG حتى 1 ميغابايت.</span>
           <div class="row" style="gap:6px;margin-top:6px;justify-content:flex-start"><button class="btn sm ghost" type="button" id="pLogoUp"></button><button class="btn sm danger" type="button" id="pLogoDel">إزالة الشعار</button>
           <input type="file" id="pLogoF" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden></div></div></div>
       <label class="f" for="pDesc">وصف مختصر <span class="hint">اختياري، يظهر للطالب أعلى خطته</span><input id="pDesc" type="text" value="${esc(P.description)}"></label>
@@ -394,6 +394,12 @@ function tabRules() {
     const f = e.target.files[0]; e.target.value = ''; if (!f) return;
     if (!/^image\/(png|jpeg|webp|svg\+xml)$/.test(f.type)) return toast('اختر صورة PNG أو JPG أو WEBP أو SVG', true);
     if (f.size > 1048576) return toast('حجم الصورة أكبر من 1 ميغابايت', true);
+    // تنبيه (لا يمنع الرفع) إن لم تكن الصورة مربعة أو كانت صغيرة
+    if (f.type !== 'image/svg+xml') { const dim = await new Promise(r => { const im = new Image(), u = URL.createObjectURL(f); im.onload = () => { r([im.naturalWidth, im.naturalHeight]); URL.revokeObjectURL(u); }; im.onerror = () => { r(null); URL.revokeObjectURL(u); }; im.src = u; });
+      if (dim) { const [w, h] = dim, warn = [];
+        if (Math.max(w, h) / Math.min(w, h) > 1.15) warn.push(`الصورة ليست مربعة (${w}×${h})، وستظهر مصغّرة داخل المربع`);
+        if (Math.min(w, h) < 256) warn.push(`الصورة صغيرة (${w}×${h}) وقد تظهر غير واضحة؛ المقترح 512×512`);
+        if (warn.length) toast(warn.join('. '), true); } }
     const btn = $('#pLogoUp'); btn.disabled = true; btn.textContent = 'جارٍ الرفع…';
     const ext = ({ 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/svg+xml': 'svg' })[f.type], path = `plan-${Date.now()}.${ext}`;
     const { error } = await db.storage.from('branding').upload(path, f, { contentType: f.type, cacheControl: '31536000', upsert: false });
