@@ -74,10 +74,10 @@ body{background:var(--bg);font-size:15px;-webkit-tap-highlight-color:transparent
 .pweye{position:absolute;inset-inline-end:2px;top:50%;transform:translateY(-50%);width:44px;height:44px;border:0;background:transparent;color:#5b6d70;cursor:pointer;display:grid;place-items:center}
 
 /* شرائح تعريف البرنامج قبل التسجيل */
-.slides{padding:0;overflow:hidden;gap:0;border-top:3px solid var(--gold)}
-.sl-track{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;outline:none}
+.slides{padding:0;overflow:hidden;gap:0;border-top:3px solid var(--gold);display:flex;flex-direction:column;height:calc(100vh - 110px);height:calc(100dvh - 110px);min-height:420px;max-height:820px}
+.sl-track{display:flex;flex:1;min-height:0;align-items:stretch;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;outline:none}
 .sl-track::-webkit-scrollbar{display:none}
-.sl{flex:0 0 100%;scroll-snap-align:start;padding:26px 20px 16px;display:grid;gap:12px;align-content:center;justify-items:center;text-align:center;min-height:min(62vh,520px)}
+.sl{flex:0 0 100%;scroll-snap-align:start;padding:22px 18px 16px;display:grid;gap:12px;align-content:start;justify-items:center;text-align:center;overflow-y:auto;overscroll-behavior:contain;min-height:0}
 .sl h2{font-size:21px;font-weight:800;color:var(--primary);line-height:1.5}
 .sl p{color:var(--muted);line-height:1.95;font-size:15px;white-space:pre-line;max-width:520px}
 .sl-ico{width:74px;height:74px;border-radius:22px;display:grid;place-items:center;font-size:38px;background:linear-gradient(135deg,color-mix(in srgb,var(--gold) 28%,#fff),#fff);border:1px solid color-mix(in srgb,var(--gold) 45%,#fff);box-shadow:0 8px 22px rgba(15,47,51,.08)}
@@ -103,3 +103,4 @@ body{background:var(--bg);font-size:15px;-webkit-tap-highlight-color:transparent
 .sl-body ul li::marker{color:var(--gold)}
 .sl-body ol li::marker{color:var(--gold);font-weight:800}
 .sl b{color:var(--primary);font-weight:800}
+@media (max-width:520px){.sl .facts{grid-template-columns:1fr 1fr;gap:6px}.sl .fact{grid-template-columns:26px 1fr;justify-items:start;text-align:start;column-gap:6px;row-gap:0;padding:7px 8px;align-items:center}.sl .fact i{grid-row:span 2;font-size:19px}.sl .fact b{font-size:13px;line-height:1.5}.sl .fact span{font-size:11.5px}.sl-dots{flex-wrap:nowrap;gap:4px}.sl-dots button{width:7px;height:7px}.sl-dots button.on{width:16px}.sl{padding:16px 14px 14px;gap:10px}.sl-ico{width:58px;height:58px;font-size:30px;border-radius:18px}.sl h2{font-size:19px}.sl-body{font-size:14.5px}.sl-nav{padding:8px 10px}.sl-nav .btn{min-width:72px}}
