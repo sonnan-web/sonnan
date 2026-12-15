@@ -33,7 +33,7 @@
       host.innerHTML = `${items.map((it, i) => `<div class="adm-row" data-i="${i}">
           <div class="adm-fields">${fields.map(f => f.type === 'select'
             ? `<label class="f">${f.label}<select data-k="${f.k}">${Object.entries(f.options).map(([v, l]) => `<option value="${v}"${it[f.k] === v ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`
-            : f.type === 'textarea' ? `<label class="f">${f.label}<textarea data-k="${f.k}" rows="2">${esc(it[f.k] || '')}</textarea></label>`
+            : f.type === 'textarea' ? `<label class="f"${f.wide ? ' style="grid-column:1/-1"' : ''}>${f.label}<textarea data-k="${f.k}" rows="${f.rows || 2}">${esc(it[f.k] || '')}</textarea></label>`
             : (f.show && !f.show(it)) ? '' : `<label class="f">${f.label}<input type="text" data-k="${f.k}" value="${esc(it[f.k] ?? '')}"${f.ph ? ` placeholder="${esc(f.ph)}"` : ''}></label>`).join('')}</div>
           <div class="adm-acts"><button class="pillbtn" type="button" data-up title="أعلى" aria-label="نقل لأعلى"${i ? '' : ' disabled'}>▲</button><button class="pillbtn" type="button" data-down title="أسفل" aria-label="نقل لأسفل"${i < items.length - 1 ? '' : ' disabled'}>▼</button><button class="pillbtn" type="button" data-del title="حذف" aria-label="حذف">✕</button></div>
         </div>`).join('') || '<p class="hint" style="padding:6px 0">لا عناصر بعد.</p>'}
@@ -60,6 +60,15 @@
     .adm-bar{position:sticky;bottom:0;z-index:5;display:flex;gap:8px;flex-wrap:wrap;align-items:center;background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:10px;box-shadow:0 -6px 18px rgba(15,47,51,.06)}
     .adm-bar .grow{flex:1;min-width:160px;font-size:12.5px;color:var(--muted);font-weight:700}
     .adm-val{font-size:12px;color:var(--muted);font-weight:700;align-self:center}
+.tabs.adm-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-block:10px 12px;padding:6px;border-radius:12px;background:linear-gradient(110deg,var(--primary),var(--secondary))}
+    .adm-tabs button{background:transparent;border:1px solid rgba(255,255,255,.22);border-radius:20px;padding:3px 14px;font-weight:700;font-size:12px;color:#DCE8E8;cursor:pointer}
+    .adm-tabs button:hover{background:rgba(255,255,255,.12)}
+    .adm-tabs button[aria-selected="true"]{background:var(--gold);border-color:var(--gold);color:var(--primary)}
+    .adm-facts{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:6px;margin-top:8px}.adm-facts.dim{opacity:.45;pointer-events:none}
+    .adm-fact{display:grid;grid-template-columns:auto 26px 1fr;gap:8px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:#fff;cursor:pointer}
+    .adm-fact input{width:auto}.adm-fact i{font-style:normal;font-size:20px;text-align:center}.adm-fact span{display:grid;gap:1px;min-width:0}.adm-fact b{font-size:13px;color:var(--primary)}
+    .adm-fact small{font-size:11.5px;color:var(--muted);font-weight:700;line-height:1.6}.adm-fact.off small{color:#a08a5a}.adm-fact em{font-style:normal;font-size:10.5px;padding:0 6px}
+    .seg-mini{display:flex;gap:4px}
     .adm-logo{min-width:76px;height:76px;border-radius:16px;border:2px solid var(--gold);color:var(--gold);background:var(--primary);display:grid;place-items:center;font-weight:800;font-size:22px;flex:none}
   </style>`;
 
@@ -248,91 +257,224 @@
       after: host => $$('tbody tr[data-i]', host).forEach(tr => { const b = $('[data-edit]', tr); if (b) b.onclick = () => editPlan(rows[+tr.dataset.i]); })
     });
 
-    async function editPlan({ p, a }) {
+    // إعداد التسجيل: صفحة كاملة بتبويبات مثل محرر الخطة (كل التبويبات في الصفحة وتُخفى، فلا يضيع ما كُتب عند التنقل)
+    async function editPlan({ p, a }, tab0) {
       const v = a || { listed: false, reg_mode: 'closed', test_type: 'none', start_after_days: 1, sort: 0 };
-      const { data: admEx } = await db.from('exams').select('id, title, active, mode').eq('kind', 'admission').order('created_at');
-      A.drawer('إعداد التسجيل: ' + p.name, `
-        ${p.status !== 'active' ? '<div class="error">هذه الخطة موقوفة في «خطط البرامج»، فلن تظهر للزوار حتى تُفعَّل هناك.</div>' : ''}
-        <div class="card"><h3>الظهور</h3>
-          <label class="row" style="justify-content:flex-start;gap:8px;margin-top:8px;font-weight:700"><input type="checkbox" id="apListed"${v.listed ? ' checked' : ''} style="width:auto"> تظهر في الصفحة التعريفية</label>
-          <div class="g2" style="margin-top:8px">
-            <label class="f">الاسم الظاهر للزوار <span class="hint">اتركه فارغًا ليظهر اسم الخطة</span><input type="text" id="apTitle" value="${esc(v.title || '')}" placeholder="${esc(p.name)}"></label>
-            <label class="f">الترتيب <span class="hint">الأصغر أولًا</span><input type="number" id="apSort" value="${v.sort ?? 0}"></label>
+      const roomsAct = (ctx.D.rooms || []).filter(r => r.active);
+      const [{ data: admEx }, { data: stg }, seatsArr] = await Promise.all([
+        db.from('exams').select('id, title, active, mode, duration_min').eq('kind', 'admission').order('created_at'),
+        db.from('plan_stages').select('id').eq('plan_id', p.id),
+        Promise.all(roomsAct.map(r => db.rpc('room_seats_left', { p_room: r.id }).then(x => [r.id, x.error ? null : x.data])))]);
+      const stageIds = (stg || []).map(s => s.id);
+      const { data: stEx } = stageIds.length ? await db.from('exams').select('pass_score').in('stage_id', stageIds) : { data: [] };
+      const seatsLeft = Object.fromEntries(seatsArr);
+      const others = plans.filter(x => x.id !== p.id && byPlan[x.id] && ((byPlan[x.id].intro || []).length || (byPlan[x.id].faq || []).length));
+      const INTRO = (Array.isArray(v.intro) ? v.intro : []).map(x => ({ icon: x.icon ?? '⭐', title: x.title || '', body: x.body || '', image: x.image || '' }));
+      const FAQ = (Array.isArray(v.faq) ? v.faq : []).map(x => ({ q: x.q || '', a: x.a || '' }));
+      const io = v.intro_opts && typeof v.intro_opts === 'object' ? v.intro_opts : {};
+      const TABS = [['show', '١. الظهور والحالة'], ['test', '٢. القبول والاختبار'], ['conds', '٣. الشروط والفترات'], ['intro', '٤. تعريف البرنامج'], ['preview', '٥. المعاينة']];
+      let tab = tab0 || 'show', dirty = false;
+
+      el.innerHTML = STYLE + secHead('إعداد التسجيل: ' + p.name, 'التعديلات لا تؤثر على الطلبات المرسلة سابقًا', 'gold', '<button class="btn ghost sm" type="button" id="apBack">رجوع لبرامج التسجيل</button>') + `
+        <section class="card" id="apEd">
+          <div class="row" style="flex-wrap:wrap;gap:8px">
+            <div style="flex:1;min-width:200px"><h2 style="font-size:18px">${esc(v.title || p.name)}</h2><p class="muted small" id="apMeta"></p></div>
+            <div class="row" style="gap:6px"><span id="apDirty"></span><button class="btn" type="button" id="apSave">حفظ الإعداد</button></div>
           </div>
-          <label class="f" style="margin-top:8px">وصف مختصر في البطاقة <span class="hint">اتركه فارغًا ليظهر وصف الخطة</span><textarea id="apSum" rows="3" placeholder="${esc(p.description || '')}">${esc(v.summary || '')}</textarea></label></div>
-        <div class="card c-violet"><h3>تعريف البرنامج (شرائح قبل التسجيل)</h3>
-          <p class="hint" style="margin-top:4px">يمر عليها المتقدم شريحة شريحة قبل نموذج التسجيل. الشريحة الأولى «لمحة عن البرنامج» تُبنى تلقائيًا من الخطة (الكتاب، المدة، أيام الدراسة، التسميع، الاختبار، موعد البدء)، والأخيرة «جاهز؟» فيها زر التسجيل. اكتب هنا ما بينهما بالترتيب: المقدار اليومي، الواجبات، طريقة التسميع، التنفيذ…</p>
-          <div id="apIntro" style="margin-top:8px"></div>
-          ${v.listed ? `<a class="btn ghost sm" href="apply.html?plan=${encodeURIComponent(p.id)}" target="_blank" rel="noopener" id="apPrev" style="margin-top:6px">معاينة الشرائح (بعد الحفظ)</a>` : '<p class="hint" style="margin-top:6px">المعاينة متاحة بعد إظهار البرنامج في الصفحة التعريفية.</p>'}</div>
-        <div class="card c-teal"><h3>حالة التسجيل</h3><div class="g2" style="margin-top:8px">
-          <label class="f">التسجيل<select id="apMode">${Object.entries(MODE).map(([k, l]) => `<option value="${k}"${v.reg_mode === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
-          <span></span>
-          <label class="f" id="apOpensW">يفتح يوم<input type="date" id="apOpens" value="${esc(v.opens_on || '')}"></label>
-          <label class="f">يُغلق بعد يوم <span class="hint">اختياري؛ يُغلق تلقائيًا بعده</span><input type="date" id="apCloses" value="${esc(v.closes_on || '')}"></label>
-        </div></div>
-        <div class="card c-blue"><h3>القبول</h3><div class="g2" style="margin-top:8px">
-          <label class="f">اختبار القبول<select id="apTest">${Object.entries(TEST).filter(([k]) => k !== 'session' || v.test_type === 'session').map(([k, l]) => `<option value="${k}"${v.test_type === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
-          <label class="f">يبدأ الطالب بعد قبوله بـ <span class="hint">0 = يوم القبول نفسه</span><input type="number" id="apStart" min="0" max="60" value="${v.start_after_days ?? 1}"></label>
-        </div>
-        <div class="g2" id="apQW" style="margin-top:8px">
-          <label class="f">نموذج الاختبار <span class="hint">من «نماذج الاختبارات» ← «اختبارات القبول»</span><select id="apExam"><option value="">اختر النموذج</option>${(admEx || []).map(e => `<option value="${e.id}"${v.test_exam_id === e.id ? ' selected' : ''}>${esc(e.title)} · ${e.mode === 'online' ? 'عند المتقدم' : 'عند المعلم'}${e.active ? '' : ' (غير مفعّل)'}</option>`).join('')}</select></label>
-          <label class="f">عدد المحاولات المسموحة <span class="hint">1 = محاولة واحدة بلا إعادة</span><input type="number" id="apTries" min="1" max="5" value="${v.test_attempts ?? 1}"></label>
-          <label class="f" id="apTesterW">المختبِر <span class="hint">في الاختبار «عند المعلم»</span><select id="apTester"><option value="">معلم الفترة التي يختارها المتقدم</option>${(ctx.D.teachers || []).filter(t => !t.is_archived).map(t => `<option value="${t.id}"${v.test_teacher_id === t.id ? ' selected' : ''}>${esc(t.name)} (مختبِر مستقل)</option>`).join('')}</select></label>
-        </div><p class="hint" id="apTestH" style="margin-top:6px"></p></div>
-        <div class="card c-amber"><h3>شروط التسجيل (فرز تلقائي)</h3><div class="g2" style="margin-top:8px">
-          <label class="f">البرنامج مخصص لـ<select id="apGender">${[['all', 'الذكور والإناث'], ['ذكر', 'الذكور فقط'], ['أنثى', 'الإناث فقط']].map(([k, l]) => `<option value="${k}"${(v.gender_rule || 'all') === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
-          <label class="f">أقل حفظ من القرآن <span class="hint">بالأجزاء، 0 = لا يُشترط</span><input type="number" id="apMinParts" min="0" max="30" step="0.5" value="${v.min_parts ?? 0}"></label>
-        </div><p class="hint" style="margin-top:6px">من لا يستوفي الشرط يُحفظ طلبه بحالة «غير مستوفٍ» (للإحصاء)، وتظهر له رسالة لطيفة بالسبب.</p>
-          <label class="f" style="margin-top:8px">رابط قروب المرشحين <span class="hint">اختياري؛ يظهر للمتقدم المستوفي بعد إرسال طلبه</span><input type="url" id="apCand" dir="ltr" value="${esc(v.candidates_url || '')}" placeholder="https://chat.whatsapp.com/..."></label></div>
-        <div class="card c-green"><h3>فترات التسميع المتاحة للمتقدمين</h3>
-          <p class="hint" style="margin-top:4px">اختر الفترات التي تظهر للمتقدم ليختار منها. إن لم تختر شيئًا تظهر كل الفترات النشطة. المقاعد المتبقية تُحسب من سعة الفترة.</p>
-          <div class="adm-rooms" id="apRooms">${(ctx.D.rooms || []).filter(r => r.active).map(r => `<label><input type="checkbox" value="${esc(r.id)}"${(v.room_ids || []).includes(r.id) ? ' checked' : ''}> ${esc(r.name)}${r.capacity ? ` <span class="hint">(${r.capacity} مقعدًا)</span>` : ''}</label>`).join('') || '<span class="hint">لا توجد فترات نشطة</span>'}</div>
+          ${p.status !== 'active' ? '<div class="error" style="margin-top:8px">هذه الخطة موقوفة في «خطط البرامج»، فلن تظهر للزوار حتى تُفعَّل هناك.</div>' : ''}
+          <div class="tabs adm-tabs" role="tablist">${TABS.map(([k, l]) => `<button type="button" role="tab" data-tab="${k}">${l}</button>`).join('')}</div>
+
+          <div data-pane="show">
+            <div class="card"><h3>الظهور</h3>
+              <label class="row" style="justify-content:flex-start;gap:8px;margin-top:8px;font-weight:700"><input type="checkbox" id="apListed"${v.listed ? ' checked' : ''} style="width:auto"> تظهر في الصفحة التعريفية</label>
+              <div class="g2" style="margin-top:8px">
+                <label class="f">الاسم الظاهر للزوار <span class="hint">اتركه فارغًا ليظهر اسم الخطة</span><input type="text" id="apTitle" value="${esc(v.title || '')}" placeholder="${esc(p.name)}"></label>
+                <label class="f">الترتيب <span class="hint">الأصغر أولًا</span><input type="number" id="apSort" value="${v.sort ?? 0}"></label>
+              </div>
+              <label class="f" style="margin-top:8px">وصف مختصر في البطاقة وفي شريحة «لمحة» <span class="hint">اتركه فارغًا ليظهر وصف الخطة</span><textarea id="apSum" rows="3" placeholder="${esc(p.description || '')}">${esc(v.summary || '')}</textarea></label></div>
+            <div class="card c-teal" style="margin-top:10px"><h3>حالة التسجيل</h3><div class="g2" style="margin-top:8px">
+              <label class="f">التسجيل<select id="apMode">${Object.entries(MODE).map(([k, l]) => `<option value="${k}"${v.reg_mode === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
+              <span></span>
+              <label class="f" id="apOpensW">يفتح يوم<input type="date" id="apOpens" value="${esc(v.opens_on || '')}"></label>
+              <label class="f">يُغلق بعد يوم <span class="hint">اختياري؛ يُغلق تلقائيًا بعده</span><input type="date" id="apCloses" value="${esc(v.closes_on || '')}"></label>
+            </div></div>
           </div>
-        <button class="btn" id="apSave">حفظ</button>`, root => {
-        const TH = { none: 'بلا اختبار: يختار المتقدم فترته من صفحة «طلبي»، ثم تعتمد القبول.',
-          session: 'الاختبار يُجرى خارج المنصة: تتواصل مع المتقدم وتختبره، ثم تقبل الناجح من «طلبات التسجيل» وتختار فترته، أو ترفض طلبه. ولا يختار المتقدم فترته بنفسه حين يكون للخطة اختبار.',
-          online: 'الاختبار عند المتقدم: يحله من صفحة «طلبي» فور تسجيله، ويُصحَّح تلقائيًا (والمقالي تصححه أنت من «طلبات التسجيل»)، ولا يرى درجته. من نجح يختار فترته فيُقبل تلقائيًا ويُنشأ حسابه، ومن استنفد محاولاته يُرفض تلقائيًا.',
-          oral: 'الاختبار عند المعلم: يختار المتقدم فترته بعد التسجيل، فيصل للمختبِر إشعار ويظهر له المتقدم في صفحته (اختبارات القبول) مع جواله، فيتواصل معه ويختبره ويرصد درجة كل سؤال. من نجح يُقبل تلقائيًا في فترته، ومن استنفد محاولاته يُرفض تلقائيًا ويتحرر مقعده.',
-          questions: 'اختر نموذجًا لترى كيف يُجرى.' };
-        const exMode = () => (admEx || []).find(e => e.id === $('#apExam', root).value)?.mode;
-        const syncTest = () => { const t = $('#apTest', root).value, m = exMode(); $('#apQW', root).hidden = t !== 'questions'; $('#apTesterW', root).hidden = !m || m === 'online';
-          $('#apTestH', root).textContent = t === 'questions' ? TH[m ? (m === 'online' ? 'online' : 'oral') : 'questions'] : TH[t] || '';
-          if (t === 'questions' && !(admEx || []).length) $('#apTestH', root).textContent += ' لا توجد نماذج قبول بعد: أنشئ واحدًا من «نماذج الاختبارات» ← «اختبارات القبول».'; };
-        $('#apTest', root).onchange = syncTest; $('#apExam', root).onchange = syncTest; syncTest();
-        const INTRO = (Array.isArray(v.intro) ? v.intro : []).map(x => ({ icon: x.icon || '⭐', title: x.title || '', body: x.body || '', image: x.image || '' }));
-        const ICONS = { '⭐': '⭐ نجمة', '📖': '📖 كتاب', '📅': '📅 تقويم', '🎙️': '🎙️ تسميع', '✅': '✅ مهمة', '📝': '📝 اختبار', '⏰': '⏰ وقت', '🎯': '🎯 هدف', '🤲': '🤲 دعاء', '🏆': '🏆 إنجاز' };
-        listEditor($('#apIntro', root), INTRO, [{ k: 'icon', label: 'الأيقونة', type: 'select', options: ICONS, def: '⭐' }, { k: 'title', label: 'العنوان', ph: 'مثلًا: المقدار اليومي' },
-          { k: 'body', label: 'الشرح', type: 'textarea' }, { k: 'image', label: 'رابط صورة (اختياري)', ph: 'https://...' }], 'إضافة شريحة');
-        const syncMode = () => { $('#apOpensW', root).style.visibility = $('#apMode', root).value === 'scheduled' ? 'visible' : 'hidden'; };
-        $('#apMode', root).onchange = syncMode; syncMode();
-        $('#apSave', root).onclick = async () => {
-          const b = $('#apSave', root); b.disabled = true;
-          try {
-            const mode = $('#apMode', root).value, opens = $('#apOpens', root).value || null, closes = $('#apCloses', root).value || null;
-            if (mode === 'scheduled' && !opens) throw new Error('حدد يوم فتح التسجيل');
-            if (opens && closes && closes < opens && mode === 'scheduled') throw new Error('يوم الإغلاق قبل يوم الفتح');
-            const start = Math.round(+$('#apStart', root).value);
-            if (!(start >= 0 && start <= 60)) throw new Error('مدة البدء بين 0 و60 يومًا');
-            const minParts = +$('#apMinParts', root).value || 0, cand = clean($('#apCand', root).value);
-            if (!(minParts >= 0 && minParts <= 30)) throw new Error('أقل حفظ بين 0 و30 جزءًا');
-            if (cand && !/^https?:\/\//i.test(cand)) throw new Error('رابط القروب يبدأ بـ https://');
-            const tt = $('#apTest', root).value, tex = $('#apExam', root).value || null, tries = Math.round(+$('#apTries', root).value || 1);
-            if (tt === 'questions' && !tex) throw new Error('اختر نموذج اختبار القبول');
-            if (!(tries >= 1 && tries <= 5)) throw new Error('عدد المحاولات بين 1 و5');
-            const intro = INTRO.map(x => ({ icon: x.icon || '⭐', title: clean(x.title), body: clean(x.body), image: clean(x.image) })).filter(x => x.title || x.body)
-              .map(x => { if (!x.image) delete x.image; return x; });
-            if (intro.some(x => x.image && !/^https:\/\//i.test(x.image))) throw new Error('رابط الصورة يبدأ بـ https://');
-            if (intro.length > 20) throw new Error('الحد 20 شريحة');
-            const rec = { test_exam_id: tt === 'questions' ? tex : (v.test_exam_id || null), test_attempts: tries, test_teacher_id: $('#apTester', root).value || null, plan_id: p.id, listed: $('#apListed', root).checked, reg_mode: mode, opens_on: mode === 'scheduled' ? opens : null, closes_on: closes,
-              title: clean($('#apTitle', root).value) || null, summary: clean($('#apSum', root).value) || null, test_type: $('#apTest', root).value,
-              start_after_days: start, sort: Math.round(+$('#apSort', root).value || 0), updated_at: new Date().toISOString(), updated_by: ctx.me.id,
-              gender_rule: $('#apGender', root).value, min_parts: minParts, candidates_url: cand || null,
-              room_ids: $$('#apRooms input:checked', root).map(i => i.value), intro, program_id: ($('#apProg', root) || {}).value || null };
-            const { error } = await db.from('plan_admission').upsert(rec); if (error) throw new Error(arMsg(error));
-            toast('حُفظ إعداد التسجيل'); A.closeDrawer(); admPlans(el, ctx);
-          } catch (e) { toast(arMsg(e), true); b.disabled = false; }
-        };
+
+          <div data-pane="test">
+            <div class="card c-blue"><h3>القبول</h3><div class="g2" style="margin-top:8px">
+              <label class="f">اختبار القبول<select id="apTest">${Object.entries(TEST).filter(([k]) => k !== 'session' || v.test_type === 'session').map(([k, l]) => `<option value="${k}"${v.test_type === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
+              <label class="f">يبدأ الطالب بعد قبوله بـ <span class="hint">0 = يوم القبول نفسه</span><input type="number" id="apStart" min="0" max="60" value="${v.start_after_days ?? 1}"></label>
+            </div>
+            <div class="g2" id="apQW" style="margin-top:8px">
+              <label class="f">نموذج الاختبار <span class="hint">من «نماذج الاختبارات» ← «اختبارات القبول»</span><select id="apExam"><option value="">اختر النموذج</option>${(admEx || []).map(e => `<option value="${e.id}"${v.test_exam_id === e.id ? ' selected' : ''}>${esc(e.title)} · ${e.mode === 'online' ? 'عند المتقدم' : 'عند المعلم'}${e.active ? '' : ' (موقوف)'}</option>`).join('')}</select></label>
+              <label class="f">عدد المحاولات المسموحة <span class="hint">1 = محاولة واحدة بلا إعادة</span><input type="number" id="apTries" min="1" max="5" value="${v.test_attempts ?? 1}"></label>
+              <label class="f" id="apTesterW">المختبِر <span class="hint">في الاختبار «عند المعلم»</span><select id="apTester"><option value="">معلم الفترة التي يختارها المتقدم</option>${(ctx.D.teachers || []).filter(t => !t.is_archived).map(t => `<option value="${t.id}"${v.test_teacher_id === t.id ? ' selected' : ''}>${esc(t.name)} (مختبِر ثابت)</option>`).join('')}</select></label>
+            </div><p class="hint" id="apTestH" style="margin-top:6px"></p></div>
+          </div>
+
+          <div data-pane="conds">
+            <div class="card c-amber"><h3>شروط التسجيل (فرز تلقائي)</h3><div class="g2" style="margin-top:8px">
+              <label class="f">البرنامج مخصص لـ<select id="apGender">${[['all', 'الذكور والإناث'], ['ذكر', 'الذكور فقط'], ['أنثى', 'الإناث فقط']].map(([k, l]) => `<option value="${k}"${(v.gender_rule || 'all') === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
+              <label class="f">أقل حفظ من القرآن <span class="hint">بالأجزاء، 0 = لا يُشترط</span><input type="number" id="apMinParts" min="0" max="30" step="0.5" value="${v.min_parts ?? 0}"></label>
+            </div><p class="hint" style="margin-top:6px">من لا يستوفي الشرط يُحفظ طلبه بحالة «غير مستوفٍ» (للإحصاء)، وتظهر له رسالة لطيفة بالسبب.</p>
+              <label class="f" style="margin-top:8px">رابط قروب المرشحين <span class="hint">اختياري؛ يظهر للمتقدم المستوفي بعد إرسال طلبه</span><input type="url" id="apCand" dir="ltr" value="${esc(v.candidates_url || '')}" placeholder="https://chat.whatsapp.com/..."></label></div>
+            <div class="card c-green" style="margin-top:10px"><h3>فترات التسميع المتاحة للمتقدمين</h3>
+              <p class="hint" style="margin-top:4px">اختر الفترات التي تظهر للمتقدم ليختار منها. إن لم تختر شيئًا تظهر كل الفترات النشطة. المقاعد المتبقية تُحسب من سعة الفترة.</p>
+              <div class="adm-rooms" id="apRooms">${roomsAct.map(r => `<label><input type="checkbox" value="${esc(r.id)}"${(v.room_ids || []).includes(r.id) ? ' checked' : ''}> ${esc(r.name)}${r.capacity ? ` <span class="hint">(${seatsLeft[r.id] != null ? `متبقٍ ${Math.max(0, seatsLeft[r.id])} من ` : ''}${r.capacity})</span>` : ''}</label>`).join('') || '<span class="hint">لا توجد فترات نشطة</span>'}</div>
+            </div>
+          </div>
+
+          <div data-pane="intro">
+            <p class="hint" style="margin-bottom:10px">يمر المتقدم على هذه الشرائح شريحةً شريحةً قبل نموذج التسجيل: «لمحة» ← شرائحك ← «أسئلة شائعة» ← «جاهز؟» (فيها الشروط وزر التسجيل).</p>
+            <div class="card c-violet"><h3>شريحة «لمحة عن البرنامج»</h3>
+              <label class="row" style="justify-content:flex-start;gap:8px;margin-top:8px;font-weight:700"><input type="checkbox" id="apOv"${io.hide_overview ? '' : ' checked'} style="width:auto"> إظهار شريحة «لمحة»</label>
+              <p class="hint" style="margin-top:4px">بنودها تُؤخذ تلقائيًا من الخطة وإعداد التسجيل، فتتحدث وحدها. اختر ما يظهر منها:</p>
+              <div class="adm-facts" id="apFacts"></div></div>
+            <div class="card" style="margin-top:10px"><div class="row" style="flex-wrap:wrap;gap:6px"><h3 style="flex:1">الشرائح</h3>${others.length ? '<button class="btn ghost sm" type="button" id="apCopy">نسخ الشرائح من برنامج آخر</button>' : ''}</div>
+              <p class="hint" style="margin-top:4px">للتغميق اكتب <b>**الكلمة**</b>، وللقائمة ابدأ السطر بـ • أو - أو رقم (1. 2.).</p>
+              <div id="apIntro" style="margin-top:8px"></div></div>
+            <div class="card" style="margin-top:10px"><h3>أسئلة شائعة</h3>
+              <p class="hint" style="margin-top:4px">تظهر في شريحة واحدة قبل «جاهز؟»، والمتقدم يفتح السؤال ليقرأ جوابه. اتركها فارغة إن لم تحتجها.</p>
+              <div id="apFaq" style="margin-top:8px"></div></div>
+          </div>
+
+          <div data-pane="preview">
+            <div class="row" style="flex-wrap:wrap;gap:6px;margin-bottom:10px"><p class="hint" style="flex:1;min-width:200px">معاينة بما كتبته الآن، حتى قبل الحفظ ولو كان البرنامج غير ظاهر للزوار.</p>
+              <div class="seg-mini" role="group" aria-label="مقاس المعاينة"><button type="button" class="btn sm" data-pv="phone">جوال</button><button type="button" class="btn sm ghost" data-pv="wide">حاسوب</button></div>
+              <span id="apLive"></span></div>
+            <div id="apPv" style="background:#EEF3F3;border-radius:14px;padding:14px"></div>
+          </div>
+        </section>`;
+      const root = el;
+
+      // ===== الحالة غير المحفوظة =====
+      const paintDirty = () => { $('#apDirty', root).innerHTML = dirty ? '<span class="pill warn">تغييرات غير محفوظة</span>' : a ? '<span class="pill ok">محفوظة</span>' : '<span class="pill plain">لم يُحفظ بعد</span>'; };
+      const markDirty = () => { if (!dirty) { dirty = true; paintDirty(); } };
+      const onUnload = e => { if (dirty) { e.preventDefault(); e.returnValue = ''; } };
+      window.addEventListener('beforeunload', onUnload);
+      const leave = async () => { if (dirty && !(await A.confirmBox('لديك تغييرات غير محفوظة في إعداد التسجيل. تخرج بدون حفظ؟', 'خروج بدون حفظ'))) return false;
+        dirty = false; window.removeEventListener('beforeunload', onUnload); if (window.adminLeaveGuard === leave) window.adminLeaveGuard = null; return true; };
+      window.adminLeaveGuard = leave;
+      $('#apBack', root).onclick = async () => { if (await leave()) admPlans(el, ctx); };
+      $('#apEd', root).addEventListener('input', e => { if (!e.target.closest('[data-pane=preview]')) markDirty(); });
+      $('#apEd', root).addEventListener('change', e => { if (!e.target.closest('[data-pane=preview]')) markDirty(); });
+
+      // ===== التبويبات =====
+      const showTab = k => { tab = k; $$('[data-tab]', root).forEach(b => b.setAttribute('aria-selected', b.dataset.tab === k)); $$('[data-pane]', root).forEach(x => x.hidden = x.dataset.pane !== k);
+        if (k === 'intro') drawFacts(); if (k === 'preview') drawPreview(); };
+      $$('[data-tab]', root).forEach(b => b.onclick = () => showTab(b.dataset.tab));
+
+      // ===== القبول =====
+      const TH = { none: 'بلا اختبار: يختار المتقدم فترته من صفحة «طلبي»، ثم تعتمد القبول.',
+        session: 'الاختبار يُجرى خارج المنصة: تتواصل مع المتقدم وتختبره، ثم تقبل الناجح من «طلبات التسجيل» وتختار فترته، أو ترفض طلبه. ولا يختار المتقدم فترته بنفسه حين يكون للخطة اختبار.',
+        online: 'الاختبار عند المتقدم: يحله من صفحة «طلبي» فور تسجيله، ويُصحَّح تلقائيًا (والمقالي تصححه أنت من «طلبات التسجيل»)، ولا يرى درجته. من نجح يختار فترته فيُقبل تلقائيًا ويُنشأ حسابه، ومن استنفد محاولاته يُرفض تلقائيًا.',
+        oral: 'الاختبار عند المعلم: يختار المتقدم فترته بعد التسجيل، فيصل للمختبِر إشعار ويظهر له المتقدم في صفحته (اختبارات القبول) مع جواله، فيتواصل معه ويختبره ويرصد درجة كل سؤال. من نجح يُقبل تلقائيًا في فترته، ومن استنفد محاولاته يُرفض تلقائيًا.',
+        questions: 'اختر نموذجًا لترى كيف يُجرى.' };
+      const curExam = () => (admEx || []).find(e => e.id === $('#apExam', root).value);
+      const syncTest = () => { const t = $('#apTest', root).value, m = curExam()?.mode; $('#apQW', root).hidden = t !== 'questions'; $('#apTesterW', root).hidden = !m || m === 'online';
+        $('#apTestH', root).textContent = t === 'questions' ? TH[m ? (m === 'online' ? 'online' : 'oral') : 'questions'] : TH[t] || '';
+        if (t === 'questions' && !(admEx || []).length) $('#apTestH', root).textContent += ' لا توجد نماذج قبول بعد: أنشئ واحدًا من «نماذج الاختبارات» ← «اختبارات القبول».'; };
+      $('#apTest', root).addEventListener('change', syncTest); $('#apExam', root).addEventListener('change', syncTest); syncTest();
+      const syncMode = () => { $('#apOpensW', root).style.visibility = $('#apMode', root).value === 'scheduled' ? 'visible' : 'hidden'; };
+      $('#apMode', root).addEventListener('change', syncMode); syncMode();
+
+      // ===== بيانات العرض من المدخلات الحالية (للمعاينة ولقيم بنود «لمحة») =====
+      const optsNow = () => { const hide = [], extra = [];
+        $$('#apFacts input[data-fk]', root).forEach(i => { const f = Intro.FACTS.find(x => x.k === i.dataset.fk); if (f.extra ? i.checked : !i.checked) (f.extra ? extra : hide).push(f.k); });
+        return $$('#apFacts input[data-fk]', root).length ? { hide_overview: !$('#apOv', root).checked, hide, extra } : { hide_overview: !$('#apOv', root).checked, hide: io.hide || [], extra: io.extra || [] }; };
+      const roomSel = () => $$('#apRooms input:checked', root).map(i => i.value);
+      const seatsNow = () => { const ids = roomSel(); const rs = roomsAct.filter(r => !ids.length || ids.includes(r.id)); if (!rs.length) return 0;
+        if (rs.some(r => seatsLeft[r.id] == null)) return null; return rs.reduce((s, r) => s + Math.max(0, +seatsLeft[r.id] || 0), 0); };
+      const formNow = () => { const mode = $('#apMode', root).value, opens = $('#apOpens', root).value || null, closes = $('#apCloses', root).value || null, ex = curExam(), tt = $('#apTest', root).value;
+        const passes = (stEx || []).map(e => e.pass_score).filter(x => x != null);
+        return { title: clean($('#apTitle', root).value) || p.name, summary: clean($('#apSum', root).value) || p.description || '',
+          state: stateOf({ reg_mode: mode, opens_on: mode === 'scheduled' ? opens : null, closes_on: closes }, today), opens_on: opens, closes_on: closes,
+          test_type: tt, test_mode: tt === 'questions' ? ex?.mode || null : null, test_minutes: tt === 'questions' ? ex?.duration_min || null : null,
+          gender_rule: $('#apGender', root).value, min_parts: +$('#apMinParts', root).value || 0,
+          book: p.book_name, workdays: p.workdays, recitation: (p.recitation_mode || 'none') !== 'none', recitation_mode: p.recitation_mode, recitation_days: p.recitation_mode === 'days' ? p.recitation_days : null,
+          days: daysOf[p.id] || 0, start_after_days: Math.round(+$('#apStart', root).value || 0),
+          stages: stageIds.length, stage_pass: passes.length ? Math.min(...passes) : null, seats: seatsNow(),
+          intro: INTRO.map(x => ({ ...x, icon: x.icon ?? '⭐' })), faq: FAQ, intro_opts: optsNow() }; };
+
+      // ===== بنود «لمحة» =====
+      const drawFacts = () => {
+        const o = optsNow(), F = formNow();
+        $('#apFacts', root).innerHTML = Intro.FACTS.map(f => { const val = f.val(F), on = f.extra ? o.extra.includes(f.k) : !o.hide.includes(f.k);
+          return `<label class="adm-fact${val ? '' : ' off'}"><input type="checkbox" data-fk="${f.k}"${on ? ' checked' : ''}><i>${f.icon}</i><span><b>${f.label}${f.extra ? ' <em class="pill plain">إضافي</em>' : ''}</b><small>${val ? val : 'لا قيمة لها في الخطة الآن، فلا تظهر'}</small></span></label>`; }).join('');
+        $('#apFacts', root).classList.toggle('dim', !$('#apOv', root).checked);
+      };
+      $('#apOv', root).addEventListener('change', () => $('#apFacts', root).classList.toggle('dim', !$('#apOv', root).checked));
+      drawFacts();
+
+      // ===== الشرائح والأسئلة =====
+      const ICONS = { '': 'بدون أيقونة', '⭐': '⭐ نجمة', '📖': '📖 كتاب', '📚': '📚 كتب', '📅': '📅 تقويم', '🎙️': '🎙️ تسميع', '✅': '✅ مهمة', '📝': '📝 اختبار', '⏰': '⏰ وقت', '🎯': '🎯 هدف', '💡': '💡 فائدة', '📌': '📌 تنبيه', '💬': '💬 تواصل', '🤲': '🤲 دعاء', '🏆': '🏆 إنجاز', '🎓': '🎓 شهادة' };
+      INTRO.forEach(x => { if (!(x.icon in ICONS)) ICONS[x.icon] = x.icon; });
+      const drawIntro = () => listEditor($('#apIntro', root), INTRO, [{ k: 'icon', label: 'الأيقونة', type: 'select', options: ICONS, def: '⭐' }, { k: 'title', label: 'العنوان', ph: 'مثلًا: المقدار اليومي' },
+        { k: 'image', label: 'رابط صورة (اختياري)', ph: 'https://...' }, { k: 'body', label: 'الشرح', type: 'textarea', rows: 6, wide: true }], 'إضافة شريحة', markDirty);
+      const drawFaq = () => listEditor($('#apFaq', root), FAQ, [{ k: 'q', label: 'السؤال', ph: 'مثلًا: هل يمكنني التسجيل وأنا خارج السعودية؟' }, { k: 'a', label: 'الجواب', type: 'textarea', rows: 3, wide: true }], 'إضافة سؤال', markDirty);
+      drawIntro(); drawFaq();
+      const cp = $('#apCopy', root);
+      if (cp) cp.onclick = () => A.drawer('نسخ الشرائح من برنامج آخر', `
+          <label class="f">البرنامج<select id="cpFrom">${others.map(x => { const b = byPlan[x.id]; return `<option value="${x.id}">${esc(b.title || x.name)} (${(b.intro || []).length} شريحة${(b.faq || []).length ? '، ' + b.faq.length + ' سؤال' : ''})</option>`; }).join('')}</select></label>
+          <label class="row" style="justify-content:flex-start;gap:8px;margin-top:10px;font-weight:700"><input type="checkbox" id="cpFaq" checked style="width:auto"> مع الأسئلة الشائعة</label>
+          <p class="hint" style="margin-top:8px">تُنسخ إلى هذا المحرر فقط، ولا تُحفظ حتى تضغط «حفظ الإعداد». وتعدّلها بعد النسخ كما تشاء.</p>
+          <div class="row" style="justify-content:flex-start;gap:8px;margin-top:12px"><button class="btn" type="button" id="cpAdd">إضافة بعد شرائحي</button><button class="btn ghost" type="button" id="cpRep">استبدال شرائحي</button></div>`, d => {
+        const run = replace => { const b = byPlan[$('#cpFrom', d).value], withFaq = $('#cpFaq', d).checked;
+          const sl = (b.intro || []).map(x => ({ icon: x.icon ?? '⭐', title: x.title || '', body: x.body || '', image: x.image || '' })), fq = (b.faq || []).map(x => ({ q: x.q || '', a: x.a || '' }));
+          if (replace) { INTRO.length = 0; if (withFaq) FAQ.length = 0; }
+          INTRO.push(...sl.slice(0, Math.max(0, 20 - INTRO.length))); if (withFaq) FAQ.push(...fq.slice(0, Math.max(0, 30 - FAQ.length)));
+          sl.forEach(x => { if (!(x.icon in ICONS)) ICONS[x.icon] = x.icon; });
+          A.closeDrawer(); drawIntro(); drawFaq(); markDirty(); toast(`نُسخت ${sl.length} شريحة. راجعها ثم احفظ.`); };
+        $('#cpAdd', d).onclick = () => run(false);
+        $('#cpRep', d).onclick = async () => { if (!INTRO.length || await A.confirmBox('تُحذف شرائحك الحالية في هذا المحرر وتحل محلها المنسوخة. متابعة؟', 'استبدال')) run(true); };
       });
+
+      // ===== المعاينة =====
+      let pvMode = 'phone';
+      const drawPreview = () => { Intro.mount($('#apPv', root), formNow(), { preview: true, cls: 'pv' + (pvMode === 'phone' ? ' phone' : '') });
+        const listed = $('#apListed', root).checked;
+        $('#apLive', root).innerHTML = a?.listed && listed ? `<a class="btn ghost sm" href="apply.html?plan=${encodeURIComponent(p.id)}" target="_blank" rel="noopener">فتح الصفحة الحقيقية</a>` : ''; };
+      $$('[data-pv]', root).forEach(b => b.onclick = () => { pvMode = b.dataset.pv; $$('[data-pv]', root).forEach(x => x.classList.toggle('ghost', x !== b)); drawPreview(); });
+
+      const paintMeta = () => { const st = (a || v).listed && p.status === 'active' ? stateOf(a || v, today) : null;
+        $('#apMeta', root).innerHTML = `${(a || v).listed ? 'تظهر في الصفحة التعريفية' : 'لا تظهر في الصفحة التعريفية'}${st ? ' · التسجيل ' + STATE[st][0] : ''} · ${INTRO.length} شريحة${FAQ.length ? ' · ' + FAQ.length + ' سؤال' : ''}`; };
+      paintMeta(); paintDirty(); showTab(TABS.some(t => t[0] === tab) ? tab : 'show');
+
+      // ===== الحفظ =====
+      $('#apSave', root).onclick = async () => {
+        const b = $('#apSave', root); b.disabled = true;
+        const bad = (k, msg) => { showTab(k); throw new Error(msg); };
+        try {
+          const mode = $('#apMode', root).value, opens = $('#apOpens', root).value || null, closes = $('#apCloses', root).value || null;
+          if (mode === 'scheduled' && !opens) bad('show', 'حدد يوم فتح التسجيل');
+          if (opens && closes && closes < opens && mode === 'scheduled') bad('show', 'يوم الإغلاق قبل يوم الفتح');
+          const start = Math.round(+$('#apStart', root).value);
+          if (!(start >= 0 && start <= 60)) bad('test', 'مدة البدء بين 0 و60 يومًا');
+          const tt = $('#apTest', root).value, tex = $('#apExam', root).value || null, tries = Math.round(+$('#apTries', root).value || 1);
+          if (tt === 'questions' && !tex) bad('test', 'اختر نموذج اختبار القبول');
+          if (!(tries >= 1 && tries <= 5)) bad('test', 'عدد المحاولات بين 1 و5');
+          const minParts = +$('#apMinParts', root).value || 0, cand = clean($('#apCand', root).value);
+          if (!(minParts >= 0 && minParts <= 30)) bad('conds', 'أقل حفظ بين 0 و30 جزءًا');
+          if (cand && !/^https?:\/\//i.test(cand)) bad('conds', 'رابط القروب يبدأ بـ https://');
+          const intro = INTRO.map(x => ({ icon: x.icon ?? '⭐', title: clean(x.title), body: clean(x.body), image: clean(x.image) })).filter(x => x.title || x.body)
+            .map(x => { if (!x.image) delete x.image; return x; });
+          if (intro.some(x => x.image && !/^https:\/\//i.test(x.image))) bad('intro', 'رابط الصورة يبدأ بـ https://');
+          if (intro.length > 20) bad('intro', 'الحد 20 شريحة');
+          const faq = FAQ.map(x => ({ q: clean(x.q), a: clean(x.a) })).filter(x => x.q || x.a);
+          if (faq.some(x => !x.q || !x.a)) bad('intro', 'كل سؤال شائع يحتاج سؤالًا وجوابًا');
+          if (faq.length > 30) bad('intro', 'الحد 30 سؤالًا');
+          const rec = { test_exam_id: tt === 'questions' ? tex : (v.test_exam_id || null), test_attempts: tries, test_teacher_id: $('#apTester', root).value || null, plan_id: p.id, listed: $('#apListed', root).checked, reg_mode: mode, opens_on: mode === 'scheduled' ? opens : null, closes_on: closes,
+            title: clean($('#apTitle', root).value) || null, summary: clean($('#apSum', root).value) || null, test_type: tt,
+            start_after_days: start, sort: Math.round(+$('#apSort', root).value || 0), updated_at: new Date().toISOString(), updated_by: ctx.me.id,
+            gender_rule: $('#apGender', root).value, min_parts: minParts, candidates_url: cand || null,
+            room_ids: roomSel(), intro, faq, intro_opts: optsNow() };
+          const { data: saved, error } = await db.from('plan_admission').upsert(rec).select().single(); if (error) throw new Error(arMsg(error));
+          dirty = false; window.removeEventListener('beforeunload', onUnload); if (window.adminLeaveGuard === leave) window.adminLeaveGuard = null;
+          byPlan[p.id] = saved; toast('حُفظ إعداد التسجيل');
+          const r = rows.find(x => x.p.id === p.id); if (r) r.a = saved;
+          editPlan({ p, a: saved }, tab);
+        } catch (e) { toast(arMsg(e), true); b.disabled = false; }
+      };
     }
   }
 

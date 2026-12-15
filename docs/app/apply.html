@@ -22,11 +22,13 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261215b">
+<link rel="stylesheet" href="app.css?v=20261215c">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=20261215b"></script>
-<link rel="stylesheet" href="apply.css?v=20261215b">
-<script src="apply.js?v=20261215b"></script>
+<script src="app.js?v=20261215c"></script>
+<link rel="stylesheet" href="apply.css?v=20261215c">
+<script src="apply.js?v=20261215c"></script>
+<link rel="stylesheet" href="intro.css?v=20261215c">
+<script src="intro.js?v=20261215c"></script>
 </head>
 <body>
 <header class="ap-top"><a class="mark" href="welcome.html" aria-label="الصفحة الرئيسية">سنن</a><b>التسجيل في برنامج</b><a class="lnk" href="request.html">طلبي</a></header>
@@ -44,15 +46,9 @@ const { data: F, error } = await db.rpc('admission_form', { p_plan: planId });
 if (error) return fail('تعذّر تحميل النموذج الآن. أعد المحاولة بعد قليل.');
 if (!F) return fail('هذا البرنامج غير متاح للتسجيل.');
 document.title = `التسجيل في ${F.title} — جمعية سنن`;
-const closedMsg = F.state === 'open' ? '' : F.state === 'soon' ? `التسجيل في «${esc(F.title)}» يفتح ${dateTxt(F.opens_on)} بإذن الله.` : `التسجيل في «${esc(F.title)}» مغلق حاليًا.`;
+const closedMsg = Intro.closedMsg(F);
 
-const TEST = { none: 'بلا اختبار قبول', session: 'اختبار قبول: جلسة تسميع مع معلم', questions: 'اختبار قبول' };
-const conds = [
-  F.gender_rule !== 'all' ? (F.gender_rule === 'ذكر' ? 'للذكور' : 'للإناث') : '',
-  +F.min_parts > 0 ? `حفظ ${+F.min_parts} من أجزاء القرآن على الأقل` : '',
-  TEST[F.test_type] ? TEST[F.test_type] + (F.test_type === 'questions' ? (F.test_mode && F.test_mode !== 'online' ? ' مع معلم (تختار فترتك بعد التسجيل، ثم يتواصل معك المعلم ويختبرك)' : ` (تحله من صفحة «طلبي» فور تسجيلك${F.test_minutes ? '، مدته ' + F.test_minutes + ' دقيقة' : ''})`) : '') : '',
-  F.closes_on ? `آخر يوم للتسجيل ${dateTxt(F.closes_on)}` : ''
-].filter(Boolean);
+const conds = Intro.conds(F);
 const EDU = ['ابتدائي', 'متوسط', 'ثانوي', 'دبلوم', 'بكالوريوس', 'ماجستير', 'دكتوراه', 'غير ذلك'];
 const AR = ['ممتازة', 'جيدة', 'متوسطة', 'ضعيفة'];
 P.PICK.nat = { title: 'الجنسية', ph: 'اكتب جزءًا من جنسيتك', other: 'جنسيتي غير موجودة، أكتبها', items: () => (F.nationalities || []).map(n => ({ v: n, label: n, key: P.norm(n) })) };
@@ -61,58 +57,8 @@ const opts = (arr, ph) => `<option value="">${ph}</option>` + arr.map(x => `<opt
 // شرائح تعريف البرنامج: لمحة تلقائية من الخطة، ثم شرائح المشرف، ثم «جاهز؟». المرور عليها كلها قبل النموذج
 const SEEN = 'sonnan-intro-' + planId;
 let seen = false; try { seen = sessionStorage.getItem(SEEN) === '1'; } catch (x) {}
-const daysTxt = arr => (arr || []).slice().sort((a, b) => a - b).map(d => A.DAYS[d]).filter(Boolean).join('، ');
-const nDays = n => n === 1 ? 'يوم دراسي واحد' : n === 2 ? 'يومان دراسيان' : n <= 10 ? n + ' أيام دراسية' : n + ' يومًا دراسيًا';
-// نص الشريحة: **غامق**، والأسطر التي تبدأ بنقطة أو رقم تصير قائمة محاذاة لبداية السطر
-const rich = t => { const b = x => esc(x).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
-  const lines = String(t || '').split(/\n/).map(l => l.trim()).filter(Boolean);
-  const isLi = l => /^([•\-–]|\d+[.)\-]|[٠-٩]+[.)\-])\s*/.test(l);
-  if (!lines.some(isLi)) return `<p>${b(lines.join('\n'))}</p>`;
-  let h = '', list = null;
-  for (const l of lines) {
-    if (isLi(l)) { const num = /^(\d+|[٠-٩]+)[.)\-]/.test(l); const tag = num ? 'ol' : 'ul';
-      if (list !== tag) { if (list) h += `</${list}>`; h += `<${tag}>`; list = tag; }
-      h += `<li>${b(l.replace(/^([•\-–]|\d+[.)\-]|[٠-٩]+[.)\-])\s*/, ''))}</li>`; }
-    else { if (list) { h += `</${list}>`; list = null; } h += `<p>${b(l)}</p>`; }
-  }
-  if (list) h += `</${list}>`;
-  return `<div class="sl-body">${h}</div>`; };
 function introSlides() {
-  return new Promise(done => {
-    const facts = [
-      F.book ? ['📖', 'الكتاب', esc(F.book)] : null,
-      F.days ? ['🗓️', 'مدة الخطة', nDays(+F.days)] : null,
-      F.workdays?.length ? ['📅', 'أيام الدراسة', esc(daysTxt(F.workdays))] : null,
-      ['🎙️', 'التسميع', F.recitation ? `تسميع مباشر مع معلم${F.recitation_mode === 'daily' ? ' في كل أيام الدراسة' : F.recitation_days?.length ? ` (${esc(daysTxt(F.recitation_days))})` : ''}` : 'بلا جلسات تسميع'],
-      ['📝', 'اختبار القبول', F.test_type === 'questions' ? (F.test_mode && F.test_mode !== 'online' ? 'مع معلم بعد اختيار فترتك' : 'إلكتروني تحله بعد تسجيلك') : F.test_type === 'session' ? 'جلسة تسميع مع معلم' : 'بلا اختبار'],
-      F.start_after_days != null ? ['🚀', 'متى تبدأ', +F.start_after_days === 0 ? 'يوم قبولك' : +F.start_after_days === 1 ? 'في اليوم التالي لقبولك' : `بعد ${+F.start_after_days} أيام من قبولك`] : null
-    ].filter(Boolean);
-    const own = (Array.isArray(F.intro) ? F.intro : []).filter(x => x && (x.title || x.body));
-    const slides = [
-      `<div class="sl-ico">✨</div><h2>${esc(F.title)}</h2>${F.summary ? rich(F.summary) : ''}<div class="facts">${facts.map(f => `<div class="fact"><i>${f[0]}</i><span>${f[1]}</span><b>${f[2]}</b></div>`).join('')}</div>`,
-      ...own.map(x => `<div class="sl-ico">${esc(x.icon || '⭐')}</div>${x.title ? `<h2>${esc(x.title)}</h2>` : ''}${x.image && /^https:\/\//i.test(x.image) ? `<img class="sl-img" src="${esc(x.image)}" alt="" loading="lazy">` : ''}${x.body ? rich(x.body) : ''}`),
-      `<div class="sl-ico">🤝</div><h2>جاهز؟</h2><p>${closedMsg ? closedMsg : 'إن ناسبك البرنامج فسجّل الآن، وتتابع طلبك من صفحة «طلبي».'}</p>
-        ${conds.length ? `<div class="conds">${conds.map(c => `<span class="pill gold">${esc(c)}</span>`).join('')}</div>` : ''}
-        ${closedMsg ? '<a class="btn ghost block big" href="welcome.html#programs">البرامج المتاحة</a>' : '<button class="btn gold block big" type="button" id="slGo">سجّل الآن</button>'}`];
-    const N = slides.length;
-    $('#page').innerHTML = `<section class="ap-card slides" aria-roledescription="شرائح" aria-label="تعريف البرنامج">
-        <div class="sl-track" id="slTrack" tabindex="0">${slides.map((h, i) => `<div class="sl" role="group" aria-label="${i + 1} من ${N}">${h}</div>`).join('')}</div>
-        <div class="sl-nav"><button class="btn ghost" type="button" id="slPrev">السابق</button>
-          <div class="sl-dots">${slides.map((_, i) => `<button type="button" data-i="${i}" aria-label="الشريحة ${i + 1}"></button>`).join('')}</div>
-          <button class="btn" type="button" id="slNext">التالي</button></div>
-        <div class="sl-count" id="slCount"></div></section>`;
-    const tr = $('#slTrack'), W = () => tr.clientWidth;
-    let cur = 0;
-    const paint = () => { $('#slPrev').disabled = cur === 0; $('#slNext').style.visibility = cur === N - 1 ? 'hidden' : ''; $('#slCount').textContent = `${cur + 1} من ${N}`;
-      document.querySelectorAll('.sl-dots button').forEach((b, i) => { b.classList.toggle('on', i === cur); b.disabled = i > cur + 1; }); const g = $('#slGo'); if (g) g.disabled = cur !== N - 1; };
-    const go = i => { cur = Math.max(0, Math.min(N - 1, i)); tr.scrollTo({ left: -cur * W(), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); paint(); };
-    let t = null; tr.addEventListener('scroll', () => { clearTimeout(t); t = setTimeout(() => { const i = Math.round(Math.abs(tr.scrollLeft) / W()); if (i !== cur) { cur = i; paint(); } }, 80); });
-    $('#slPrev').onclick = () => go(cur - 1); $('#slNext').onclick = () => go(cur + 1);
-    document.querySelectorAll('.sl-dots button').forEach(b => b.onclick = () => go(+b.dataset.i));
-    tr.addEventListener('keydown', e => { if (e.key === 'ArrowLeft') { e.preventDefault(); go(cur + 1); } if (e.key === 'ArrowRight') { e.preventDefault(); go(cur - 1); } });
-    const g = $('#slGo'); if (g) g.onclick = () => { try { sessionStorage.setItem(SEEN, '1'); } catch (x) {} window.scrollTo(0, 0); done(); };
-    paint();
-  });
+  return new Promise(done => Intro.mount($('#page'), F, { onGo: () => { try { sessionStorage.setItem(SEEN, '1'); } catch (x) {} window.scrollTo(0, 0); done(); } }));
 }
 if (closedMsg || !seen) await introSlides();
 
