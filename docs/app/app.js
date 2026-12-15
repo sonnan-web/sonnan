@@ -105,10 +105,12 @@
 
   // جلب كل الصفوف رغم حد الألف صف
   // جلب كل الصفوف: الصفحة الأولى، ثم الصفحات التالية خمسًا خمسًا بالتوازي (بدل واحدة بعد واحدة)
-  async function fetchAll(build, size = 1000) {
-    const first = await build().range(0, size - 1); if (first.error) throw first.error;
-    let out = first.data || []; if (out.length < size) return out;
-    for (let from = size; ; from += 5 * size) {
+  // first: عدد الصفحات التي تُطلب معًا في الدفعة الأولى (للبيانات المعروف أنها كبيرة، فلا تنتظر الصفحة الأولى ثم البقية)
+  async function fetchAll(build, size = 1000, first = 1) {
+    let out = [];
+    const head = await Promise.all(Array.from({ length: first }, (_, i) => build().range(i * size, (i + 1) * size - 1)));
+    for (const r of head) { if (r.error) throw r.error; out = out.concat(r.data || []); if (!r.data || r.data.length < size) return out; }
+    for (let from = first * size; ; from += 5 * size) {
       const batch = await Promise.all([0, 1, 2, 3, 4].map(i => build().range(from + i * size, from + (i + 1) * size - 1)));
       for (const r of batch) { if (r.error) throw r.error; out = out.concat(r.data || []); if (!r.data || r.data.length < size) return out; }
     }
@@ -277,9 +279,12 @@
   // يوم الخطة الحالي للطالب
   // أيام التوقف للاختبار (assign.holds) لا تُقدّم الخطة
   // مسار الطالب حسب التنفيذ الفعلي (plan_timeline): صف لكل يوم عمل فيه يوم الخطة الذي كان عليه، وكم تقدّم، وما بلغه في المهمة الأساسية
-  async function loadTimeline(assigns, studentId) {
-    const list = (assigns || []).filter(Boolean); if (!list.length) return;
-    const rows = await fetchAll(() => db.rpc('plan_timeline_u', { p_student: studentId || null, p_plan: null }).order('student_id').order('dt'));
+  // صفوف المسار: لطالب واحد صفحة واحدة، ولكل الطلاب عدة صفحات معًا
+  const timelineRows = studentId => fetchAll(() => db.rpc('plan_timeline_u', { p_student: studentId || null, p_plan: null }).order('student_id').order('dt'), 1000, studentId ? 1 : 6);
+  // rowsP: وعد صفوف بدأ تحميلها مسبقًا (حتى تُحمَّل بالتوازي مع بقية البيانات)
+  async function loadTimeline(assigns, studentId, rowsP) {
+    const list = (assigns || []).filter(Boolean); if (!list.length) { if (rowsP) rowsP.catch(() => {}); return; }
+    const rows = await (rowsP || timelineRows(studentId));
     const by = {}; (rows || []).forEach(r => (by[r.student_id] ||= []).push(r));
     list.forEach(a => { a.tl = by[a.student_id] || []; a.tlMap = Object.fromEntries(a.tl.map(r => [r.dt, r])); });
   }
@@ -1226,5 +1231,5 @@
 
   window.App = { SUPABASE_URL, SUPABASE_KEY, setBrand, paintBrand, brandUrl: () => brandUrl, setBrandNames, brandNames: () => ({ ...brandNames }), exportXlsx, recordWidget, loadPlansFull, setupPWA, installSheet, pushSheet, enableFlow, enableBanner, enablePush, pushState, isIOS, isAndroid, isMobile, isStandalone, donut, tally, PALETTE, topIcons, refreshBell, openInbox, profileSection, ICON, db, $, $$, esc, norm, fmtNum, todayMakkah, nowMakkahHM, meetHref, dowMakkah, addDays, daysBetween, hijri, greg, dayName, DAYS, workdaysBetween,
     STATUS, statusPill, recStatus, STU_STATUS, toast, fetchAll, requireRole, homeOf, logout, dataTable, fullscreenBtn, drawer, closeDrawer, confirmBox, examIntro, examGuard, rpcBeacon, examStayBar,
-    linkify, markStepper, wireSteppers, unionCount, planDayFor, loadTimeline, tlAt, tView, sepMode, measureSide, dueRange, holdOn, stageBounds, stageStatus, stagePanelHtml, daysAr, duePhrase, levelColor, levelPill, preTaskFor, oralExam, formName, studentPanel, finishDate, finishText, stumbleInfo, discRules, periodFor, periodName, ladder, ladderExample, discStatus, leaveInfo, ordinal, trackVisit, startTracking, zoneCountry, devicePlatform, BASIS, isRecitationDay, TASKS, taskName, unitOf, mainTask, groupTasks, fmtTaskVal, taskAmount, taskDetails, normWeights, taskWeight, gradeWeight, isViewOnly, gradedTasks, commitParties, commitTasks, dayDegrees, execTasks, dayExec, sessionScore, svg };
+    linkify, markStepper, wireSteppers, unionCount, planDayFor, loadTimeline, timelineRows, tlAt, tView, sepMode, measureSide, dueRange, holdOn, stageBounds, stageStatus, stagePanelHtml, daysAr, duePhrase, levelColor, levelPill, preTaskFor, oralExam, formName, studentPanel, finishDate, finishText, stumbleInfo, discRules, periodFor, periodName, ladder, ladderExample, discStatus, leaveInfo, ordinal, trackVisit, startTracking, zoneCountry, devicePlatform, BASIS, isRecitationDay, TASKS, taskName, unitOf, mainTask, groupTasks, fmtTaskVal, taskAmount, taskDetails, normWeights, taskWeight, gradeWeight, isViewOnly, gradedTasks, commitParties, commitTasks, dayDegrees, execTasks, dayExec, sessionScore, svg };
 })();

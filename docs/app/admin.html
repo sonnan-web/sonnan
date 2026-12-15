@@ -21,13 +21,13 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261215m">
+<link rel="stylesheet" href="app.css?v=20261215n">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="app.js?v=20261215m"></script>
-<link rel="stylesheet" href="intro.css?v=20261215m">
-<script src="intro.js?v=20261215m"></script>
-<script src="admissions.js?v=20261215m"></script>
+<script src="app.js?v=20261215n"></script>
+<link rel="stylesheet" href="intro.css?v=20261215n">
+<script src="intro.js?v=20261215n"></script>
+<script src="admissions.js?v=20261215n"></script>
 <style>
 .plan-frame{width:100%;min-height:80vh;border:0;border-radius:12px;background:transparent}
 .cols-chart{display:flex;gap:3px;height:150px;align-items:stretch;overflow-x:auto;padding-bottom:2px}
@@ -93,6 +93,7 @@ function drawNav(cur) {
 // ============ البيانات ============
 const D = { loaded: false };
 async function loadCore() {
+  const tlRows = A.timelineRows(); // يبدأ مع بقية البيانات بدل انتظارها
   const [users, students, teachers, rooms, ra, plans, pa, leaves, holds, rreq, apps] = await Promise.all([
     fetchAll(() => db.from('users').select('id, name, email, role, phone, created_at').order('id')),
     fetchAll(() => db.from('students').select('*').order('id')),
@@ -114,7 +115,7 @@ async function loadCore() {
   D.plans = plans; D.planById = Object.fromEntries(plans.map(p => [p.id, p]));
   D.holds = holds;
   pa.forEach(a => a.holds = holds.filter(h => h.student_id === a.student_id));
-  await A.loadTimeline(pa);
+  await A.loadTimeline(pa, null, tlRows);
   D.assignByStudent = Object.fromEntries(pa.map(a => [a.student_id, a]));
   D.roomOfStudent = {}; D.roomsOfTeacher = {};
   ra.forEach(a => { if (a.assignee_type === 'student') D.roomOfStudent[a.assignee_id] = a.room_id; else (D.roomsOfTeacher[a.assignee_id] ||= []).push(a.room_id); });
@@ -125,10 +126,14 @@ async function loadCore() {
 }
 async function loadRecs(force) {
   if (D.recs && !force) return D.recs;
-  D.recs = await fetchAll(() => db.from('plan_recitations').select('id, student_id, teacher_id, rec_date, status, score, memo_from, memo_to, errors_total, notes, room_id, plan_id, vals, deductions, makes_up_date, created_at').is('superseded_by', null).order('rec_date', { ascending: false }).order('id'));
-  D.recsByStudent = {};
-  D.recs.forEach(r => (D.recsByStudent[r.student_id] ||= []).push(r));
-  return D.recs;
+  if (D.recsP && !force) return D.recsP; // طلب جارٍ: يُنتظر نفسه بدل إرسال طلب ثانٍ
+  const p = D.recsP = (async () => {
+    const recs = await fetchAll(() => db.from('plan_recitations').select('id, student_id, teacher_id, rec_date, status, score, memo_from, memo_to, errors_total, notes, room_id, plan_id, vals, deductions, makes_up_date, created_at').is('superseded_by', null).order('rec_date', { ascending: false }).order('id'), 1000, 2);
+    D.recs = recs; D.recsByStudent = {};
+    recs.forEach(r => (D.recsByStudent[r.student_id] ||= []).push(r));
+    return recs;
+  })().finally(() => { if (D.recsP === p) D.recsP = null; });
+  return p;
 }
 const actives = () => D.students.filter(s => s.status === 'active' && !s.is_archived);
 const ACH = ['present', 'makeup', 'review_only'];
@@ -161,6 +166,8 @@ async function route() {
   const key = (location.hash || '#home').slice(1);
   const sec = SECTIONS[key] ? key : 'home';
   current = sec;
+  // الرئيسية: بياناتها لا تعتمد على البيانات الأساسية، فتبدأ معها بالتوازي
+  if (!D.loaded && sec === 'home') [loadRecs(), loadMetrics(), loadTracks()].forEach(p => p.catch(() => {}));
   if (!D.loaded) await loadCore();
   if (my !== routeSeq) return;
   drawNav(sec);
@@ -238,7 +245,7 @@ const planOpts = sel => D.plans.filter(p => p.status !== 'archived').map(p => op
 // ============ الرئيسية ============
 SECTIONS.home = async el => {
   // كل ما تحتاجه الرئيسية بالتوازي
-  const [, { data: warns }, MX, TR] = await Promise.all([loadRecs(), db.from('discipline_events').select('id, kind').eq('status', 'active').gte('event_date', A.addDays(TODAY, -30)), loadMetrics(), loadTracks()]);
+  const [, { data: warns }, MX, TR] = await Promise.all([loadRecs(), db.from('discipline_events').select('id, kind').eq('status', 'active').gte('event_date', A.addDays(TODAY, -30)), loadMetrics(), loadTracks(), plansFull()]);
   const act = actives();
   const todayRecs = D.recs.filter(r => r.rec_date === TODAY);
   const todayStu = new Set(todayRecs.map(r => r.student_id));
@@ -636,9 +643,13 @@ function parseDate(v) {
 // مقاييس الخطة الموحّدة من قاعدة البيانات: الالتزام، الضبط، الإنجاز، أيام التعثر
 async function loadMetrics(force) {
   if (D.metrics && !force && Date.now() - D.metricsAt < 60000) return D.metrics;
-  const { data } = await db.rpc('plan_metrics', { p_plan: null, p_from: null, p_to: null, p_student: null });
-  D.metrics = Object.fromEntries((data || []).map(x => [x.student_id, x])); D.metricsAt = Date.now();
-  return D.metrics;
+  if (D.metricsP && !force) return D.metricsP;
+  const p = D.metricsP = (async () => {
+    const { data } = await db.rpc('plan_metrics', { p_plan: null, p_from: null, p_to: null, p_student: null });
+    D.metrics = Object.fromEntries((data || []).map(x => [x.student_id, x])); D.metricsAt = Date.now();
+    return D.metrics;
+  })().finally(() => { if (D.metricsP === p) D.metricsP = null; });
+  return p;
 }
 // حالة كل يوم الموحّدة من قاعدة البيانات (منجز، ناقص، متعثر، متعثر معوَّض، مستأذن، مستأذن معوَّض…)
 const DAY_ST = { done: ['منجز', 'ok', '✓', '#1E8E5A', '#fff'], stumble: ['متعثر', 'bad', '✗', '#C8423B', '#fff'], leave: ['مستأذن', 'violet', 'س', '#7A5BB5', '#fff'],
@@ -1053,6 +1064,11 @@ const DSC = { plan: '', tab: 'students', off: 0 };
 const TRACK_NAME = { recitation: 'التسميع', execution: 'التنفيذ' };
 async function loadTracks(force) {
   if (D.tracks && !force && Date.now() - D.tracksAt < 60000) return D.tracks;
+  if (D.tracksP && !force) return D.tracksP;
+  const p = D.tracksP = loadTracks0().finally(() => { if (D.tracksP === p) D.tracksP = null; });
+  return p;
+}
+async function loadTracks0() {
   const [rows, ev] = await Promise.all([
     fetchAll(() => db.rpc('track_stumbles', { p_plan: null, p_student: null }).order('student_id').order('dt').order('track')),
     fetchAll(() => db.from('discipline_events').select('*').order('event_date', { ascending: false }).order('id'))]);
@@ -1193,7 +1209,7 @@ SECTIONS.exams = el => {
   EX.tab = 'stages';
   if (EX.edit) { const sid = EX.edit, tab = EX.editTab || 'settings'; EX.edit = null;
     el.innerHTML = `${secHead('محرر الاختبار', 'الإعدادات والأسئلة والاستيراد من الإكسل والمعاينة', 'amber', `<button class="btn ghost sm" id="back">‹ كل الاختبارات</button>`)}
-      <iframe class="plan-frame" id="ef" src="exam.html?v=20261215m&embed=1&${String(sid).startsWith('adm:') ? (sid === 'adm:new' ? 'admission=1' : 'exam=' + encodeURIComponent(sid.slice(4))) : 'stage=' + encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
+      <iframe class="plan-frame" id="ef" src="exam.html?v=20261215n&embed=1&${String(sid).startsWith('adm:') ? (sid === 'adm:new' ? 'admission=1' : 'exam=' + encodeURIComponent(sid.slice(4))) : 'stage=' + encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#ef'), fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
     f.onload = () => { fit(); try { new ResizeObserver(fit).observe(f.contentDocument.body); } catch (e) {} };
@@ -1884,7 +1900,7 @@ SECTIONS.plans = async el => {
   const edit = SECTIONS.plans.edit, tab = SECTIONS.plans.tab; SECTIONS.plans.edit = null; SECTIONS.plans.tab = null;
   if (edit) {
     el.innerHTML = `${secHead(edit === 'new' ? 'خطة جديدة' : tab === 'assign' ? 'إضافة طلاب للخطة' : 'تعديل الخطة', 'التعديلات لا تؤثر على ما رُصد سابقًا', 'gold', `<button class="btn ghost sm" id="back">رجوع لقائمة الخطط</button>`)}
-      <iframe class="plan-frame" id="pf" src="plans.html?v=20261215m&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
+      <iframe class="plan-frame" id="pf" src="plans.html?v=20261215n&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#pf');
     const fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
