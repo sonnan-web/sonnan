@@ -27,7 +27,7 @@ a{color:var(--secondary)}
 
 .top{background:linear-gradient(110deg,var(--primary),var(--secondary));color:#fff;padding:7px max(20px,env(safe-area-inset-left,0px));border-bottom:2px solid var(--gold);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .top .brand{display:flex;align-items:center;gap:9px}
-.logo-row{display:flex;gap:12px;align-items:center}.plogo{width:60px;height:60px;border-radius:17px;display:grid;place-items:center;font-size:28px;border:1px solid var(--line);background:#fff;overflow:hidden;flex:none;padding:5px}.plogo img{width:100%;height:100%;object-fit:contain}
+.logo-row{display:flex;gap:12px;align-items:center}.plogo{width:60px;height:60px;border-radius:17px;display:grid;place-items:center;font-size:28px;border:1px dashed var(--line);background:#fff;overflow:hidden;flex:none;padding:5px}.plogo img{width:100%;height:100%;object-fit:contain}
 .top .mark{width:30px;height:30px;border-radius:8px;border:1.5px solid var(--gold);color:var(--gold);display:grid;place-items:center;font-weight:800;font-size:12px}
 .top b{font-size:14.5px}.top small{color:var(--gold);display:inline;font-size:12px;font-weight:700;margin-inline-start:7px}
 .top a,.top button{color:#DCE8E8;background:transparent;border:1px solid rgba(255,255,255,.22);border-radius:20px;padding:2px 12px;text-decoration:none;font-size:11.5px;font-weight:700}
@@ -384,7 +384,7 @@ function tabRules() {
   const bindTxt = (id, key) => $('#' + id).addEventListener('input', e => { P[key] = e.target.value; markDirty(); });
   bindTxt('pName', 'name'); bindTxt('pBook', 'book_name'); bindTxt('pDesc', 'description'); bindTxt('pAudio', 'audio_url'); bindTxt('pBookUrl', 'book_url'); bindTxt('pWa', 'whatsapp_url');
   // شعار الخطة: يُرفع إلى مخزن «branding» فورًا، ويُحفظ رابطه مع الخطة؛ والملف القديم يُحذف بعد الحفظ
-  const drawLogo = () => { $('#pLogoPv').innerHTML = P.logo_url ? `<img src="${esc(P.logo_url)}" alt="شعار الخطة">` : '✨';
+  const drawLogo = () => { $('#pLogoPv').innerHTML = P.logo_url ? `<img src="${esc(P.logo_url)}" alt="شعار الخطة">` : '';
     $('#pLogoUp').textContent = P.logo_url ? 'تغيير الشعار' : 'رفع شعار'; $('#pLogoDel').hidden = !P.logo_url; };
   const dropTmp = () => { const pth = logoPath(P.logo_url); if (pth && P.logo_url !== S.savedLogo) db.storage.from('branding').remove([pth]); };
   if ($('#pLogoPv')) { drawLogo();

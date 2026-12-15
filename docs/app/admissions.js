@@ -52,6 +52,7 @@
 
   const STYLE = `<style>
     .adm-row{display:flex;gap:8px;align-items:flex-start;padding:8px;border:1px solid var(--line);border-radius:10px;margin-bottom:8px;background:#FBFCFC}
+    .adm-sort{width:64px!important;min-height:32px;padding:4px 6px;text-align:center}
     .adm-rooms{display:flex;gap:6px;margin-top:8px;overflow-x:auto;padding-bottom:2px}.adm-rooms label{flex:1 1 0;min-width:118px;display:flex;gap:6px;align-items:flex-start;font-weight:700;font-size:12.5px;line-height:1.5;border:1px solid var(--line);border-radius:9px;padding:6px 8px;background:#fff}.adm-rooms input{width:auto;margin-top:3px}.adm-rooms .hint{display:block;font-weight:400;white-space:nowrap}
     .adm-row3{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;align-items:end}.adm-row3 [hidden]{display:none}
     .adm-fields{flex:1;display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;min-width:0}
@@ -247,6 +248,7 @@
     A.dataTable($('#apTbl', el), {
       rows, noTools: rows.length < 8,
       cols: [
+        { key: 'sort', label: 'الترتيب', num: true, val: r => r.a ? r.a.sort ?? 0 : null, html: r => r.a ? `<input type="number" class="adm-sort" data-sort value="${r.a.sort ?? 0}" step="1" aria-label="ترتيب ${esc(r.p.name)}">` : '<span class="hint">بعد إعداد التسجيل</span>' },
         { key: 'name', label: 'الخطة', val: r => r.p.name, html: r => `<b>${esc(r.p.name)}</b>${r.a?.title ? `<div class="hint">يظهر باسم: ${esc(r.a.title)}</div>` : ''}` },
         { key: 'shown', label: 'في الصفحة التعريفية', val: r => r.a?.listed ? 'تظهر' : 'لا تظهر', html: r => r.p.status !== 'active' ? '<span class="pill plain">الخطة موقوفة</span>' : r.a?.listed ? '<span class="pill ok">تظهر</span>' : '<span class="pill plain">لا تظهر</span>' },
         { key: 'state', label: 'التسجيل', val: r => r.st ? STATE[r.st][0] : '—', html: r => r.st ? `<span class="pill ${STATE[r.st][1]}">${STATE[r.st][0]}</span>${r.st === 'soon' ? `<div class="hint">${dt(r.a.opens_on)}</div>` : r.st === 'open' && r.a.closes_on ? `<div class="hint">حتى ${dt(r.a.closes_on)}</div>` : ''}` : '—' },
@@ -255,7 +257,11 @@
         { key: 'days', label: 'أيام الخطة', num: true, val: r => daysOf[r.p.id] ?? null, html: r => daysOf[r.p.id] ? fmtNum(daysOf[r.p.id]) : '—' },
         { key: 'act', label: '', html: () => '<button class="btn sm" type="button" data-edit>إعداد التسجيل</button>' }
       ],
-      after: host => $$('tbody tr[data-i]', host).forEach(tr => { const b = $('[data-edit]', tr); if (b) b.onclick = () => editPlan(rows[+tr.dataset.i]); })
+      after: host => $$('tbody tr[data-i]', host).forEach(tr => { const r = rows[+tr.dataset.i], b = $('[data-edit]', tr), s = $('[data-sort]', tr); if (b) b.onclick = () => editPlan(r);
+        if (s) s.onchange = async () => { const n = Math.round(+s.value || 0), old = r.a.sort ?? 0; if (n === old || s.disabled) return; s.disabled = true; r.a.sort = n;
+          const { error } = await db.from('plan_admission').update({ sort: n, updated_at: new Date().toISOString(), updated_by: ctx.me.id }).eq('plan_id', r.p.id);
+          if (error) { r.a.sort = old; s.disabled = false; s.value = old; return toast(arMsg(error), true); }
+          toast('حُفظ الترتيب'); admPlans(el, ctx); }; })
     });
 
     // إعداد التسجيل: صفحة كاملة بتبويبات مثل محرر الخطة (كل التبويبات في الصفحة وتُخفى، فلا يضيع ما كُتب عند التنقل)
@@ -289,10 +295,7 @@
           <div data-pane="show">
             <div class="card"><h3>الظهور</h3>
               <label class="row" style="justify-content:flex-start;gap:8px;margin-top:8px;font-weight:700"><input type="checkbox" id="apListed"${v.listed ? ' checked' : ''} style="width:auto"> تظهر في الصفحة التعريفية</label>
-              <div class="g2" style="margin-top:8px">
-                <label class="f">الاسم الظاهر للزوار <span class="hint">اتركه فارغًا ليظهر اسم الخطة</span><input type="text" id="apTitle" value="${esc(v.title || '')}" placeholder="${esc(p.name)}"></label>
-                <label class="f">الترتيب <span class="hint">الأصغر أولًا</span><input type="number" id="apSort" value="${v.sort ?? 0}"></label>
-              </div>
+              <label class="f" style="margin-top:8px">الاسم الظاهر للزوار <span class="hint">اتركه فارغًا ليظهر اسم الخطة</span><input type="text" id="apTitle" value="${esc(v.title || '')}" placeholder="${esc(p.name)}"></label>
               <label class="f" style="margin-top:8px">وصف مختصر في البطاقة وفي شريحة «لمحة» <span class="hint">اتركه فارغًا ليظهر وصف الخطة</span><textarea id="apSum" rows="3" placeholder="${esc(p.description || '')}">${esc(v.summary || '')}</textarea></label></div>
             <div class="card c-teal" style="margin-top:10px"><h3>حالة التسجيل</h3><div class="adm-row3" style="margin-top:8px">
               <label class="f">التسجيل<select id="apMode">${Object.entries(MODE).map(([k, l]) => `<option value="${k}"${v.reg_mode === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
@@ -466,7 +469,7 @@
           if (faq.length > 30) bad('intro', 'الحد 30 سؤالًا');
           const rec = { test_exam_id: tt === 'questions' ? tex : (v.test_exam_id || null), test_attempts: tries, test_teacher_id: $('#apTester', root).value || null, plan_id: p.id, listed: $('#apListed', root).checked, reg_mode: mode, opens_on: mode === 'scheduled' ? opens : null, closes_on: closes,
             title: clean($('#apTitle', root).value) || null, summary: clean($('#apSum', root).value) || null, test_type: tt,
-            start_after_days: start, sort: Math.round(+$('#apSort', root).value || 0), updated_at: new Date().toISOString(), updated_by: ctx.me.id,
+            start_after_days: start, sort: v.sort ?? 0, updated_at: new Date().toISOString(), updated_by: ctx.me.id,
             gender_rule: $('#apGender', root).value, min_parts: minParts, candidates_url: cand || null,
             room_ids: roomSel(), intro, faq, intro_opts: optsNow() };
           const { data: saved, error } = await db.from('plan_admission').upsert(rec).select().single(); if (error) throw new Error(arMsg(error));

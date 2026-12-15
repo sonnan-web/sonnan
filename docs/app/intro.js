@@ -60,7 +60,7 @@
     { k: 'test', icon: '📝', label: 'اختبار القبول', val: F => F.test_type === 'questions' ? (F.test_mode && F.test_mode !== 'online' ? 'مع معلم بعد اختيار فترتك' : 'إلكتروني تحله بعد تسجيلك') : F.test_type === 'session' ? 'جلسة تسميع مع معلم' : 'بلا اختبار' },
     { k: 'start', icon: '🚀', label: 'متى تبدأ', val: F => F.start_after_days == null ? '' : +F.start_after_days === 0 ? 'يوم قبولك' : +F.start_after_days === 1 ? 'في اليوم التالي لقبولك' : `بعد ${+F.start_after_days} أيام من قبولك` },
     { k: 'finish', extra: true, icon: '🏁', label: 'تختم تقريبًا', val: F => { const d = finishDate(F); return d ? `${esc(A.hijri(d))} إن قُبلت اليوم` : ''; } },
-    { k: 'stages', extra: true, icon: '🧩', label: 'المراحل', val: F => +F.stages ? nStages(+F.stages) + (F.stage_pass != null ? `، يُشترط في اختبار كل منها ${+F.stage_pass}٪` : '') : '' },
+    { k: 'stages', extra: true, icon: '🧩', label: 'مراحل الاختبار', val: F => +F.stages ? nStages(+F.stages) + (F.stage_pass != null ? `، يُشترط في اختبار كل منها ${+F.stage_pass}٪` : '') : '' },
     { k: 'duties', extra: true, icon: '📋', label: 'الواجبات اليومية', wide: true, val: F => dutiesTxt(F.duties) },
     { k: 'seats', extra: true, icon: '💺', label: 'المقاعد المتبقية', val: F => F.seats == null ? '' : +F.seats > 0 ? `${+F.seats} مقعدًا` : 'اكتملت المقاعد' }
   ];
@@ -85,7 +85,7 @@
     const go = preview ? '<button class="btn gold block big" type="button" id="slGo" disabled>سجّل الآن (معاينة)</button>'
       : cm ? '<a class="btn ghost block big" href="welcome.html#programs">البرامج المتاحة</a>' : '<button class="btn gold block big" type="button" id="slGo">سجّل الآن</button>';
     return [
-      o.hide_overview ? null : `${F.logo && /^https:\/\//i.test(F.logo) ? `<div class="sl-ico logo"><img src="${esc(F.logo)}" alt=""></div>` : ico('✨')}<h2>${esc(F.title)}</h2>${F.summary ? rich(F.summary) : ''}${fs.length ? `<div class="facts">${fs.map(f => `<div class="fact${f[3] ? ' wide' : ''}"><div class="fh"><i>${f[0]}</i><span>${f[1]}</span></div><b>${f[2]}</b></div>`).join('')}</div>` : ''}`,
+      o.hide_overview ? null : `${F.logo && /^https:\/\//i.test(F.logo) ? `<div class="sl-ico logo"><img src="${esc(F.logo)}" alt=""></div>` : ''}<h2>${esc(F.title)}</h2>${F.summary ? rich(F.summary) : ''}${fs.length ? `<div class="facts">${fs.map(f => `<div class="fact${f[3] ? ' wide' : ''}"><div class="fh"><i>${f[0]}</i><span>${f[1]}</span></div><b>${f[2]}</b></div>`).join('')}</div>` : ''}`,
       ...own.map(x => `${ico(x.icon == null ? '⭐' : x.icon)}${x.title ? `<h2>${esc(x.title)}</h2>` : ''}${x.image && /^https:\/\//i.test(x.image) ? `<img class="sl-img" src="${esc(x.image)}" alt="" loading="lazy">` : ''}${x.body ? rich(x.body) : ''}`),
       faq.length ? `${ico('❓')}<h2>أسئلة شائعة</h2><div class="faq">${faq.map(x => `<details><summary>${esc(x.q)}</summary>${rich(x.a)}</details>`).join('')}</div>` : null,
       `${ico('🤝')}<h2>جاهز؟</h2><p>${cm ? cm : 'إن ناسبك البرنامج فسجّل الآن، وتتابع طلبك من صفحة «طلبي».'}</p>
