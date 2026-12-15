@@ -118,10 +118,15 @@
 
 
   // التحقق من الدخول والدور
+  const ME_KEY = 'sonnan-me';
+  const passMe = me => { try { sessionStorage.setItem(ME_KEY, JSON.stringify({ me, t: Date.now() })); } catch (e) {} };
   async function requireRole(roles) {
     const { data: { session } } = await db.auth.getSession();
     if (!session) { location.replace('index.html'); return null; }
-    const { data: me, error } = await db.from('users').select('id, name, email, role').eq('id', session.user.id).maybeSingle();
+    // صفحة الدخول تمرّر بيانات المستخدم لمرة واحدة (خلال دقيقة) فلا نطلبها ثانية
+    let me = null, error = null;
+    try { const c = JSON.parse(sessionStorage.getItem(ME_KEY) || 'null'); sessionStorage.removeItem(ME_KEY); if (c && c.me && c.me.id === session.user.id && Date.now() - c.t < 60000) me = c.me; } catch (e) {}
+    if (!me) ({ data: me, error } = await db.from('users').select('id, name, email, role').eq('id', session.user.id).maybeSingle());
     if (error || !me) { await db.auth.signOut(); location.replace('index.html?e=1'); return null; }
     if (!roles.includes(me.role)) { location.replace(homeOf(me.role)); return null; }
     return me;
@@ -1230,6 +1235,6 @@
   });
 
   window.App = { SUPABASE_URL, SUPABASE_KEY, setBrand, paintBrand, brandUrl: () => brandUrl, setBrandNames, brandNames: () => ({ ...brandNames }), exportXlsx, recordWidget, loadPlansFull, setupPWA, installSheet, pushSheet, enableFlow, enableBanner, enablePush, pushState, isIOS, isAndroid, isMobile, isStandalone, donut, tally, PALETTE, topIcons, refreshBell, openInbox, profileSection, ICON, db, $, $$, esc, norm, fmtNum, todayMakkah, nowMakkahHM, meetHref, dowMakkah, addDays, daysBetween, hijri, greg, dayName, DAYS, workdaysBetween,
-    STATUS, statusPill, recStatus, STU_STATUS, toast, fetchAll, requireRole, homeOf, logout, dataTable, fullscreenBtn, drawer, closeDrawer, confirmBox, examIntro, examGuard, rpcBeacon, examStayBar,
+    STATUS, statusPill, recStatus, STU_STATUS, toast, fetchAll, requireRole, passMe, homeOf, logout, dataTable, fullscreenBtn, drawer, closeDrawer, confirmBox, examIntro, examGuard, rpcBeacon, examStayBar,
     linkify, markStepper, wireSteppers, unionCount, planDayFor, loadTimeline, timelineRows, tlAt, tView, sepMode, measureSide, dueRange, holdOn, stageBounds, stageStatus, stagePanelHtml, daysAr, duePhrase, levelColor, levelPill, preTaskFor, oralExam, formName, studentPanel, finishDate, finishText, stumbleInfo, discRules, periodFor, periodName, ladder, ladderExample, discStatus, leaveInfo, ordinal, trackVisit, startTracking, zoneCountry, devicePlatform, BASIS, isRecitationDay, TASKS, taskName, unitOf, mainTask, groupTasks, fmtTaskVal, taskAmount, taskDetails, normWeights, taskWeight, gradeWeight, isViewOnly, gradedTasks, commitParties, commitTasks, dayDegrees, execTasks, dayExec, sessionScore, svg };
 })();
