@@ -778,14 +778,16 @@
   async function profileSection(el, me, { seed = {}, extra = false } = {}) {
     const { data: p0 } = await db.from('user_profiles').select('*').eq('id', me.id).maybeSingle();
     const p = Object.assign({}, seed, Object.fromEntries(Object.entries(p0 || {}).filter(([, v]) => v != null && v !== '')));
+    // صورة المعلم مخفية حاليًا: لا يرفع المعلم صورة
+    const noAv = me.role === 'teacher';
     const f = (id, label, val, type = 'text', more = '') => `<label class="f" for="${id}">${label}<input id="${id}" type="${type}" value="${esc(val ?? '')}" ${more}></label>`;
     el.innerHTML = `<div class="sec-h" style="--c:var(--gold)"><b>ملفي الشخصي</b><span>${esc(me.email)}</span></div>
       <div class="grid">
         <div class="card span4" style="align-items:center;text-align:center;gap:10px">
-          <div class="avatar-lg" id="avBox">${p.avatar_url ? `<img src="${esc(p.avatar_url)}" alt="صورتي">` : esc((me.name || '؟').trim().charAt(0))}</div>
+          <div class="avatar-lg" id="avBox">${p.avatar_url && !noAv ? `<img src="${esc(p.avatar_url)}" alt="صورتي">` : esc((me.name || '؟').trim().charAt(0))}</div>
           <b>${esc(me.name)}</b><span class="hint">${me.role === 'teacher' ? 'معلم' : 'طالب'}</span>
-          <label class="btn ghost sm" for="avFile" style="cursor:pointer">${p.avatar_url ? 'تغيير الصورة' : 'إضافة صورة'}</label><input id="avFile" type="file" accept="image/*" hidden>
-          ${p.avatar_url ? '<button class="btn danger sm" id="avDel" type="button">حذف الصورة</button>' : ''}
+          ${noAv ? '' : `<label class="btn ghost sm" for="avFile" style="cursor:pointer">${p.avatar_url ? 'تغيير الصورة' : 'إضافة صورة'}</label><input id="avFile" type="file" accept="image/*" hidden>
+          ${p.avatar_url ? '<button class="btn danger sm" id="avDel" type="button">حذف الصورة</button>' : ''}`}
           <p class="hint" style="margin:0">تسجّل المنصة يوم دخولك ونوع جهازك ومنطقتك الزمنية، وهل ثبّتّ التطبيق وفعّلت الإشعارات، لمتابعة البرنامج فقط.</p>
         </div>
         <div class="card span8"><div class="head"><h3>بياناتي</h3><span class="hint">تستطيع تعديلها متى شئت</span></div>
@@ -822,7 +824,7 @@
       b.disabled = false;
     };
     $('#pfPwGo', el).onclick = async () => { const pw = $('#pfPw', el).value; if (pw.length < 4) return toast('4 على الأقل', true); const { error } = await db.rpc('set_my_password', { p_password: pw }); if (error) return toast(error.message, true); $('#pfPw', el).value = ''; toast('تغيّرت كلمة المرور'); };
-    $('#avFile', el).onchange = async e => {
+    if ($('#avFile', el)) $('#avFile', el).onchange = async e => {
       const file = e.target.files[0]; if (!file) return;
       try {
         const blob = await resizeImage(file);

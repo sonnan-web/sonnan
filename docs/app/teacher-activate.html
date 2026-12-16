@@ -21,9 +21,9 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261216j">
+<link rel="stylesheet" href="app.css?v=20261216k">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=20261216j"></script>
+<script src="app.js?v=20261216k"></script>
 <style>
 .pwbox{position:relative;display:block}.pwbox input{padding-left:44px}
 .pweye{position:absolute;left:6px;top:50%;transform:translateY(-50%);width:34px;height:34px;border:0;background:transparent;color:#5b6b6d;cursor:pointer;display:grid;place-items:center;border-radius:8px}
@@ -57,7 +57,7 @@ body{min-height:100vh;display:flex;flex-direction:column;background:linear-gradi
       <label class="f" for="pw2">أعد كتابة كلمة المرور<input id="pw2" type="password" dir="ltr" autocomplete="new-password"></label>
       <label style="display:flex;gap:8px;align-items:center;font-size:13px"><input type="checkbox" id="show" style="min-height:auto;width:auto"> إظهار كلمة المرور</label>
       <button class="btn block" type="submit" id="go">تفعيل الحساب والدخول</button>
-      <p class="hint" style="text-align:center">بعد التفعيل تدخل بهذا البريد وكلمة المرور من صفحة الدخول المعتادة.</p>
+      <p class="hint" style="text-align:center">بعد التفعيل تُفتح صفحة بياناتك الشخصية لتكملها، ثم تدخل بهذا البريد وكلمة المرور من صفحة الدخول المعتادة.</p>
     </div>
   </form>
 </div></div>
@@ -90,7 +90,8 @@ body{min-height:100vh;display:flex;flex-direction:column;background:linear-gradi
       return showErr(`الأرقام غير صحيحة. بقي لك ${left === 1 ? 'محاولة واحدة' : left === 2 ? 'محاولتان' : left + ' محاولات'}.`); }
     const { error: le } = await db.auth.signInWithPassword({ email, password: pw });
     if (le) return done('فُعّل حسابك. ادخل الآن من صفحة الدخول ببريدك وكلمة مرورك الجديدة.');
-    location.replace('teacher.html');
+    // أول دخول: صفحة البيانات الشخصية ليكملها، مع طلب تثبيت التطبيق وتفعيل الإشعارات
+    location.replace('teacher.html?enable=1#profile');
   });
 })();
 </script>
