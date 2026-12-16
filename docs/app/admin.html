@@ -21,13 +21,13 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261216m">
+<link rel="stylesheet" href="app.css?v=20261216n">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="app.js?v=20261216m"></script>
-<link rel="stylesheet" href="intro.css?v=20261216m">
-<script src="intro.js?v=20261216m"></script>
-<script src="admissions.js?v=20261216m"></script>
+<script src="app.js?v=20261216n"></script>
+<link rel="stylesheet" href="intro.css?v=20261216n">
+<script src="intro.js?v=20261216n"></script>
+<script src="admissions.js?v=20261216n"></script>
 <style>
 .plan-frame{width:100%;min-height:80vh;border:0;border-radius:12px;background:transparent}
 .cols-chart{display:flex;gap:3px;height:150px;align-items:stretch;overflow-x:auto;padding-bottom:2px}
@@ -1225,7 +1225,7 @@ SECTIONS.exams = el => {
   EX.tab = 'stages';
   if (EX.edit) { const sid = EX.edit, tab = EX.editTab || 'settings'; EX.edit = null;
     el.innerHTML = `${secHead('محرر الاختبار', 'الإعدادات والأسئلة والاستيراد من الإكسل والمعاينة', 'amber', `<button class="btn ghost sm" id="back">‹ كل الاختبارات</button>`)}
-      <iframe class="plan-frame" id="ef" src="exam.html?v=20261216m&embed=1&${String(sid).startsWith('adm:') ? (sid === 'adm:new' ? 'admission=1' : 'exam=' + encodeURIComponent(sid.slice(4))) : 'stage=' + encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
+      <iframe class="plan-frame" id="ef" src="exam.html?v=20261216n&embed=1&${String(sid).startsWith('adm:') ? (sid === 'adm:new' ? 'admission=1' : 'exam=' + encodeURIComponent(sid.slice(4))) : 'stage=' + encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#ef'), fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
     f.onload = () => { fit(); try { new ResizeObserver(fit).observe(f.contentDocument.body); } catch (e) {} };
@@ -1969,7 +1969,7 @@ SECTIONS.plans = async el => {
   const edit = SECTIONS.plans.edit, tab = SECTIONS.plans.tab; SECTIONS.plans.edit = null; SECTIONS.plans.tab = null;
   if (edit) {
     el.innerHTML = `${secHead(edit === 'new' ? 'خطة جديدة' : tab === 'assign' ? 'إضافة طلاب للخطة' : 'تعديل الخطة', 'التعديلات لا تؤثر على ما رُصد سابقًا', 'gold', `<button class="btn ghost sm" id="back">رجوع لقائمة الخطط</button>`)}
-      <iframe class="plan-frame" id="pf" src="plans.html?v=20261216m&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
+      <iframe class="plan-frame" id="pf" src="plans.html?v=20261216n&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#pf');
     const fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
@@ -2067,10 +2067,13 @@ async function teacherForm(t) {
     <div class="card c-teal"><h3>الطلاب الظاهرون له في «رصد جلسة التسميع»</h3><div class="stack" style="gap:6px;margin-top:6px">
       <label class="chips"><label style="width:100%"><input type="radio" name="tfScope" value="all"${(t?.record_scope || 'all') === 'all' ? ' checked' : ''}> كل الطلاب في المنصة</label></label>
       <label class="chips"><label style="width:100%"><input type="radio" name="tfScope" value="assigned"${t?.record_scope === 'assigned' ? ' checked' : ''}> طلاب الفترات المسندة إليه فقط</label></label>
-      <span class="hint">الفترات تُسند من زر «إسناد غرفة»${isNew ? ' أو من الأسفل' : ''}.</span></div></div>
+      <label class="chips"><label style="width:100%"><input type="radio" name="tfScope" value="plans"${t?.record_scope === 'plans' ? ' checked' : ''}> طلاب خطط محددة</label></label>
+      <div id="tfPlans" class="chips"${t?.record_scope === 'plans' ? '' : ' hidden'} style="padding-inline-start:26px">${D.plans.filter(x => x.status !== 'archived').map(x => `<label><input type="checkbox" data-scplan="${x.id}"${(t?.record_plan_ids || []).includes(x.id) ? ' checked' : ''}> ${esc(x.name)}</label>`).join('')}</div>
+      <span class="hint">الفترات تُسند من زر «إسناد غرفة»${isNew ? ' أو من الأسفل' : ''}. وفي «طلاب خطط محددة» يظهر له طلاب الخطط المختارة، ومعهم طلابه المسندون إليه.</span></div></div>
     ${isNew ? `<div class="card c-blue"><h3>الغرف الصوتية</h3><div class="chips" style="margin-top:6px">${D.rooms.map(r => `<label><input type="checkbox" data-room="${r.id}">${esc(r.name)}</label>`).join('')}</div></div>
       <label class="f" for="tfPw">كلمة المرور <span class="hint">4 على الأقل، أرسلها للمعلم بطريقة آمنة</span><input id="tfPw" type="text" dir="ltr" value="${genPw()}"></label>` : ''}
     <button class="btn" id="tfSave">${isNew ? 'إنشاء حساب المعلم' : 'حفظ التعديلات'}</button>`, root => {
+    $$('[name=tfScope]', root).forEach(x => x.onchange = () => { $('#tfPlans', root).hidden = $('[name=tfScope]:checked', root)?.value !== 'plans'; });
     $('#tfSave', root).onclick = async () => {
       const b = $('#tfSave', root); b.disabled = true;
       const v = id => $('#' + id, root).value.trim();
@@ -2078,18 +2081,19 @@ async function teacherForm(t) {
         const name = v('tfName'), email = v('tfEmail').toLowerCase();
         if (!name || !email) throw new Error('الاسم والبريد إلزاميان');
         if (!EMAIL_RE.test(email)) throw new Error('البريد الإلكتروني غير صالح');
-        const scope = $('[name=tfScope]:checked', root)?.value || 'all';
+        const scope = $('[name=tfScope]:checked', root)?.value || 'all', scPlans = scope === 'plans' ? $$('[data-scplan]:checked', root).map(x => x.dataset.scplan) : [];
+        if (scope === 'plans' && !scPlans.length) throw new Error('اختر خطة واحدة على الأقل');
         let uid = t?.user_id, tid = t?.id;
         if (isNew) {
           const { data, error } = await db.rpc('admin_create_account', { p_email: email, p_name: name, p_role: 'teacher', p_password: v('tfPw') }); if (error) throw error;
           uid = data;
           if (D.teachers.some(x => x.user_id === uid)) throw new Error('هذا البريد مسجل لمعلم موجود');
-          const r = await db.from('teachers').insert({ user_id: uid, phone: v('tfPhone') || null, record_scope: scope }).select('id').single(); if (r.error) throw r.error; tid = r.data.id;
+          const r = await db.from('teachers').insert({ user_id: uid, phone: v('tfPhone') || null, record_scope: scope, record_plan_ids: scPlans }).select('id').single(); if (r.error) throw r.error; tid = r.data.id;
           const rooms = $$('[data-room]:checked', root).map(c => ({ room_id: c.dataset.room, assignee_type: 'teacher', assignee_id: tid }));
           if (rooms.length) await db.from('room_assignments').insert(rooms);
         } else {
           if (name !== u.name || email !== u.email) { const { error } = await db.rpc('admin_update_account', { p_user: uid, p_name: name, p_email: email }); if (error) throw error; }
-          { const { error } = await db.from('teachers').update({ phone: v('tfPhone') || null, record_scope: scope }).eq('id', tid); if (error) throw error; }
+          { const { error } = await db.from('teachers').update({ phone: v('tfPhone') || null, record_scope: scope, record_plan_ids: scPlans }).eq('id', tid); if (error) throw error; }
         }
         await db.from('users').update({ phone: v('tfPhone') || null }).eq('id', uid);
         const { error } = await db.from('user_profiles').upsert({ id: uid, phone: v('tfPhone') || null, gender: v('tfGender') || null, nationality: v('tfNat') || null, residence: v('tfRes') || null, id_type: v('tfIdT') || null, id_number: v('tfIdN') || null, birth_date: v('tfBirth') || null, education: v('tfEdu') || null, quran_memorization: v('tfQ') || null, qualifications: v('tfQual') || null, workplace: v('tfWork') || null, bio: v('tfBio') || null, updated_at: new Date().toISOString() });

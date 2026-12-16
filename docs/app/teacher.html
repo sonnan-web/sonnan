@@ -21,9 +21,9 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261216m">
+<link rel="stylesheet" href="app.css?v=20261216n">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=20261216m"></script>
+<script src="app.js?v=20261216n"></script>
 <style>
 .wa-ic{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:50%;background:#25D366;color:#fff;flex:none;text-decoration:none;box-shadow:0 1px 3px rgba(0,0,0,.15)}.wa-ic:hover{background:#1ebe5a}
 .wrap{max-width:1200px;margin:0 auto;padding:12px max(14px,env(safe-area-inset-left,0px)) calc(90px + env(safe-area-inset-bottom,0px))}
@@ -217,12 +217,14 @@ const ctxFor = s => {
 };
 // يحدد المشرف من «المعلمون»: كل الطلاب، أو طلاب فتراته المسندة إليه (ومن أُسند إليه مباشرة)
 const myRoomIds = new Set(ra.filter(x => x.assignee_type === 'teacher' && x.assignee_id === T.id).map(x => x.room_id));
-const recPool = T.record_scope === 'assigned' ? allStudents.filter(s => s.status === 'active' && (myRoomIds.has(roomOf[s.id]) || s.teacher_id === T.id)) : allStudents;
+const SCP = new Set(T.record_plan_ids || []);
+const recPool = T.record_scope === 'assigned' ? allStudents.filter(s => s.status === 'active' && (myRoomIds.has(roomOf[s.id]) || s.teacher_id === T.id))
+  : T.record_scope === 'plans' ? allStudents.filter(s => SCP.has(assignOf[s.id]?.plan_id) || s.teacher_id === T.id) : allStudents;
 // الرصد للمنتظمين فقط؛ غير المنتظمين يظهرون معطّلين
 const recActive = recPool.filter(s => s.status === 'active');
 const recMeta = s => [PLANS[assignOf[s.id]?.plan_id]?.name, roomById[roomOf[s.id]]?.name].filter(Boolean).join(' · ');
 SECTIONS.record = el => {
-  el.innerHTML = `<div class="sec-h" style="--c:var(--teal)"><b>رصد جلسة التسميع</b><span>${T.record_scope === 'assigned' ? 'طلاب فتراتك: ' + recActive.length : 'منتظمون ' + recActive.length + ' · طلابي ' + students.filter(s => s.status === 'active').length}</span></div>
+  el.innerHTML = `<div class="sec-h" style="--c:var(--teal)"><b>رصد جلسة التسميع</b><span>${T.record_scope === 'assigned' ? 'طلاب فتراتك: ' + recActive.length : T.record_scope === 'plans' ? 'طلاب خططك: ' + recActive.length : 'منتظمون ' + recActive.length + ' · طلابي ' + students.filter(s => s.status === 'active').length}</span></div>
     <div class="card c-teal" style="margin-bottom:10px"><label class="f" for="q">اختر الطالب
       <div class="search"><input id="q" type="search" placeholder="اكتب اسم الطالب أو بريده…" autocomplete="off" value="${esc(recPick?.name || '')}"><div class="dd" id="dd" hidden></div></div></label></div>
     <div id="spBox"></div><div id="rwBox"></div>`;
