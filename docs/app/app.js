@@ -256,13 +256,14 @@
   // مراقبة الخروج من صفحة الاختبار: إخفاء الصفحة، أو مغادرتها، أو تغيير القسم، أو ترك نافذتها ثانية كاملة
   function examGuard(onLeave) {
     let fired = false, bt = null;
+    window.__examOn = true;
     const fire = why => { if (fired) return; fired = true; off(); onLeave(why); };
     const vis = () => { if (document.visibilityState === 'hidden') fire('hidden'); };
     const hide = () => fire('pagehide');
     const hash = () => fire('hash');
     const blur = () => { clearTimeout(bt); bt = setTimeout(() => { if (!document.hasFocus() && document.visibilityState !== 'hidden') fire('blur'); }, 1000); };
     const focus = () => clearTimeout(bt);
-    const off = () => { clearTimeout(bt); document.removeEventListener('visibilitychange', vis); window.removeEventListener('pagehide', hide);
+    const off = () => { window.__examOn = false; clearTimeout(bt); document.removeEventListener('visibilitychange', vis); window.removeEventListener('pagehide', hide);
       window.removeEventListener('hashchange', hash); window.removeEventListener('blur', blur); window.removeEventListener('focus', focus); window.onbeforeunload = null; };
     document.addEventListener('visibilitychange', vis); window.addEventListener('pagehide', hide);
     window.addEventListener('hashchange', hash); window.addEventListener('blur', blur); window.addEventListener('focus', focus);
@@ -1192,6 +1193,58 @@
       await db.rpc('log_visit', { p_standalone: isStandalone(), p_push: pushState(), p_platform: devicePlatform(), p_tz: tz }); logDiag(null); } catch (e) {}
   }
   function startTracking() { trackVisit(); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') trackVisit(); }); }
+
+  // ===== التحديث التلقائي =====
+  // عند الرجوع للتطبيق: إن نُشرت نسخة أحدث، أو طال الغياب (staleMin دقيقة) فالبيانات قديمة، تُعاد الصفحة بهدوء.
+  // لا يحدث هذا أبدًا أثناء الاختبار، ولا والمستخدم يكتب، ولا مع نافذة مفتوحة أو تعديل غير محفوظ؛ حينها يظهر شريط «يتوفر تحديث» فقط.
+  // التكلفة: طلب ملف نصي صغير (version.txt) عند الرجوع للتطبيق وكل 3 دقائق والصفحة ظاهرة، لا شيء في الخلفية.
+  function autoFresh({ staleMin = null, busy = null } = {}) {
+    if (window.__autoFresh) return; window.__autoFresh = true;
+    const CUR = APP_VER; if (!CUR) return;
+    let newV = null, lastChk = 0, hiddenAt = document.visibilityState === 'hidden' ? Date.now() : 0, snoozeTill = 0;
+    const isBusy = () => {
+      if (window.__examOn || /^#exam/.test(location.hash)) return true;
+      if (window.adminLeaveGuard) return true;
+      if (document.querySelector('#drawer, #pwaSheet')) return true;
+      const a = document.activeElement;
+      if (a && (/^(TEXTAREA|SELECT)$/.test(a.tagName) || (a.tagName === 'INPUT' && !/^(button|submit|checkbox|radio|range|color|file)$/.test(a.type)) || a.isContentEditable)) return true;
+      try { if (busy && busy()) return true; } catch (e) { return true; }
+      return false;
+    };
+    const check = async force => {
+      if (!force && Date.now() - lastChk < 30e3) return newV;
+      lastChk = Date.now();
+      try { const t = (await (await fetch('version.txt?' + lastChk, { cache: 'no-store' })).text()).trim(); if (t && t.length <= 20 && t !== CUR) newV = t; } catch (e) {}
+      return newV;
+    };
+    const reload = why => {
+      // حارس الحلقة: لا نعيد التحميل لنفس النسخة الهدف أكثر من مرة خلال 10 دقائق
+      if (why === 'ver') { try { const k = 'sonnan-fresh', t = JSON.parse(sessionStorage.getItem(k) || '{}'); if (t.v === newV && Date.now() - t.at < 10 * 60e3) return false; sessionStorage.setItem(k, JSON.stringify({ v: newV, at: Date.now() })); } catch (e) {} }
+      const u = new URL(location.href); if (why === 'ver') u.searchParams.set('_v', newV); location.replace(u.toString()); return true;
+    };
+    const bar = () => {
+      if ($('#freshBar') || Date.now() < snoozeTill) return;
+      const tb = document.querySelector('.tabbar'), b = document.createElement('div');
+      b.id = 'freshBar'; b.setAttribute('role', 'status'); b.setAttribute('aria-live', 'polite');
+      b.style.cssText = `position:fixed;left:12px;right:12px;bottom:calc(${tb ? tb.offsetHeight + 10 : 14}px + env(safe-area-inset-bottom,0px));z-index:60;max-width:520px;margin:0 auto;background:#0F2F33;color:#fff;border-radius:14px;padding:10px 12px;display:flex;align-items:center;gap:8px;box-shadow:0 8px 24px rgba(0,0,0,.25);font-size:13.5px`;
+      b.innerHTML = `<span style="flex:1;font-weight:700">يتوفر تحديث جديد للمنصة</span><button type="button" class="btn gold sm" id="freshGo" style="min-height:36px">حدّث الآن</button><button type="button" class="btn ghost sm" id="freshNo" style="min-height:36px;background:transparent;color:#fff;border:1px solid rgba(255,255,255,.4)">لاحقًا</button>`;
+      document.body.appendChild(b);
+      $('#freshGo', b).onclick = () => { if (window.__examOn || /^#exam/.test(location.hash)) { toast('سلّم الاختبار أولًا'); return; } b.remove(); if (!reload('ver')) location.reload(); };
+      $('#freshNo', b).onclick = () => { b.remove(); snoozeTill = Date.now() + 10 * 60e3; };
+    };
+    const onReturn = async () => {
+      const away = hiddenAt ? Date.now() - hiddenAt : 0; hiddenAt = 0;
+      await check(true);
+      if (document.visibilityState !== 'visible') return;
+      const stale = staleMin != null && away >= staleMin * 60e3;
+      if ((newV || stale) && !isBusy() && reload(newV ? 'ver' : 'data')) return;
+      if (newV) bar();
+    };
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') hiddenAt = Date.now(); else onReturn(); });
+    window.addEventListener('pageshow', e => { if (e.persisted) onReturn(); });
+    window.addEventListener('online', () => check(true).then(v => v && bar()));
+    setInterval(() => { if (document.visibilityState === 'visible') check().then(v => v && bar()); }, 3 * 60e3);
+  }
   // الدولة التقريبية من المنطقة الزمنية
   const TZ_COUNTRY = { 'Asia/Riyadh': 'السعودية', 'Asia/Aden': 'اليمن', 'Asia/Kuwait': 'الكويت', 'Asia/Bahrain': 'البحرين', 'Asia/Qatar': 'قطر', 'Asia/Dubai': 'الإمارات', 'Asia/Muscat': 'عُمان',
     'Asia/Baghdad': 'العراق', 'Asia/Damascus': 'سوريا', 'Asia/Amman': 'الأردن', 'Asia/Beirut': 'لبنان', 'Asia/Jerusalem': 'فلسطين', 'Asia/Gaza': 'فلسطين', 'Asia/Hebron': 'فلسطين', 'Africa/Cairo': 'مصر',
@@ -1238,5 +1291,5 @@
 
   window.App = { SUPABASE_URL, SUPABASE_KEY, setBrand, paintBrand, brandUrl: () => brandUrl, setBrandNames, brandNames: () => ({ ...brandNames }), exportXlsx, recordWidget, loadPlansFull, setupPWA, installSheet, pushSheet, enableFlow, enableBanner, enablePush, pushState, isIOS, isAndroid, isMobile, isStandalone, donut, tally, PALETTE, topIcons, refreshBell, openInbox, profileSection, ICON, db, $, $$, esc, norm, fmtNum, todayMakkah, nowMakkahHM, meetHref, dowMakkah, addDays, daysBetween, hijri, greg, dayName, DAYS, workdaysBetween,
     STATUS, statusPill, recStatus, STU_STATUS, toast, fetchAll, requireRole, passMe, homeOf, logout, dataTable, fullscreenBtn, drawer, closeDrawer, confirmBox, examIntro, examGuard, rpcBeacon, examStayBar,
-    linkify, markStepper, wireSteppers, unionCount, planDayFor, loadTimeline, timelineRows, tlAt, tView, sepMode, measureSide, dueRange, holdOn, stageBounds, stageStatus, stagePanelHtml, daysAr, duePhrase, levelColor, levelPill, preTaskFor, oralExam, formName, studentPanel, finishDate, finishText, stumbleInfo, discRules, periodFor, periodName, ladder, ladderExample, discStatus, leaveInfo, ordinal, trackVisit, startTracking, zoneCountry, devicePlatform, BASIS, isRecitationDay, TASKS, taskName, unitOf, mainTask, groupTasks, fmtTaskVal, taskAmount, taskDetails, normWeights, taskWeight, gradeWeight, isViewOnly, gradedTasks, commitParties, commitTasks, dayDegrees, execTasks, dayExec, sessionScore, svg };
+    linkify, markStepper, wireSteppers, unionCount, planDayFor, loadTimeline, timelineRows, tlAt, tView, sepMode, measureSide, dueRange, holdOn, stageBounds, stageStatus, stagePanelHtml, daysAr, duePhrase, levelColor, levelPill, preTaskFor, oralExam, formName, studentPanel, finishDate, finishText, stumbleInfo, discRules, periodFor, periodName, ladder, ladderExample, discStatus, leaveInfo, ordinal, trackVisit, startTracking, autoFresh, zoneCountry, devicePlatform, BASIS, isRecitationDay, TASKS, taskName, unitOf, mainTask, groupTasks, fmtTaskVal, taskAmount, taskDetails, normWeights, taskWeight, gradeWeight, isViewOnly, gradedTasks, commitParties, commitTasks, dayDegrees, execTasks, dayExec, sessionScore, svg };
 })();
