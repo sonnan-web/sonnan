@@ -21,13 +21,13 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261216p">
+<link rel="stylesheet" href="app.css?v=20261216q">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="app.js?v=20261216p"></script>
-<link rel="stylesheet" href="intro.css?v=20261216p">
-<script src="intro.js?v=20261216p"></script>
-<script src="admissions.js?v=20261216p"></script>
+<script src="app.js?v=20261216q"></script>
+<link rel="stylesheet" href="intro.css?v=20261216q">
+<script src="intro.js?v=20261216q"></script>
+<script src="admissions.js?v=20261216q"></script>
 <style>
 .plan-frame{width:100%;min-height:80vh;border:0;border-radius:12px;background:transparent}
 .cols-chart{display:flex;gap:3px;height:150px;align-items:stretch;overflow-x:auto;padding-bottom:2px}
@@ -1225,7 +1225,7 @@ SECTIONS.exams = el => {
   EX.tab = 'stages';
   if (EX.edit) { const sid = EX.edit, tab = EX.editTab || 'settings'; EX.edit = null;
     el.innerHTML = `${secHead('محرر الاختبار', 'الإعدادات والأسئلة والاستيراد من الإكسل والمعاينة', 'amber', `<button class="btn ghost sm" id="back">‹ كل الاختبارات</button>`)}
-      <iframe class="plan-frame" id="ef" src="exam.html?v=20261216p&embed=1&${String(sid).startsWith('adm:') ? (sid === 'adm:new' ? 'admission=1' : 'exam=' + encodeURIComponent(sid.slice(4))) : 'stage=' + encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
+      <iframe class="plan-frame" id="ef" src="exam.html?v=20261216q&embed=1&${String(sid).startsWith('adm:') ? (sid === 'adm:new' ? 'admission=1' : 'exam=' + encodeURIComponent(sid.slice(4))) : 'stage=' + encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#ef'), fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
     f.onload = () => { fit(); try { new ResizeObserver(fit).observe(f.contentDocument.body); } catch (e) {} };
@@ -1969,7 +1969,7 @@ SECTIONS.plans = async el => {
   const edit = SECTIONS.plans.edit, tab = SECTIONS.plans.tab; SECTIONS.plans.edit = null; SECTIONS.plans.tab = null;
   if (edit) {
     el.innerHTML = `${secHead(edit === 'new' ? 'خطة جديدة' : tab === 'assign' ? 'إضافة طلاب للخطة' : 'تعديل الخطة', 'التعديلات لا تؤثر على ما رُصد سابقًا', 'gold', `<button class="btn ghost sm" id="back">رجوع لقائمة الخطط</button>`)}
-      <iframe class="plan-frame" id="pf" src="plans.html?v=20261216p&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
+      <iframe class="plan-frame" id="pf" src="plans.html?v=20261216q&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#pf');
     const fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
@@ -2031,13 +2031,38 @@ async function archiveTeacher(t) {
   if (error) return toast(error.message, true);
   toast(to ? 'أُرشف المعلم' : 'استُعيد المعلم'); await loadCore(); route();
 }
+// اختيار الغرف للمعلم: مجمّعة حسب الخطة ومرتبة بالوقت، وبجانب كل غرفة معلمها الحالي وعدد طلابها
+// (الفترات قد تتشابه أسماؤها بين الخطط، فالخطة والمعلم هما ما يميزها)
+function roomPicker(sel, selfId) {
+  const tOf = r => D.ra.filter(a => a.room_id === r.id && a.assignee_type === 'teacher' && a.assignee_id !== selfId).map(a => D.teacherById[a.assignee_id]?.name).filter(Boolean).join('، ');
+  const used = r => D.ra.filter(a => a.room_id === r.id && a.assignee_type === 'student').length;
+  const byTime = (a, b) => String(a.start_time || '').localeCompare(String(b.start_time || '')) || String(a.name).localeCompare(String(b.name), 'ar');
+  const groups = D.plans.filter(p => p.status !== 'archived').map(p => [p.name, D.rooms.filter(r => (r.plan_ids || []).includes(p.id))])
+    .concat([['عامة (كل الخطط)', D.rooms.filter(r => !(r.plan_ids || []).length)]]).filter(([, rs]) => rs.length);
+  const row = r => { const tn = tOf(r); return `<label class="rp-row" data-nm="${esc((r.name + ' ' + tn).toLowerCase())}"><input type="checkbox" data-room="${r.id}"${sel.has(r.id) ? ' checked' : ''}>
+    <b>${esc(r.name)}</b><span class="hint">${(r.start_time || '').slice(0, 5)}–${(r.end_time || '').slice(0, 5)}</span>
+    <span class="rp-t${tn ? '' : ' none'}">${tn ? esc(tn) : 'بلا معلم'}</span><span class="hint">${used(r)}/${r.capacity ?? '∞'}${r.active === false ? ' · مغلقة' : ''}</span></label>`; };
+  return `<style>.rp-g{border:1px solid var(--line);border-radius:10px;margin-bottom:8px;overflow:hidden}.rp-g>summary{background:#F4F7F7;padding:7px 10px;font-weight:800;cursor:pointer;display:flex;justify-content:space-between}
+    .rp-row{display:grid;grid-template-columns:auto 1fr auto auto auto;gap:8px;align-items:center;padding:6px 10px;border-top:1px solid var(--line);cursor:pointer}.rp-row:has(input:checked){background:#EAF5F1}
+    .rp-t{font-size:12px;color:var(--primary)}.rp-t.none{color:var(--muted)}@media(max-width:560px){.rp-row{grid-template-columns:auto 1fr auto}.rp-row .hint:last-child{display:none}}</style>
+    <input type="search" class="rp-q" placeholder="ابحث بالوقت أو المعلم" style="margin-bottom:8px">
+    ${groups.map(([nm, rs]) => `<details class="rp-g" open><summary><span>${esc(nm)}</span><span class="hint rp-c"></span></summary>${rs.slice().sort(byTime).map(row).join('')}</details>`).join('')}`;
+}
+// تفعيل البحث وتزامن نفس الغرفة إن ظهرت في أكثر من خطة، وعدّاد المختار في كل خطة
+function wireRoomPicker(root) {
+  const cnt = () => $$('.rp-g', root).forEach(g => { const n = $$('input[data-room]:checked', g).length; $('.rp-c', g).textContent = n ? n + ' مختارة' : ''; });
+  $$('input[data-room]', root).forEach(c => c.addEventListener('change', () => { $$(`input[data-room="${c.dataset.room}"]`, root).forEach(x => x.checked = c.checked); cnt(); }));
+  const q = $('.rp-q', root); if (q) q.oninput = () => { const v = q.value.trim().toLowerCase(); $$('.rp-row', root).forEach(l => l.hidden = v && !l.dataset.nm.includes(v)); };
+  cnt();
+}
 function teacherRooms(t) {
   const mine = new Set(D.roomsOfTeacher[t.id] || []);
   drawer('إسناد غرف للمعلم: ' + t.name, `<p class="small">حدّد الغرف الصوتية التي يسمّع فيها المعلم. تظهر له في قسم «الغرف الصوتية» بطلابها.</p>
-    <div class="stack">${D.rooms.map(r => `<label class="chips"><label style="width:100%;justify-content:space-between"><span><input type="checkbox" data-room="${r.id}"${mine.has(r.id) ? ' checked' : ''}> ${esc(r.name)}</span><span class="hint">${(r.start_time || '').slice(0, 5)}–${(r.end_time || '').slice(0, 5)} · ${D.ra.filter(a => a.room_id === r.id && a.assignee_type === 'teacher' && a.assignee_id !== t.id).map(a => D.teacherById[a.assignee_id]?.name).filter(Boolean).join('، ') || 'بلا معلم آخر'}</span></label></label>`).join('')}</div>
+    ${roomPicker(mine, t.id)}
     <button class="btn" id="trSave">حفظ</button>`, root => {
+    wireRoomPicker(root);
     $('#trSave', root).onclick = async () => {
-      const want = new Set($$('[data-room]:checked', root).map(c => c.dataset.room));
+      const want = new Set($$('[data-room]:checked', root).map(c => c.dataset.room)); // Set يزيل المكرر
       const del = [...mine].filter(x => !want.has(x)), add = [...want].filter(x => !mine.has(x));
       if (del.length) { const r = await db.from('room_assignments').delete().eq('assignee_type', 'teacher').eq('assignee_id', t.id).in('room_id', del); if (r.error) return toast(r.error.message, true); }
       if (add.length) { const r = await db.from('room_assignments').insert(add.map(x => ({ room_id: x, assignee_type: 'teacher', assignee_id: t.id }))); if (r.error) return toast(r.error.message, true); }
@@ -2070,9 +2095,10 @@ async function teacherForm(t) {
       <label class="chips"><label style="width:100%"><input type="radio" name="tfScope" value="plans"${t?.record_scope === 'plans' ? ' checked' : ''}> طلاب خطط محددة</label></label>
       <div id="tfPlans" class="chips"${t?.record_scope === 'plans' ? '' : ' hidden'} style="padding-inline-start:26px">${D.plans.filter(x => x.status !== 'archived').map(x => `<label><input type="checkbox" data-scplan="${x.id}"${(t?.record_plan_ids || []).includes(x.id) ? ' checked' : ''}> ${esc(x.name)}</label>`).join('')}</div>
       <span class="hint">الفترات تُسند من زر «إسناد غرفة»${isNew ? ' أو من الأسفل' : ''}. وفي «طلاب خطط محددة» يظهر له طلاب الخطط المختارة، ومعهم طلابه المسندون إليه.</span></div></div>
-    ${isNew ? `<div class="card c-blue"><h3>الغرف الصوتية</h3><div class="chips" style="margin-top:6px">${D.rooms.map(r => `<label><input type="checkbox" data-room="${r.id}">${esc(r.name)}</label>`).join('')}</div></div>
+    ${isNew ? `<div class="card c-blue"><h3>الغرف الصوتية</h3><div style="margin-top:6px">${roomPicker(new Set(), null)}</div></div>
       <label class="f" for="tfPw">كلمة المرور <span class="hint">4 على الأقل، أرسلها للمعلم بطريقة آمنة</span><input id="tfPw" type="text" dir="ltr" value="${genPw()}"></label>` : ''}
     <button class="btn" id="tfSave">${isNew ? 'إنشاء حساب المعلم' : 'حفظ التعديلات'}</button>`, root => {
+    wireRoomPicker(root);
     $$('[name=tfScope]', root).forEach(x => x.onchange = () => { $('#tfPlans', root).hidden = $('[name=tfScope]:checked', root)?.value !== 'plans'; });
     $('#tfSave', root).onclick = async () => {
       const b = $('#tfSave', root); b.disabled = true;
@@ -2089,7 +2115,7 @@ async function teacherForm(t) {
           uid = data;
           if (D.teachers.some(x => x.user_id === uid)) throw new Error('هذا البريد مسجل لمعلم موجود');
           const r = await db.from('teachers').insert({ user_id: uid, phone: v('tfPhone') || null, record_scope: scope, record_plan_ids: scPlans }).select('id').single(); if (r.error) throw r.error; tid = r.data.id;
-          const rooms = $$('[data-room]:checked', root).map(c => ({ room_id: c.dataset.room, assignee_type: 'teacher', assignee_id: tid }));
+          const rooms = [...new Set($$('[data-room]:checked', root).map(c => c.dataset.room))].map(x => ({ room_id: x, assignee_type: 'teacher', assignee_id: tid }));
           if (rooms.length) await db.from('room_assignments').insert(rooms);
         } else {
           if (name !== u.name || email !== u.email) { const { error } = await db.rpc('admin_update_account', { p_user: uid, p_name: name, p_email: email }); if (error) throw error; }
