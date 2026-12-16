@@ -21,13 +21,13 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261215s">
+<link rel="stylesheet" href="app.css?v=20261216a">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="app.js?v=20261215s"></script>
-<link rel="stylesheet" href="intro.css?v=20261215s">
-<script src="intro.js?v=20261215s"></script>
-<script src="admissions.js?v=20261215s"></script>
+<script src="app.js?v=20261216a"></script>
+<link rel="stylesheet" href="intro.css?v=20261216a">
+<script src="intro.js?v=20261216a"></script>
+<script src="admissions.js?v=20261216a"></script>
 <style>
 .plan-frame{width:100%;min-height:80vh;border:0;border-radius:12px;background:transparent}
 .cols-chart{display:flex;gap:3px;height:150px;align-items:stretch;overflow-x:auto;padding-bottom:2px}
@@ -1002,13 +1002,16 @@ SECTIONS.leaves = async el => {
   el.innerHTML = `${secHead('الإجازات', fmtNum(rows.filter(r => r.l.status === 'pending').length) + ' بانتظار القرار', 'violet', `<button class="btn ghost sm" id="addHol">+ إجازة عامة</button> <button class="btn gold sm" id="addLv">+ تسجيل إجازة لطالب</button>`)}
     <div class="card c-blue" id="hCard"><div class="head"><h3>الإجازات العامة</h3><span class="hint">عيد أو عطلة يضيفها المشرف. أيامها ليست من أيام الخطة: لا تعثر فيها ولا واجب، ولا تتقدّم فيها الخطة.</span></div>
       ${(hol || []).length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>الإجازة</th><th>من</th><th>إلى</th><th>الأيام</th><th>تشمل</th><th></th></tr></thead><tbody>${hol.map(h => `<tr><td>${esc(h.name)}</td><td>${A.greg(h.date_from)}</td><td>${A.greg(h.date_to)}</td><td>${fmtNum(A.daysBetween(h.date_from, h.date_to) + 1)}</td><td class="small">${esc(scopeOf(h))}</td><td><button class="btn danger sm" data-hdel="${h.id}">حذف</button></td></tr>`).join('')}</tbody></table></div>` : '<p class="muted small">لا توجد إجازات عامة.</p>'}</div>
+    <style>.lv-act{display:inline-flex;gap:5px;white-space:nowrap}.lv-det{display:block;max-width:290px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}.lv-det.open{white-space:normal}</style>
     <div class="card c-violet" id="lCard" style="margin-top:12px"><div class="head"><h3>طلبات إجازة الطلاب</h3><span class="hint">يطلبها الطالب من حسابه ويوافق عليها المشرف. الإجازة المقبولة لا تُحسب تعثرًا ولا تدخل في حد الاستئذان، وهي غير استئذان المعلم في الرصد.</span></div><div id="lTbl"></div></div>`;
   dataTable($('#lTbl'), { rows, sortKey: 'from', dir: -1, pageSize: 150, cols: [
-    { key: 'name', label: 'الطالب' }, { key: 'teacher', label: 'المعلم', filter: true }, { key: 'from', label: 'من', html: r => A.greg(r.from) }, { key: 'to', label: 'إلى', html: r => A.greg(r.to) },
+    { key: 'name', label: 'الطالب' },
+    // الحالة والقرار في البداية حتى لا تدفعهما التفاصيل الطويلة خارج الشاشة
+    { key: 'st', label: 'الحالة', filter: true, html: r => r.l.status === 'pending' ? `<span class="lv-act"><button class="btn ok sm" data-ap="${r.l.id}">✓ قبول</button><button class="btn danger sm" data-rj="${r.l.id}">✗ رفض</button></span>` : leavePill(r.l.status) },
+    { key: 'teacher', label: 'المعلم', filter: true }, { key: 'from', label: 'من', html: r => A.greg(r.from) }, { key: 'to', label: 'إلى', html: r => A.greg(r.to) },
     { key: 'days', label: 'الأيام', num: true },
-    { key: 'reason', label: 'السبب' }, { key: 'details', label: 'التفاصيل' }, { key: 'st', label: 'الحالة', filter: true, html: r => leavePill(r.l.status) },
-    { key: 'act', label: '', html: r => r.l.status === 'pending' ? `<button class="btn ok sm" data-ap="${r.l.id}">قبول</button> <button class="btn danger sm" data-rj="${r.l.id}">رفض</button>` : '' }],
-    after: root => { $$('[data-ap]', root).forEach(b => b.onclick = () => decideLeave(b.dataset.ap, 'approved')); $$('[data-rj]', root).forEach(b => b.onclick = () => decideLeave(b.dataset.rj, 'rejected')); } });
+    { key: 'reason', label: 'السبب' }, { key: 'details', label: 'التفاصيل', html: r => r.details ? `<span class="lv-det" title="اضغط لعرض النص كاملًا">${esc(r.details)}</span>` : '' }],
+    after: root => { $$('.lv-det', root).forEach(d => d.onclick = () => d.classList.toggle('open')); $$('[data-ap]', root).forEach(b => b.onclick = () => decideLeave(b.dataset.ap, 'approved')); $$('[data-rj]', root).forEach(b => b.onclick = () => decideLeave(b.dataset.rj, 'rejected')); } });
   cardFull($('#lCard'));
   const afterHol = () => { D.metrics = null; D.ds = null; D.loaded = false; route(); };
   $$('[data-hdel]', el).forEach(b => b.onclick = async () => { if (!await confirmBox('حذف هذه الإجازة العامة؟ ستعود أيامها أيام خطة عادية.', 'حذف')) return; const { error } = await db.from('holidays').delete().eq('id', b.dataset.hdel); if (error) return toast(error.message, true); toast('حُذفت الإجازة'); afterHol(); });
@@ -1209,7 +1212,7 @@ SECTIONS.exams = el => {
   EX.tab = 'stages';
   if (EX.edit) { const sid = EX.edit, tab = EX.editTab || 'settings'; EX.edit = null;
     el.innerHTML = `${secHead('محرر الاختبار', 'الإعدادات والأسئلة والاستيراد من الإكسل والمعاينة', 'amber', `<button class="btn ghost sm" id="back">‹ كل الاختبارات</button>`)}
-      <iframe class="plan-frame" id="ef" src="exam.html?v=20261215s&embed=1&${String(sid).startsWith('adm:') ? (sid === 'adm:new' ? 'admission=1' : 'exam=' + encodeURIComponent(sid.slice(4))) : 'stage=' + encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
+      <iframe class="plan-frame" id="ef" src="exam.html?v=20261216a&embed=1&${String(sid).startsWith('adm:') ? (sid === 'adm:new' ? 'admission=1' : 'exam=' + encodeURIComponent(sid.slice(4))) : 'stage=' + encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#ef'), fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
     f.onload = () => { fit(); try { new ResizeObserver(fit).observe(f.contentDocument.body); } catch (e) {} };
@@ -1900,7 +1903,7 @@ SECTIONS.plans = async el => {
   const edit = SECTIONS.plans.edit, tab = SECTIONS.plans.tab; SECTIONS.plans.edit = null; SECTIONS.plans.tab = null;
   if (edit) {
     el.innerHTML = `${secHead(edit === 'new' ? 'خطة جديدة' : tab === 'assign' ? 'إضافة طلاب للخطة' : 'تعديل الخطة', 'التعديلات لا تؤثر على ما رُصد سابقًا', 'gold', `<button class="btn ghost sm" id="back">رجوع لقائمة الخطط</button>`)}
-      <iframe class="plan-frame" id="pf" src="plans.html?v=20261215s&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
+      <iframe class="plan-frame" id="pf" src="plans.html?v=20261216a&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#pf');
     const fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
