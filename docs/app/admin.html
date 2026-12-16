@@ -21,13 +21,13 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261216b">
+<link rel="stylesheet" href="app.css?v=20261216d">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="app.js?v=20261216b"></script>
-<link rel="stylesheet" href="intro.css?v=20261216b">
-<script src="intro.js?v=20261216b"></script>
-<script src="admissions.js?v=20261216b"></script>
+<script src="app.js?v=20261216d"></script>
+<link rel="stylesheet" href="intro.css?v=20261216d">
+<script src="intro.js?v=20261216d"></script>
+<script src="admissions.js?v=20261216d"></script>
 <style>
 .plan-frame{width:100%;min-height:80vh;border:0;border-radius:12px;background:transparent}
 .cols-chart{display:flex;gap:3px;height:150px;align-items:stretch;overflow-x:auto;padding-bottom:2px}
@@ -1195,7 +1195,7 @@ function issueEvent(s, P, item, st) {
 // ============ الاختبارات ============
 // ============ الاختبارات المرحلية ============
 // ثلاثة أجزاء: مراحل كل خطة، ونموذج اختبار لكل مرحلة (الإعدادات وبنك الأسئلة)، والنتائج والتصحيح
-const EX = { tab: 'stages', plan: '', status: '' };
+const EX = { tab: 'stages', plan: '', status: '', view: '' };
 const QKIND = { mcq: 'اختيار إجابة واحدة', multi: 'اختيار من متعدد', tf: 'صح / خطأ', short: 'إجابة قصيرة', essay: 'إجابة مقالية' };
 const ATT_ST = { in_progress: ['يختبر الآن', 'info'], submitted: ['بانتظار التصحيح', 'warn'], graded: ['مصحَّح', 'ok'] };
 async function examData() {
@@ -1212,7 +1212,7 @@ SECTIONS.exams = el => {
   EX.tab = 'stages';
   if (EX.edit) { const sid = EX.edit, tab = EX.editTab || 'settings'; EX.edit = null;
     el.innerHTML = `${secHead('محرر الاختبار', 'الإعدادات والأسئلة والاستيراد من الإكسل والمعاينة', 'amber', `<button class="btn ghost sm" id="back">‹ كل الاختبارات</button>`)}
-      <iframe class="plan-frame" id="ef" src="exam.html?v=20261216b&embed=1&${String(sid).startsWith('adm:') ? (sid === 'adm:new' ? 'admission=1' : 'exam=' + encodeURIComponent(sid.slice(4))) : 'stage=' + encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
+      <iframe class="plan-frame" id="ef" src="exam.html?v=20261216d&embed=1&${String(sid).startsWith('adm:') ? (sid === 'adm:new' ? 'admission=1' : 'exam=' + encodeURIComponent(sid.slice(4))) : 'stage=' + encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#ef'), fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
     f.onload = () => { fit(); try { new ResizeObserver(fit).observe(f.contentDocument.body); } catch (e) {} };
@@ -1226,6 +1226,15 @@ async function examPage(el) {
   const [holdsNow, PL, X] = await Promise.all([fetchAll(() => db.from('stage_holds').select('*').order('id')), plansFull(), examData()]);
   D.holds = holdsNow; Object.values(D.assignByStudent || {}).forEach(a => a.holds = holdsNow.filter(h => h.student_id === a.student_id));
   const usable = D.plans.filter(p => p.status !== 'archived');
+  // «نماذج الاختبارات»: الواجهة تقرير مختصر ثم مربعات (اختبارات القبول ثم مربع لكل خطة)، والضغط يفتح محتواه
+  if (EX.tab === 'stages') {
+    if (EX.openStage && EX.plan) EX.view = EX.plan;
+    if (EX.view && EX.view !== 'adm' && !PL[EX.view]) EX.view = '';
+    if (!EX.view) return examHome(el, usable, X);
+    if (EX.view === 'adm') { el.innerHTML = `${secHead('اختبارات القبول', 'تُختار لخطة من «إعداد التسجيل»', 'amber', '<button class="btn ghost sm" id="exHome">‹ كل الاختبارات</button>')}<div id="exBody"></div>`;
+      $('#exHome').onclick = () => { EX.view = ''; route(); }; return examAdm($('#exBody'), X); }
+    EX.plan = EX.view;
+  }
   if (!EX.plan || !PL[EX.plan]) EX.plan = (usable.find(p => p.status === 'active') || usable[0])?.id || '';
   const P = PL[EX.plan];
   const stages = X.stages.filter(s => s.plan_id === EX.plan);
@@ -1235,16 +1244,17 @@ async function examPage(el) {
   const graded = att.filter(a => a.status === 'graded');
   const waiting = holds.filter(h => !h.hold_to && stages.some(s => s.id === h.stage_id) && D.studentById[h.student_id]);
   const referred = waiting.filter(h => { const e = exOf(stages.find(s => s.id === h.stage_id)); if (!e) return false; const mine = att.filter(a => a.exam_id === e.id && a.student_id === h.student_id); return mine.length >= e.max_attempts && !mine.some(a => a.passed) && !mine.some(a => a.status !== 'graded'); });
-  el.innerHTML = `${secHead(EX.tab === 'stages' ? 'نماذج الاختبارات' : 'درجات الاختبارات', P ? esc(P.name) : '', 'amber', '')}
-    <div class="card" style="--a:var(--amber);margin-bottom:10px"><div class="tbl-tools" style="margin:0">
+  const isSt = EX.tab === 'stages';
+  el.innerHTML = `${secHead(isSt ? (P ? esc(P.name) : 'نماذج الاختبارات') : 'درجات الاختبارات', isSt ? 'اختبارات المراحل' : P ? esc(P.name) : '', 'amber', isSt ? '<button class="btn ghost sm" id="exHome">‹ كل الاختبارات</button>' : '')}
+    ${isSt ? '' : `<div class="card" style="--a:var(--amber);margin-bottom:10px"><div class="tbl-tools" style="margin:0">
       <label class="small">الخطة <select id="exPlan" style="width:auto">${usable.map(p => opt(p.id, p.name, p.id === EX.plan)).join('')}</select></label>
-    </div></div>
+    </div></div>`}
     <div class="card" style="--a:var(--amber);margin-bottom:10px"><div class="minis">
       ${mini('مراحل الخطة', fmtNum(stages.length), 'slate')}${mini('بانتظار الاختبار', fmtNum(waiting.length), 'amber')}${mini('بانتظار التصحيح', fmtNum(att.filter(a => a.status === 'submitted').length), 'violet')}
       ${mini('اختبارات مصحّحة', fmtNum(graded.length), 'blue')}${mini('نسبة الاجتياز', graded.length ? Math.round(graded.filter(a => a.passed).length / graded.length * 100) + '٪' : '—', 'green')}${mini('محالون للمشرف', fmtNum(referred.length), 'red', 'استنفدوا المحاولات')}
     </div></div>
     <div id="exBody"></div>`;
-  $('#exPlan').onchange = e => { EX.plan = e.target.value; route(); };
+  if (isSt) $('#exHome').onclick = () => { EX.view = ''; route(); }; else $('#exPlan').onchange = e => { EX.plan = e.target.value; route(); };
   if (!P) { $('#exBody').innerHTML = '<div class="empty">لا توجد خطط.</div>'; return; }
   const r = EX.tab === 'stages' ? examStages($('#exBody'), P, stages, X) : examResults($('#exBody'), P, stages, X, att, waiting, referred);
   if (EX.openStage) { const st = stages.find(x => x.id === EX.openStage); EX.openStage = null; if (st) { const e = X.examByStage[st.id]; EX.edit = st.id; EX.editTab = e && X.qCount[e.id] ? 'questions' : 'settings'; return route(); } }
@@ -1271,9 +1281,52 @@ function examStages(box, P, stages, X) {
     '«عند الطالب»: يختبر وحده من صفحته، ويُصحَّح تلقائيًا إلا الأسئلة المقالية. «عند المعلم»: يظهر للمعلم بأسئلته وإجاباتها، ويرصد صح أو خطأ لكل سؤال.',
     '«بنك أسئلة»: يأخذ كل طالب عددًا من الأسئلة عشوائيًا. «نماذج متعددة»: يأخذ كل طالب نموذجًا بتوزيع متوازن، وإذا أعاد يأخذ نموذجًا لم يختبره.',
     'إذا لم يجتز الطالب بعد آخر محاولة، يُحال للمشرف في «درجات الاختبارات»، ويستطيع منحه محاولة جديدة.']));
-  // اختبارات القبول: نماذج بلا مرحلة، تُختار لخطة من «إعداد التسجيل»
+  // محرر الاختبار صفحة كاملة مثل محرر الخطط
+  $$('[data-exset]', box).forEach(b => b.onclick = () => { EX.edit = b.dataset.exset; EX.editTab = 'settings'; route(); });
+  $$('[data-exq]', box).forEach(b => b.onclick = () => { EX.edit = X.exams.find(e => e.id === b.dataset.exq)?.stage_id; EX.editTab = 'questions'; route(); });
+}
+// واجهة «نماذج الاختبارات»: تقرير مختصر لكل الخطط، ثم مربع لاختبارات القبول ومربع لكل خطة
+function examHome(el, usable, X) {
   const adm = X.exams.filter(e => e.kind === 'admission');
-  box.insertAdjacentHTML('afterbegin', `<div class="card c-violet" style="margin-bottom:10px"><div class="head"><h3>اختبارات القبول</h3><span class="hint">تُجرى عند المعلم أو يحلها المتقدم من صفحة «طلبي»، وتُختار لخطة من «إعداد التسجيل». من نجح يُقبل تلقائيًا</span><button class="btn sm gold" type="button" id="admNew">+ إنشاء اختبار قبول</button></div>
+  const live = new Set(usable.map(p => p.id)), stAll = X.stages.filter(x => live.has(x.plan_id)), stIds = new Set(stAll.map(x => x.id));
+  const exAll = X.exams.filter(e => stIds.has(e.stage_id)), exIds = new Set(exAll.map(e => e.id));
+  const att = X.attempts.filter(a => exIds.has(a.exam_id)), graded = att.filter(a => a.status === 'graded');
+  const waiting = (D.holds || []).filter(h => !h.hold_to && stIds.has(h.stage_id) && D.studentById[h.student_id]);
+  const referred = waiting.filter(h => { const e = X.examByStage[h.stage_id]; if (!e) return false; const mine = att.filter(a => a.exam_id === e.id && a.student_id === h.student_id); return mine.length >= e.max_attempts && !mine.some(a => a.passed) && !mine.some(a => a.status !== 'graded'); });
+  const ready = exAll.filter(e => X.qCount[e.id]).length;
+  const sq = (id, title, sub, nums, warn, logo) => `<button type="button" class="exsq" data-exv="${id}">
+      <div class="exsq-h">${logo ? `<img src="${esc(logo)}" alt="">` : ''}<b>${esc(title)}</b></div><span class="hint">${sub}</span>
+      <div class="exsq-n">${nums.map(([v, l, c]) => `<div class="${c || ''}"><b>${v}</b><span>${l}</span></div>`).join('')}</div>
+      ${warn ? `<span class="pill warn">${warn}</span>` : ''}</button>`;
+  const admNoQ = adm.filter(e => !X.qCount[e.id]).length;
+  const cards = [sq('adm', 'اختبارات القبول', 'للمتقدمين قبل قبولهم', [[fmtNum(adm.length), 'اختبار'], [fmtNum(adm.filter(e => e.active).length), 'مفعّل']], admNoQ ? `⚠ ${admNoQ} بلا أسئلة` : '')];
+  usable.forEach(p => {
+    const st = stAll.filter(x => x.plan_id === p.id), ex = st.map(x => X.examByStage[x.id]).filter(Boolean);
+    const rd = ex.filter(e => X.qCount[e.id]).length, wt = waiting.filter(h => st.some(x => x.id === h.stage_id)).length;
+    const warn = !st.length ? 'لا توجد مراحل بعد' : ex.length < st.length ? `⚠ ${st.length - ex.length} مرحلة بلا اختبار` : rd < ex.length ? `⚠ ${ex.length - rd} اختبار بلا أسئلة` : '';
+    cards.push(sq(p.id, p.name, p.status === 'draft' ? 'مسودة' : 'اختبارات المراحل', [[fmtNum(st.length), 'مرحلة'], [`${fmtNum(rd)}/${fmtNum(st.length)}`, 'جاهز'], [fmtNum(wt), 'بانتظار الاختبار', wt ? 'amb' : '']], warn, p.logo_url));
+  });
+  el.innerHTML = `${secHead('نماذج الاختبارات', 'كل الخطط', 'amber', '')}
+    <style>.exgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+    .exsq{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:6px;padding:14px;border-radius:14px;background:#fff;border:1px solid var(--line);border-top:3px solid var(--amber);box-shadow:0 2px 8px rgba(15,47,51,.05);transition:transform .12s,box-shadow .12s;text-align:start}
+    .exsq:hover,.exsq:focus-visible{transform:translateY(-2px);box-shadow:0 8px 20px rgba(15,47,51,.1)}.exsq:focus-visible{outline:2px solid var(--amber)}
+    .exsq[data-exv="adm"]{border-top-color:#7c5cbf}
+    .exsq-h{display:flex;align-items:center;gap:8px}.exsq-h img{width:40px;height:40px;flex:none;object-fit:contain;border-radius:8px;border:1px solid var(--line);background:#fff;padding:2px}.exsq-h b{font-size:15px}
+    .exsq-n{display:flex;gap:6px;margin-top:4px}.exsq-n div{flex:1;background:#f4f7f7;border-radius:9px;padding:6px 4px;text-align:center}.exsq-n b{display:block;font-size:17px}.exsq-n span{font-size:11px;color:var(--muted)}.exsq-n .amb b{color:var(--amber)}
+    .exsq .pill{align-self:flex-start}.exmin .minis{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}.exmin .mini{min-width:0}</style>
+    <div class="card exmin" style="--a:var(--amber);margin-bottom:12px"><div class="minis">
+      ${mini('المراحل', fmtNum(stAll.length), 'slate', fmtNum(usable.length) + ' خطة')}${mini('اختبارات جاهزة', `${fmtNum(ready)}/${fmtNum(stAll.length)}`, 'blue', 'لها أسئلة')}
+      ${mini('بانتظار الاختبار', fmtNum(waiting.length), 'amber')}${mini('بانتظار التصحيح', fmtNum(att.filter(a => a.status === 'submitted').length), 'violet')}
+      ${mini('اختبارات مصحّحة', fmtNum(graded.length), 'blue')}${mini('نسبة الاجتياز', graded.length ? Math.round(graded.filter(a => a.passed).length / graded.length * 100) + '٪' : '—', 'green')}
+      ${mini('محالون للمشرف', fmtNum(referred.length), 'red', 'استنفدوا المحاولات')}${mini('اختبارات القبول', fmtNum(adm.length), 'slate')}
+    </div></div>
+    <div class="exgrid">${cards.join('')}</div>`;
+  $$('[data-exv]', el).forEach(b => b.onclick = () => { EX.view = b.dataset.exv; route(); });
+}
+// اختبارات القبول: صفحة مستقلة من مربعها
+function examAdm(box, X) {
+  const adm = X.exams.filter(e => e.kind === 'admission');
+  box.innerHTML = (`<div class="card c-violet" style="margin-bottom:10px"><div class="head"><h3>اختبارات القبول</h3><span class="hint">تُجرى عند المعلم أو يحلها المتقدم من صفحة «طلبي»، وتُختار لخطة من «إعداد التسجيل». من نجح يُقبل تلقائيًا</span><button class="btn sm gold" type="button" id="admNew">+ إنشاء اختبار قبول</button></div>
     ${adm.length ? `<div class="stcards">${adm.map(e => `<div class="stcard"><div class="sc-b"><div class="sc-e"><b>${esc(e.title)}</b>${e.active ? '' : ' <span class="pill bad">غير مفعّل</span>'}
       <div class="chipsm">${[e.dist === 'forms' ? 'نماذج متعددة' : 'بنك أسئلة', `${X.qCount[e.id] || 0} سؤال${e.question_count && e.dist !== 'forms' ? ' (يُسحب ' + e.question_count + ')' : ''}`, e.mode === 'online' ? 'عند المتقدم' : 'عند المعلم', `النجاح ${+e.pass_score}٪`, ...(e.mode === 'online' ? [e.duration_min ? e.duration_min + ' دقيقة' : 'بلا وقت'] : [])].map(t => `<span>${esc(t)}</span>`).join('')}</div>
       <div class="hint" data-admuse="${e.id}"></div></div>
@@ -1285,9 +1338,6 @@ function examStages(box, P, stages, X) {
   $('#admNew', box).onclick = () => { EX.edit = 'adm:new'; EX.editTab = 'settings'; route(); };
   $$('[data-admset]', box).forEach(b => b.onclick = () => { EX.edit = 'adm:' + b.dataset.admset; EX.editTab = 'settings'; route(); });
   $$('[data-admq]', box).forEach(b => b.onclick = () => { EX.edit = 'adm:' + b.dataset.admq; EX.editTab = 'questions'; route(); });
-  // محرر الاختبار صفحة كاملة مثل محرر الخطط
-  $$('[data-exset]', box).forEach(b => b.onclick = () => { EX.edit = b.dataset.exset; EX.editTab = 'settings'; route(); });
-  $$('[data-exq]', box).forEach(b => b.onclick = () => { EX.edit = X.exams.find(e => e.id === b.dataset.exq)?.stage_id; EX.editTab = 'questions'; route(); });
 }
 // إعدادات الاختبار وأسئلته في محرر الاختبار (exam.html)
 function examResults(box, P, stages, X, att, waiting, referred) {
@@ -1903,7 +1953,7 @@ SECTIONS.plans = async el => {
   const edit = SECTIONS.plans.edit, tab = SECTIONS.plans.tab; SECTIONS.plans.edit = null; SECTIONS.plans.tab = null;
   if (edit) {
     el.innerHTML = `${secHead(edit === 'new' ? 'خطة جديدة' : tab === 'assign' ? 'إضافة طلاب للخطة' : 'تعديل الخطة', 'التعديلات لا تؤثر على ما رُصد سابقًا', 'gold', `<button class="btn ghost sm" id="back">رجوع لقائمة الخطط</button>`)}
-      <iframe class="plan-frame" id="pf" src="plans.html?v=20261216b&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
+      <iframe class="plan-frame" id="pf" src="plans.html?v=20261216d&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#pf');
     const fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
