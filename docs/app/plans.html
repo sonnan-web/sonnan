@@ -818,6 +818,7 @@ async function tabExams() {
   const rangeOf = x => { const prev = sorted[sorted.indexOf(x) - 1]; return { from: prev?.end_value != null ? +prev.end_value + 1 : 1, to: x.end_value != null ? +x.end_value : null }; };
   const modeOf = x => !x.hold_enabled ? 'none' : x.pre_mode === 'task' ? 'task' : 'stop';
   const exLine = e => !e ? '<span class="pill plain">لا يوجد اختبار بعد</span> <span class="hint">يُنشأ من لوحة المشرف ← الاختبارات ← نماذج الاختبارات.</span>'
+    : !qCnt[e.id] ? `<span class="pill gold">${esc(e.title)}</span> <span class="pill warn">⚠ لم يُجهّز بعد: لا توجد أسئلة</span> <span class="hint">أسئلته وإعداداته من لوحة المشرف ← الاختبارات ← نماذج الاختبارات.</span>`
     : `<span class="pill gold">${esc(e.title)} · ${e.mode === 'oral' ? 'يُختبر عند المعلم' : 'يُختبر عند الطالب'} · النجاح ${+e.pass_score}٪ · ${e.max_attempts} محاولة${e.dist === 'forms' ? ' · نماذج متعددة' : ''}</span> ${qCnt[e.id] ? `<span class="pill ok">${qCnt[e.id]} سؤالًا</span>` : '<span class="pill warn">⚠ لا توجد أسئلة بعد</span>'} <span class="hint">أسئلته وإعداداته من لوحة المشرف ← الاختبارات ← نماذج الاختبارات.</span>`;
   $('#tab').innerHTML = `<div class="grid">
     <div class="note">قسّم الخطة إلى مراحل، ولكل مرحلة اختبار. إذا لم تضف مراحل تبقى الخطة طبيعية.</div>
