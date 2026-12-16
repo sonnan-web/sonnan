@@ -21,9 +21,9 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261216e">
+<link rel="stylesheet" href="app.css?v=20261216f">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=20261216e"></script>
+<script src="app.js?v=20261216f"></script>
 <style>
 /* تصميم الجوال أولًا: بطاقات مضغوطة، مهام اليوم في الأعلى، والتنقل أسفل الشاشة */
 body{font-size:14px;-webkit-tap-highlight-color:transparent}
@@ -343,7 +343,12 @@ SECTIONS.exam = async el => {
   });
   const submit = async auto => {
     if (done) return;
-    if (!auto) { const empty = paper.questions.filter(q => ans[q.id] == null || ans[q.id] === '' || (Array.isArray(ans[q.id]) && !ans[q.id].length)).length; if (!await A.confirmBox(empty ? `بقي ${empty} سؤال بلا إجابة. تسليم الاختبار؟` : 'تسليم الاختبار؟ لا يمكن التعديل بعد التسليم.', 'تسليم', false)) return; }
+    if (!auto) {
+      // أرقام الأسئلة التي لم يُجب عنها، حتى يرجع إليها قبل التسليم
+      const miss = paper.questions.map((q, i) => ans[q.id] == null || ans[q.id] === '' || (Array.isArray(ans[q.id]) && !ans[q.id].length) ? i + 1 : 0).filter(Boolean);
+      const msg = !miss.length ? 'تسليم الاختبار؟ لا يمكن التعديل بعد التسليم.'
+        : (miss.length === 1 ? `بقي السؤال رقم ${miss[0]} بلا إجابة.` : `بقي ${miss.length} أسئلة بلا إجابة، أرقامها: ${miss.join('، ')}.`) + ' تسليم الاختبار؟';
+      if (!await A.confirmBox(msg, 'تسليم', false)) { const q = el.querySelectorAll('#exf > .card')[miss[0] - 1]; if (q) q.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; } }
     if (done) return;
     done = true; clearInterval(timer);
     const { data: r, error: err } = await db.rpc('submit_exam', { p_attempt: paper.attempt, p_answers: ans });
@@ -353,7 +358,10 @@ SECTIONS.exam = async el => {
     setTimeout(() => location.reload(), 1500);
   };
   $('#exf', el).onsubmit = ev => { ev.preventDefault(); submit(false); };
-  const timer = paper.deadline ? setInterval(() => { const ms = new Date(paper.deadline) - Date.now(); if (!$('#tmr')) return clearInterval(timer); if (ms <= 0) { $('#tmr').textContent = 'انتهى الوقت'; return submit(true); } const m = Math.floor(ms / 60000), sec = Math.floor(ms / 1000) % 60; $('#tmr').textContent = `${m}:${String(sec).padStart(2, '0')} متبقية`; }, 1000) : null;
+  // رأس الاختبار (العنوان والمؤقت) يلتصق تحت الشريط العلوي، فيبقى المؤقت ظاهرًا أثناء النزول
+  const head = $('#tmr', el)?.closest('.card'), tb = document.querySelector('.topbar');
+  if (head) { head.style.top = (tb ? tb.offsetHeight : 0) + 'px'; head.style.zIndex = '19'; head.style.boxShadow = '0 6px 14px rgba(15,47,51,.12)'; }
+  const timer = paper.deadline ? setInterval(() => { const ms = new Date(paper.deadline) - Date.now(); if (!$('#tmr')) return clearInterval(timer); if (ms <= 0) { $('#tmr').textContent = 'انتهى الوقت'; return submit(true); } const m = Math.floor(ms / 60000), sec = Math.floor(ms / 1000) % 60, txt = `⏱ ${m}:${String(sec).padStart(2, '0')} متبقية`; $('#tmr').textContent = txt; $('#tmr').classList.toggle('bad', ms < 5 * 60000); }, 1000) : null;
 };
 SECTIONS.home = el => dash(el, 'home');
 SECTIONS.plan = el => dash(el, 'plan');
