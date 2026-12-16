@@ -21,9 +21,9 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261216o">
+<link rel="stylesheet" href="app.css?v=20261216p">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=20261216o"></script>
+<script src="app.js?v=20261216p"></script>
 <style>
 /* تصميم الجوال أولًا: بطاقات مضغوطة، مهام اليوم في الأعلى، والتنقل أسفل الشاشة */
 body{font-size:14px;-webkit-tap-highlight-color:transparent}
@@ -512,7 +512,7 @@ SECTIONS.leave = async el => {
   const LMAX = P ? A.discRules(P).leaveMax : null, WDS = P?.workdays || [0, 1, 2, 3, 4];
   const studyDays = (f, t) => { let n = 0; if (!f || !t || t < f) return 0; for (let d = f, g = 0; d <= t && g++ < 400; d = A.addDays(d, 1)) if (WDS.includes(new Date(d + 'T12:00:00Z').getUTCDay())) n++; return n; };
   // رسالة مختصرة: لا تذكر الحد ولا متى تُقبل الإجازة
-  const shortTxt = () => 'هذا <b>استئذان</b> يكون عن طريق معلمك، تواصل معه على الخاص.';
+  const shortTxt = () => 'هذا الإجراء يتطلب استئذاناً مباشراً من معلمك، لذا يُرجى التواصل معه على الخاص.';
   el.innerHTML = `<div class="lvhero"><b>طلب إجازة</b><span>يصل طلبك لإدارة البرنامج، ويصلك إشعار بالقرار. الإجازة المقبولة لا تُحسب تعثرًا ولا واجب فيها، وتتأخر نهاية خطتك بقدرها.</span></div>
     <form class="card lvform" id="lf">
       <div class="lvdates"><label for="lF"><span>من</span><input id="lF" type="date" value="${TODAY}" min="${TODAY}" required></label><i>←</i><label for="lT"><span>إلى</span><input id="lT" type="date" value="${TODAY}" min="${TODAY}" required></label></div>
@@ -535,7 +535,7 @@ SECTIONS.leave = async el => {
     e.preventDefault();
     const f = $('#lF').value, t = $('#lT').value;
     if (!f || !t || t < f) return toast('تاريخ النهاية يجب ألا يسبق البداية', true);
-    if (LMAX != null && studyDays(f, t) <= LMAX) return toast('هذا استئذان يكون عن طريق معلمك، تواصل معه على الخاص', true);
+    if (LMAX != null && studyDays(f, t) <= LMAX) return toast('هذا الإجراء يتطلب استئذاناً مباشراً من معلمك، لذا يُرجى التواصل معه على الخاص.', true);
     const { error } = await withAuth(() => db.from('leave_requests').insert({ student_id: stu.id, date_from: f, date_to: t, reason: $('input[name=lR]:checked').value, details: $('#lD').value.trim() || null }));
     if (error) return toast('لم يُرسل: ' + error.message, true);
     toast('أُرسل الطلب'); route(true);
