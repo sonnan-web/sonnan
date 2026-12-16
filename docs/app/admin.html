@@ -21,13 +21,13 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261216k">
+<link rel="stylesheet" href="app.css?v=20261216l">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="app.js?v=20261216k"></script>
-<link rel="stylesheet" href="intro.css?v=20261216k">
-<script src="intro.js?v=20261216k"></script>
-<script src="admissions.js?v=20261216k"></script>
+<script src="app.js?v=20261216l"></script>
+<link rel="stylesheet" href="intro.css?v=20261216l">
+<script src="intro.js?v=20261216l"></script>
+<script src="admissions.js?v=20261216l"></script>
 <style>
 .plan-frame{width:100%;min-height:80vh;border:0;border-radius:12px;background:transparent}
 .cols-chart{display:flex;gap:3px;height:150px;align-items:stretch;overflow-x:auto;padding-bottom:2px}
@@ -1007,11 +1007,12 @@ SECTIONS.leaves = async el => {
   dataTable($('#lTbl'), { rows, sortKey: 'from', dir: -1, pageSize: 150, cols: [
     { key: 'name', label: 'الطالب' },
     // الحالة والقرار في البداية حتى لا تدفعهما التفاصيل الطويلة خارج الشاشة
-    { key: 'st', label: 'الحالة', filter: true, html: r => r.l.status === 'pending' ? `<span class="lv-act"><button class="btn ok sm" data-ap="${r.l.id}">✓ قبول</button><button class="btn danger sm" data-rj="${r.l.id}">✗ رفض</button></span>` : leavePill(r.l.status) },
+    { key: 'st', label: 'الحالة', filter: true, html: r => r.l.status === 'pending' ? `<span class="lv-act"><button class="btn ok sm" data-ap="${r.l.id}">✓ قبول</button><button class="btn danger sm" data-rj="${r.l.id}">✗ رفض</button><button class="btn gold sm" data-rp="${r.l.id}">💬 رد</button></span>` : leavePill(r.l.status) + (r.l.decision_note ? `<span class="lv-det hint" title="رد المشرف: اضغط لعرضه كاملًا">💬 ${esc(r.l.decision_note)}</span>` : '') },
     { key: 'teacher', label: 'المعلم', filter: true }, { key: 'from', label: 'من', html: r => A.greg(r.from) }, { key: 'to', label: 'إلى', html: r => A.greg(r.to) },
     { key: 'days', label: 'الأيام', num: true },
     { key: 'reason', label: 'السبب' }, { key: 'details', label: 'التفاصيل', html: r => r.details ? `<span class="lv-det" title="اضغط لعرض النص كاملًا">${esc(r.details)}</span>` : '' }],
-    after: root => { $$('.lv-det', root).forEach(d => d.onclick = () => d.classList.toggle('open')); $$('[data-ap]', root).forEach(b => b.onclick = () => decideLeave(b.dataset.ap, 'approved')); $$('[data-rj]', root).forEach(b => b.onclick = () => decideLeave(b.dataset.rj, 'rejected')); } });
+    after: root => { $$('.lv-det', root).forEach(d => d.onclick = () => d.classList.toggle('open')); $$('[data-ap]', root).forEach(b => b.onclick = () => decideLeave(b.dataset.ap, 'approved')); $$('[data-rj]', root).forEach(b => b.onclick = () => decideLeave(b.dataset.rj, 'rejected'));
+      $$('[data-rp]', root).forEach(b => b.onclick = () => replyLeave(rows.find(r => r.l.id === b.dataset.rp))); } });
   cardFull($('#lCard'));
   const afterHol = () => { D.metrics = null; D.ds = null; D.loaded = false; route(); };
   $$('[data-hdel]', el).forEach(b => b.onclick = async () => { if (!await confirmBox('حذف هذه الإجازة العامة؟ ستعود أيامها أيام خطة عادية.', 'حذف')) return; const { error } = await db.from('holidays').delete().eq('id', b.dataset.hdel); if (error) return toast(error.message, true); toast('حُذفت الإجازة'); afterHol(); });
@@ -1040,11 +1041,23 @@ SECTIONS.leaves = async el => {
     $('#lGo', root).onclick = async () => { const { error } = await db.from('leave_requests').insert({ student_id: $('#lS', root).value, date_from: $('#lF', root).value, date_to: $('#lT', root).value, reason: $('#lR', root).value || 'إجازة', status: 'approved', decided_by: me.id, decided_at: new Date().toISOString() }); if (error) return toast(error.message, true); toast('سُجّلت الإجازة'); closeDrawer(); route(); };
   });
 };
-async function decideLeave(id, status) {
-  const { data: l, error } = await db.from('leave_requests').update({ status, decided_by: me.id, decided_at: new Date().toISOString() }).eq('id', id).select('student_id, date_from, date_to').single();
+// «رد»: يكتب المشرف رسالة للطالب ثم يقبل أو يرفض، فتصل الرسالة مع القرار
+function replyLeave(r) {
+  if (!r) return;
+  drawer('الرد على طلب الإجازة: ' + r.name, `<div class="card" style="padding:8px 12px"><b>${esc(r.name)}</b><div class="hint">${A.greg(r.from)}${r.to !== r.from ? ' – ' + A.greg(r.to) : ''} · ${r.days === 1 ? 'يوم واحد' : r.days === 2 ? 'يومان' : r.days + ' أيام'} · ${esc(r.reason || '')}</div>${r.details ? `<div class="small" style="margin-top:4px">${esc(r.details)}</div>` : ''}</div>
+    <label class="f" for="lvNote">رسالتك للطالب<textarea id="lvNote" rows="4" placeholder="مثال: نسأل الله لك الشفاء، وتم قبول إجازتك"></textarea></label>
+    <p class="hint">تصل الرسالة للطالب مع القرار في الإشعار، وتظهر في صفحة الإجازة عنده.</p>
+    <div class="row" style="gap:8px;justify-content:flex-start"><button class="btn ok" id="lvOk">✓ قبول</button><button class="btn danger" id="lvNo">✗ رفض</button></div>`, root => {
+    const go = st => { const note = $('#lvNote', root).value.trim(); if (!note) return toast('اكتب الرد أولًا', true); $('#lvOk', root).disabled = $('#lvNo', root).disabled = true; closeDrawer(); decideLeave(r.l.id, st, note); };
+    $('#lvOk', root).onclick = () => go('approved'); $('#lvNo', root).onclick = () => go('rejected');
+    setTimeout(() => $('#lvNote', root).focus(), 50);
+  });
+}
+async function decideLeave(id, status, note) {
+  const { data: l, error } = await db.from('leave_requests').update({ status, decided_by: me.id, decided_at: new Date().toISOString(), decision_note: note || null }).eq('id', id).select('student_id, date_from, date_to').single();
   if (error) return toast(error.message, true);
   const s = D.studentById[l.student_id];
-  if (s) await notify([s.user_id], 'leave_decided', status === 'approved' ? 'قُبل طلب إجازتك' : 'رُفض طلب إجازتك', `طلب الإجازة من ${A.greg(l.date_from)} إلى ${A.greg(l.date_to)}: ${status === 'approved' ? 'مقبول' : 'مرفوض'}.`, ['inbox', 'email', 'push'], 'leave:' + id);
+  if (s) await notify([s.user_id], 'leave_decided', status === 'approved' ? 'قُبل طلب إجازتك' : 'رُفض طلب إجازتك', `طلب الإجازة من ${A.greg(l.date_from)} إلى ${A.greg(l.date_to)}: ${status === 'approved' ? 'مقبول' : 'مرفوض'}.${note ? '\nرسالة المشرف: ' + note : ''}`, ['inbox', 'email', 'push'], 'leave:' + id);
   const { count } = await db.from('leave_requests').select('id', { count: 'exact', head: true }).eq('status', 'pending'); D.pendingLeaves = count || 0;
   toast(status === 'approved' ? 'قُبل الطلب وأُشعر الطالب' : 'رُفض الطلب وأُشعر الطالب'); route();
 }
@@ -1212,7 +1225,7 @@ SECTIONS.exams = el => {
   EX.tab = 'stages';
   if (EX.edit) { const sid = EX.edit, tab = EX.editTab || 'settings'; EX.edit = null;
     el.innerHTML = `${secHead('محرر الاختبار', 'الإعدادات والأسئلة والاستيراد من الإكسل والمعاينة', 'amber', `<button class="btn ghost sm" id="back">‹ كل الاختبارات</button>`)}
-      <iframe class="plan-frame" id="ef" src="exam.html?v=20261216k&embed=1&${String(sid).startsWith('adm:') ? (sid === 'adm:new' ? 'admission=1' : 'exam=' + encodeURIComponent(sid.slice(4))) : 'stage=' + encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
+      <iframe class="plan-frame" id="ef" src="exam.html?v=20261216l&embed=1&${String(sid).startsWith('adm:') ? (sid === 'adm:new' ? 'admission=1' : 'exam=' + encodeURIComponent(sid.slice(4))) : 'stage=' + encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#ef'), fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
     f.onload = () => { fit(); try { new ResizeObserver(fit).observe(f.contentDocument.body); } catch (e) {} };
@@ -1956,7 +1969,7 @@ SECTIONS.plans = async el => {
   const edit = SECTIONS.plans.edit, tab = SECTIONS.plans.tab; SECTIONS.plans.edit = null; SECTIONS.plans.tab = null;
   if (edit) {
     el.innerHTML = `${secHead(edit === 'new' ? 'خطة جديدة' : tab === 'assign' ? 'إضافة طلاب للخطة' : 'تعديل الخطة', 'التعديلات لا تؤثر على ما رُصد سابقًا', 'gold', `<button class="btn ghost sm" id="back">رجوع لقائمة الخطط</button>`)}
-      <iframe class="plan-frame" id="pf" src="plans.html?v=20261216k&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
+      <iframe class="plan-frame" id="pf" src="plans.html?v=20261216l&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#pf');
     const fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };

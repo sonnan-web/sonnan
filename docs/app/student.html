@@ -21,9 +21,9 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261216k">
+<link rel="stylesheet" href="app.css?v=20261216l">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=20261216k"></script>
+<script src="app.js?v=20261216l"></script>
 <style>
 /* تصميم الجوال أولًا: بطاقات مضغوطة، مهام اليوم في الأعلى، والتنقل أسفل الشاشة */
 body{font-size:14px;-webkit-tap-highlight-color:transparent}
@@ -519,7 +519,7 @@ SECTIONS.leave = async el => {
     <div class="h3row"><h3>طلباتي</h3><span>${(data || []).length ? (data || []).length + ' طلب' : ''}</span></div>
     ${(data || []).map(l => { const n = days(l.date_from, l.date_to), st = ST[l.status] || ['', 'plain']; return `<div class="lvitem ${st[1]}">
       <div class="lvd"><b>${A.greg(l.date_from).split(' ').slice(0, 2).join(' ')}</b><span>${dTxt(n)}</span></div>
-      <div class="lvt"><b>${esc(l.reason)}</b><span>${A.greg(l.date_from)}${l.date_to !== l.date_from ? ' – ' + A.greg(l.date_to) : ''}</span>${l.details ? `<span>${esc(l.details)}</span>` : ''}</div>
+      <div class="lvt"><b>${esc(l.reason)}</b><span>${A.greg(l.date_from)}${l.date_to !== l.date_from ? ' – ' + A.greg(l.date_to) : ''}</span>${l.details ? `<span>${esc(l.details)}</span>` : ''}${l.decision_note ? `<span class="lvnote">💬 رد الإدارة: ${esc(l.decision_note)}</span>` : ''}</div>
       <span class="pill ${st[1]}">${st[0]}</span></div>`; }).join('') || '<div class="empty">لا توجد طلبات بعد.</div>'}`;
   const upd = () => { const n = days($('#lF').value, $('#lT').value); $('#lN').textContent = n ? dTxt(n) : 'تاريخ النهاية قبل البداية'; $('#lN').classList.toggle('bad', !n); };
   $('#lF').onchange = () => { if ($('#lT').value < $('#lF').value) $('#lT').value = $('#lF').value; $('#lT').min = $('#lF').value; upd(); };
