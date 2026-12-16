@@ -805,6 +805,9 @@ async function tabExams() {
   $('#tab').innerHTML = '<div class="loading">جارٍ التحميل…</div>';
   const [{ data: st }, { data: ex }] = await Promise.all([db.from('plan_stages').select('*').eq('plan_id', P.id).order('seq'), db.from('exams').select('*')]);
   const stages = st || [], exBy = Object.fromEntries((ex || []).map(e => [e.stage_id, e]));
+  // عدد أسئلة كل اختبار: النموذج بلا أسئلة يظهر بتنبيه حتى لا يبدو جاهزًا
+  const stIds = new Set(stages.map(x => x.id)), myEx = (ex || []).filter(e => stIds.has(e.stage_id)), qCnt = {};
+  if (myEx.length) { const { data: qs } = await db.from('exam_questions').select('exam_id').in('exam_id', myEx.map(e => e.id)); (qs || []).forEach(q => qCnt[q.exam_id] = (qCnt[q.exam_id] || 0) + 1); }
   if (!S.tasks) tasksFromCols();
   const numCols = S.tasks.flatMap(T => T.cols.filter(c => c.value_type === 'number').map(c => [c, T]));
   const cOpt = (sel, empty) => `<option value="">${empty}</option>` + numCols.map(([c, T]) => `<option value="${c.id}"${c.id === sel ? ' selected' : ''}>${esc(taskTitle(T))} · ${esc(c.header.trim())}</option>`).join('');
@@ -815,7 +818,7 @@ async function tabExams() {
   const rangeOf = x => { const prev = sorted[sorted.indexOf(x) - 1]; return { from: prev?.end_value != null ? +prev.end_value + 1 : 1, to: x.end_value != null ? +x.end_value : null }; };
   const modeOf = x => !x.hold_enabled ? 'none' : x.pre_mode === 'task' ? 'task' : 'stop';
   const exLine = e => !e ? '<span class="pill plain">لا يوجد اختبار بعد</span> <span class="hint">يُنشأ من لوحة المشرف ← الاختبارات ← نماذج الاختبارات.</span>'
-    : `<span class="pill gold">${esc(e.title)} · ${e.mode === 'oral' ? 'يُختبر عند المعلم' : 'يُختبر عند الطالب'} · النجاح ${+e.pass_score}٪ · ${e.max_attempts} محاولة${e.dist === 'forms' ? ' · نماذج متعددة' : ''}</span> <span class="hint">أسئلته وإعداداته من لوحة المشرف ← الاختبارات ← نماذج الاختبارات.</span>`;
+    : `<span class="pill gold">${esc(e.title)} · ${e.mode === 'oral' ? 'يُختبر عند المعلم' : 'يُختبر عند الطالب'} · النجاح ${+e.pass_score}٪ · ${e.max_attempts} محاولة${e.dist === 'forms' ? ' · نماذج متعددة' : ''}</span> ${qCnt[e.id] ? `<span class="pill ok">${qCnt[e.id]} سؤالًا</span>` : '<span class="pill warn">⚠ لا توجد أسئلة بعد</span>'} <span class="hint">أسئلته وإعداداته من لوحة المشرف ← الاختبارات ← نماذج الاختبارات.</span>`;
   $('#tab').innerHTML = `<div class="grid">
     <div class="note">قسّم الخطة إلى مراحل، ولكل مرحلة اختبار. إذا لم تضف مراحل تبقى الخطة طبيعية.</div>
     ${stages.map((x, i) => { const b = stageBoundsP(x), e = exBy[x.id], m = modeOf(x), rg = rangeOf(x); return `<div class="tcard" data-sid="${x.id}">
