@@ -546,6 +546,14 @@
     return { ...st, total: m?.stumbles || 0, window: st.per.label, last: (m?.stumble_dates || [])[0] || null };
   }
   // الاستئذان في المدة: من أيام المسار (استئذان مقبول أو مستأذن عند المعلم)
+  // رسالة الإجراء الجاهزة: قالب لكل خطة في «نظام الانضباط» بمتغيرات بين قوسين {…}
+  const ACT_MSG_VARS = [['الاسم', 'الاسم الأول للطالب'], ['البرنامج', 'اسم الخطة'], ['المعلم', 'اسم معلمه'], ['التعثر', 'مثل: تعثر 3 أيام في التسميع'], ['الفترة', 'من أول المدة حتى يوم الإجراء'], ['المستحق', 'من سُلّم الانضباط، مثل: إنذار أول'], ['الاستئذان', 'عدد مرات الاستئذان في المدة، مثل: 3 من 4']];
+  const ACT_MSG_DEFAULT = 'السلام عليكم ورحمة الله {الاسم}،\nلاحظنا {التعثر} {الفترة}.\nوبحسب نظام الانضباط في البرنامج يترتب على ذلك: {المستحق}.\nنسأل الله أن يعينك ويبارك في وقتك وجهدك.\nما الذي يعيقك عن مواصلة الخطة؟\n\nإدارة برنامج {البرنامج}';
+  // السطر الذي فيه متغير فارغ يُحذف كله، فلا تظهر جملة ناقصة
+  function fillActMsg(tpl, vals) {
+    return String(tpl || ACT_MSG_DEFAULT).split('\n').filter(line => { const ks = [...line.matchAll(/\{([^{}]+)\}/g)].map(m => m[1].trim()); return !ks.some(k => k in vals && !String(vals[k] ?? '').trim()); })
+      .map(line => line.replace(/\{([^{}]+)\}/g, (m, k) => (k.trim() in vals ? String(vals[k.trim()]) : m))).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  }
   function leaveInfo(assign, P, per) {
     const R = discRules(P), used = (assign?.tl || []).filter(r => r.kind === 'leave' && r.dt >= per.from && r.dt <= per.to).length;
     return { used, max: R.leaveMax, over: R.leaveMax != null ? Math.max(0, used - R.leaveMax) : 0 };
@@ -1291,5 +1299,5 @@
 
   window.App = { SUPABASE_URL, SUPABASE_KEY, setBrand, paintBrand, brandUrl: () => brandUrl, setBrandNames, brandNames: () => ({ ...brandNames }), exportXlsx, recordWidget, loadPlansFull, setupPWA, installSheet, pushSheet, enableFlow, enableBanner, enablePush, pushState, isIOS, isAndroid, isMobile, isStandalone, donut, tally, PALETTE, topIcons, refreshBell, openInbox, profileSection, ICON, db, $, $$, esc, norm, fmtNum, todayMakkah, nowMakkahHM, meetHref, dowMakkah, addDays, daysBetween, hijri, greg, dayName, DAYS, workdaysBetween,
     STATUS, statusPill, recStatus, STU_STATUS, toast, fetchAll, requireRole, passMe, homeOf, logout, dataTable, fullscreenBtn, drawer, closeDrawer, confirmBox, examIntro, examGuard, rpcBeacon, examStayBar,
-    linkify, markStepper, wireSteppers, unionCount, planDayFor, loadTimeline, timelineRows, tlAt, tView, sepMode, measureSide, dueRange, holdOn, stageBounds, stageStatus, stagePanelHtml, daysAr, duePhrase, levelColor, levelPill, preTaskFor, oralExam, formName, studentPanel, finishDate, finishText, stumbleInfo, discRules, periodFor, periodName, ladder, ladderExample, discStatus, leaveInfo, ordinal, trackVisit, startTracking, autoFresh, zoneCountry, devicePlatform, BASIS, isRecitationDay, TASKS, taskName, unitOf, mainTask, groupTasks, fmtTaskVal, taskAmount, taskDetails, normWeights, taskWeight, gradeWeight, isViewOnly, gradedTasks, commitParties, commitTasks, dayDegrees, execTasks, dayExec, sessionScore, svg };
+    linkify, markStepper, wireSteppers, unionCount, planDayFor, loadTimeline, timelineRows, tlAt, tView, sepMode, measureSide, dueRange, holdOn, stageBounds, stageStatus, stagePanelHtml, daysAr, duePhrase, levelColor, levelPill, preTaskFor, oralExam, formName, studentPanel, finishDate, finishText, stumbleInfo, discRules, periodFor, periodName, ladder, ladderExample, discStatus, leaveInfo, ordinal, ACT_MSG_VARS, ACT_MSG_DEFAULT, fillActMsg, trackVisit, startTracking, autoFresh, zoneCountry, devicePlatform, BASIS, isRecitationDay, TASKS, taskName, unitOf, mainTask, groupTasks, fmtTaskVal, taskAmount, taskDetails, normWeights, taskWeight, gradeWeight, isViewOnly, gradedTasks, commitParties, commitTasks, dayDegrees, execTasks, dayExec, sessionScore, svg };
 })();

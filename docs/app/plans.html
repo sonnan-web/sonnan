@@ -758,6 +758,13 @@ function parseSheet(fileName, aoa) {
 // ---------- ٥. نظام الانضباط ----------
 // ضوابط الخطة: مدة العدّ، ومستويات كل مسار بأسمائك، والاستئذان والتعويض. تُحفظ مع زر «حفظ الخطة».
 // نسخة من دالتي app.js (هذه الصفحة لا تحمّل app.js): قراءة ضوابط الانضباط (الصيغة الحديثة أو القديمة) ومثال سلّم المستويات
+// رسالة الإجراء الجاهزة (نسخة مما في app.js؛ هذه الصفحة لا تحمّله)
+const ACT_MSG_VARS = [['الاسم', 'الاسم الأول للطالب'], ['البرنامج', 'اسم الخطة'], ['المعلم', 'اسم معلمه'], ['التعثر', 'مثل: تعثر 3 أيام في التسميع'], ['الفترة', 'من أول المدة حتى يوم الإجراء'], ['المستحق', 'من سُلّم الانضباط، مثل: إنذار أول'], ['الاستئذان', 'عدد مرات الاستئذان في المدة، مثل: 3 من 4']];
+const ACT_MSG_DEFAULT = 'السلام عليكم ورحمة الله {الاسم}،\nلاحظنا {التعثر} {الفترة}.\nوبحسب نظام الانضباط في البرنامج يترتب على ذلك: {المستحق}.\nنسأل الله أن يعينك ويبارك في وقتك وجهدك.\nما الذي يعيقك عن مواصلة الخطة؟\n\nإدارة برنامج {البرنامج}';
+function fillActMsg(tpl, vals) {
+  return String(tpl || ACT_MSG_DEFAULT).split('\n').filter(line => { const ks = [...line.matchAll(/\{([^{}]+)\}/g)].map(m => m[1].trim()); return !ks.some(k => k in vals && !String(vals[k] ?? '').trim()); })
+    .map(line => line.replace(/\{([^{}]+)\}/g, (m, k) => (k.trim() in vals ? String(vals[k.trim()]) : m))).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
 const DA = {
   discRules(P) {
     const R = P?.discipline_rules || {}, num = v => v == null || v === '' || isNaN(+v) ? null : +v, tracks = [];
@@ -800,6 +807,12 @@ function tabDiscipline() {
       <label class="f">مهلة تعويض الاستئذان <span class="hint">أيام يُسمح فيها للمعلم بتعويض يوم الاستئذان؛ بعدها يبقى «مستأذن» ولا يُحسب تعثرًا. فارغ = مثل مهلة تعويض التعثر</span><input type="number" min="0" data-r="leave_makeup_days" value="${v(R.leaveMakeup)}"></label></div>
       <div class="g2"><label class="f">مهلة تعويض التعثر <span class="hint">أيام يُسمح فيها للمعلم بتعويض يوم التعثر</span><input type="number" min="0" data-r="makeup_within_days" value="${v(R.makeup)}"></label>
       <label class="f">إذا عوّض الطالب يوم التعثر <span class="hint">في الحالتين يظهر اليوم «معوَّض»</span><select data-r="makeup_keeps_stumble"><option value=""${R.keepStumble ? '' : ' selected'}>يُلغى التعثر ولا يُحسب عليه</option><option value="true"${R.keepStumble ? ' selected' : ''}>يبقى التعثر محسوبًا في الانضباط</option></select></label></div></fieldset>
+    <fieldset class="c-green"><legend>رسالة الإجراء الجاهزة</legend>
+      <p class="hint">تُكتب تلقائيًا للطالب عند «اتخاذ إجراء» (واتساب وإشعار المنصة والبريد). عدّل النص كما تشاء (دعاء، توجيه…)، والكلمات بين القوسين تبقى في مكانها وتُستبدل بقيم الطالب. السطر الذي متغيره فارغ يُحذف كله (مثلًا لا يستحق شيئًا بعد).</p>
+      <div class="chips" id="amVars" style="margin:6px 0">${ACT_MSG_VARS.map(([k, d]) => `<button type="button" class="btn ghost sm" data-amv="${k}" title="${esc(d)}">{${k}}</button>`).join('')}</div>
+      <textarea id="amTpl" rows="8" dir="rtl" style="width:100%">${esc(Dr.msg_template || ACT_MSG_DEFAULT)}</textarea>
+      <div class="row" style="justify-content:flex-start;gap:6px;margin-top:6px"><button class="btn ghost sm" type="button" id="amReset">استعادة النص الافتراضي</button><span class="hint" id="amState"></span></div>
+      <p class="small" style="margin-top:8px"><b>معاينة بقيم مثال:</b></p><div id="amPv" class="small" style="white-space:pre-line;background:#F3F7F7;border-radius:10px;padding:10px 12px;line-height:1.9"></div></fieldset>
     <details class="card" style="padding:10px 14px"><summary><b>كيف يعمل نظام الانضباط؟</b></summary><ul class="small" style="margin:8px 0 0;padding-inline-start:18px;line-height:2">
       <li><b>يوم التعثر:</b> يوم من أيام الخطة لم يُرصد فيه شيء، بلا استئذان مقبول ولا تعويض في المهلة. واليوم الناقص (نفّذ أقل من الواجب) ليس تعثرًا.</li>
       <li>المستوى الأول يُحسب من أيام التعثر: «كل 3 أيام تعثر ← تنبيه». وكل مستوى بعده يُحسب من الذي قبله: «كل 2 تنبيه ← إنذار».</li>
@@ -822,6 +835,18 @@ function tabDiscipline() {
   ['recitation', 'execution'].forEach(drawLv);
   $$('[data-addlv]').forEach(b => b.onclick = () => { LV[b.dataset.addlv].push({ name: '', every: 2 }); commitLv(); drawLv(b.dataset.addlv); });
   $$('[data-sug]').forEach(b => b.onclick = () => { LV[b.dataset.sug] = LV_SUGGEST[b.dataset.sug].map(x => ({ ...x })); commitLv(); drawLv(b.dataset.sug); });
+  // رسالة الإجراء: الفارغ أو المطابق للافتراضي لا يُحفظ (فيتبع الافتراضي إن تغيّر)
+  const amSample = () => { const L = (LV.recitation.length ? LV.recitation : LV.execution).filter(x => x.name), lv = L[1] || L[0];
+    return { 'الاسم': 'محمد', 'البرنامج': P.name || 'البرنامج', 'المعلم': 'أ. أحمد', 'التعثر': 'تعثر 3 أيام في التسميع', 'الفترة': 'خلال الفترة من 01/12/2026م إلى 17/12/2026م', 'المستحق': lv ? lv.name + (L.length > 1 && lv !== L[L.length - 1] ? ' أول' : '') : '', 'الاستئذان': R.leaveMax != null ? `2 من ${R.leaveMax}` : '2' }; };
+  const amSync = () => { const t = $('#amTpl').value; $('#amPv').textContent = fillActMsg(t, amSample());
+    const unk = [...t.matchAll(/\{([^{}]+)\}/g)].map(m => m[1].trim()).filter(k => !ACT_MSG_VARS.some(v => v[0] === k));
+    $('#amState').textContent = (t.trim() && t.trim() !== ACT_MSG_DEFAULT ? 'نص مخصص لهذه الخطة' : 'النص الافتراضي') + (unk.length ? ` · متغير غير معروف: {${unk.join('} {')}} يبقى كما هو` : ''); };
+  const amCommit = () => { const t = $('#amTpl').value.trim(); if (!t || t === ACT_MSG_DEFAULT) delete Dr.msg_template; else Dr.msg_template = t; markDirty(); amSync(); };
+  $('#amTpl').addEventListener('input', amCommit);
+  $$('[data-amv]').forEach(b => b.onclick = () => { const ta = $('#amTpl'), v = '{' + b.dataset.amv + '}', a = ta.selectionStart ?? ta.value.length, z = ta.selectionEnd ?? a;
+    ta.value = ta.value.slice(0, a) + v + ta.value.slice(z); ta.focus(); ta.selectionStart = ta.selectionEnd = a + v.length; amCommit(); });
+  $('#amReset').onclick = () => { $('#amTpl').value = ACT_MSG_DEFAULT; amCommit(); };
+  amSync();
   const per = () => { $('#pdW').style.display = $('[data-r=period]').value === 'days' ? '' : 'none'; }; per();
   $$('[data-r]').forEach(i => i.addEventListener(i.tagName === 'SELECT' ? 'change' : 'input', () => {
     const k = i.dataset.r; Dr[k] = i.type === 'number' ? (i.value === '' ? null : +i.value) : i.value || null;
