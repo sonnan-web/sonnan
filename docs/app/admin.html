@@ -21,13 +21,13 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261216r">
+<link rel="stylesheet" href="app.css?v=20261217a">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="app.js?v=20261216r"></script>
-<link rel="stylesheet" href="intro.css?v=20261216r">
-<script src="intro.js?v=20261216r"></script>
-<script src="admissions.js?v=20261216r"></script>
+<script src="app.js?v=20261217a"></script>
+<link rel="stylesheet" href="intro.css?v=20261217a">
+<script src="intro.js?v=20261217a"></script>
+<script src="admissions.js?v=20261217a"></script>
 <style>
 .plan-frame{width:100%;min-height:80vh;border:0;border-radius:12px;background:transparent}
 .cols-chart{display:flex;gap:3px;height:150px;align-items:stretch;overflow-x:auto;padding-bottom:2px}
@@ -78,7 +78,7 @@ const NAV = [
   ['التشغيل اليومي', [['home', 'الرئيسية', 'home'], ['daily', 'المتابعة اليومية للتسميع', 'mic'], ['dexec', 'المتابعة اليومية للواجب', 'exam'], ['recs', 'سجل رصد المعلم', 'list'], ['srecs', 'سجل رصد الطالب', 'book']]],
   ['الطلاب', [['students', 'الطلاب وملفاتهم', 'users'], ['leaves', 'الإجازات', 'leave'], ['actions', 'إجراءات المشرف', 'bell'], ['honor', 'لوحة الشرف', 'star']]],
   ['القبول والتسجيل', [['apps', 'طلبات التسجيل', 'users'], ['landing', 'الصفحة التعريفية', 'book'], ['admplans', 'برامج التسجيل', 'plan']]],
-  ['البرامج', [['plans', 'خطط البرامج', 'plan'], ['discipline', 'نظام الانضباط', 'alert']]],
+  ['البرامج', [['plans', 'خطط البرامج', 'plan']]],
   ['الاختبارات', [['exams', 'نماذج الاختبارات', 'exam'], ['examScores', 'درجات الاختبارات', 'list']]],
   ['المعلمون والفترات', [['teachers', 'المعلمون', 'teacher'], ['rooms', 'الفترات والغرف الصوتية', 'room']]],
   ['الإشعارات', [['notify', 'إرسال إشعار', 'bell'], ['ntlog', 'سجل الإشعارات', 'list'], ['nttpl', 'القوالب', 'book'], ['ntmail', 'البريد الإلكتروني', 'bell']]],
@@ -1104,91 +1104,7 @@ const foldHelp = (title, lines) => `<details class="card" style="margin-top:10px
 const DISC_HELP = ['<b>يوم التعثر:</b> يوم من أيام الخطة لم يُرصد فيه شيء نهائيًا، بلا استئذان مقبول ولا تعويض في المهلة.', 'اليوم الناقص (نفّذ أقل من الواجب) ليس تعثرًا.', 'الاستئذان الزائد على الحد يُحسب تعثرًا.',
   'لكل مسار حسابه: <b>التسميع</b> يرصده المعلم، و<b>التنفيذ</b> يعلّم عليه الطالب إذا كان تنفيذه يُحتسب في الخطة.', 'المستوى الأول يُحسب من أيام التعثر، وكل مستوى بعده من الذي قبله.', 'العدّ هنا يبدأ من جديد في كل مدة، وباقي المنصة يعرض أيام التعثر كاملة.',
   'لا يصل شيء للطالب إلا بعد اعتمادك بزر «إصدار».'];
-SECTIONS.discipline = async el => {
-  await loadRecs();
-  const TR = await loadTracks(true);
-  if (!el.isConnected) return;
-  const plans = D.plans.filter(p => p.status !== 'archived' || actives().some(s => s.assign?.plan_id === p.id));
-  const P = DSC.plan ? D.planById[DSC.plan] : null;
-  if (!P) {
-    const withR = plans.filter(hasRules), without = plans.filter(p => !hasRules(p));
-    el.innerHTML = `${secHead('نظام الانضباط', 'ضوابط التنبيهات والإنذارات والاستئذان لكل خطة', 'red', `<button class="btn gold sm" id="dAdd" type="button">+ إضافة ضوابط</button>`)}
-      <div class="dcards">${withR.map(p => { const R = A.discRules(p), days = n => n === 1 ? 'يوم واحد' : n === 2 ? 'يومان' : n > 2 && n < 11 ? n + ' أيام' : n + ' يومًا';
-        const trk = t => { const n = t.levels.length; return `<div class="dtrack"><div class="dt-h"><b>${esc(t.label)}</b><span>على ${esc(t.who)}</span></div>
-          ${n ? `<ol class="dlv">${t.levels.map((L, i) => { const last = n > 1 && i === n - 1; return `<li>${A.levelPill(i, n, esc(L.name))}<span>${i === 0 ? `كل <b>${days(L.every)}</b> تعثر` : `كل <b>${L.every}</b> من «${esc(t.levels[i - 1].name)}»`}${last ? ' ← يُستحق به الفصل' : ''}</span></li>`; }).join('')}</ol>` : '<p class="hint">لم تُحدَّد مستوياته بعد.</p>'}</div>`; };
-        const rule = (k, v) => v == null || v === '' ? '' : `<div class="drule"><span>${k}</span><b>${v}</b></div>`;
-        return `<div class="dcard"><div class="dc-h"><div><b>${esc(p.name)}</b><span>مدة العدّ: ${esc(A.periodName(R))}</span></div><button class="btn gold sm" data-dp="${p.id}" type="button">تعديل الضوابط</button></div>
-          <div class="dc-b">${R.tracks.map(trk).join('') || '<p class="hint">لا مسارات في هذه الخطة.</p>'}
-            <div class="dtrack"><div class="dt-h"><b>الاستئذان والتعويض</b></div>
-              ${rule('حد الاستئذان في كل مدة', R.leaveMax != null ? `${days(R.leaveMax)}، وما زاد يُحسب تعثرًا` : 'بلا حد')}${rule('مهلة تعويض الاستئذان', R.leaveMakeup != null ? days(R.leaveMakeup) : 'نفس مهلة التعويض')}${rule('مهلة تعويض التعثر', R.makeup != null ? days(R.makeup) : 'بلا مهلة')}${rule('التعثر بعد التعويض', R.keepStumble ? 'يبقى محسوبًا' : 'يُلغى')}</div></div></div>`; }).join('') || '<div class="empty">لا توجد خطط لها ضوابط بعد. اضغط «إضافة ضوابط».</div>'}</div>
-      ${without.length ? `<div class="hintbox" style="margin-top:10px">خطط بلا ضوابط: ${without.map(p => esc(p.name)).join('، ')}. لا يُحسب فيها تنبيه ولا إنذار حتى تضيف ضوابطها.</div>` : ''}
-      ${foldHelp('كيف يعمل نظام الانضباط؟', DISC_HELP)}`;
-    $$('[data-dp]', el).forEach(b => b.onclick = () => { DSC.plan = b.dataset.dp; route(); });
-    $('#dAdd').onclick = () => drawer('إضافة ضوابط لخطة', without.length ? `<p class="small">اختر الخطة التي تريد إضافة ضوابطها:</p><div class="stack">${without.map(p => `<button class="btn ghost block" data-np="${p.id}" type="button">${esc(p.name)}</button>`).join('')}</div>` : '<div class="empty">كل الخطط التي عليها طلاب لها ضوابط. لتعديلها افتح الخطة ← «الضوابط».</div>', root => {
-      $$('[data-np]', root).forEach(b => b.onclick = () => { closeDrawer(); DSC.plan = b.dataset.np; DSC.off = 0; DSC.tab = 'rules'; route(); }); });
-    return;
-  }
-  el.innerHTML = `${secHead('نظام الانضباط: ' + P.name, 'مدة العدّ ' + A.periodName(A.discRules(P)), 'red', `<button class="btn ghost sm" id="dBack" type="button">‹ كل الخطط</button>`)}<div id="dBody"></div>`;
-  $('#dBack').onclick = () => { DSC.plan = ''; route(); };
-  return discRulesForm($('#dBody'), P);
-};
-// ضوابط الخطة: مدة العدّ، ومستويات كل مسار بأسمائك، والاستئذان والتعويض
-function discRulesForm(box, P) {
-  const R0 = P.discipline_rules || {}, R = A.discRules(P), hasRec = P.recitation_mode !== 'none', hasExe = P.student_execution === 'counts';
-  const v = x => x == null ? '' : x;
-  const LV = { recitation: R.tracks.find(t => t.key === 'recitation')?.levels.slice() || [], execution: R.tracks.find(t => t.key === 'execution')?.levels.slice() || [] };
-  if (hasRec && !LV.recitation.length) LV.recitation = [{ name: 'تنبيه', every: 3 }, { name: 'إنذار', every: 2 }, { name: 'الفصل', every: 3 }];
-  if (hasExe && !LV.execution.length) LV.execution = [{ name: 'تنبيه', every: 3 }, { name: 'إنذار', every: 2 }];
-  const levelsBox = (k, title, desc) => `<fieldset class="c-${k === 'recitation' ? 'teal' : 'violet'}" style="margin-top:10px"><legend>${title}</legend><p class="hint">${desc}</p>
-      <div id="lv_${k}"></div><button class="btn ghost sm" type="button" data-addlv="${k}" style="margin-top:6px">+ إضافة مستوى</button><p class="small" id="ex_${k}" style="margin-top:6px"></p></fieldset>`;
-  box.innerHTML = `<div class="card c-red">
-    <fieldset class="c-gold"><legend>مدة العدّ</legend><p class="hint">العدّ في هذا القسم يبدأ من جديد في كل مدة، لتعرف ما حصل في كل شهر أو أسبوع أو فصل. ويمكنك الرجوع للمدد السابقة.</p>
-      <div class="g3"><label class="f">تبدأ من جديد<select data-r="period">${[['month', 'كل شهر'], ['days', 'كل عدد من الأيام'], ['program', 'لا تبدأ من جديد (البرنامج كاملًا)']].map(([k, l]) => `<option value="${k}"${R.period === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
-      <label class="f" id="pdW">كل كم يوم <span class="hint">من بداية كل طالب</span><input type="number" min="1" data-r="period_days" value="${v(R0.period_days ?? 7)}"></label></div></fieldset>
-    ${hasRec ? levelsBox('recitation', 'مسار التسميع (على المعلم)', 'سمِّ المستويات كما تريد (تنبيه، إشعار، إنذار، فصل…)، وحدّد متى يُستحق كل مستوى.') : '<div class="hintbox" style="margin-top:10px">الخطة بلا تسميع، فلا مسار للتسميع.</div>'}
-    ${hasExe ? levelsBox('execution', 'مسار التنفيذ (على الطالب)', 'المستويات الخاصة بعدم تنفيذ الطالب لمهامه.') : `<div class="hintbox" style="margin-top:10px">تنفيذ الطالب في هذه الخطة ${P.student_execution === 'record_only' ? '«للتسجيل فقط»' : 'غير مفعّل'}، فلا مسار انضباط للتنفيذ.</div>`}
-    <fieldset class="c-blue" style="margin-top:10px"><legend>الاستئذان والتعويض</legend>
-      <div class="g2"><label class="f">حد الاستئذان في كل مدة <span class="hint">أيام استئذان المعلم؛ ما زاد يُحسب تعثرًا</span><input type="number" min="0" data-r="leave_max" value="${v(R.leaveMax)}"></label>
-      <label class="f">مهلة تعويض الاستئذان <span class="hint">عدد الأيام التي يُسمح فيها للمعلم بتعويض يوم الاستئذان؛ بعدها لا يُعرض للتعويض ويبقى «مستأذن» (لا يُحسب تعثرًا). فارغ = مثل مهلة تعويض التعثر</span><input type="number" min="0" data-r="leave_makeup_days" value="${v(R.leaveMakeup)}"></label></div>
-      <div class="g2" style="margin-top:6px"><label class="f">مهلة تعويض التعثر <span class="hint">أيام يُسمح فيها للمعلم بتعويض يوم التعثر</span><input type="number" min="0" data-r="makeup_within_days" value="${v(R.makeup)}"></label>
-      <label class="f">إذا عوّض الطالب يوم التعثر <span class="hint">في الحالتين يظهر اليوم «معوَّض»</span><select data-r="makeup_keeps_stumble"><option value=""${R.keepStumble ? '' : ' selected'}>يُلغى التعثر ولا يُحسب عليه</option><option value="true"${R.keepStumble ? ' selected' : ''}>يبقى التعثر محسوبًا في الانضباط</option></select></label></div></fieldset>
-    <button class="btn" id="rSave" type="button" style="margin-top:12px">حفظ الضوابط</button></div>
-    ${foldHelp('كيف تعمل المستويات؟', ['المستوى الأول يُحسب من أيام التعثر: «كل 3 أيام تعثر ← تنبيه».', 'كل مستوى بعده يُحسب من الذي قبله: «كل 2 تنبيه ← إنذار».', 'آخر مستوى يظهر «مستحق: …» مثل «مستحق: الفصل».', 'يُرقَّم كل مستوى: تنبيه أول، تنبيه ثانٍ…', 'المثال تحت كل مسار يتغيّر مع الأرقام.'])}
-    ${foldHelp('الاستئذان والتعويض — شرح مبسّط', [
-      '<b>مستأذن</b>: غاب الطالب بإذن. لا يُحسب تعثرًا، وتتوقف خطته ذلك اليوم ثم تكمل من حيث توقفت.',
-      '<b>متعثر</b>: غاب أو لم يسمّع بلا إذن. يُحسب تعثرًا ويدخل في التنبيهات والإنذارات.',
-      '<b>معوَّض</b>: سمّع الطالب لاحقًا ما فاته في يوم سابق؛ يختار المعلم عند الرصد «تعويض» ويحدد ذلك اليوم.',
-      '<b>عوّض يوم الاستئذان خلال مهلته</b> ← يصير اليوم «معوَّض» ويرجع الطالب إلى موعده في الخطة.',
-      '<b>لم يعوّض يوم الاستئذان</b> ← يبقى «مستأذن» بلا تعثر، ويتأخر موعد إنهاء الخطة يومًا.',
-      '<b>عوّض يوم التعثر خلال مهلته</b> ← يصير اليوم «معوَّض». ويُلغى التعثر أو يبقى محسوبًا حسب خانة «إذا عوّض الطالب يوم التعثر» (والإنذار الذي وصل قبل التعويض يبقى في السجل).',
-      '<b>لم يعوّض يوم التعثر</b> ← يبقى تعثرًا محسوبًا.',
-      '<b>بعد انتهاء المهلة</b> لا يظهر اليوم للمعلم في قائمة التعويض.',
-      '<b>حد الاستئذان</b>: إن وُضع، فما زاد عليه في المدة يُحسب تعثرًا، والتعويض لا يُنقص العدد.'])}`;
-  const drawLv = k => { const b = $('#lv_' + k, box); if (!b) return;
-    b.innerHTML = LV[k].map((L, i) => `<div class="row" style="gap:6px;justify-content:flex-start;flex-wrap:wrap;margin-top:6px"><b class="small" style="min-width:18px">${i + 1}.</b>
-      <input type="text" data-ln="${k}|${i}" value="${esc(L.name)}" placeholder="اسم المستوى" style="width:150px">
-      <span class="small">كل</span><input type="number" min="1" data-le="${k}|${i}" value="${L.every}" style="width:70px">
-      <span class="small">${i === 0 ? 'أيام تعثر' : 'من «' + esc(LV[k][i - 1].name || 'المستوى السابق') + '»'}</span>
-      ${LV[k].length > 1 ? `<button class="btn ghost sm" type="button" data-rmlv="${k}|${i}" aria-label="حذف المستوى">✕</button>` : ''}</div>`).join('');
-    $('#ex_' + k, box).textContent = A.ladderExample(LV[k].filter(L => L.name && L.every > 0));
-    $$('[data-ln]', b).forEach(x => x.oninput = () => { const [kk, i] = x.dataset.ln.split('|'); LV[kk][+i].name = x.value; $('#ex_' + kk, box).textContent = A.ladderExample(LV[kk].filter(L => L.name && L.every > 0)); });
-    $$('[data-le]', b).forEach(x => x.oninput = () => { const [kk, i] = x.dataset.le.split('|'); LV[kk][+i].every = +x.value || 0; $('#ex_' + kk, box).textContent = A.ladderExample(LV[kk].filter(L => L.name && L.every > 0)); });
-    $$('[data-rmlv]', b).forEach(x => x.onclick = () => { const [kk, i] = x.dataset.rmlv.split('|'); LV[kk].splice(+i, 1); drawLv(kk); });
-  };
-  ['recitation', 'execution'].forEach(drawLv);
-  $$('[data-addlv]', box).forEach(b => b.onclick = () => { LV[b.dataset.addlv].push({ name: '', every: 2 }); drawLv(b.dataset.addlv); });
-  const per = () => { $('#pdW', box).style.display = $('[data-r=period]', box).value === 'days' ? '' : 'none'; }; $('[data-r=period]', box).onchange = per; per();
-  $('#rSave', box).onclick = async () => {
-    const o = {}; $$('[data-r]', box).forEach(i => { const k = i.dataset.r; o[k] = i.type === 'number' ? (i.value === '' ? null : +i.value) : i.value || null; });
-    for (const k of ['recitation', 'execution']) if (LV[k].some(L => !String(L.name).trim() || !(L.every > 0))) return toast('اكتب اسم كل مستوى ورقمه', true);
-    const rules = { ...R0, ...o, levels: { recitation: hasRec ? LV.recitation : [], execution: hasExe ? LV.execution : [] } };
-    ['alert_after', 'warning_after', 'escalate_after', 'window_days', 'leave_max_month', 'absence_is', 'period_start', 'rec_alert', 'rec_warn', 'rec_dismiss', 'exe_alert', 'exe_warn', 'exe_dismiss'].forEach(k => delete rules[k]);
-    if (rules.period !== 'days') delete rules.period_days;
-    const { error } = await db.from('program_plans').update({ discipline_rules: rules }).eq('id', P.id);
-    if (error) return toast(error.message, true);
-    P.discipline_rules = rules; D.tracks = null; toast('حُفظت الضوابط'); DSC.tab = 'students'; route();
-  };
-}
+// ضوابط الانضباط صارت تبويبًا داخل محرر الخطة («٥. نظام الانضباط»)
 function issueEvent(s, P, item, st) {
   const t = st.tracks.find(x => x.key === item.track), tn = TRACK_NAME[item.track], days = (t?.dates || []).slice(0, 12).map(A.greg).join('، ');
   const title = `${item.label} (${tn})`;
@@ -1227,7 +1143,7 @@ SECTIONS.exams = el => {
   EX.tab = 'stages';
   if (EX.edit) { const sid = EX.edit, tab = EX.editTab || 'settings'; EX.edit = null;
     el.innerHTML = `${secHead('محرر الاختبار', 'الإعدادات والأسئلة والاستيراد من الإكسل والمعاينة', 'amber', `<button class="btn ghost sm" id="back">‹ كل الاختبارات</button>`)}
-      <iframe class="plan-frame" id="ef" src="exam.html?v=20261216r&embed=1&${String(sid).startsWith('adm:') ? (sid === 'adm:new' ? 'admission=1' : 'exam=' + encodeURIComponent(sid.slice(4))) : 'stage=' + encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
+      <iframe class="plan-frame" id="ef" src="exam.html?v=20261217a&embed=1&${String(sid).startsWith('adm:') ? (sid === 'adm:new' ? 'admission=1' : 'exam=' + encodeURIComponent(sid.slice(4))) : 'stage=' + encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#ef'), fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
     f.onload = () => { fit(); try { new ResizeObserver(fit).observe(f.contentDocument.body); } catch (e) {} };
@@ -1971,7 +1887,7 @@ SECTIONS.plans = async el => {
   const edit = SECTIONS.plans.edit, tab = SECTIONS.plans.tab; SECTIONS.plans.edit = null; SECTIONS.plans.tab = null;
   if (edit) {
     el.innerHTML = `${secHead(edit === 'new' ? 'خطة جديدة' : tab === 'assign' ? 'إضافة طلاب للخطة' : 'تعديل الخطة', 'التعديلات لا تؤثر على ما رُصد سابقًا', 'gold', `<button class="btn ghost sm" id="back">رجوع لقائمة الخطط</button>`)}
-      <iframe class="plan-frame" id="pf" src="plans.html?v=20261216r&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
+      <iframe class="plan-frame" id="pf" src="plans.html?v=20261217a&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#pf');
     const fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
