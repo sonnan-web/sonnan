@@ -21,13 +21,13 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261217d">
+<link rel="stylesheet" href="app.css?v=20261219a">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="app.js?v=20261217d"></script>
-<link rel="stylesheet" href="intro.css?v=20261217d">
-<script src="intro.js?v=20261217d"></script>
-<script src="admissions.js?v=20261217d"></script>
+<script src="app.js?v=20261219a"></script>
+<link rel="stylesheet" href="intro.css?v=20261219a">
+<script src="intro.js?v=20261219a"></script>
+<script src="admissions.js?v=20261219a"></script>
 <style>
 .plan-frame{width:100%;min-height:80vh;border:0;border-radius:12px;background:transparent}
 .cols-chart{display:flex;gap:3px;height:150px;align-items:stretch;overflow-x:auto;padding-bottom:2px}
@@ -928,8 +928,13 @@ function previewImport(root, fileName, aoa) {
       <label class="f" for="iPD">من يوم الخطة رقم<input id="iPD" type="number" min="1" value="1"></label></div></div>
     <p class="hint">كلمة مرور كل طالب آخر 4 أرقام من جواله (وإن لم يكن في جواله 4 أرقام تُولَّد كلمة عشوائية). بعد الاستيراد نزّل ملف كلمات المرور وأرسلها للطلاب.</p>
     <button class="btn" id="impGo" ${ok.length && !missingReq.length ? '' : 'disabled'}>استيراد ${ok.length} طالب</button><div id="impRes"></div>`;
+  $('#iP', root).onchange = () => { const b = $('#impGo', root); if (b.dataset.sure) { delete b.dataset.sure; b.textContent = `استيراد ${ok.length} طالب`; $('#impRes', root).innerHTML = ''; } };
   $('#impGo', root).onclick = async () => {
-    const b = $('#impGo', root); b.disabled = true;
+    const b = $('#impGo', root);
+    // بلا خطة: تنبيه داخل النافذة نفسها، والضغطة الثانية تؤكد
+    if (!$('#iP', root).value && !b.dataset.sure) { b.dataset.sure = '1'; b.textContent = `تأكيد الاستيراد بلا خطة (${ok.length} طالب)`;
+      $('#impRes', root).innerHTML = '<div class="error" style="margin-top:8px">لم تختر خطة: سيُستورد الطلاب بلا خطة، فلا يظهرون في قوائم الخطة ولا متابعتها ولا ملفاتها حتى تسندها لهم. اختر الخطة من الأعلى، أو اضغط الزر مرة أخرى للاستيراد بلا خطة.</div>'; return; }
+    b.disabled = true;
     const opts = { p: $('#iP', root).value || null, ps: $('#iPS', root).value || TODAY, pd: Math.max(1, +$('#iPD', root).value || 1) };
     const results = [];
     for (let i = 0; i < ok.length; i++) {
@@ -943,7 +948,8 @@ function previewImport(root, fileName, aoa) {
         const sid = r.data.id;
         if (x.id_number || x.id_type) await db.from('student_private').insert({ student_id: sid, id_number: x.id_number || null, id_type: x.id_type || null });
         let note = '';
-        if (opts.p) await db.from('plan_assignments').insert({ plan_id: opts.p, student_id: sid, start_date: opts.ps, start_day: opts.pd, assigned_by: me.id });
+        // فشل إسناد الخطة يُذكر في النتيجة (كان يُتجاهل فيبقى الطالب بلا خطة دون أن يعلم المشرف)
+        if (opts.p) { const pa = await db.from('plan_assignments').insert({ plan_id: opts.p, student_id: sid, start_date: opts.ps, start_day: opts.pd, assigned_by: me.id }); if (pa.error) note = 'أُنشئ حسابه ولم تُسند له الخطة: ' + pa.error.message; }
         results.push({ ...x, pw, ok: true, note });
       } catch (e) { results.push({ ...x, ok: false, note: e.message }); }
     }
@@ -1143,7 +1149,7 @@ SECTIONS.exams = el => {
   EX.tab = 'stages';
   if (EX.edit) { const sid = EX.edit, tab = EX.editTab || 'settings'; EX.edit = null;
     el.innerHTML = `${secHead('محرر الاختبار', 'الإعدادات والأسئلة والاستيراد من الإكسل والمعاينة', 'amber', `<button class="btn ghost sm" id="back">‹ كل الاختبارات</button>`)}
-      <iframe class="plan-frame" id="ef" src="exam.html?v=20261217d&embed=1&${String(sid).startsWith('adm:') ? (sid === 'adm:new' ? 'admission=1' : 'exam=' + encodeURIComponent(sid.slice(4))) : 'stage=' + encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
+      <iframe class="plan-frame" id="ef" src="exam.html?v=20261219a&embed=1&${String(sid).startsWith('adm:') ? (sid === 'adm:new' ? 'admission=1' : 'exam=' + encodeURIComponent(sid.slice(4))) : 'stage=' + encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#ef'), fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
     f.onload = () => { fit(); try { new ResizeObserver(fit).observe(f.contentDocument.body); } catch (e) {} };
@@ -1891,7 +1897,7 @@ SECTIONS.plans = async el => {
   const edit = SECTIONS.plans.edit, tab = SECTIONS.plans.tab; SECTIONS.plans.edit = null; SECTIONS.plans.tab = null;
   if (edit) {
     el.innerHTML = `${secHead(edit === 'new' ? 'خطة جديدة' : tab === 'assign' ? 'إضافة طلاب للخطة' : 'تعديل الخطة', 'التعديلات لا تؤثر على ما رُصد سابقًا', 'gold', `<button class="btn ghost sm" id="back">رجوع لقائمة الخطط</button>`)}
-      <iframe class="plan-frame" id="pf" src="plans.html?v=20261217d&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
+      <iframe class="plan-frame" id="pf" src="plans.html?v=20261219a&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#pf');
     const fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
