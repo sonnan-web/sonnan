@@ -22,11 +22,11 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261220k">
+<link rel="stylesheet" href="app.css?v=20261220l">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=20261220k"></script>
-<link rel="stylesheet" href="apply.css?v=20261220k">
-<script src="apply.js?v=20261220k"></script>
+<script src="app.js?v=20261220l"></script>
+<link rel="stylesheet" href="apply.css?v=20261220l">
+<script src="apply.js?v=20261220l"></script>
 </head>
 <body>
 <header class="ap-top"><a class="mark" href="welcome.html" aria-label="الصفحة الرئيسية">سنن</a><b>طلبي</b><a class="lnk" href="welcome.html#programs">البرامج</a></header>
@@ -243,7 +243,7 @@ async function render() {
     e.preventDefault();
     const raw = P.toWestern($('#lCode').value).trim(), phone = P.phoneOf($('#lDial').value, $('#lPhone').value);
     const err = $('#lErr'), show = m => { err.textContent = m; err.hidden = false; };
-    const isMail = raw.includes('@'), key = isMail ? raw.toLowerCase() : raw.toUpperCase().replace(/[^A-Z0-9]/g, '');
+    const isMail = raw.includes('@'), key = isMail ? App.cleanEmail(raw) : raw.toUpperCase().replace(/[^A-Z0-9]/g, '');
     if (isMail ? !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(key) : key.length !== 8) return show('اكتب رقم الطلب (8 خانات من حروف إنجليزية وأرقام) أو بريدك الإلكتروني.');
     if (phone.length < 8) return show('اكتب رقم الجوال.');
     const b = f.querySelector('button[type=submit]'); b.disabled = true;

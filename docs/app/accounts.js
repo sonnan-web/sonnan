@@ -104,12 +104,12 @@ async function section(el, ctx) {
         if (!$('#uGroup', root).value) return err('اختر مجموعة الصلاحيات');
         if (pids && !pids.length) return err('اختر خطة واحدة على الأقل، أو «كل الخطط»');
         const b = $('#uSave', root); b.disabled = true;
-        const { error } = await db.rpc('staff_save', { p_user: u?.user_id || null, p_name: $('#uName', root).value, p_email: $('#uEmail', root).value, p_phone: $('#uPhone', root).value,
+        const { error } = await db.rpc('staff_save', { p_user: u?.user_id || null, p_name: $('#uName', root).value, p_email: App.cleanEmail($('#uEmail', root).value), p_phone: $('#uPhone', root).value,
           p_password: pw || null, p_role_id: $('#uGroup', root).value, p_plan_ids: pids, p_expires: $('#uExp', root).value || null, p_note: $('#uNote', root).value });
         b.disabled = false;
         if (error) return err(arMsg(error));
         closeDrawer(); toast(isNew ? 'أُنشئ الحساب' : 'حُفظت التعديلات');
-        if (isNew) credBox($('#uEmail', root).value.trim().toLowerCase(), pw);
+        if (isNew) credBox(App.cleanEmail($('#uEmail', root).value), pw);
         reload();
       };
     });

@@ -21,14 +21,14 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261220k">
+<link rel="stylesheet" href="app.css?v=20261220l">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="app.js?v=20261220k"></script>
-<link rel="stylesheet" href="intro.css?v=20261220k">
-<script src="intro.js?v=20261220k"></script>
-<script src="admissions.js?v=20261220k"></script>
-<script src="accounts.js?v=20261220k"></script>
+<script src="app.js?v=20261220l"></script>
+<link rel="stylesheet" href="intro.css?v=20261220l">
+<script src="intro.js?v=20261220l"></script>
+<script src="admissions.js?v=20261220l"></script>
+<script src="accounts.js?v=20261220l"></script>
 <style>
 .plan-frame{width:100%;min-height:80vh;border:0;border-radius:12px;background:transparent}
 .cols-chart{display:flex;gap:3px;height:150px;align-items:stretch;overflow-x:auto;padding-bottom:2px}
@@ -848,7 +848,7 @@ async function studentForm(s) {
       const b = $('#sfSave', root); b.disabled = true;
       try {
         const val = id => $('#' + id, root).value.trim();
-        const name = val('sfName'), email = val('sfEmail').toLowerCase(), phone = val('sfPhone');
+        const name = val('sfName'), email = A.cleanEmail(val('sfEmail')), phone = val('sfPhone');
         if (!name || !email || !phone) throw new Error('الاسم والبريد ورقم الجوال إلزامية');
         if (!EMAIL_RE.test(email)) throw new Error('البريد الإلكتروني غير صالح');
         const row = { phone, gender: val('sfGender') || null, nationality: val('sfNat') || null, residence: val('sfRes') || null, birth_date: val('sfBirth') || null,
@@ -921,7 +921,7 @@ function previewImport(root, fileName, aoa) {
   const seen = new Set();
   const rows = aoa.slice(hi + 1).filter(r => r.some(x => String(x).trim() !== '')).map((r, i) => {
     const g = k => map[k] == null ? '' : r[map[k]];
-    const x = { line: hi + i + 2, name: String(g('name')).trim(), email: String(g('email')).trim().toLowerCase(), phone: toWestern(g('phone')).replace(/\s+/g, '').trim(),
+    const x = { line: hi + i + 2, name: String(g('name')).trim(), email: A.cleanEmail(g('email')), phone: toWestern(g('phone')).replace(/\s+/g, '').trim(),
       nationality: String(g('nationality')).trim(), residence: String(g('residence')).trim(), gender: String(g('gender')).trim(), id_number: toWestern(g('id_number')).trim(),
       id_type: String(g('id_type')).trim(), birth_date: parseDate(g('birth_date')), education: String(g('education')).trim(), quran_parts: parseParts(g('quran_parts')), errors: [] };
     if (!x.name) x.errors.push('الاسم فارغ');
@@ -1167,7 +1167,7 @@ SECTIONS.exams = el => {
   EX.tab = 'stages';
   if (EX.edit) { const sid = EX.edit, tab = EX.editTab || 'settings'; EX.edit = null;
     el.innerHTML = `${secHead('محرر الاختبار', 'الإعدادات والأسئلة والاستيراد من الإكسل والمعاينة', 'amber', `<button class="btn ghost sm" id="back">‹ كل الاختبارات</button>`)}
-      <iframe class="plan-frame" id="ef" src="exam.html?v=20261220k&embed=1&${String(sid).startsWith('adm:') ? (sid === 'adm:new' ? 'admission=1' : 'exam=' + encodeURIComponent(sid.slice(4))) : 'stage=' + encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
+      <iframe class="plan-frame" id="ef" src="exam.html?v=20261220l&embed=1&${String(sid).startsWith('adm:') ? (sid === 'adm:new' ? 'admission=1' : 'exam=' + encodeURIComponent(sid.slice(4))) : 'stage=' + encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#ef'), fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
     f.onload = () => { fit(); try { new ResizeObserver(fit).observe(f.contentDocument.body); } catch (e) {} };
@@ -1915,7 +1915,7 @@ SECTIONS.plans = async el => {
   const edit = SECTIONS.plans.edit, tab = SECTIONS.plans.tab; SECTIONS.plans.edit = null; SECTIONS.plans.tab = null;
   if (edit) {
     el.innerHTML = `${secHead(edit === 'new' ? 'خطة جديدة' : tab === 'assign' ? 'إضافة طلاب للخطة' : 'تعديل الخطة', 'التعديلات لا تؤثر على ما رُصد سابقًا', 'gold', `<button class="btn ghost sm" id="back">رجوع لقائمة الخطط</button>`)}
-      <iframe class="plan-frame" id="pf" src="plans.html?v=20261220k&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
+      <iframe class="plan-frame" id="pf" src="plans.html?v=20261220l&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#pf');
     const fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
@@ -2083,7 +2083,7 @@ async function teacherForm(t) {
       const b = $('#tfSave', root); b.disabled = true;
       const v = id => $('#' + id, root).value.trim();
       try {
-        const name = v('tfName'), email = v('tfEmail').toLowerCase();
+        const name = v('tfName'), email = A.cleanEmail(v('tfEmail'));
         if (!name || !email) throw new Error('الاسم والبريد إلزاميان');
         if (!EMAIL_RE.test(email)) throw new Error('البريد الإلكتروني غير صالح');
         const scope = $('[name=tfScope]:checked', root)?.value || 'all', scPlans = scope === 'plans' ? $$('[data-scplan]:checked', root).map(x => x.dataset.scplan) : [];
