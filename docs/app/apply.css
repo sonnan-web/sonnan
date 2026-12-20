@@ -74,3 +74,10 @@ body{background:var(--bg);font-size:15px;-webkit-tap-highlight-color:transparent
 .pweye{position:absolute;inset-inline-end:2px;top:50%;transform:translateY(-50%);width:44px;height:44px;border:0;background:transparent;color:#5b6d70;cursor:pointer;display:grid;place-items:center}
 
 .lnkbtn{background:none;border:0;padding:0;color:var(--primary);font:inherit;font-size:13px;font-weight:700;text-decoration:underline;cursor:pointer;justify-self:start}
+
+/* شرط الحفظ تحت خانة الأجزاء */
+.parts-req{margin:-6px 0 12px;padding:9px 12px;border:1px solid #E6D3A3;border-radius:10px;background:#FFFBEF;color:#6B5310;font-size:13px;line-height:1.7}
+.parts-req.bad{border:2px solid #C62828;background:#FDECEC;color:#8E1B1B;font-size:14px;box-shadow:0 0 0 3px rgba(198,40,40,.12);animation:partsPulse .5s ease 1}
+#fParts.bad{border-color:#C62828;box-shadow:0 0 0 3px rgba(198,40,40,.15)}
+@keyframes partsPulse{0%{transform:translateX(0)}25%{transform:translateX(-4px)}50%{transform:translateX(4px)}75%{transform:translateX(-2px)}100%{transform:translateX(0)}}
+@media (prefers-reduced-motion:reduce){.parts-req.bad{animation:none}}
