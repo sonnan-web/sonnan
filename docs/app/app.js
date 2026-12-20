@@ -159,7 +159,7 @@
   }
   // سجل النشاط: الدخول وفتح الصفحات والأقسام وملفات الطلاب. لا يؤخر شيئًا ولا يُظهر خطأ
   const logView = (kind, section = null, student = null, summary = null) => { try { db.rpc('log_activity', { p_kind: kind, p_section: section, p_student: student, p_summary: summary }).then(() => {}, () => {}); } catch (e) { } };
-  const homeOf = role => role === 'admin' ? 'admin.html' : role === 'teacher' ? 'teacher.html' : 'student.html';
+  const homeOf = role => role === 'admin' ? 'admin.html' : role === 'teacher' ? 'teacher.html' : role === 'staff' ? 'index.html?staff=1' : 'student.html';
   // الخروج يمسح الجلسة من الجهاز دائمًا حتى لو فشل طلب الخادم (مثل جلسة منتهية)، وإلا تعيد صفحة الدخول المستخدم إلى لوحته
   async function logout() {
     try { await Promise.race([db.auth.signOut(), new Promise(r => setTimeout(r, 4000))]); } catch (e) {}
