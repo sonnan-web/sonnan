@@ -81,3 +81,8 @@ body{background:var(--bg);font-size:15px;-webkit-tap-highlight-color:transparent
 #fParts.bad{border-color:#C62828;box-shadow:0 0 0 3px rgba(198,40,40,.15)}
 @keyframes partsPulse{0%{transform:translateX(0)}25%{transform:translateX(-4px)}50%{transform:translateX(4px)}75%{transform:translateX(-2px)}100%{transform:translateX(0)}}
 @media (prefers-reduced-motion:reduce){.parts-req.bad{animation:none}}
+/* شريط «ثبّت التطبيق» الصغير: يفتح نافذة التثبيت */
+.inst-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;background:color-mix(in srgb,var(--gold) 14%,#fff);border:1px solid var(--gold);border-radius:12px;padding:8px 12px;font:inherit;font-size:13.5px;color:var(--ink,#16302f);cursor:pointer;text-align:start}
+.inst-bar .ib-t{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.inst-bar .ib-t b{color:var(--primary)}
+.inst-bar .ib-go{flex:none;font-weight:800;color:var(--primary);text-decoration:underline;font-size:13px}

@@ -89,25 +89,38 @@ const store = {
   remove(code) { try { localStorage.setItem(KEY, JSON.stringify(store.all().filter(y => y.code !== code))); } catch (e) {} }
 };
 
-// بطاقة «ثبّت التطبيق» لمتابعة الطلب (بعد التسجيل)
+// «ثبّت التطبيق» لمتابعة الطلب: نافذة منبثقة تظهر أول مرة، وبعد إغلاقها شريط صغير يفتحها من جديد
+// اسم التطبيق من إعدادات المنصة (data-brand="app" يتحدّث تلقائيًا إذا وصل الاسم بعد الرسم)
 let bip = null;
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); bip = e; document.dispatchEvent(new Event('apply-installable')); });
 const shareIcon = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-3px"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>';
-function installCard(host) {
-  if (!host || isStandalone()) { if (host) host.innerHTML = ''; return; }
-  const head = `<b>ثبّت تطبيق سنن لتتابع طلبك</b><p>تفتح طلبك بضغطة من الشاشة الرئيسية، وتصلك عليه إشعارات الخطوات القادمة بإذن الله.</p>`;
-  if (isIOS) {
-    host.innerHTML = `<section class="ap-card inst">${head}<ol><li>اضغط زر المشاركة ${shareIcon} أسفل سفاري.</li><li>اختر «إضافة إلى الشاشة الرئيسية».</li><li>افتح سنن من الشاشة الرئيسية، واكتب رقم طلبك وجوالك مرة واحدة.</li></ol>
-      <p class="hint">التطبيق المثبّت لا يرى ما حُفظ في سفاري، لذا احتفظ برقم طلبك.</p></section>`;
-  } else if (bip || isAndroid) {
-    host.innerHTML = `<section class="ap-card inst">${head}<button class="btn gold block" id="instGo" type="button">تثبيت التطبيق</button></section>`;
-    $('#instGo', host).onclick = async () => {
+const INST_SEEN = 'sonnan-apply-inst-seen';
+const appName = () => `<b data-brand="app">${esc(App.brandNames().app)}</b>`;
+const closeInstall = () => App.closePwaSheet();
+function openInstall(host) {
+  const head = `<div class="pwa-head"><img src="icons/icon-192.png" alt="" width="56" height="56"><div><b>ثبّت تطبيق <span data-brand="app">${esc(App.brandNames().app)}</span> لتتابع طلبك</b><p>تفتح طلبك بضغطة من الشاشة الرئيسية، وتصلك عليه إشعارات الخطوات القادمة بإذن الله.</p></div></div>`;
+  const later = '<button class="btn ghost block" id="instLater" type="button" style="margin-top:8px">لاحقًا</button>';
+  const body = isIOS
+    ? `<ol class="pwa-steps"><li>اضغط زر المشاركة ${shareIcon} أسفل سفاري.</li><li>اختر «إضافة إلى الشاشة الرئيسية».</li><li>افتح ${appName()} من الشاشة الرئيسية، واكتب رقم طلبك وجوالك مرة واحدة.</li></ol>
+      <p class="hint">التطبيق المثبّت لا يرى ما حُفظ في سفاري، لذا احتفظ برقم طلبك.</p>`
+    : '<button class="btn gold block" id="instGo" type="button">تثبيت التطبيق</button>';
+  App.pwaSheet(head + body + later, s => {
+    $('#instLater', s).onclick = closeInstall;
+    const go = $('#instGo', s);
+    if (go) go.onclick = async () => {
       if (!bip) return App.toast('افتح قائمة المتصفح (⋮) واختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية»');
-      const p = bip; bip = null; p.prompt(); try { await p.userChoice; } catch (e) {} installCard(host);
+      const p = bip; bip = null; closeInstall(); p.prompt(); try { await p.userChoice; } catch (e) {} installCard(host);
     };
-  } else host.innerHTML = '';
+  });
 }
-document.addEventListener('apply-installable', () => { const h = document.getElementById('install'); if (h) installCard(h); });
+function installCard(host) {
+  if (!host || isStandalone() || window.__examOn || !(isIOS || bip || isAndroid)) { if (host) host.innerHTML = ''; return; }
+  host.innerHTML = `<button type="button" class="inst-bar" id="instBar"><span class="ib-t">📲 ثبّت تطبيق ${appName()} لتتابع طلبك</span><span class="ib-go">طريقة التثبيت</span></button>`;
+  $('#instBar', host).onclick = () => openInstall(host);
+  let seen = false; try { seen = !!localStorage.getItem(INST_SEEN); localStorage.setItem(INST_SEEN, '1'); } catch (e) { seen = true; }
+  if (!seen) openInstall(host);
+}
+document.addEventListener('apply-installable', () => { const h = document.getElementById('install'); if (h && h.firstChild) installCard(h); });
 
 const arMsg = e => {
   const m = String(e?.message || e || '');
@@ -115,6 +128,6 @@ const arMsg = e => {
   return /[؀-ۿ]/.test(m) ? m : 'حدث خطأ، أعد المحاولة بعد قليل';
 };
 
-window.Apply = { DIAL, dialSelect, phoneOf, toWestern, store, installCard, arMsg, PICK, pickField, pwEyes, norm };
+window.Apply = { DIAL, dialSelect, phoneOf, toWestern, store, installCard, closeInstall, arMsg, PICK, pickField, pwEyes, norm };
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();

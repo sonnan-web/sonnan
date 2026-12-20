@@ -60,7 +60,7 @@
   };
   // اسم المنصة واسم الجهة: كل عنصر عليه data-brand يأخذ نصه منهما، وعنوان التبويب بعد «—»
   const NAMES_KEY = 'sonnan-brand-names';
-  const brandNames = { platform: 'منصة سنن للتعليم عن بعد', org: 'جمعية سنن التعليمية' };
+  const brandNames = { platform: 'منصة سنن للتعليم عن بعد', org: 'جمعية سنن التعليمية', app: 'حفاظ' };
   try { Object.assign(brandNames, JSON.parse(localStorage.getItem(NAMES_KEY) || '{}')); } catch (e) { }
   const paintNames = (root = document) => {
     if (root && root.querySelectorAll) [...(root.matches && root.matches('[data-brand]') ? [root] : []), ...root.querySelectorAll('[data-brand]')].forEach(el => { const v = brandNames[el.dataset.brand]; if (v && el.textContent !== v) el.textContent = v; });
@@ -68,14 +68,14 @@
     const suf = t.slice(i + 3), kind = /جمعية/.test(suf) || suf === brandNames.org ? 'org' : /منصة|سنن/.test(suf) || suf === brandNames.platform ? 'platform' : null;
     if (kind && suf !== brandNames[kind]) document.title = t.slice(0, i) + ' — ' + brandNames[kind];
   };
-  const setBrandNames = (platform, org) => { if (platform) brandNames.platform = platform; if (org) brandNames.org = org; try { localStorage.setItem(NAMES_KEY, JSON.stringify(brandNames)); } catch (e) { } paintNames(); };
+  const setBrandNames = (platform, org, app) => { if (platform) brandNames.platform = platform; if (org) brandNames.org = org; if (app) brandNames.app = app; try { localStorage.setItem(NAMES_KEY, JSON.stringify(brandNames)); } catch (e) { } paintNames(); };
   const setBrand = url => { brandUrl = url || null; try { url ? localStorage.setItem(BRAND_KEY, url) : localStorage.removeItem(BRAND_KEY); } catch (e) { } paintBrand(); };
   const startBrand = () => {
     if (!document.getElementById('brandCss')) { const st = document.createElement('style'); st.id = 'brandCss'; st.textContent = '.has-logo{background:#fff!important;border-color:transparent!important;width:auto!important;min-width:0!important;padding:3px 7px!important;overflow:hidden;box-sizing:border-box}.has-logo{display:inline-flex!important;align-items:center;justify-content:center}.has-logo img{height:auto;width:auto;max-height:100%;max-width:170px;object-fit:contain;display:block}.topbar .has-logo,.top .has-logo,.wl-top .has-logo,.ap-top .has-logo{height:38px!important}.letterhead .seal.has-logo{padding:4px 8px!important}'; document.head.appendChild(st); }
     paintBrand(); paintNames();
     new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => { if (n.nodeType === 1) { paintBrand(n); paintNames(n); } }))).observe(document.body, { childList: true, subtree: true });
     const tt = document.querySelector('title'); if (tt) new MutationObserver(() => paintNames(null)).observe(tt, { childList: true, characterData: true, subtree: true });
-    db.from('site_brand').select('logo_url,platform_name,org_name').eq('id', 1).maybeSingle().then(({ data, error }) => { if (error || !data) return; if ((data.logo_url || null) !== brandUrl) setBrand(data.logo_url); if (data.platform_name !== brandNames.platform || data.org_name !== brandNames.org) setBrandNames(data.platform_name, data.org_name); });
+    db.from('site_brand').select('logo_url,platform_name,org_name,app_name').eq('id', 1).maybeSingle().then(({ data, error }) => { if (error || !data) return; if ((data.logo_url || null) !== brandUrl) setBrand(data.logo_url); if (data.platform_name !== brandNames.platform || data.org_name !== brandNames.org || (data.app_name && data.app_name !== brandNames.app)) setBrandNames(data.platform_name, data.org_name, data.app_name); });
   };
   document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', startBrand) : startBrand();
 
@@ -295,7 +295,28 @@
     return { off, get fired() { return fired; } };
   }
   // شريط التنبيه أثناء الاختبار
-  const examStayBar = '<div role="alert" style="background:#b42318;color:#fff;font-weight:800;font-size:13px;text-align:center;padding:6px 10px;border-radius:10px;margin-top:6px">لا تخرج من هذه الصفحة حتى تسلّم، وإلا سُلّم اختبارك بما أجبت عنه</div>';
+  // شريط ثابت أثناء الاختبار: التنبيه بسطر واحد والعدّاد بجانبه، يبقى ظاهرًا مع النزول
+  // top: مقدار المسافة من أعلى الشاشة (تحت الشريط العلوي إن وُجد)
+  const examBar = (hasDeadline, top = 0) => `<div class="exam-bar" role="alert" style="top:${+top || 0}px"><span class="eb-msg">⚠️ الخروج من الصفحة ينهي الاختبار</span><b id="tmr" class="eb-tmr">${hasDeadline ? '' : 'بلا وقت'}</b></div>`;
+  // قبل التسليم: الأسئلة التي لم يُجب عنها بأرقامها، مع الرجوع إلى أولها أو التسليم
+  // cards: بطاقات الأسئلة بترتيبها في الصفحة. يرجع true للتسليم
+  const examEmpty = v => v == null || v === '' || (Array.isArray(v) && !v.length);
+  function examSubmitCheck(questions, ans, cards) {
+    const miss = questions.map((q, i) => examEmpty(ans[q.id]) ? i + 1 : 0).filter(Boolean);
+    cards = [...(cards || [])];
+    cards.forEach((c, i) => c.classList.toggle('q-miss', miss.includes(i + 1)));
+    if (!miss.length) return confirmBox('تسليم الاختبار الآن؟ لا يمكن التعديل بعد التسليم.', 'تسليم', false);
+    const msg = miss.length === 1 ? `لم تُجب عن السؤال رقم <b>${miss[0]}</b>.` : `لم تُجب عن هذه الأسئلة: <b>${miss.join('، ')}</b>.`;
+    return new Promise(res => {
+      drawer('أسئلة بلا إجابة', `<p style="font-size:14px;line-height:1.9">${msg} ما لم تُجب عنه لا درجة له. هل تريد التسليم؟</p>
+        <div class="row" style="justify-content:flex-start;gap:8px"><button class="btn" id="cbBack">ارجع للسؤال ${miss[0]}</button><button class="btn ghost" id="cbOk">سلّم الآن</button></div>`, root => {
+        $('#cbOk', root).onclick = () => { closeDrawer(); res(true); };
+        $('#cbBack', root).onclick = () => { closeDrawer(); res(false); const c = cards[miss[0] - 1]; if (c) { c.scrollIntoView({ behavior: 'smooth', block: 'center' }); const f = c.querySelector('input,textarea'); if (f) setTimeout(() => f.focus({ preventScroll: true }), 400); } };
+      });
+    });
+  }
+  // تزول علامة «بلا إجابة» عن السؤال حين يُجاب عنه
+  const examMissClear = form => form.addEventListener('input', ev => { const c = ev.target.closest('.q-miss'); if (c) c.classList.remove('q-miss'); });
 
   // اتحاد نطاقات الحفظ (يقبل الكسور، لا يعد المكرر مرتين)
   function unionCount(ranges) {
@@ -1113,9 +1134,9 @@
   const shareIcon = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-4px"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>';
   const addIcon = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="vertical-align:-4px"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8v8M8 12h8"/></svg>';
   function installSheet() {
-    const head = `<div class="pwa-head"><img src="icons/icon-192.png" alt="" width="56" height="56"><div><b>ثبّت تطبيق حفاظ على جوالك</b><p>يفتح بضغطة من الشاشة الرئيسية، وتصلك عليه الإشعارات.</p></div></div>`;
+    const head = `<div class="pwa-head"><img src="icons/icon-192.png" alt="" width="56" height="56"><div><b>ثبّت تطبيق ${esc(brandNames.app)} على جوالك</b><p>يفتح بضغطة من الشاشة الرئيسية، وتصلك عليه الإشعارات.</p></div></div>`;
     if (isIOS) {
-      sheet(`${head}<ol class="pwa-steps"><li>اضغط زر المشاركة ${shareIcon} أسفل المتصفح (في سفاري).</li><li>اختر «إضافة إلى الشاشة الرئيسية» ${addIcon}</li><li>اضغط «إضافة»، ثم افتح حفاظ من الشاشة الرئيسية وسجّل دخولك.</li></ol>
+      sheet(`${head}<ol class="pwa-steps"><li>اضغط زر المشاركة ${shareIcon} أسفل المتصفح (في سفاري).</li><li>اختر «إضافة إلى الشاشة الرئيسية» ${addIcon}</li><li>اضغط «إضافة»، ثم افتح ${esc(brandNames.app)} من الشاشة الرئيسية وسجّل دخولك.</li></ol>
         <p class="hint">على الآيفون لا تعمل الإشعارات إلا بعد التثبيت بهذه الطريقة.</p><button class="btn ghost block" id="pwaLater">لاحقًا</button>`, s => { $('#pwaLater', s).onclick = () => { ls.set('sonnan-install-snooze', Date.now()); closeSheet(); }; });
     } else if (deferredPrompt) {
       sheet(`${head}<button class="btn block" id="pwaGo">تثبيت التطبيق</button><button class="btn ghost block" id="pwaLater" style="margin-top:8px">لاحقًا</button>`, s => {
@@ -1165,10 +1186,10 @@
   // طلب الإذن لم يظهر أو أُغلق دون اختيار
   function noPromptSheet() {
     const steps = isIOS
-      ? '<li>افتح «الإعدادات» في الآيفون، ثم «الإشعارات» ثم «حفاظ».</li><li>فعّل «السماح بالإشعارات»، ثم ارجع إلى حفاظ.</li>'
+      ? `<li>افتح «الإعدادات» في الآيفون، ثم «الإشعارات» ثم «${esc(brandNames.app)}».</li><li>فعّل «السماح بالإشعارات»، ثم ارجع إلى ${esc(brandNames.app)}.</li>`
       : isSamsung
-      ? '<li>افتح تطبيق «Samsung Internet» (متصفح سامسونج).</li><li>اضغط القائمة (☰) أسفل الشاشة ← «الإعدادات» ← «المواقع والتنزيلات» ← «الإشعارات».</li><li>فعّل السماح بالإشعارات، وإن وجدت موقع المنصة في قائمة «محظور» فاسمح له.</li><li>وتأكد أن إشعارات «Samsung Internet» مفعّلة من إعدادات الجوال ← التطبيقات.</li><li>ارجع إلى حفاظ واضغط «حاول مرة أخرى».</li>'
-      : '<li>افتح تطبيق Chrome ← القائمة (⋮) ← «الإعدادات» ← «إعدادات المواقع» ← «الإشعارات».</li><li>فعّل «السماح للمواقع بطلب الإذن»، وأوقف «استخدام رسائل أهدأ» إن وُجد.</li><li>وإن وجدت موقع المنصة في قائمة «محظور» فاسمح له.</li><li>وتأكد أن إشعارات تطبيق Chrome مفعّلة من إعدادات الجوال ← التطبيقات ← Chrome.</li><li>ارجع إلى حفاظ واضغط «حاول مرة أخرى».</li>';
+      ? `<li>افتح تطبيق «Samsung Internet» (متصفح سامسونج).</li><li>اضغط القائمة (☰) أسفل الشاشة ← «الإعدادات» ← «المواقع والتنزيلات» ← «الإشعارات».</li><li>فعّل السماح بالإشعارات، وإن وجدت موقع المنصة في قائمة «محظور» فاسمح له.</li><li>وتأكد أن إشعارات «Samsung Internet» مفعّلة من إعدادات الجوال ← التطبيقات.</li><li>ارجع إلى ${esc(brandNames.app)} واضغط «حاول مرة أخرى».</li>`
+      : `<li>افتح تطبيق Chrome ← القائمة (⋮) ← «الإعدادات» ← «إعدادات المواقع» ← «الإشعارات».</li><li>فعّل «السماح للمواقع بطلب الإذن»، وأوقف «استخدام رسائل أهدأ» إن وُجد.</li><li>وإن وجدت موقع المنصة في قائمة «محظور» فاسمح له.</li><li>وتأكد أن إشعارات تطبيق Chrome مفعّلة من إعدادات الجوال ← التطبيقات ← Chrome.</li><li>ارجع إلى ${esc(brandNames.app)} واضغط «حاول مرة أخرى».</li>`;
     sheet(`<div class="pwa-head"><div class="pwa-bell">${ICON.bell}</div><div><b>لم يظهر طلب الإذن؟</b><p>اضغط «حاول مرة أخرى» واختر «سماح». وإن لم يظهر الطلب، فعّلها من إعدادات الجوال:</p></div></div>
       <ol class="pwa-steps">${steps}</ol><button class="btn block" id="pushGo">حاول مرة أخرى</button><button class="btn ghost block" id="pushLater" style="margin-top:8px">لاحقًا</button>`, s => {
       $('#pushGo', s).onclick = () => tryEnable($('#pushGo', s));
@@ -1191,8 +1212,8 @@
   // رُفض الإذن: المتصفح لا يسمح بطلبه مرة أخرى، فنشرح التفعيل من إعدادات الجوال
   function deniedSheet() {
     const steps = isIOS
-      ? '<li>افتح «الإعدادات» في الآيفون.</li><li>اختر «الإشعارات» ثم «حفاظ».</li><li>فعّل «السماح بالإشعارات».</li><li>أغلق حفاظ وافتحه من جديد.</li>'
-      : '<li>اضغط مطولًا على أيقونة حفاظ في الشاشة الرئيسية، ثم «معلومات التطبيق» (ⓘ).</li><li>اختر «الإشعارات» وفعّل «السماح».</li><li>إن كنت تفتح المنصة من المتصفح: اضغط رمز القفل بجانب الرابط ← الأذونات ← الإشعارات ← سماح.</li><li>أغلق حفاظ وافتحه من جديد.</li>';
+      ? `<li>افتح «الإعدادات» في الآيفون.</li><li>اختر «الإشعارات» ثم «${esc(brandNames.app)}».</li><li>فعّل «السماح بالإشعارات».</li><li>أغلق ${esc(brandNames.app)} وافتحه من جديد.</li>`
+      : `<li>اضغط مطولًا على أيقونة ${esc(brandNames.app)} في الشاشة الرئيسية، ثم «معلومات التطبيق» (ⓘ).</li><li>اختر «الإشعارات» وفعّل «السماح».</li><li>إن كنت تفتح المنصة من المتصفح: اضغط رمز القفل بجانب الرابط ← الأذونات ← الإشعارات ← سماح.</li><li>أغلق ${esc(brandNames.app)} وافتحه من جديد.</li>`;
     sheet(`<div class="pwa-head"><div class="pwa-bell">${ICON.bell}</div><div><b>الإشعارات مرفوضة على هذا الجهاز</b><p>لا تستطيع المنصة طلب الإذن مرة أخرى، فعّلها من الإعدادات بهذه الخطوات:</p></div></div>
       <ol class="pwa-steps">${steps}</ol><button class="btn ghost block" id="pwaLater">حسنًا</button>`, s => { $('#pwaLater', s).onclick = closeSheet; });
   }
@@ -1209,7 +1230,7 @@
   function enableBanner() {
     const st = pushState();
     if (!isMobile || st === 'granted' || st === 'unsupported') return '';
-    const [msg, btn] = st === 'needs-install' ? ['ثبّت تطبيق حفاظ على جوالك لتصلك الإشعارات.', 'تثبيت']
+    const [msg, btn] = st === 'needs-install' ? [`ثبّت تطبيق ${esc(brandNames.app)} على جوالك لتصلك الإشعارات.`, 'تثبيت']
       : st === 'denied' ? ['الإشعارات مرفوضة على جهازك، فلا تصلك رسائل المعلم والإدارة.', 'طريقة التفعيل']
       : ['فعّل الإشعارات لتصلك رسائل المعلم والإدارة.', 'تفعيل'];
     return `<div class="notice blue enable-bar"><span>${msg}</span><button class="btn sm enable-go" type="button">${btn}</button></div>`;
@@ -1322,6 +1343,6 @@
   });
 
   window.App = { SUPABASE_URL, SUPABASE_KEY, setBrand, paintBrand, brandUrl: () => brandUrl, setBrandNames, brandNames: () => ({ ...brandNames }), exportXlsx, recordWidget, loadPlansFull, setupPWA, installSheet, pushSheet, enableFlow, enableBanner, enablePush, pushState, isIOS, isAndroid, isMobile, isStandalone, donut, tally, PALETTE, topIcons, refreshBell, openInbox, profileSection, ICON, db, $, $$, esc, norm, fmtNum, todayMakkah, nowMakkahHM, meetHref, dowMakkah, addDays, daysBetween, hijri, greg, dayName, DAYS, workdaysBetween,
-    STATUS, statusPill, recStatus, STU_STATUS, toast, fetchAll, requireRole, guardSession, sessionExpired, passMe, homeOf, logout, dataTable, fullscreenBtn, drawer, closeDrawer, confirmBox, examIntro, examGuard, rpcBeacon, examStayBar,
+    STATUS, statusPill, recStatus, STU_STATUS, toast, fetchAll, requireRole, guardSession, sessionExpired, passMe, homeOf, logout, dataTable, fullscreenBtn, drawer, closeDrawer, confirmBox, examIntro, examGuard, rpcBeacon, examBar, examSubmitCheck, examMissClear, pwaSheet: sheet, closePwaSheet: closeSheet,
     linkify, markStepper, wireSteppers, unionCount, planDayFor, loadTimeline, timelineRows, tlAt, tView, sepMode, measureSide, dueRange, holdOn, stageBounds, stageStatus, stagePanelHtml, daysAr, duePhrase, levelColor, levelPill, preTaskFor, oralExam, formName, studentPanel, finishDate, finishText, stumbleInfo, discRules, periodFor, periodName, ladder, ladderExample, discStatus, leaveInfo, ordinal, ACT_MSG_VARS, ACT_MSG_DEFAULT, fillActMsg, trackVisit, startTracking, autoFresh, zoneCountry, devicePlatform, BASIS, isRecitationDay, TASKS, taskName, unitOf, mainTask, groupTasks, fmtTaskVal, taskAmount, taskDetails, normWeights, taskWeight, gradeWeight, isViewOnly, gradedTasks, commitParties, commitTasks, dayDegrees, execTasks, dayExec, sessionScore, svg };
 })();

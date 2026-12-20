@@ -396,3 +396,12 @@ html.vgap .tabbar{padding-bottom:max(0px,calc(env(safe-area-inset-bottom,0px) - 
 .sess-exp-box p{margin:0 0 14px;line-height:1.8;font-size:14px}
 .sess-exp-box .small{margin:10px 0 0;font-size:12px}
 .sess-exp-ic{font-size:34px}
+/* شريط الاختبار الثابت: التنبيه بسطر واحد والعدّاد بجانبه */
+.exam-bar{position:-webkit-sticky;position:sticky;z-index:19;display:flex;align-items:center;justify-content:space-between;gap:8px;background:#b42318;color:#fff;border-radius:12px;padding:7px 8px 7px 12px;box-shadow:0 6px 14px rgba(15,47,51,.18)}
+.exam-bar .eb-msg{font-size:13px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.exam-bar .eb-tmr{flex:none;background:#fff;color:#7a1a12;border-radius:9px;padding:3px 10px;font-size:17px;font-weight:800;font-variant-numeric:tabular-nums;direction:ltr;min-width:64px;text-align:center}
+.exam-bar .eb-tmr.bad{background:#fde8e6;color:#b42318;animation:ebPulse 1s ease-in-out infinite alternate}
+@keyframes ebPulse{to{background:#fff}}
+@media (prefers-reduced-motion:reduce){.exam-bar .eb-tmr.bad{animation:none}}
+.q-miss{outline:2px solid #b42318;outline-offset:2px}
+.q-miss::before{content:'لم تُجب عن هذا السؤال';display:block;color:#b42318;font-size:12px;font-weight:800;margin-bottom:4px}

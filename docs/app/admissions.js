@@ -96,8 +96,9 @@
               <div class="row" style="justify-content:flex-start;gap:8px"><button class="btn sm" type="button" id="lgLogoUp">رفع شعار</button><button class="btn ghost sm" type="button" id="lgLogoDel">حذف الشعار</button></div></div></div>
           <div class="g2" style="margin-top:12px">
             <label class="f">اسم المنصة <span class="hint">في صفحة الدخول، وعناوين تبويبات المتصفح، وتذييل الملفات المطبوعة</span><input type="text" id="lgPName" maxlength="60" value="${esc(A.brandNames().platform)}"></label>
-            <label class="f">اسم الجهة <span class="hint">تحت اسم المنصة في صفحة الدخول، وفي ترويسة الملفات المطبوعة</span><input type="text" id="lgOName" maxlength="60" value="${esc(A.brandNames().org)}"></label></div>
-          <div class="row" style="justify-content:flex-start;margin-top:8px"><button class="btn sm" type="button" id="lgNamesSave">حفظ الاسمين</button></div></div>
+            <label class="f">اسم الجهة <span class="hint">تحت اسم المنصة في صفحة الدخول، وفي ترويسة الملفات المطبوعة</span><input type="text" id="lgOName" maxlength="60" value="${esc(A.brandNames().org)}"></label>
+            <label class="f">اسم التطبيق <span class="hint">اسم مختصر في عبارات «ثبّت التطبيق» في المنصة وصفحة متابعة الطلب. الاسم تحت أيقونة التطبيق في الجوال يُحدَّث في ملف التطبيق، فإذا غيّرته فاطلب تحديثه</span><input type="text" id="lgAName" maxlength="30" value="${esc(A.brandNames().app)}"></label></div>
+          <div class="row" style="justify-content:flex-start;margin-top:8px"><button class="btn sm" type="button" id="lgNamesSave">حفظ الأسماء</button></div></div>
         <div class="card span12"><div class="head"><h3>الواجهة</h3></div><div class="g2" style="margin-top:8px">
           <label class="f">العنوان الرئيسي<input type="text" id="lgTitle" value="${esc(D.hero_title || '')}"></label>
           <label class="f">رابط المقطع التعريفي <span class="hint">يوتيوب أو ملف فيديو، اختياري</span><input type="url" id="lgVideo" dir="ltr" value="${esc(D.video_url || '')}" placeholder="https://youtu.be/..."></label>
@@ -178,15 +179,15 @@
     db.from('site_brand').select('logo_url').eq('id', 1).maybeSingle().then(({ data }) => { logoUrl = data?.logo_url || null; A.setBrand(logoUrl); logoBtns(); });
     logoBtns();
     $('#lgLogoUp', el).onclick = () => $('#lgLogoF', el).click();
-    db.from('site_brand').select('platform_name,org_name').eq('id', 1).maybeSingle().then(({ data }) => { if (!data) return; $('#lgPName', el).value = data.platform_name || ''; $('#lgOName', el).value = data.org_name || ''; });
+    db.from('site_brand').select('platform_name,org_name,app_name').eq('id', 1).maybeSingle().then(({ data }) => { if (!data) return; $('#lgPName', el).value = data.platform_name || ''; $('#lgOName', el).value = data.org_name || ''; $('#lgAName', el).value = data.app_name || ''; });
     $('#lgNamesSave', el).onclick = async () => {
-      const pn = clean($('#lgPName', el).value), on = clean($('#lgOName', el).value);
-      if (!pn || !on) return toast('اكتب اسم المنصة واسم الجهة', true);
+      const pn = clean($('#lgPName', el).value), on = clean($('#lgOName', el).value), an = clean($('#lgAName', el).value);
+      if (!pn || !on || !an) return toast('اكتب اسم المنصة واسم الجهة واسم التطبيق', true);
       const btn = $('#lgNamesSave', el); btn.disabled = true;
-      const { error } = await db.from('site_brand').update({ platform_name: pn, org_name: on, updated_at: new Date().toISOString(), updated_by: ctx.me.id }).eq('id', 1);
+      const { error } = await db.from('site_brand').update({ platform_name: pn, org_name: on, app_name: an, updated_at: new Date().toISOString(), updated_by: ctx.me.id }).eq('id', 1);
       btn.disabled = false;
       if (error) return toast(arMsg(error), true);
-      A.setBrandNames(pn, on); toast('حُفظ الاسمان، وظهرا في كل المنصة');
+      A.setBrandNames(pn, on, an); toast('حُفظت الأسماء، وظهرت في كل المنصة');
     };
     $('#lgLogoF', el).onchange = async e => {
       const f = e.target.files[0]; e.target.value = ''; if (!f) return;
