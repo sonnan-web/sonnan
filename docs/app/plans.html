@@ -938,15 +938,16 @@ async function tabExams() {
         <label class="f small">المهمة<select data-s="pre_task"><option value="">— اختر —</option>${taskOpts(x.pre_task)}</select></label>
         <label class="f small" style="width:110px">من<input type="number" data-s="pre_from" value="${x.pre_from ?? rg.from}"></label>
         <label class="f small" style="width:110px">إلى<input type="number" data-s="pre_to" value="${x.pre_to ?? rg.to ?? ''}"></label>
-        <label class="f small" style="width:120px">على كم يوم<input type="number" min="1" data-s="pre_days" value="${x.pre_days ?? ''}"></label></div>` : ''}
+        <label class="f small" style="width:120px">على كم يوم<input type="number" min="1" data-s="pre_days" value="${x.pre_days ?? ''}"></label>
+        <label class="f small">توزيع المقدار<select data-s="pre_split"><option value="split"${x.pre_split !== 'full' ? ' selected' : ''}>يُقسم على الأيام</option><option value="full"${x.pre_split === 'full' ? ' selected' : ''}>كاملًا كل يوم</option></select></label></div>` : ''}
       <div class="small" style="padding:0 4px">${x.end_value == null ? '<span style="color:var(--red)">حدّد القيمة التي تنتهي عندها المرحلة.</span>' : !b.end ? '<span style="color:var(--red)">لم أجد يومًا في أيام الخطة يبلغ فيه العمود هذه القيمة.</span>'
-        : `تنتهي في <b>اليوم ${b.end}</b>، ${m === 'none' ? 'ويستمر البرنامج دون توقف.' : m === 'task' ? (x.pre_task && +x.pre_days > 0 ? `ثم ينفّذ «${esc(taskTitle(S.tasks.find(T => T.cols[0].id === x.pre_task) || { cols: [{}] }))}» من ${x.pre_from ?? rg.from} إلى ${x.pre_to ?? rg.to} على ${x.pre_days} ${+x.pre_days > 2 && +x.pre_days < 11 ? 'أيام' : 'يومًا'} (نحو ${Math.ceil(((x.pre_to ?? rg.to) - (x.pre_from ?? rg.from) + 1) / x.pre_days)} كل يوم)، ثم يتوقف حتى يختبر.` : '<span style="color:var(--red)">اختر المهمة وعدد الأيام.</span>') : 'ثم يتوقف الطالب حتى يجتاز الاختبار.'}`}</div>
+        : `تنتهي في <b>اليوم ${b.end}</b>، ${m === 'none' ? 'ويستمر البرنامج دون توقف.' : m === 'task' ? (x.pre_task && +x.pre_days > 0 ? `ثم ينفّذ «${esc(taskTitle(S.tasks.find(T => T.cols[0].id === x.pre_task) || { cols: [{}] }))}» من ${x.pre_from ?? rg.from} إلى ${x.pre_to ?? rg.to} ${x.pre_split === 'full' ? `كاملًا كل يوم لمدة ${x.pre_days} ${+x.pre_days > 2 && +x.pre_days < 11 ? 'أيام' : 'يومًا'}` : `على ${x.pre_days} ${+x.pre_days > 2 && +x.pre_days < 11 ? 'أيام' : 'يومًا'} (نحو ${Math.ceil(((x.pre_to ?? rg.to) - (x.pre_from ?? rg.from) + 1) / x.pre_days)} كل يوم)`}، ثم يتوقف حتى يختبر.` : '<span style="color:var(--red)">اختر المهمة وعدد الأيام.</span>') : 'ثم يتوقف الطالب حتى يجتاز الاختبار.'}`}</div>
       <div class="row" style="padding:6px 4px 0;gap:6px;justify-content:flex-start">${exLine(e)}</div>
     </div>`; }).join('')}
     <div class="row" style="justify-content:flex-start"><button class="btn gold" type="button" id="addSt">+ مرحلة جديدة</button></div>
     <details class="note"><summary><b>كيف يعمل التوقف؟</b> <span class="hint">(اضغط للفتح)</span></summary><div class="small" style="line-height:1.9;margin-top:6px">
       • «يتوقف مباشرة»: يصل الطالب إلى نهاية المرحلة فتختفي مهامه ويظهر له الاختبار.<br>
-      • «ينفّذ مهمة محددة»: بعد نهاية المرحلة يظهر له ولمعلمه واجب يومي من المهمة التي اخترتها، يوزّع النظام النطاق على عدد الأيام، ثم يتوقف حتى يختبر.<br>
+      • «ينفّذ مهمة محددة»: بعد نهاية المرحلة يظهر له ولمعلمه واجب يومي من المهمة التي اخترتها، يقسم النظام النطاق على عدد الأيام، أو يطلبه كاملًا كل يوم حسب «توزيع المقدار»، ثم يتوقف حتى يختبر.<br>
       • أيام المهمة المحددة تُحسب حضورًا وتعثرًا كأي يوم، ولا تُقدّم يوم الخطة.<br>
       • أيام انتظار الاختبار لا تُحسب تعثرًا، ولا تُقدّم الخطة.<br>
       • إذا اجتاز تُستأنف خطته من حيث توقف.<br>
