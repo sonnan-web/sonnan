@@ -36,9 +36,21 @@
   }
   function guardSession() { guarded = true; }
   // وضع المشاهدة (أعضاء الإدارة): يمنع أي كتابة من المتصفح عدا دوال القراءة المسموحة. الحماية الحقيقية في الخادم (السياسات)، وهذا لرسالة واضحة فقط
-  let readOnly = null;
+  let readOnly = null, staffMode = false;
   const READ_RPC = ['plan_metrics', 'plan_timeline_u', 'track_stumbles_agg', 'day_states', 'day_state_counts', 'honor_board', 'user_last_sign_in', 'exam_paper', 'log_activity', 'log_visit', 'log_visit_diag', 'my_access', 'staff_people', 'staff_students', 'admission_rooms_of', 'plan_duties', 'room_seats_left', 'landing_public', 'email_status', 'rule_matches', 'update_my_name', 'set_my_password'];
-  const setReadOnly = on => { readOnly = on ? new Set(READ_RPC) : null; };
+  const setReadOnly = on => { staffMode = true; readOnly = on ? new Set(READ_RPC) : null; };
+  // عضو الإدارة: رفض الخادم (السياسات أو «للمشرف فقط») يُعرض برسالة عربية واضحة
+  const STAFF_DENY = 'ليست لديك صلاحية لهذا الإجراء';
+  const staffDeny = async r => {
+    if (!staffMode || r.ok || !String(r.url).includes('/rest/v1/')) return r;
+    try {
+      const j = await r.clone().json();
+      if (j?.code === '42501' || /row-level security|permission denied|للمشرف فقط/.test(j?.message || '')) {
+        return new Response(JSON.stringify({ ...j, message: STAFF_DENY, code: '42501' }), { status: r.status, headers: { 'content-type': 'application/json' } });
+      }
+    } catch (e) { }
+    return r;
+  };
   const fetchGuard = (url, opts) => {
     const u = String(url), m = String(opts?.method || 'GET').toUpperCase();
     if (readOnly && m !== 'GET' && m !== 'HEAD' && /\/(rest|storage)\/v1\//.test(u)) {
@@ -48,7 +60,7 @@
         return Promise.resolve(new Response(JSON.stringify({ message: 'ليست لديك صلاحية التعديل', code: '42501' }), { status: 403, headers: { 'content-type': 'application/json' } }));
       }
     }
-    return fetchRaw(url, opts);
+    return fetchRaw(url, opts).then(staffDeny);
   };
   const fetchRaw = (url, opts) => fetch(url, opts).then(r => { if (r.status === 401 && guarded && String(url).includes('/rest/v1/')) sessionExpired(); return r; });
   const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
@@ -177,8 +189,11 @@
     if (me.role !== 'staff') return { all: true };
     const { data: acc } = await db.rpc('my_access');
     if (!acc || !acc.active) { try { await db.auth.signOut({ scope: 'local' }); } catch (e) {} location.replace('index.html?staff=1'); return null; }
-    if (perm && !['view', 'edit'].includes(acc.perms?.[perm])) { location.replace('admin.html'); return null; }
-    setReadOnly(true);
+    // perm: قسم الدخول، أو [قسم الدخول، ...أقسام يُعدَّل منها في الصفحة]
+    const editKeys = Array.isArray(perm) ? perm : perm ? [perm] : [];
+    if (editKeys[0] && !['view', 'edit'].includes(acc.perms?.[editKeys[0]])) { location.replace('admin.html'); return null; }
+    // المشاهدة فقط ما لم يملك التعديل في أحد أقسام الصفحة (الخادم يتحقق من كل إجراء بقسمه ونطاقه)
+    setReadOnly(!editKeys.some(k => acc.perms?.[k] === 'edit'));
     return acc;
   }
   // سجل النشاط: الدخول وفتح الصفحات والأقسام وملفات الطلاب. لا يؤخر شيئًا ولا يُظهر خطأ

@@ -21,14 +21,14 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261220n">
+<link rel="stylesheet" href="app.css?v=20261220o">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="app.js?v=20261220n"></script>
-<link rel="stylesheet" href="intro.css?v=20261220n">
-<script src="intro.js?v=20261220n"></script>
-<script src="admissions.js?v=20261220n"></script>
-<script src="accounts.js?v=20261220n"></script>
+<script src="app.js?v=20261220o"></script>
+<link rel="stylesheet" href="intro.css?v=20261220o">
+<script src="intro.js?v=20261220o"></script>
+<script src="admissions.js?v=20261220o"></script>
+<script src="accounts.js?v=20261220o"></script>
 <style>
 .plan-frame{width:100%;min-height:80vh;border:0;border-radius:12px;background:transparent}
 .cols-chart{display:flex;gap:3px;height:150px;align-items:stretch;overflow-x:auto;padding-bottom:2px}
@@ -68,14 +68,14 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
 const A = App, { db, $, $$, esc, norm, fmtNum, toast, fetchAll, dataTable, fullscreenBtn, drawer, closeDrawer, confirmBox, statusPill, STATUS, STU_STATUS, svg } = A;
 const me = await A.requireRole(['admin', 'staff']);
 if (!me) return;
-// عضو الإدارة: يرى الأقسام المسموحة لمجموعته فقط، داخل خططه، للمشاهدة (التعديل في مرحلة لاحقة)
+// عضو الإدارة: يرى الأقسام المسموحة لمجموعته فقط، داخل خططه، ويعدّل في الأقسام التي لها «تعديل» فقط
 const IS_STAFF = me.role === 'staff';
 const ACC = await A.staffGate(me);
 if (!ACC) return;
 const canSee = k => !IS_STAFF || k === 'profile' || (k !== 'accounts' && ['view', 'edit'].includes(ACC.perms?.[k]));
 if (IS_STAFF) {
   const scope = ACC.plan_ids ? 'خطط محددة' : 'كل الخطط';
-  $('.shell').insertAdjacentHTML('beforebegin', `<div class="staff-bar" role="note">وضع المشاهدة · ${esc(ACC.group || '')} · ${scope}${ACC.expires_on ? ' · ينتهي ' + esc(A.hijri(ACC.expires_on)) : ''}</div>`);
+  $('.shell').insertAdjacentHTML('beforebegin', `<div class="staff-bar" role="note"><span id="staffMode">مشاهدة فقط</span> · ${esc(ACC.group || '')} · ${scope}${ACC.expires_on ? ' · ينتهي ' + esc(A.hijri(ACC.expires_on)) : ''}</div>`);
 }
 $('#who').textContent = me.name;
 const TODAY = A.todayMakkah();
@@ -182,6 +182,8 @@ async function route() {
   const sec = canSee(sec0) ? sec0 : (SHOWN[0]?.[1][0]?.[0] || 'profile');
   if (sec !== key) history.replaceState(null, '', '#' + sec);
   current = sec;
+  // عضو الإدارة: التعديل مسموح في القسم الذي له «تعديل» فقط (والملف الشخصي دائمًا)
+  if (IS_STAFF) { const ed = sec === 'profile' || ACC.perms?.[sec] === 'edit'; A.setReadOnly(!ed); const m = $('#staffMode'); if (m) m.textContent = sec === 'profile' ? 'ملفي' : ed ? 'مشاهدة وتعديل' : 'مشاهدة فقط'; }
   // الرئيسية: بياناتها لا تعتمد على البيانات الأساسية، فتبدأ معها بالتوازي
   if (!D.loaded && sec === 'home') [loadRecs(), loadMetrics(), loadTracks()].forEach(p => p.catch(() => {}));
   if (!D.loaded) await loadCore();
@@ -1167,7 +1169,7 @@ SECTIONS.exams = el => {
   EX.tab = 'stages';
   if (EX.edit) { const sid = EX.edit, tab = EX.editTab || 'settings'; EX.edit = null;
     el.innerHTML = `${secHead('محرر الاختبار', 'الإعدادات والأسئلة والاستيراد من الإكسل والمعاينة', 'amber', `<button class="btn ghost sm" id="back">‹ كل الاختبارات</button>`)}
-      <iframe class="plan-frame" id="ef" src="exam.html?v=20261220n&embed=1&${String(sid).startsWith('adm:') ? (sid === 'adm:new' ? 'admission=1' : 'exam=' + encodeURIComponent(sid.slice(4))) : 'stage=' + encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
+      <iframe class="plan-frame" id="ef" src="exam.html?v=20261220o&embed=1&${String(sid).startsWith('adm:') ? (sid === 'adm:new' ? 'admission=1' : 'exam=' + encodeURIComponent(sid.slice(4))) : 'stage=' + encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#ef'), fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
     f.onload = () => { fit(); try { new ResizeObserver(fit).observe(f.contentDocument.body); } catch (e) {} };
@@ -1915,7 +1917,7 @@ SECTIONS.plans = async el => {
   const edit = SECTIONS.plans.edit, tab = SECTIONS.plans.tab; SECTIONS.plans.edit = null; SECTIONS.plans.tab = null;
   if (edit) {
     el.innerHTML = `${secHead(edit === 'new' ? 'خطة جديدة' : tab === 'assign' ? 'إضافة طلاب للخطة' : 'تعديل الخطة', 'التعديلات لا تؤثر على ما رُصد سابقًا', 'gold', `<button class="btn ghost sm" id="back">رجوع لقائمة الخطط</button>`)}
-      <iframe class="plan-frame" id="pf" src="plans.html?v=20261220n&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
+      <iframe class="plan-frame" id="pf" src="plans.html?v=20261220o&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#pf');
     const fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
@@ -3156,7 +3158,7 @@ SECTIONS.profile = async el => {
   el.innerHTML = `${secHead('ملفي الشخصي', me.email, 'gold')}<div class="grid"><div class="card span6"><div class="head"><h3>بياناتي</h3></div>
     <label class="f" for="pN">الاسم<input id="pN" type="text" value="${esc(me.name)}"></label><button class="btn" id="pSave" style="margin-top:10px">حفظ</button></div>
     <div class="card span6 c-red"><div class="head"><h3>تغيير كلمة المرور</h3></div><label class="f" for="pP">كلمة المرور الجديدة <span class="hint">4 على الأقل</span><input id="pP" type="password" dir="ltr" autocomplete="new-password"></label><button class="btn" id="pPw" style="margin-top:10px">تغيير</button></div></div>`;
-  $('#pSave').onclick = async () => { const { error } = await db.from('users').update({ name: $('#pN').value.trim() }).eq('id', me.id); if (error) return toast(error.message, true); me.name = $('#pN').value.trim(); $('#who').textContent = me.name; toast('حُفظ'); };
+  $('#pSave').onclick = async () => { const { error } = await db.rpc('update_my_name', { p_name: $('#pN').value.trim() }); if (error) return toast(error.message, true); me.name = $('#pN').value.trim(); $('#who').textContent = me.name; toast('حُفظ'); };
   $('#pPw').onclick = async () => { const p = $('#pP').value; if (p.length < 4) return toast('4 على الأقل', true); const { error } = await db.rpc('set_my_password', { p_password: p }); if (error) return toast(error.message, true); $('#pP').value = ''; toast('تغيّرت كلمة المرور'); };
 };
 
