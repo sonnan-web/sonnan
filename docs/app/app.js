@@ -35,7 +35,22 @@
     } catch (e) { go(); }
   }
   function guardSession() { guarded = true; }
-  const fetchGuard = (url, opts) => fetch(url, opts).then(r => { if (r.status === 401 && guarded && String(url).includes('/rest/v1/')) sessionExpired(); return r; });
+  // وضع المشاهدة (أعضاء الإدارة): يمنع أي كتابة من المتصفح عدا دوال القراءة المسموحة. الحماية الحقيقية في الخادم (السياسات)، وهذا لرسالة واضحة فقط
+  let readOnly = null;
+  const READ_RPC = ['plan_metrics', 'plan_timeline_u', 'track_stumbles_agg', 'day_states', 'day_state_counts', 'honor_board', 'user_last_sign_in', 'exam_paper', 'log_activity', 'log_visit', 'log_visit_diag', 'my_access', 'staff_people', 'staff_students', 'admission_rooms_of', 'plan_duties', 'room_seats_left', 'landing_public', 'email_status', 'rule_matches', 'update_my_name', 'set_my_password'];
+  const setReadOnly = on => { readOnly = on ? new Set(READ_RPC) : null; };
+  const fetchGuard = (url, opts) => {
+    const u = String(url), m = String(opts?.method || 'GET').toUpperCase();
+    if (readOnly && m !== 'GET' && m !== 'HEAD' && /\/(rest|storage)\/v1\//.test(u)) {
+      const rpc = (u.match(/\/rest\/v1\/rpc\/([a-z_0-9]+)/) || [])[1];
+      if (!rpc || !readOnly.has(rpc)) {
+        setTimeout(() => toast('ليست لديك صلاحية التعديل — حسابك للمشاهدة فقط', true), 0);
+        return Promise.resolve(new Response(JSON.stringify({ message: 'ليست لديك صلاحية التعديل', code: '42501' }), { status: 403, headers: { 'content-type': 'application/json' } }));
+      }
+    }
+    return fetchRaw(url, opts);
+  };
+  const fetchRaw = (url, opts) => fetch(url, opts).then(r => { if (r.status === 401 && guarded && String(url).includes('/rest/v1/')) sessionExpired(); return r; });
   const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
     auth: { persistSession: true, autoRefreshToken: true, storage: window.localStorage, storageKey: 'sonnan-app-auth' },
     global: { fetch: fetchGuard }
@@ -157,9 +172,18 @@
     if (me.role !== 'student') logView('page', location.pathname.split('/').pop().replace('.html', '') || 'index');
     return me;
   }
+  // عضو الإدارة: يُجلب نطاقه وصلاحياته؛ الموقوف أو المنتهي يخرج، ومن لا يملك القسم يعود للوحة. يُرجع null إن غادر الصفحة
+  async function staffGate(me, perm) {
+    if (me.role !== 'staff') return { all: true };
+    const { data: acc } = await db.rpc('my_access');
+    if (!acc || !acc.active) { try { await db.auth.signOut({ scope: 'local' }); } catch (e) {} location.replace('index.html?staff=1'); return null; }
+    if (perm && !['view', 'edit'].includes(acc.perms?.[perm])) { location.replace('admin.html'); return null; }
+    setReadOnly(true);
+    return acc;
+  }
   // سجل النشاط: الدخول وفتح الصفحات والأقسام وملفات الطلاب. لا يؤخر شيئًا ولا يُظهر خطأ
   const logView = (kind, section = null, student = null, summary = null) => { try { db.rpc('log_activity', { p_kind: kind, p_section: section, p_student: student, p_summary: summary }).then(() => {}, () => {}); } catch (e) { } };
-  const homeOf = role => role === 'admin' ? 'admin.html' : role === 'teacher' ? 'teacher.html' : role === 'staff' ? 'index.html?staff=1' : 'student.html';
+  const homeOf = role => role === 'admin' ? 'admin.html' : role === 'teacher' ? 'teacher.html' : role === 'staff' ? 'admin.html' : 'student.html';
   // الخروج يمسح الجلسة من الجهاز دائمًا حتى لو فشل طلب الخادم (مثل جلسة منتهية)، وإلا تعيد صفحة الدخول المستخدم إلى لوحته
   async function logout() {
     try { await Promise.race([db.auth.signOut(), new Promise(r => setTimeout(r, 4000))]); } catch (e) {}
@@ -1347,6 +1371,6 @@
   });
 
   window.App = { SUPABASE_URL, SUPABASE_KEY, setBrand, paintBrand, brandUrl: () => brandUrl, setBrandNames, brandNames: () => ({ ...brandNames }), exportXlsx, recordWidget, loadPlansFull, setupPWA, installSheet, pushSheet, enableFlow, enableBanner, enablePush, pushState, isIOS, isAndroid, isMobile, isStandalone, donut, tally, PALETTE, topIcons, refreshBell, openInbox, profileSection, ICON, db, $, $$, esc, norm, fmtNum, todayMakkah, nowMakkahHM, meetHref, dowMakkah, addDays, daysBetween, hijri, greg, dayName, DAYS, workdaysBetween,
-    STATUS, statusPill, recStatus, STU_STATUS, toast, fetchAll, requireRole, guardSession, sessionExpired, passMe, homeOf, logout, dataTable, fullscreenBtn, drawer, closeDrawer, confirmBox, examIntro, examGuard, rpcBeacon, logView, examBar, examSubmitCheck, examMissClear, pwaSheet: sheet, closePwaSheet: closeSheet,
+    STATUS, statusPill, recStatus, STU_STATUS, toast, setReadOnly, staffGate, fetchAll, requireRole, guardSession, sessionExpired, passMe, homeOf, logout, dataTable, fullscreenBtn, drawer, closeDrawer, confirmBox, examIntro, examGuard, rpcBeacon, logView, examBar, examSubmitCheck, examMissClear, pwaSheet: sheet, closePwaSheet: closeSheet,
     linkify, markStepper, wireSteppers, unionCount, planDayFor, loadTimeline, timelineRows, tlAt, tView, sepMode, measureSide, dueRange, holdOn, stageBounds, stageStatus, stagePanelHtml, daysAr, duePhrase, levelColor, levelPill, preTaskFor, oralExam, formName, studentPanel, finishDate, finishText, stumbleInfo, discRules, periodFor, periodName, ladder, ladderExample, discStatus, leaveInfo, ordinal, ACT_MSG_VARS, ACT_MSG_DEFAULT, fillActMsg, trackVisit, startTracking, autoFresh, zoneCountry, devicePlatform, BASIS, isRecitationDay, TASKS, taskName, unitOf, mainTask, groupTasks, fmtTaskVal, taskAmount, taskDetails, normWeights, taskWeight, gradeWeight, isViewOnly, gradedTasks, commitParties, commitTasks, dayDegrees, execTasks, dayExec, sessionScore, svg };
 })();

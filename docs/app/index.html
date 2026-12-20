@@ -21,9 +21,9 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261220j">
+<link rel="stylesheet" href="app.css?v=20261220k">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=20261220j"></script>
+<script src="app.js?v=20261220k"></script>
 <style>
 .pwbox{position:relative;display:block}.pwbox input{padding-left:44px}
 .pweye{position:absolute;left:6px;top:50%;transform:translateY(-50%);width:34px;height:34px;border:0;background:transparent;color:#5b6b6d;cursor:pointer;display:grid;place-items:center;border-radius:8px}
@@ -62,7 +62,7 @@ body{min-height:100vh;display:flex;flex-direction:column;background:linear-gradi
   if (expired) { try { await db.auth.signOut({ scope: 'local' }); } catch (e) {} history.replaceState(null, '', 'index.html'); showErr('انتهت جلستك، سجّل الدخول من جديد.'); }
   // بعد تسجيل الخروج لا يُعاد التوجيه تلقائيًا إلى اللوحة
   // حساب عضو إدارة: أقسامه تُفعَّل في المرحلة القادمة، فنُخرجه برسالة واضحة
-  if (new URLSearchParams(location.search).has('staff')) { try { await db.auth.signOut({ scope: 'local' }); } catch (e) {} history.replaceState(null, '', 'index.html'); $('#err').className = 'notice blue'; showErr('حسابك جاهز، وتُفعَّل أقسامه قريبًا بإذن الله. سنبلغك حين يمكنك الدخول.'); }
+  if (new URLSearchParams(location.search).has('staff')) { try { await db.auth.signOut({ scope: 'local' }); } catch (e) {} history.replaceState(null, '', 'index.html'); $('#err').className = 'notice blue'; showErr('حسابك موقوف أو انتهت مدته. راجع إدارة المنصة لتفعيله.'); }
   const justOut = new URLSearchParams(location.search).has('out');
   if (justOut) { try { await db.auth.signOut({ scope: 'local' }); } catch (e) {} history.replaceState(null, '', 'index.html'); }
   const { data: { session } } = justOut || expired ? { data: {} } : await db.auth.getSession();
