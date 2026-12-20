@@ -21,9 +21,9 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261220e">
+<link rel="stylesheet" href="app.css?v=20261220f">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=20261220e"></script>
+<script src="app.js?v=20261220f"></script>
 <style>
 /* تصميم الجوال أولًا: بطاقات مضغوطة، مهام اليوم في الأعلى، والتنقل أسفل الشاشة */
 body{font-size:14px;-webkit-tap-highlight-color:transparent}
@@ -200,7 +200,8 @@ function examCard(hold) {
   const hist = mine.filter(a => a.status === 'graded').map(a => `<div class="row small" style="padding:4px 0;border-top:1px dashed var(--soft-line)"><span>المحاولة ${a.attempt_no}</span><span><b>${a.score == null ? '—' : fmtNum(a.score, 1) + '٪'}</b> ${a.passed ? '<span class="pill ok">مجتاز</span>' : '<span class="pill bad">غير مجتاز</span>'}</span></div>`).join('');
   let action;
   const pre = A.preTaskFor(asg, STG, TODAY);
-  if (pre) action = e.mode === 'oral' ? '<p class="small">بعد أيام المهمة المطلوبة قبل الاختبار يختبرك معلمك: يسألك ويرصد نتيجتك.</p>' : '<p class="small">بعد أيام المهمة المطلوبة قبل الاختبار يُفتح لك الاختبار.</p>';
+  const preDays = pre ? `${pre.n === 1 ? 'هذا اليوم' : pre.n === 2 ? 'هذين اليومين' : 'هذه الأيام ' + ({ 3: 'الثلاثة', 4: 'الأربعة', 5: 'الخمسة', 6: 'الستة', 7: 'السبعة' }[pre.n] || '')}`.trim() : '';
+  if (pre) action = e.mode === 'oral' ? `<p class="small">بعد انتهاء ${preDays} يختبرك معلمك ويرصد نتيجتك.</p>` : `<p class="small">بعد انتهاء ${preDays} يظهر لك زر الاختبار هنا في صفحتك.</p>`;
   else if (e.mode === 'oral') action = '<p class="small">يُختبر هذا الاختبار عند معلمك: يسألك ويرصد نتيجتك. تواصل معه لتحديد الموعد.</p>';
   else if (cur) action = `<p class="small" style="color:var(--red)">خرجت من صفحة الاختبار قبل التسليم، فتُسلَّم محاولتك بما أجبت عنه.</p><a class="btn block" href="#exam">عرض النتيجة</a>`;
   else if (pend) action = '<p class="small">سلّمت الاختبار، وهو بانتظار التصحيح. يصلك إشعار بالنتيجة.</p>';
@@ -209,7 +210,7 @@ function examCard(hold) {
   else if (waitUntil && TODAY < waitUntil) action = `<p class="small">يمكنك إعادة الاختبار من ${A.greg(waitUntil)}.</p>`;
   else action = `<a class="btn block" href="#exam">ابدأ الاختبار</a>`;
   return `<div class="card" style="--a:var(--gold);border:1px solid #CBB994"><h3 style="margin-bottom:6px">🎓 ${esc(e.title)}</h3>
-    ${pre ? `<p class="small">أكملت <b>${esc(st?.name || 'المرحلة')}</b>. قبل اختبارها تنفّذ مهمة محددة ${pre.n} ${pre.n > 2 && pre.n < 11 ? 'أيام' : 'يومًا'}، وهذه الأيام تُحسب حضورًا وتعثرًا.</p>
+    ${pre ? `<p class="small">أنهيت حفظ <b>${esc(st?.name || 'المرحلة')}</b> 🎉 وقبل اختبارها عندك ${pre.n === 1 ? 'يوم واحد' : pre.n === 2 ? 'يومان' : pre.n + ' ' + (pre.n < 11 ? 'أيام' : 'يومًا')} ${pre.n === 1 ? 'تنفّذ فيه' : 'تنفّذ فيها'} المهمة المكتوبة أدناه وتُسمّعها لمعلمك كالمعتاد. اليوم الذي لا تُسمّع فيه يُحسب عليك تعثرًا.</p>
       <div class="task graded" style="margin:8px 0"><span class="tick none"></span><div><b>${esc((A.groupTasks(cols, () => true).find(t => t.cols.some(c => c.id === pre.colId)) || {}).name || 'المهمة')}</b><span class="v">من ${fmtNum(pre.from)} إلى ${fmtNum(pre.to)} · اليوم ${pre.i} من ${pre.n}</span></div></div>`
       : `<p class="small">أكملت <b>${esc(st?.name || 'المرحلة')}</b>، وتوقفت خطتك حتى تجتاز اختبارها. أيام الانتظار لا تُحسب عليك.</p>`}
     <div class="chipsm lt n" style="margin:6px 0">${e.mode === 'online' ? `<span>${e.duration_min ? e.duration_min + ' دقيقة' : 'بلا وقت محدد'}</span>` : ''}<span>النجاح ${+e.pass_score}٪</span><span>المحاولات ${mine.length} من ${e.max_attempts}</span></div>
@@ -232,6 +233,15 @@ function stageMeter() {
     <div class="row hint" style="margin-top:3px"><span>من ${fmtNum(cur.from)}</span><span>${cur.pct}٪</span><span>إلى ${fmtNum(cur.to)}</span></div>` : ''}
     ${!cur && past.length === list.length ? `<div class="small" style="margin-bottom:6px">🎉 اجتزت جميع مراحل الخطة</div>` : ''}
     ${past.length ? `<div class="chipsm lt" style="margin-top:${cur ? 8 : 0}px">${past.map(x => `<span>✓ ${esc(x.st.name)}${x.best ? ' · ' + fmtNum(x.best.score, 1) + '٪' : ''}</span>`).join('')}</div>` : ''}</div>`;
+}
+// نتائج اختباراتي: كل المحاولات المصحّحة، تظهر دائمًا حتى أيام الاختبار
+function examResults() {
+  const exById = Object.fromEntries(Object.values(EXM).map(e => [e.id, e]));
+  const L = ATT.filter(a => a.status === 'graded' && exById[a.exam_id]).sort((a, b) => (a.submitted_at || a.started_at || '') < (b.submitted_at || b.started_at || '') ? -1 : 1);
+  if (!L.length) return '';
+  return `<div class="card" style="padding:10px 12px;margin-bottom:10px"><div class="row" style="margin-bottom:4px"><b>${ico('exam')} نتائج اختباراتي</b><span class="hint">${L.length} ${L.length > 2 && L.length < 11 ? 'محاولات' : 'محاولة'}</span></div>
+    ${L.map(a => { const e = exById[a.exam_id], d = (a.submitted_at || a.started_at || '').slice(0, 10);
+      return `<div class="row small" style="padding:6px 0;border-top:1px dashed var(--soft-line);gap:8px"><span style="min-width:0"><b>${esc(e.title)}</b>${e.max_attempts > 1 ? ` <span class="hint">· المحاولة ${a.attempt_no}</span>` : ''}${d ? `<br><span class="hint">${A.greg(d)}</span>` : ''}</span><span style="white-space:nowrap"><b>${a.score == null ? '—' : fmtNum(a.score, 1) + '٪'}</b> ${a.passed ? '<span class="pill ok">مجتاز</span>' : '<span class="pill bad">غير مجتاز</span>'}</span></div>`; }).join('')}</div>`;
 }
 // عدّاد الطريق إلى الختم: المنجز بالأخضر والباقي، والتاريخ المتوقع مقارنة بموعد الخطة
 function finishCard() {
@@ -406,7 +416,7 @@ async function dash(el, view) {
     ${sessionCard()}${finishCard()}
     ${planLive ? `<a class="plancta" href="#plan"><div><b>${hold ? 'خطتك متوقفة حتى تختبر' : workToday ? 'مهام اليوم' : 'خطتك'}</b><span>${hold ? 'افتح الخطة لترى الاختبار' : workToday && execN && canExec ? `أنجزت ${doneN} من ${execN}` : `اليوم ${dayN} من ${nDays}`}</span></div><i>افتح الخطة ←</i></a>${nextRecCard()}` : ''}` : ''}${view === 'plan' ? `
     <div class="planhead"><div><b>${esc(P?.name || 'الخطة')}</b>${P?.book_name ? `<span>${esc(P.book_name)}</span>` : ''}</div>
-      ${execN && canExec && !future ? `<div class="pbar"><div class="row"><span>أنجزت ${doneN} من ${execN}</span><b>${Math.round(doneN / execN * 100)}٪</b></div><i><s style="width:${Math.round(doneN / execN * 100)}%"></s></i></div>` : ''}</div>
+      ${execN && canExec && !future && !(hold && isCur) ? `<div class="pbar"><div class="row"><span>أنجزت ${doneN} من ${execN}</span><b>${Math.round(doneN / execN * 100)}٪</b></div><i><s style="width:${Math.round(doneN / execN * 100)}%"></s></i></div>` : ''}</div>
     <div class="h3row"><h3>${isCur ? 'مهام اليوم' : future ? 'مهام يوم قادم' : 'مهام يوم سابق'}</h3><span></span></div>
     ${view !== 'home' ? nextRecCard() : ''}
     ${isCur && execN && canExec && doneN === execN && workToday && !hold ? `<div class="notice green" style="margin-bottom:6px"><span>أنجزت مهام اليوم ${dayN}، وينتقل لك اليوم ${Math.min(dayN + 1, nDays)} في يوم الخطة القادم.</span></div>` : ''}
@@ -432,7 +442,7 @@ async function dash(el, view) {
             <div><b>${esc(t.single?.value_type === 'bool' ? (t.single.header || t.name).trim() : t.name)}${degToday[t.key] != null ? ` <span class="pill gold" style="font-size:10px">${degToday[t.key]} درجة</span>` : ''}</b><span class="v">${isUrl ? `<a href="${esc(vDay.vals[t.single.id])}" target="_blank" rel="noopener">فتح الرابط</a>` : t.single?.value_type === 'bool' ? esc(A.taskAmount(t, vDay?.vals, cols) || 'مطلوب اليوم') : t.task === 'repeat' || t.single?.counter ? esc(v) + ' مرة' : esc(v)}</span>${A.taskDetails(t, vDay?.vals).map(([n, x]) => `<span class="v" style="display:block;font-size:12px">${esc(n)}: ${esc(x)}</span>`).join('')}</div></div>`; }).join('') || '<div class="empty">لا مهام في هذا اليوم.</div>'}
       ${canExec && execN ? `<p class="hint" style="margin:2px 4px 0">${P.student_execution === 'counts' ? (P.student_input === 'values' ? 'اكتب ما نفّذته ثم اضغط «رصد الإنجاز»' : 'علّم على المهمة بعد إنجازها') + '، ويدخل تنفيذك في تقييمك. لا يُلغى الرصد بعد حفظه، وأي خطأ يصححه المشرف.' : (P.student_input === 'values' ? 'اكتب ما نفّذته ثم اضغط «رصد الإنجاز» لمتابعة نفسك.' : 'علّم على المهمة بعد إنجازها لمتابعة نفسك.')}</p>` : ''}
       ${isCur && A.isRecitationDay(P, TODAY) ? `<div class="notice gold">اليوم يوم تسميع${room ? ' في ' + esc(room.name) + ' الساعة ' + (room.start_time || '').slice(0, 5) + ' بتوقيت مكة' : ''}.</div>` : ''}`}
-    ${hold ? '' : stageMeter()}${(() => { const L = `      
+    ${hold ? '' : stageMeter()}${examResults()}${(() => { const L = `      
       ${P?.audio_url ? `<a href="${esc(P.audio_url)}" target="_blank" rel="noopener">${ico('mic')}السماع</a>` : ''}${P?.book_url ? `<a href="${esc(P.book_url)}" target="_blank" rel="noopener">${ico('book')}الكتاب</a>` : ''}${P?.whatsapp_url ? `<a href="${esc(P.whatsapp_url)}" target="_blank" rel="noopener">${ico('users')}مجموعة البرنامج</a>` : ''}${(P?.extra_links || []).filter(l => /^https?:\/\//i.test(l.url || '')).map(l => `<a href="${esc(l.url)}" target="_blank" rel="noopener">${ico('book')}${esc(l.label || 'رابط')}</a>`).join('')}`; return L.trim() ? `<div class="h3row"><h3>روابط</h3></div><div class="links">${L}</div>` : ''; })()}` : ''}`;
   $$('[data-dn]', el).forEach(b => b.onclick = () => { const d = +b.dataset.dn; VDAY = d === 0 ? null : Math.min(nDays, Math.max(1, vN + d)); if (VDAY === dayN) VDAY = null; route(true); });
   $$('[data-cnt]', el).forEach(b => b.onclick = () => { const i = b.parentElement.querySelector('input'); i.value = Math.max(0, (+i.value || 0) + +b.dataset.d); });
