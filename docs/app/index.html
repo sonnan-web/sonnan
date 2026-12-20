@@ -21,9 +21,9 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261220a">
+<link rel="stylesheet" href="app.css?v=20261220b">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=20261220a"></script>
+<script src="app.js?v=20261220b"></script>
 <style>
 .pwbox{position:relative;display:block}.pwbox input{padding-left:44px}
 .pweye{position:absolute;left:6px;top:50%;transform:translateY(-50%);width:34px;height:34px;border:0;background:transparent;color:#5b6b6d;cursor:pointer;display:grid;place-items:center;border-radius:8px}
@@ -57,10 +57,13 @@ body{min-height:100vh;display:flex;flex-direction:column;background:linear-gradi
   const EN = new URLSearchParams(location.search).has('enable') ? '?enable=1' : '';
   const showErr = m => { $('#err').textContent = m; $('#err').hidden = false; };
   if (new URLSearchParams(location.search).get('e')) showErr('حسابك غير مفعّل في المنصة. تواصل مع المشرف.');
+  // جلسة منتهية: نمسحها من الجهاز ونطلب الدخول من جديد
+  const expired = new URLSearchParams(location.search).has('exp');
+  if (expired) { try { await db.auth.signOut({ scope: 'local' }); } catch (e) {} history.replaceState(null, '', 'index.html'); showErr('انتهت جلستك، سجّل الدخول من جديد.'); }
   // بعد تسجيل الخروج لا يُعاد التوجيه تلقائيًا إلى اللوحة
   const justOut = new URLSearchParams(location.search).has('out');
   if (justOut) { try { await db.auth.signOut({ scope: 'local' }); } catch (e) {} history.replaceState(null, '', 'index.html'); }
-  const { data: { session } } = justOut ? { data: {} } : await db.auth.getSession();
+  const { data: { session } } = justOut || expired ? { data: {} } : await db.auth.getSession();
   if (session) {
     const { data: me } = await db.from('users').select('id, name, email, role').eq('id', session.user.id).maybeSingle();
     if (me) { App.passMe(me); return location.replace(homeOf(me.role) + EN); }

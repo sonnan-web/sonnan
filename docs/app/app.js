@@ -19,8 +19,26 @@
   const SUPABASE_URL = 'https://ijkotzbzpduaqykumqtq.supabase.co';
   const SUPABASE_KEY = 'sb_publishable_0Ug3AHf8CWHpa4N1Hp9TvA_Ls7NMXaS';
   // مفتاح جلسة خاص بهذه المنصة حتى لا يختلط بجلسة الصفحات القديمة على نفس النطاق
+  // انتهاء الجلسة: في الصفحات التي تتطلب الدخول، رفضُ الخادم طلبًا بـ401 يعني أن الجلسة انتهت أو لم تعد صالحة
+  // (طلب المستخدم المسجَّل الممنوعُ يُرفض بـ403 لا 401)، فنُظهر رسالة واضحة ونعيده لصفحة الدخول بدل الخطأ التقني
+  let guarded = false, expiredShown = false;
+  function sessionExpired() {
+    if (expiredShown) return; expiredShown = true;
+    try { Object.keys(localStorage).filter(k => k.startsWith('sonnan-app-auth') || k.startsWith('sb-')).forEach(k => localStorage.removeItem(k)); } catch (e) {}
+    const top = (() => { try { return window.top.location.origin === location.origin ? window.top : window; } catch (e) { return window; } })();
+    const go = () => top.location.replace('index.html?exp=1');
+    try {
+      const d = document.createElement('div'); d.className = 'sess-exp'; d.setAttribute('role', 'alertdialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-labelledby', 'sessExpT');
+      d.innerHTML = '<div class="sess-exp-box"><div class="sess-exp-ic" aria-hidden="true">🔒</div><h2 id="sessExpT">انتهت جلستك</h2><p>انتهت جلسة الدخول على هذا الجهاز، فسجّل الدخول من جديد لتكمل عملك.</p><button class="btn block" type="button">تسجيل الدخول</button><p class="small muted">سيُنقل تلقائيًا إلى صفحة الدخول خلال لحظات…</p></div>';
+      d.querySelector('button').onclick = go; document.body.appendChild(d); d.querySelector('button').focus();
+      setTimeout(go, 6000);
+    } catch (e) { go(); }
+  }
+  function guardSession() { guarded = true; }
+  const fetchGuard = (url, opts) => fetch(url, opts).then(r => { if (r.status === 401 && guarded && String(url).includes('/rest/v1/')) sessionExpired(); return r; });
   const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
-    auth: { persistSession: true, autoRefreshToken: true, storage: window.localStorage, storageKey: 'sonnan-app-auth' }
+    auth: { persistSession: true, autoRefreshToken: true, storage: window.localStorage, storageKey: 'sonnan-app-auth' },
+    global: { fetch: fetchGuard }
   });
 
   // ===== شعار المنصة: يُرفع من «الصفحة التعريفية» ويحل محل مربع «سنن» في كل الصفحات =====
@@ -127,8 +145,14 @@
     let me = null, error = null;
     try { const c = JSON.parse(sessionStorage.getItem(ME_KEY) || 'null'); sessionStorage.removeItem(ME_KEY); if (c && c.me && c.me.id === session.user.id && Date.now() - c.t < 60000) me = c.me; } catch (e) {}
     if (!me) ({ data: me, error } = await db.from('users').select('id, name, email, role').eq('id', session.user.id).maybeSingle());
-    if (error || !me) { await db.auth.signOut(); location.replace('index.html?e=1'); return null; }
+    if (error || !me) {
+      // لا نقول «حسابك غير مفعّل» إن كان السبب جلسة منتهية: نتحقق من الجلسة لدى الخادم أولًا
+      const { error: ue } = await db.auth.getUser();
+      if (ue) { location.replace('index.html?exp=1'); return null; }
+      await db.auth.signOut(); location.replace('index.html?e=1'); return null;
+    }
     if (!roles.includes(me.role)) { location.replace(homeOf(me.role)); return null; }
+    guardSession();
     return me;
   }
   const homeOf = role => role === 'admin' ? 'admin.html' : role === 'teacher' ? 'teacher.html' : 'student.html';
@@ -1298,6 +1322,6 @@
   });
 
   window.App = { SUPABASE_URL, SUPABASE_KEY, setBrand, paintBrand, brandUrl: () => brandUrl, setBrandNames, brandNames: () => ({ ...brandNames }), exportXlsx, recordWidget, loadPlansFull, setupPWA, installSheet, pushSheet, enableFlow, enableBanner, enablePush, pushState, isIOS, isAndroid, isMobile, isStandalone, donut, tally, PALETTE, topIcons, refreshBell, openInbox, profileSection, ICON, db, $, $$, esc, norm, fmtNum, todayMakkah, nowMakkahHM, meetHref, dowMakkah, addDays, daysBetween, hijri, greg, dayName, DAYS, workdaysBetween,
-    STATUS, statusPill, recStatus, STU_STATUS, toast, fetchAll, requireRole, passMe, homeOf, logout, dataTable, fullscreenBtn, drawer, closeDrawer, confirmBox, examIntro, examGuard, rpcBeacon, examStayBar,
+    STATUS, statusPill, recStatus, STU_STATUS, toast, fetchAll, requireRole, guardSession, sessionExpired, passMe, homeOf, logout, dataTable, fullscreenBtn, drawer, closeDrawer, confirmBox, examIntro, examGuard, rpcBeacon, examStayBar,
     linkify, markStepper, wireSteppers, unionCount, planDayFor, loadTimeline, timelineRows, tlAt, tView, sepMode, measureSide, dueRange, holdOn, stageBounds, stageStatus, stagePanelHtml, daysAr, duePhrase, levelColor, levelPill, preTaskFor, oralExam, formName, studentPanel, finishDate, finishText, stumbleInfo, discRules, periodFor, periodName, ladder, ladderExample, discStatus, leaveInfo, ordinal, ACT_MSG_VARS, ACT_MSG_DEFAULT, fillActMsg, trackVisit, startTracking, autoFresh, zoneCountry, devicePlatform, BASIS, isRecitationDay, TASKS, taskName, unitOf, mainTask, groupTasks, fmtTaskVal, taskAmount, taskDetails, normWeights, taskWeight, gradeWeight, isViewOnly, gradedTasks, commitParties, commitTasks, dayDegrees, execTasks, dayExec, sessionScore, svg };
 })();
