@@ -16,7 +16,7 @@ const today = () => A.todayMakkah();
 function sectionGroups(NAV) {
   const g = NAV.map(([name, items]) => [name, items.filter(([k]) => !SKIP.has(k)).map(([k, l]) => [k, l])]).filter(([, it]) => it.length);
   const rep = g.find(([n]) => n === 'التقارير'); const audit = ['audit', 'سجل النشاط (التعديلات والدخول)'];
-  rep ? rep[1].push(audit) : g.push(['التقارير', [audit]]);
+  if (!g.some(([, it]) => it.some(([k]) => k === 'audit'))) rep ? rep[1].push(audit) : g.push(['التقارير', [audit]]);
   return g;
 }
 const permSummary = perms => { const v = Object.values(perms || {}); const e = v.filter(x => x === 'edit').length; return `يرى ${v.length} قسمًا${e ? `، ويعدّل ${e}` : '، مشاهدة فقط'}`; };
@@ -37,7 +37,7 @@ async function section(el, ctx) {
     const stOf = u => !u.is_active ? ['موقوف', 'bad'] : u.expires_on && u.expires_on < today() ? ['منتهي', 'plain'] : !u.role_id ? ['بلا مجموعة', 'warn'] : ['نشط', 'ok'];
     el.innerHTML = `${head}${tabs}
       <div class="hintbox">كل حساب يأخذ صلاحياته من <b>مجموعة</b> تحددها له، ويمكن قصره على <b>خطط محددة</b>. التعديلات التي يقوم بها تظهر في «سجل النشاط».
-      <br><b>ملاحظة:</b> دخول هذه الحسابات إلى أقسامها يُفعَّل في المرحلة القادمة؛ إلى ذلك الحين تظهر لصاحب الحساب رسالة أن حسابه جاهز.</div>
+      <br><b>ملاحظة:</b> صاحب الحساب يدخل من صفحة الدخول نفسها، فيرى أقسام مجموعته داخل خططه فقط، ويعدّل فيما له فيه «تعديل». وكل ما يعدّله يظهر في «سجل النشاط».</div>
       <div class="card c-blue" id="acCard"><div class="head"><h3>الحسابات</h3></div><div id="acTbl"></div></div>`;
     const rows = users.map(u => ({ u, name: u.name, email: u.email, group: u.group_name || '—', plans: u.plan_ids ? u.plan_ids.map(planName).join('، ') : 'كل الخطط',
       st: stOf(u)[0], last: u.last_sign_in_at || '', exp: u.expires_on || '' }));
