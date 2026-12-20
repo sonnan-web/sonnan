@@ -606,7 +606,10 @@
       A.drawer('طلب ' + x.code, `
         <div class="card"><div class="head"><h3>${esc(x.name)}</h3><span class="pill ${(APP_ST[x.status] || [, 'plain'])[1]}">${esc(st)}</span></div>
           ${x.status_note ? `<div class="hintbox">${esc(x.status_note)}</div>` : ''}
-          ${x.existing_user_id ? '<div class="hintbox" style="margin-top:6px">هذا البريد مسجّل لحساب موجود في المنصة (قد يكون طالبًا سابقًا). راجع ملفه قبل القبول.</div>' : ''}
+          ${x.existing_user_id && x.status === 'new' ? (() => { const es = (ctx.D.students || []).find(v => v.user_id === x.existing_user_id);
+            if (!es) return '<div class="hintbox" style="margin-top:6px">هذا البريد مسجّل لحساب موجود في المنصة. عند القبول يُستعمل حسابه نفسه وتبقى كلمة مروره القديمة.</div>';
+            if (es.assign) return `<div class="error" style="margin-top:6px">هذا البريد للطالب «${esc(es.name)}» المسجّل حاليًا في خطة «${esc(es.plan)}». لا يُقبل الطلب حتى تُنهي خطته من ملفه.</div>`;
+            return `<div class="hintbox" style="margin-top:6px">هذا البريد للطالب السابق «${esc(es.name)}» (${esc(es.statusLabel)}). عند القبول يُضاف إلى حسابه القديم: تُحدَّث بياناته من هذا الطلب، ويعود منتظمًا في الخطة الجديدة، ويبقى سجل خططه السابقة، ويدخل بكلمة مروره القديمة.</div>`; })() : ''}
           <div style="margin-top:6px">
           ${line('الخطة', esc(plan))}${line('الجوال', `<a href="${esc(wa)}" target="_blank" rel="noopener" dir="ltr">+${esc(x.phone)}</a>`)}
           ${line('البريد', `<span dir="ltr">${esc(x.email)}</span>`)}${line('الجنس', esc(x.gender || '—'))}
