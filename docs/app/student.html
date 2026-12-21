@@ -21,9 +21,9 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261221a">
+<link rel="stylesheet" href="app.css?v=20261221b">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=20261221a"></script>
+<script src="app.js?v=20261221b"></script>
 <style>
 /* تصميم الجوال أولًا: بطاقات مضغوطة، مهام اليوم في الأعلى، والتنقل أسفل الشاشة */
 body{font-size:14px;-webkit-tap-highlight-color:transparent}
@@ -113,6 +113,8 @@ const recs = recsR.data || [];
 let teacherName = '—';
 if (teacherR.data) { const { data: tu } = await db.from('users').select('name').eq('id', teacherR.data.user_id).maybeSingle(); teacherName = tu?.name || '—'; }
 const room = ra[0] ? (await db.from('audio_rooms').select('*').eq('id', ra[0].room_id).maybeSingle()).data : null;
+// حضور جلسة اليوم: دخول الغرفة ثم تنبيه المعلم بالجرس (مرة واحدة)
+let CK = room ? (await db.from('session_checkins').select('*').eq('student_id', stu.id).eq('day', TODAY).maybeSingle()).data : null;
 // واتساب المعلم: زر برسالة جاهزة (لا يُكتب الرقم في الصفحة)
 const TC = (await db.rpc('my_teacher_contact')).data || null;
 const waNum = p => { let d = String(p || '').replace(/\D/g, ''); if (d.startsWith('00')) d = d.slice(2);
@@ -278,13 +280,32 @@ function sessionCard() {
   const DN = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
   const now = A.nowMakkahHM(), dn = A.DAYS[A.dowMakkah()], rd = (room.days || []), live = room.active && rd.includes(dn) && room.start_time && now >= room.start_time.slice(0, 5) && now <= (room.end_time || '23:59').slice(0, 5);
   const show = room.meet_url && (live || room.outside_behavior !== 'hidden'), on = live || room.outside_behavior === 'always_visible';
-  return `<div class="card" style="padding:10px 12px;margin-bottom:10px;border-inline-start:4px solid var(--${live ? 'green' : 'blue'})"><div class="row"><b>${ico('room')} جلسة التسميع</b>${live ? '<span class="pill ok">الآن</span>' : ''}</div>
+  const entered = !!CK, rang = !!CK?.rang_at, bellOn = live && on && entered && !rang, waOn = live && rang;
+  const waText = waIntro() + `، ضمن جلسة التسميع (${room.name}، ${(room.start_time || '').slice(0, 5)}${room.end_time ? '–' + room.end_time.slice(0, 5) : ''} بتوقيت مكة). دخلت غرفة التسميع الآن وأنتظركم.`;
+  const bellTip = rang ? 'نبّهت معلمك' : !live ? 'يتفعّل وقت الجلسة' : !entered ? 'ادخل غرفة التسميع أولًا' : 'نبّه معلمك أنك تنتظره';
+  const waTip = !live ? 'يتفعّل وقت الجلسة' : !rang ? 'نبّه معلمك بالجرس أولًا' : 'راسل معلمك على واتساب';
+  const icons = show ? `<button type="button" class="btn ghost sess-ic${rang ? ' done' : ''}" data-sess="ring" title="${bellTip}" aria-label="${bellTip}"${bellOn ? '' : ' disabled'}>${ico('bell')}</button>`
+    + (TC && waHref('') ? `<a class="btn wa sess-ic${waOn ? '' : ' off'}" data-sess="wa" title="${waTip}" aria-label="${waTip}" target="_blank" rel="noopener" href="${waOn ? esc(waHref(waText)) : '#'}"${waOn ? '' : ' aria-disabled="true" tabindex="-1"'}>${WA_SVG}</a>` : '') : '';
+  return `<div id="sessCard" class="card" style="padding:10px 12px;margin-bottom:10px;border-inline-start:4px solid var(--${live ? 'green' : 'blue'})"><div class="row"><b>${ico('room')} جلسة التسميع</b>${live ? '<span class="pill ok">الآن</span>' : ''}</div>
     <div style="margin-top:4px"><b style="font-size:15px">${esc(room.name)}</b></div>
     <div class="small muted">${rd.join('، ') || '—'} · ${(room.start_time || '').slice(0, 5)}${room.end_time ? ' – ' + room.end_time.slice(0, 5) : ''} بتوقيت مكة</div>
-    ${show ? `<a class="btn block${on ? '' : ' ghost'}" style="margin-top:8px" href="${esc(A.meetHref(room.meet_url))}" target="_blank" rel="noopener"${on ? '' : ' aria-disabled="true" onclick="return false"'}>${on ? 'دخول غرفة التسميع' : 'تُفتح الساعة ' + (room.start_time || '').slice(0, 5)}</a>` : room.meet_url ? '' : '<p class="hint" style="margin-top:6px">لم يُضف رابط الغرفة بعد.</p>'}
-    ${waBtn(waIntro() + `، ضمن جلسة التسميع (${room.name}، ${(room.start_time || '').slice(0, 5)}${room.end_time ? '–' + room.end_time.slice(0, 5) : ''} بتوقيت مكة).` + (live ? ' دخلت غرفة التسميع الآن وأنتظركم.' : ' '), live ? 'دخلت ولم يُفتح لك؟ راسل معلمك' : 'مراسلة معلمك على واتساب')}
+    ${show ? `<div class="sess-row"><a class="btn${on ? '' : ' ghost'}" data-sess="join" href="${esc(A.meetHref(room.meet_url))}" target="_blank" rel="noopener"${on ? '' : ' aria-disabled="true" onclick="return false"'}>${on ? 'دخول غرفة التسميع' : 'تُفتح الساعة ' + (room.start_time || '').slice(0, 5)}</a>${icons}</div>` : room.meet_url ? '' : '<p class="hint" style="margin-top:6px">لم يُضف رابط الغرفة بعد.</p>'}
+    ${rang ? `<div class="hint" style="margin-top:4px">${ico('bell')} نبّهت معلمك الساعة ${new Date(CK.rang_at).toLocaleTimeString('ar-SA-u-nu-latn', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Riyadh' })}</div>` : ''}
     <a class="small" href="#room" style="display:inline-block;margin-top:6px">${rqPend ? 'طلب تغيير فترتك قيد المراجعة' : 'طلب تغيير الفترة'}</a></div>`;
 }
+const sessRedraw = () => { const c = $('#sessCard'); if (c) c.outerHTML = sessionCard(); };
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-sess]'); if (!b) return;
+  const k = b.dataset.sess;
+  if (k === 'join') { if (CK || b.getAttribute('aria-disabled')) return; const { data } = await db.rpc('session_enter'); if (data) { CK = data; sessRedraw(); } return; }
+  if (k === 'wa') { if (b.classList.contains('off')) e.preventDefault(); return; }
+  if (k === 'ring') {
+    b.disabled = true;
+    const { data, error } = await db.rpc('session_ring');
+    if (error) { toast(error.message, true); b.disabled = false; return; }
+    CK = data; toast('نُبّه معلمك أنك تنتظره'); sessRedraw();
+  }
+});
 SECTIONS.room = async el => {
   const { data: O, error } = await db.rpc('my_room_options');
   if (error) { el.innerHTML = `<div class="error">${esc(error.message)}</div>`; return; }

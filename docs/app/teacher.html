@@ -21,9 +21,9 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261221a">
+<link rel="stylesheet" href="app.css?v=20261221b">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=20261221a"></script>
+<script src="app.js?v=20261221b"></script>
 <style>
 .wa-ic{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:50%;background:#25D366;color:#fff;flex:none;text-decoration:none;box-shadow:0 1px 3px rgba(0,0,0,.15)}.wa-ic:hover{background:#1ebe5a}
 .wrap{max-width:1200px;margin:0 auto;padding:12px max(14px,env(safe-area-inset-left,0px)) calc(90px + env(safe-area-inset-bottom,0px))}
@@ -346,6 +346,22 @@ SECTIONS.admtests = async el => {
 // ============ الملف الشخصي ============
 SECTIONS.profile = el => A.profileSection(el, me, { extra: true });
 
+// ============ ينتظرون الآن: طلاب دخلوا الغرفة ونبّهوك ولم تُرصدهم اليوم ============
+const waitBox = document.createElement('div'); waitBox.id = 'waitBox';
+async function loadWaiting() {
+  const { data, error } = await db.rpc('teacher_waiting');
+  if (error) return;
+  const L = data || [];
+  if (!L.length) { waitBox.innerHTML = ''; return; }
+  const mins = t => Math.max(0, Math.round((Date.now() - new Date(t).getTime()) / 60000));
+  waitBox.innerHTML = `<div class="card wait-card" role="status" aria-live="polite"><div class="row"><b>${A.svg('bell')} ينتظرون الآن</b><span class="pill warn">${L.length}</span></div>
+    ${L.map(w => { const r = roomById[roomOf[w.student_id]]; return `<div class="wait-row"><div><b>${esc(w.name)}</b><div class="small muted">${esc(w.room || '')} · ينتظر منذ ${mins(w.rang_at)} د</div></div>${r?.meet_url ? `<a class="btn sm" href="${esc(A.meetHref(r.meet_url))}" target="_blank" rel="noopener">ادخل الغرفة</a>` : ''}</div>`; }).join('')}
+    <div class="hint" style="margin-top:4px">يختفي الطالب من القائمة حين ترصده اليوم.</div></div>`;
+}
+loadWaiting(); setInterval(() => { if (!document.hidden) loadWaiting(); }, 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) loadWaiting(); });
+document.addEventListener('rec-saved', () => setTimeout(loadWaiting, 300));
+
 const TABS = [['reports', 'التقارير', 'report'], ['rooms', 'الغرف الصوتية', 'room'], ['record', 'رصد جلسة التسميع', 'mic']];
 try { await admLoad(); } catch (e) { ADM = []; }
 function route() {
@@ -356,7 +372,7 @@ function route() {
   const host = document.createElement('div');
   host.innerHTML = '<div class="loading">جارٍ التحميل…</div>';
   const bn = document.createElement('div'); bn.innerHTML = A.enableBanner();
-  $('#main').replaceChildren(...(bn.innerHTML ? [bn] : []), host);
+  $('#main').replaceChildren(...(bn.innerHTML ? [bn] : []), waitBox, host);
   Promise.resolve(SECTIONS[key](host)).catch(e => { if (host.isConnected) host.innerHTML = `<div class="error">${esc(e.message || e)}</div>`; });
   window.scrollTo(0, 0);
 }

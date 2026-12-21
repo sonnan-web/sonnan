@@ -415,3 +415,14 @@ html.vgap .tabbar{padding-bottom:max(0px,calc(env(safe-area-inset-bottom,0px) - 
 /* زر واتساب */
 .btn.wa{background:#1FA855;border-color:#1FA855;color:#fff;display:flex;align-items:center;justify-content:center;gap:6px}
 .btn.wa:hover{background:#178a45}
+.sess-row{display:flex;gap:6px;margin-top:8px;align-items:stretch}
+.sess-row>.btn:first-child{flex:1}
+.btn.sess-ic{flex:0 0 44px;width:44px;padding:0;display:flex;align-items:center;justify-content:center}
+.btn.sess-ic svg{width:20px;height:20px}
+.btn.sess-ic:disabled,.btn.sess-ic.off{opacity:.38;cursor:not-allowed;pointer-events:none;filter:grayscale(.6)}
+.btn.sess-ic.done{color:var(--green);border-color:var(--green);opacity:1;filter:none}
+#sessCard .hint svg{width:14px;height:14px;vertical-align:-2px}
+.wait-card{padding:10px 12px;margin-bottom:10px;border-inline-start:4px solid var(--gold)}
+.wait-card b svg{width:18px;height:18px;vertical-align:-3px}
+.wait-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0;border-top:1px solid var(--line)}
+.wait-row:first-of-type{border-top:0}

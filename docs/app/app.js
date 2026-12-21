@@ -1119,7 +1119,7 @@
       toast(ed ? 'حُفظ التعديل' : 'رُصدت الجلسة');
       S.editing = null; S.ded = {}; S.draft = null; S.notes = null; S.status = 'present'; S.makeup = null; S.skip = new Set();
       await loadHist(); drawForm(); drawHist();
-      ctx.onSaved && ctx.onSaved();
+      ctx.onSaved && ctx.onSaved(); document.dispatchEvent(new Event('rec-saved'));
     }
     fa.innerHTML = '<div class="loading">جارٍ التحميل…</div>';
     loadHist().then(async () => {
