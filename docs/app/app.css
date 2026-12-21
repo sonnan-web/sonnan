@@ -411,3 +411,7 @@ html.vgap .tabbar{padding-bottom:max(0px,calc(env(safe-area-inset-bottom,0px) - 
 /* سجل النشاط */
 .au-tbl .au-day td{background:color-mix(in srgb,var(--blue) 9%,#fff);font-weight:800;color:var(--primary);font-size:12px}
 .au-tbl td{vertical-align:top}
+
+/* زر واتساب */
+.btn.wa{background:#1FA855;border-color:#1FA855;color:#fff;display:flex;align-items:center;justify-content:center;gap:6px}
+.btn.wa:hover{background:#178a45}
