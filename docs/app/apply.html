@@ -22,13 +22,13 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261221d">
+<link rel="stylesheet" href="app.css?v=20261221e">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=20261221d"></script>
-<link rel="stylesheet" href="apply.css?v=20261221d">
-<script src="apply.js?v=20261221d"></script>
-<link rel="stylesheet" href="intro.css?v=20261221d">
-<script src="intro.js?v=20261221d"></script>
+<script src="app.js?v=20261221e"></script>
+<link rel="stylesheet" href="apply.css?v=20261221e">
+<script src="apply.js?v=20261221e"></script>
+<link rel="stylesheet" href="intro.css?v=20261221e">
+<script src="intro.js?v=20261221e"></script>
 </head>
 <body>
 <header class="ap-top"><a class="mark" href="welcome.html" aria-label="الصفحة الرئيسية">سنن</a><b>التسجيل في برنامج</b><a class="lnk" href="request.html">طلبي</a></header>
@@ -70,9 +70,24 @@ $('#page').innerHTML = `
     <button class="lnkbtn" type="button" id="reIntro">إعادة عرض التعريف بالبرنامج</button>
   </section>
   <form class="ap-card" id="fm" novalidate>
-    <h2>بياناتك</h2>
-    <p>اكتب بياناتك واختر كلمة مرور تدخل بها المنصة بعد قبولك. بعد الإرسال يظهر لك <b>رقم طلب</b>، وتتابع طلبك به أو ببريدك مع رقم جوالك من صفحة «طلبي».</p>
+    <h2>حسابك</h2>
+    <p>ابدأ باسمك وبريدك وكلمة مرور تدخل بها المنصة بعد قبولك. بعد الإرسال يظهر لك <b>رقم طلب</b>، وتتابع طلبك به أو ببريدك مع رقم جوالك من صفحة «طلبي».</p>
+    <div id="s1">
     <label class="f">الاسم الرباعي<input id="fName" type="text" autocomplete="name" required maxlength="120" placeholder="الاسم كما في الهوية"></label>
+    <label class="f">البريد الإلكتروني <span class="hint">تدخل به المنصة بعد قبولك، فاكتبه بدقة</span><input id="fEmail" type="email" dir="ltr" autocomplete="email" required maxlength="120" placeholder="name@example.com"></label>
+    <div class="row2">
+      <label class="f">كلمة المرور<input id="fPw" type="password" autocomplete="new-password" required maxlength="72"></label>
+      <label class="f">أعد كتابتها<input id="fPw2" type="password" autocomplete="new-password" required maxlength="72"></label>
+    </div>
+    <p class="hint" style="margin:-4px 0 0">4 أحرف على الأقل. <b>إن كان لك حساب سابق في المنصة فاكتب كلمة مرورك الحالية</b>، فتُعبَّأ بياناتك تلقائيًا.</p>
+    </div>
+    <p class="err" id="err1" role="alert" hidden></p>
+    <button class="btn gold block big" id="next" type="button">متابعة</button>
+    <button class="lnkbtn" type="button" id="edit1" hidden>تعديل الاسم أو البريد أو كلمة المرور</button>
+    <div id="acct" hidden></div>
+    <div id="s2" hidden>
+    <div class="state-box ok" id="welcome" hidden style="margin:8px 0"></div>
+    <h2 style="margin-top:6px">بياناتك</h2>
     <div class="f" style="display:grid;gap:6px;font-weight:700;font-size:14px">الجنس<div class="seg" role="radiogroup" aria-label="الجنس">
       <label><input type="radio" name="g" value="ذكر"> ذكر</label><label><input type="radio" name="g" value="أنثى"> أنثى</label></div></div>
     <div class="row2">
@@ -81,12 +96,6 @@ $('#page').innerHTML = `
     </div>
     <label class="f">بلد الإقامة<input id="fRes" type="text" required maxlength="80" placeholder="مثل: السعودية — الرياض"></label>
     <div class="f" style="display:grid;gap:6px;font-weight:700;font-size:14px">رقم الجوال (واتساب)<div class="phone">${P.dialSelect('fDial')}<input id="fPhone" type="tel" inputmode="numeric" autocomplete="tel-national" required placeholder="5XXXXXXXX" aria-label="رقم الجوال"></div></div>
-    <label class="f">البريد الإلكتروني <span class="hint">تدخل به المنصة بعد قبولك، فاكتبه بدقة</span><input id="fEmail" type="email" dir="ltr" autocomplete="email" required maxlength="120" placeholder="name@example.com"></label>
-    <div class="row2">
-      <label class="f">كلمة المرور<input id="fPw" type="password" autocomplete="new-password" required maxlength="72"></label>
-      <label class="f">أعد كتابتها<input id="fPw2" type="password" autocomplete="new-password" required maxlength="72"></label>
-    </div>
-    <p class="hint" style="margin:-4px 0 0">4 أحرف على الأقل. تدخل بها المنصة ببريدك بعد قبولك، فاحفظها. إن كان لك حساب سابق في المنصة فستدخل بكلمة مرورك القديمة.</p>
     <div class="row2">
       <label class="f">المستوى التعليمي<select id="fEdu">${opts(EDU, 'اختر')}</select></label>
       <label class="f">إجادة العربية<select id="fAr">${opts(AR, 'اختر')}</select></label>
@@ -100,6 +109,7 @@ $('#page').innerHTML = `
     <label class="pledge"><input type="checkbox" id="pD"> أستطيع الالتزام بالحفظ اليومي وحضور التسميع في موعده.</label>
     <p class="err" id="err" role="alert" hidden></p>
     <button class="btn gold block big" id="send" type="submit">إرسال الطلب</button>
+    </div>
   </form>`;
 
 P.pwEyes($('#fm'));
@@ -117,12 +127,75 @@ if (+F.min_parts > 0) {
   };
   inp.addEventListener('input', paint); paint();
 }
+// الخطوة الأولى: فحص البريد. جديد ← باقي النموذج؛ طالب سابق ← يدخل بكلمة مروره وتُعبأ بياناته؛ مشترك في خطة سارية ← تظهر خطته ولا يقدّم
+let MODE = null, SIGNED = false;
+const s1 = $('#s1'), lock1 = on => { document.querySelectorAll('#s1 input').forEach(i => i.readOnly = on); $('#next').hidden = on; $('#edit1').hidden = !on; };
+const fill = M => {
+  const setv = (id, x) => { if (x != null && x !== '' && $('#' + id)) $('#' + id).value = x; };
+  setv('fName', M.name); setv('fBirth', M.birth_date); setv('fRes', M.residence); setv('fEdu', M.education); setv('fAr', M.arabic);
+  if (M.quran_parts != null) $('#fParts').value = String(+M.quran_parts); $('#fParts').dispatchEvent(new Event('input'));
+  if (M.gender) { const g = document.querySelector(`input[name=g][value="${M.gender}"]`); if (g) g.checked = true; }
+  if (M.nationality) { $('#fNat').value = M.nationality; const b = document.querySelector('[data-pick-for=fNat]'); if (b) b.textContent = M.nationality; }
+  let ph = P.toWestern(String(M.phone || '')).replace(/\D/g, '');
+  if (ph && !ph.startsWith('0') && ph.length >= 10) {
+    const hit = P.DIAL.filter(([c]) => ph.startsWith(c)).sort((a, b) => b[0].length - a[0].length)[0];
+    if (hit) { $('#fDial').value = hit[0]; const b = document.querySelector('[data-pick-for=fDial]'); if (b) b.textContent = `+${hit[0]} ${hit[1]}`; ph = ph.slice(hit[0].length); }
+  }
+  if (ph) $('#fPhone').value = ph;
+};
+const roomLine = r => r ? `${esc(r.name)} — ${esc((r.days || []).join('، '))} — ${esc(r.start || '')}${r.end ? '–' + esc(r.end) : ''} بتوقيت مكة` : 'لم تُحدَّد بعد';
+$('#next').onclick = async () => {
+  const err = $('#err1'), show = m => { err.textContent = m; err.hidden = false; };
+  err.hidden = true; $('#acct').hidden = true;
+  const v = id => $('#' + id).value.trim(), email = App.cleanEmail(v('fEmail'));
+  if (v('fName').split(/\s+/).length < 3) return show('اكتب اسمك ثلاثيًا على الأقل (ويُفضَّل الرباعي).');
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return show('البريد الإلكتروني غير صحيح.');
+  if ($('#fPw').value.length < 4) return show('اكتب كلمة مرور من 4 أحرف على الأقل.');
+  if ($('#fPw').value !== $('#fPw2').value) return show('كلمتا المرور غير متطابقتين.');
+  const b = $('#next'); b.disabled = true; b.textContent = 'جارٍ التحقق…';
+  const done = () => { b.disabled = false; b.textContent = 'متابعة'; };
+  const { data: C, error } = await db.rpc('apply_check', { p_plan: planId, p_email: email });
+  if (error || !C) { done(); return show(P.arMsg(error)); }
+  if (C.state === 'staff') { done(); return show('هذا البريد لحساب معلم أو مشرف في المنصة، استعمل بريدًا آخر.'); }
+  if (C.state === 'active' || C.state === 'pending') {
+    done(); lock1(true);
+    $('#acct').innerHTML = C.state === 'active'
+      ? `<div class="state-box wait" style="margin-top:8px"><b>أنت مسجل حاليًا في خطة «${esc(C.plan)}»، وخطتك سارية.</b>
+          <ul style="margin:8px 0 0;padding-inline-start:18px;line-height:2">
+            ${C.start ? `<li>بدأت الخطة: ${esc(dateTxt(C.start))}</li>` : ''}
+            <li>فترة التسميع: ${roomLine(C.room)}</li>
+            ${C.teacher ? `<li>المعلم: ${esc(C.teacher)}</li>` : ''}
+          </ul>
+          <p style="margin-top:8px">${C.same ? 'لا تحتاج إلى التسجيل مرة أخرى، تابع خطتك من صفحتك في المنصة.' : 'لا يمكنك التسجيل في برنامج آخر حتى تُكمل خطتك الحالية.'}</p>
+          <a class="btn block" href="index.html" style="margin-top:8px">الدخول إلى المنصة</a></div>`
+      : `<div class="state-box wait" style="margin-top:8px"><b>لديك طلب في هذا البرنامج قيد المراجعة</b> منذ ${esc(dateTxt(String(C.at).slice(0, 10)))}.
+          <p style="margin-top:6px">تابعه من صفحة «طلبي» برقم طلبك، أو ببريدك مع رقم جوالك.</p><a class="btn block" href="request.html" style="margin-top:8px">صفحة «طلبي»</a></div>`;
+    $('#acct').hidden = false; return;
+  }
+  let M = null;
+  if (C.state === 'returning') {
+    const { error: e2 } = await db.auth.signInWithPassword({ email, password: $('#fPw').value });
+    if (e2) { done(); return show('لهذا البريد حساب سابق في المنصة، وكلمة المرور غير صحيحة. اكتب كلمة مرور حسابك، وإن نسيتها تواصل مع إدارة البرنامج لتعيين كلمة جديدة.'); }
+    SIGNED = true;
+    M = (await db.rpc('apply_me')).data;
+    if (M) fill(M);
+  }
+  MODE = C.state; done(); lock1(true);
+  $('#welcome').hidden = !M;
+  if (M) $('#welcome').innerHTML = `<b>مرحبًا بعودتك يا ${esc(String(M.name || '').split(' ')[0])}</b> — عبّأنا بياناتك من حسابك، فراجعها وعدّل ما تغيّر.`;
+  $('#s2').hidden = false; $('#s2').scrollIntoView({ block: 'start', behavior: 'smooth' });
+};
+$('#edit1').onclick = async () => {
+  if (SIGNED) { await db.auth.signOut(); SIGNED = false; }
+  MODE = null; lock1(false); $('#s2').hidden = true; $('#acct').hidden = true; $('#welcome').hidden = true;
+};
 $('#reIntro').onclick = () => { try { sessionStorage.removeItem(SEEN); } catch (x) {} location.reload(); };
 $('#fm').onsubmit = async e => {
   e.preventDefault();
   const err = $('#err'), show = m => { err.textContent = m; err.hidden = false; err.scrollIntoView({ block: 'center', behavior: 'smooth' }); };
   err.hidden = true;
   if ($('#fSite').value) return; // حقل خفي يملؤه البرامج الآلية فقط
+  if (!MODE) return $('#next').click();
   const v = id => $('#' + id).value.trim();
   const g = document.querySelector('input[name=g]:checked')?.value || '';
   const parts = P.toWestern(v('fParts')).replace('٫', '.').replace(',', '.');
@@ -141,10 +214,11 @@ $('#fm').onsubmit = async e => {
   const b = $('#send'); b.disabled = true; b.textContent = 'جارٍ الإرسال…';
   const { data, error } = await db.rpc('apply_submit', { p: {
     plan_id: planId, name: v('fName'), gender: g, birth_date: v('fBirth'), nationality: v('fNat'), residence: v('fRes'),
-    phone, email: App.cleanEmail(v('fEmail')), password: $('#fPw').value, education: v('fEdu'), arabic: v('fAr'), quran_parts: parts,
+    phone, email: App.cleanEmail(v('fEmail')), password: MODE === 'returning' ? '' : $('#fPw').value, education: v('fEdu'), arabic: v('fAr'), quran_parts: parts,
     pledges: { terms: true, phone: true, daily: true } } });
   if (error || !data) { b.disabled = false; b.textContent = 'إرسال الطلب'; return show(P.arMsg(error)); }
   P.store.add({ code: data.code, phone, title: F.title });
+  if (SIGNED) { try { await db.auth.signOut(); } catch (x) {} }
   location.replace('request.html?code=' + encodeURIComponent(data.code) + '&new=1');
 };
 })();
