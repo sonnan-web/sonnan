@@ -52,7 +52,7 @@
 
   const STYLE = `<style>
     .adm-row{display:flex;gap:8px;align-items:flex-start;padding:8px;border:1px solid var(--line);border-radius:10px;margin-bottom:8px;background:#FBFCFC}
-    .adm-rooms{display:flex;gap:6px;margin-top:8px;overflow-x:auto;padding-bottom:2px}.adm-rooms label{flex:1 1 0;min-width:118px;display:flex;gap:6px;align-items:flex-start;font-weight:700;font-size:12.5px;line-height:1.5;border:1px solid var(--line);border-radius:9px;padding:6px 8px;background:#fff}.adm-rooms input{width:auto;margin-top:3px}.adm-rooms .hint{display:block;font-weight:400;white-space:nowrap}
+    .ar-g{border:1px solid var(--line);border-radius:10px;margin-top:8px;overflow:hidden;background:#fff}.ar-h{padding:6px 10px;background:#F4F7F7;border-bottom:1px solid var(--line)}.ar-row{display:grid;grid-template-columns:auto minmax(0,1.3fr) minmax(0,1.2fr) auto;gap:10px;align-items:center;padding:7px 10px;border-top:1px solid var(--line);font-size:13px;cursor:pointer}.ar-h+.ar-row{border-top:0}.ar-row:hover{background:#F8FAFA}.ar-row input{width:auto;margin:0}.ar-n{font-weight:700}.ar-t small{display:block;color:var(--muted);font-size:11.5px}.ar-s{font-size:12px;color:var(--muted);white-space:nowrap}.ar-more{margin-top:8px}.ar-more summary{cursor:pointer;padding:4px 0}.ar-more .ar-g{margin-top:4px}@media(max-width:600px){.ar-row{grid-template-columns:auto 1fr;row-gap:2px}.ar-t,.ar-s{grid-column:2}}
     .adm-row3{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;align-items:end}.adm-row3 [hidden]{display:none}
     .adm-fields{flex:1;display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;min-width:0}
     .adm-acts{display:flex;flex-direction:column;gap:4px}
@@ -281,6 +281,20 @@
       const stageIds = (stg || []).map(s => s.id);
       const { data: stEx } = stageIds.length ? await db.from('exams').select('pass_score').in('stage_id', stageIds) : { data: [] };
       const seatsLeft = Object.fromEntries(seatsArr);
+      // قائمة الفترات: فترات خطة هذا البرنامج أولًا، ثم العامة، ثم فترات الخطط الأخرى مطوية؛ لكل فترة معلمها ومقاعدها
+      const roomsHtml = () => {
+        const sel = new Set(v.room_ids || []), D = ctx.D;
+        const tchOf = r => (D.ra || []).filter(x => x.room_id === r.id && x.assignee_type === 'teacher').map(x => D.teacherById?.[x.assignee_id]?.name).filter(Boolean).join('، ');
+        const plOf = r => (r.plan_ids || []).map(id => (D.plans || []).find(x => x.id === id)?.name).filter(Boolean).join('، ');
+        const ord = L => L.slice().sort((a, b) => String(a.start_time || '').localeCompare(String(b.start_time || '')) || String(a.name).localeCompare(String(b.name), 'ar'));
+        const row = (r, withPlan) => { const left = seatsLeft[r.id];
+          return `<label class="ar-row"><input type="checkbox" value="${esc(r.id)}"${sel.has(r.id) ? ' checked' : ''}><span class="ar-n">${esc(r.name)}</span><span class="ar-t">${esc(tchOf(r) || 'بلا معلم')}${withPlan ? `<small>${esc(plOf(r) || 'عامة')}</small>` : ''}</span><span class="ar-s"${left != null && left <= 0 ? ' style="color:var(--red)"' : ''}>${r.capacity ? (left != null ? `متبقٍ ${Math.max(0, left)} من ${r.capacity}` : `السعة ${r.capacity}`) : '—'}</span></label>`; };
+        const grp = (key, title, L, withPlan) => L.length ? `<div class="ar-g" data-g="${key}"><div class="row ar-h"><b class="small">${title} <span class="hint">(${L.length})</span></b><span class="row" style="gap:4px"><button type="button" class="btn ghost sm" data-ga="1">تحديد الكل</button><button type="button" class="btn ghost sm" data-ga="0">إلغاء</button></span></div>${ord(L).map(r => row(r, withPlan)).join('')}</div>` : '';
+        const mine = roomsAct.filter(r => (r.plan_ids || []).includes(p.id)), gen = roomsAct.filter(r => !(r.plan_ids || []).length), oth = roomsAct.filter(r => (r.plan_ids || []).length && !(r.plan_ids || []).includes(p.id));
+        if (!roomsAct.length) return '<span class="hint">لا توجد فترات نشطة</span>';
+        return `<div class="hint ar-cnt" style="margin:6px 0"></div>${grp('mine', `فترات خطة «${esc(p.name)}»`, mine, false) || `<p class="hint">لا توجد فترات مرتبطة بخطة «${esc(p.name)}».</p>`}${grp('gen', 'فترات عامة (لكل الخطط)', gen, false)}
+          ${oth.length ? `<details class="ar-more"${oth.some(r => sel.has(r.id)) ? ' open' : ''}><summary class="small"><b>فترات خطط أخرى (${oth.length})</b></summary>${grp('oth', 'فترات خطط أخرى', oth, true)}</details>` : ''}`;
+      };
       const others = plans.filter(x => x.id !== p.id && byPlan[x.id] && ((byPlan[x.id].intro || []).length || (byPlan[x.id].faq || []).length));
       const INTRO = (Array.isArray(v.intro) ? v.intro : []).map(x => ({ icon: x.icon ?? '⭐', title: x.title || '', body: x.body || '', image: x.image || '' }));
       const FAQ = (Array.isArray(v.faq) ? v.faq : []).map(x => ({ q: x.q || '', a: x.a || '' }));
@@ -329,7 +343,7 @@
               <label class="f" style="margin-top:8px">رابط قروب المرشحين <span class="hint">اختياري؛ يظهر للمتقدم المستوفي بعد إرسال طلبه</span><input type="url" id="apCand" dir="ltr" value="${esc(v.candidates_url || '')}" placeholder="https://chat.whatsapp.com/..."></label></div>
             <div class="card c-green" style="margin-top:10px"><h3>فترات التسميع المتاحة للمتقدمين</h3>
               <p class="hint" style="margin-top:4px">اختر الفترات التي تظهر للمتقدم ليختار منها. إن لم تختر شيئًا تظهر كل الفترات النشطة. المقاعد المتبقية تُحسب من سعة الفترة.</p>
-              <div class="adm-rooms" id="apRooms">${roomsAct.map(r => `<label><input type="checkbox" value="${esc(r.id)}"${(v.room_ids || []).includes(r.id) ? ' checked' : ''}> <span>${esc(r.name)}${r.capacity ? `<span class="hint">${seatsLeft[r.id] != null ? `متبقٍ ${Math.max(0, seatsLeft[r.id])} من ${r.capacity}` : `السعة ${r.capacity}`}</span>` : ''}</span></label>`).join('') || '<span class="hint">لا توجد فترات نشطة</span>'}</div>
+              <div id="apRooms">${roomsHtml()}</div>
             </div>
           </div>
 
@@ -392,6 +406,9 @@
         $$('#apFacts input[data-fk]', root).forEach(i => { const f = Intro.FACTS.find(x => x.k === i.dataset.fk); if (f.extra ? i.checked : !i.checked) (f.extra ? extra : hide).push(f.k); });
         return $$('#apFacts input[data-fk]', root).length ? { hide_overview: !$('#apOv', root).checked, hide, extra } : { hide_overview: !$('#apOv', root).checked, hide: io.hide || [], extra: io.extra || [] }; };
       const roomSel = () => $$('#apRooms input:checked', root).map(i => i.value);
+      const roomCnt = () => { const n = roomSel().length, c = $('#apRooms .ar-cnt', root); if (c) c.textContent = n ? `المختار: ${n} ${n > 2 && n < 11 ? 'فترات' : 'فترة'}` : 'لم تختر شيئًا، فتظهر للمتقدم كل الفترات النشطة.'; };
+      $('#apRooms', root).addEventListener('change', roomCnt); roomCnt();
+      $$('#apRooms [data-ga]', root).forEach(b => b.onclick = () => { $$('input[type=checkbox]', b.closest('.ar-g')).forEach(i => i.checked = b.dataset.ga === '1'); roomCnt(); markDirty(); });
       const seatsNow = () => { const ids = roomSel(); const rs = roomsAct.filter(r => !ids.length || ids.includes(r.id)); if (!rs.length) return 0;
         if (rs.some(r => seatsLeft[r.id] == null)) return null; return rs.reduce((s, r) => s + Math.max(0, +seatsLeft[r.id] || 0), 0); };
       const formNow = () => { const mode = $('#apMode', root).value, opens = $('#apOpens', root).value || null, closes = $('#apCloses', root).value || null, ex = curExam(), tt = $('#apTest', root).value;
