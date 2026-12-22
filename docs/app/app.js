@@ -471,7 +471,8 @@
     if (!row || !['pretask', 'leave', 'vacation'].includes(row.kind)) return null;
     const h = (a.holds || []).find(h => h.hold_from <= d && (!h.hold_to || d < h.hold_to)); if (!h) return null;
     const st = (stages || []).find(x => x.id === h.stage_id); if (!st || st.pre_mode !== 'task' || !st.pre_task || !(+st.pre_days > 0)) return null;
-    const i = (a.tl || []).filter(r => r.dt >= h.hold_from && r.dt <= d).length, n = +st.pre_days; if (i > n) return null;
+    // يوم الاستئذان والإجازة لا يُحسب من أيام المهمة: ترتيب اليوم = أيام المهمة قبله + 1
+    const i = (a.tl || []).filter(r => r.dt >= h.hold_from && r.dt < d && r.kind === 'pretask').length + 1, n = +st.pre_days; if (i > n) return null;
     const sorted = (stages || []).slice().sort((x, y) => x.seq - y.seq), prev = sorted[sorted.indexOf(st) - 1];
     const from = st.pre_from != null ? +st.pre_from : prev?.end_value != null ? +prev.end_value + 1 : 1, to = st.pre_to != null ? +st.pre_to : +st.end_value;
     const full = st.pre_split === 'full', chunk = Math.max(1, Math.ceil((to - from + 1) / n)), f = from + (i - 1) * chunk;
