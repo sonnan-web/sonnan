@@ -21,15 +21,15 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261222k">
+<link rel="stylesheet" href="app.css?v=20261222l">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="app.js?v=20261222k"></script>
-<link rel="stylesheet" href="intro.css?v=20261222k">
-<script src="intro.js?v=20261222k"></script>
-<script src="admissions.js?v=20261222k"></script>
-<script src="accounts.js?v=20261222k"></script>
-<script src="audit.js?v=20261222k"></script>
+<script src="app.js?v=20261222l"></script>
+<link rel="stylesheet" href="intro.css?v=20261222l">
+<script src="intro.js?v=20261222l"></script>
+<script src="admissions.js?v=20261222l"></script>
+<script src="accounts.js?v=20261222l"></script>
+<script src="audit.js?v=20261222l"></script>
 <style>
 .plan-frame{width:100%;min-height:80vh;border:0;border-radius:12px;background:transparent}
 .cols-chart{display:flex;gap:3px;height:150px;align-items:stretch;overflow-x:auto;padding-bottom:2px}
@@ -287,6 +287,10 @@ SECTIONS.home = async el => {
       ${mini('استئذانات بانتظار القرار', fmtNum(D.pendingLeaves), 'violet')}
       ${mini('تنبيهات وإنذارات (30 يومًا)', fmtNum((warns || []).length), 'red')}
     </div></div>
+    <div id="homeEx"><div class="card"><div class="loading">جارٍ تحميل الاختبارات…</div></div></div>
+    ${(() => { const nr = act.filter(s => !D.roomOfStudent[s.id]); return nr.length ? `<div class="card c-red hx-card" style="margin-bottom:10px"><div class="head"><h3>منتظمون بلا فترة</h3><span class="pill bad">${fmtNum(nr.length)}</span><span class="hint">لا تظهر لهم جلسة تسميع حتى تُسند لهم فترة</span></div>
+      <div class="tbl-wrap" style="max-height:260px"><table><thead><tr><th>الطالب</th><th>الخطة</th><th>المعلم</th><th>التحق في</th><th>الناقص</th></tr></thead><tbody>
+      ${nr.map(s => `<tr class="click" data-stu="${s.id}"><td>${esc(s.name)}</td><td>${esc(s.planObj?.name || '—')}</td><td>${s.teacher_id ? esc(s.teacher) : '<span class="pill bad">بلا معلم</span>'}</td><td>${s.join_date ? A.greg(s.join_date) : '—'}</td><td>${['فترة', !s.assign && 'خطة', !s.teacher_id && 'معلم'].filter(Boolean).map(x => `<span class="pill warn">${x}</span>`).join(' ')}</td></tr>`).join('')}</tbody></table></div></div>` : ''; })()}
     <div class="grid">
       <div class="card c-red span6"><div class="head"><h3>المتعثرون هذه المدة</h3><a href="#actions" class="small">إجراءات المشرف</a> <span class="pill bad">${stale.length}</span></div>
         <div class="tbl-wrap" style="max-height:340px"><table><thead><tr><th>الطالب</th><th>المعلم</th><th>أيام التعثر</th><th>الحالة</th><th>آخر رصد</th></tr></thead><tbody>
@@ -297,7 +301,55 @@ SECTIONS.home = async el => {
         ${bars(tAct.map(x => [x.t.name + ' (' + x.stu + ' طالب)', x.n]), 'var(--blue)', v => fmtNum(v) + ' رصد')}</div>
     </div>`;
   $$('[data-stu]', el).forEach(tr => tr.onclick = () => studentFile(tr.dataset.stu));
+  homeExams($('#homeEx')).catch(e => { const b = $('#homeEx'); if (b) b.innerHTML = `<div class="card"><p class="hint">تعذّر تحميل الاختبارات: ${esc(e.message)}</p></div>`; });
 };
+
+// ============ الرئيسية: الطلاب الذين عندهم اختبار ============
+// كل توقف مرحلة مفتوح لطالب منتظم: في مهمة ما قبل الاختبار، أو ينتظر الاختبار عند الطالب (إلكتروني) أو عند المعلم (شفهي)، أو سلّم وينتظر التصحيح.
+// من استنفد محاولاته يظهر في «درجات الاختبارات» (محالون للمشرف).
+const HX = { f: '' };
+async function homeExams(box) {
+  const X = await examData(); if (!box.isConnected) return;
+  const PL = PLANS_FULL || {};
+  const rows = [];
+  (D.holds || []).filter(h => !h.hold_to).forEach(h => {
+    const s = D.studentById[h.student_id]; if (!s || s.status !== 'active' || s.is_archived) return;
+    const ph = holdPhase(h, X); if (!ph) return;
+    const st = X.stages.find(x => x.id === h.stage_id), e = X.examByStage[h.stage_id];
+    const mine = e ? X.attempts.filter(a => a.exam_id === e.id && a.student_id === s.id) : [];
+    const o = { s, h, st, e, mine, plan: PL[s.assign?.plan_id]?.name || '' };
+    if (ph.pre) { o.k = 'pre'; o.det = `يوم ${fmtNum(Math.min(ph.n, ph.done + (ph.today === 'pretask' ? 1 : 0)))} من ${fmtNum(ph.n)}${ph.task ? ' · ' + ph.task : ''}`; o.since = h.hold_from; }
+    else if (mine.some(a => a.status === 'submitted')) { o.k = 'grade'; const a = mine.find(a => a.status === 'submitted'); o.since = (a.submitted_at || '').slice(0, 10); o.det = 'سلّم في ' + (o.since ? A.greg(o.since) : '—'); }
+    else if (!e || mine.some(a => a.passed)) return;
+    else if (mine.length >= e.max_attempts && !mine.some(a => a.status !== 'graded')) return;
+    else { o.k = e.mode === 'oral' ? 'oral' : 'online'; const hr = (s.assign.tl || []).find(r => r.dt >= h.hold_from && r.kind === 'hold'); o.since = hr?.dt || h.hold_from;
+      o.det = mine.length ? `المحاولة ${fmtNum(mine.length + 1)} من ${fmtNum(e.max_attempts)}` : 'المحاولة الأولى'; }
+    rows.push(o);
+  });
+  // موعد فتح الاختبار الإلكتروني لكل طالب ينتظره
+  await Promise.all(rows.filter(o => o.k === 'online').map(async o => { const { data } = await db.rpc('exam_open_date', { p_student: o.s.id, p_exam: o.e.id }); o.open = data || null; }));
+  if (!box.isConnected) return;
+  rows.forEach(o => { if (o.k === 'online') o.det = (o.open && o.open > TODAY ? 'يُفتح له في ' + A.greg(o.open) : 'مفتوح له الآن') + ' · ' + o.det; });
+  const K = [['online', 'عند الطالب', 'الاختبار مفتوح له في صفحته', 'blue', 'info'], ['oral', 'عند المعلم', 'اختبار شفهي يجريه المعلم', 'amber', 'warn'], ['grade', 'بانتظار التصحيح', 'سلّم الاختبار ولم يُصحَّح', 'violet', 'violet'], ['pre', 'في مهمة ما قبل الاختبار', 'لم يصل للاختبار بعد', 'slate', 'plain']];
+  const n = k => rows.filter(o => o.k === k).length;
+  const draw = () => { const shown = rows.filter(o => !HX.f || o.k === HX.f);
+  const ord = { online: 0, oral: 1, grade: 2, pre: 3 };
+  shown.sort((a, b) => ord[a.k] - ord[b.k] || (a.since || '').localeCompare(b.since || ''));
+  const days = d => d ? Math.max(0, A.daysBetween ? A.daysBetween(d, TODAY) : Math.round((new Date(TODAY) - new Date(d)) / 864e5)) : null;
+  box.innerHTML = `<style>.hx-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:10px}
+    .hx-t{all:unset;box-sizing:border-box;cursor:pointer;padding:12px 14px;border-radius:12px;background:color-mix(in srgb,var(--c) 7%,#fff);border:1px solid color-mix(in srgb,var(--c) 30%,#fff);border-inline-start:5px solid var(--c);display:flex;flex-direction:column;gap:2px;transition:transform .12s,box-shadow .12s}
+    .hx-t:hover,.hx-t:focus-visible{transform:translateY(-2px);box-shadow:0 6px 16px rgba(15,47,51,.08)}.hx-t.on{box-shadow:0 0 0 2px var(--c)}
+    .hx-t b{font-size:26px;color:var(--c);line-height:1.2}.hx-t strong{font-size:14px}.hx-t span{font-size:12px;color:var(--muted)}</style>
+    <div class="card c-amber" style="margin-bottom:10px"><div class="head"><h3>الطلاب الذين عندهم اختبار</h3><span class="pill warn">${fmtNum(rows.length)}</span><a href="#examScores" class="small">درجات الاختبارات</a></div>
+      <div class="hx-tiles">${K.map(([k, l, d, c]) => `<button type="button" class="hx-t${HX.f === k ? ' on' : ''}" data-hx="${k}" style="--c:var(--${c})" title="اضغط لعرض طلابها فقط"><b>${fmtNum(n(k))}</b><strong>${l}</strong><span>${d}</span></button>`).join('')}</div>
+      ${shown.length ? `<div class="tbl-wrap" style="max-height:360px"><table><thead><tr><th>الطالب</th><th>المعلم</th><th>الخطة</th><th>الاختبار</th><th>الحالة</th><th>التفاصيل</th><th>منذ</th></tr></thead><tbody>
+        ${shown.map(o => { const k = K.find(x => x[0] === o.k), dd = days(o.since); return `<tr class="click" data-stu="${o.s.id}"><td>${esc(o.s.name)}</td><td>${esc(o.s.teacher)}</td><td>${esc(o.plan)}</td><td>${esc(o.e?.title || o.st?.name || '—')}</td><td><span class="pill ${k[4]}">${k[1]}</span></td><td>${esc(o.det)}</td><td class="num"${o.k !== 'pre' && dd >= 3 ? ' style="color:var(--red);font-weight:700"' : ''}>${dd == null ? '—' : dd === 0 ? 'اليوم' : fmtNum(dd) + ' يوم'}</td></tr>`; }).join('')}</tbody></table></div>`
+        : `<div class="empty">${rows.length ? 'لا يوجد طلاب في هذه الحالة.' : 'لا يوجد طلاب عندهم اختبار الآن.'}</div>`}
+      <p class="note">اضغط على مربع لعرض طلابه فقط، وعلى الطالب لفتح ملفه. «منذ» بالأحمر: ينتظر 3 أيام فأكثر.</p></div>`;
+  $$('[data-hx]', box).forEach(b => b.onclick = () => { HX.f = HX.f === b.dataset.hx ? '' : b.dataset.hx; draw(); });
+  $$('[data-stu]', box).forEach(tr => tr.onclick = () => studentFile(tr.dataset.stu)); };
+  draw();
+}
 
 // ============ المتابعة اليومية: للتسميع، وللواجب (تنفيذ الطالب) ============
 SECTIONS.daily = el => followSection(el, 'rec');
@@ -1177,7 +1229,7 @@ SECTIONS.exams = el => {
   EX.tab = 'stages';
   if (EX.edit) { const sid = EX.edit, tab = EX.editTab || 'settings'; EX.edit = null;
     el.innerHTML = `${secHead('محرر الاختبار', 'الإعدادات والأسئلة والاستيراد من الإكسل والمعاينة', 'amber', `<button class="btn ghost sm" id="back">‹ كل الاختبارات</button>`)}
-      <iframe class="plan-frame" id="ef" src="exam.html?v=20261222k&embed=1&${String(sid).startsWith('adm:') ? (sid === 'adm:new' ? 'admission=1' : 'exam=' + encodeURIComponent(sid.slice(4))) : 'stage=' + encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
+      <iframe class="plan-frame" id="ef" src="exam.html?v=20261222l&embed=1&${String(sid).startsWith('adm:') ? (sid === 'adm:new' ? 'admission=1' : 'exam=' + encodeURIComponent(sid.slice(4))) : 'stage=' + encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#ef'), fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
     f.onload = () => { fit(); try { new ResizeObserver(fit).observe(f.contentDocument.body); } catch (e) {} };
@@ -1958,7 +2010,7 @@ SECTIONS.plans = async el => {
   const edit = SECTIONS.plans.edit, tab = SECTIONS.plans.tab; SECTIONS.plans.edit = null; SECTIONS.plans.tab = null;
   if (edit) {
     el.innerHTML = `${secHead(edit === 'new' ? 'خطة جديدة' : tab === 'assign' ? 'إضافة طلاب للخطة' : 'تعديل الخطة', 'التعديلات لا تؤثر على ما رُصد سابقًا', 'gold', `<button class="btn ghost sm" id="back">رجوع لقائمة الخطط</button>`)}
-      <iframe class="plan-frame" id="pf" src="plans.html?v=20261222k&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
+      <iframe class="plan-frame" id="pf" src="plans.html?v=20261222l&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#pf');
     const fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
