@@ -21,15 +21,15 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261222l">
+<link rel="stylesheet" href="app.css?v=20261222m">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="app.js?v=20261222l"></script>
-<link rel="stylesheet" href="intro.css?v=20261222l">
-<script src="intro.js?v=20261222l"></script>
-<script src="admissions.js?v=20261222l"></script>
-<script src="accounts.js?v=20261222l"></script>
-<script src="audit.js?v=20261222l"></script>
+<script src="app.js?v=20261222m"></script>
+<link rel="stylesheet" href="intro.css?v=20261222m">
+<script src="intro.js?v=20261222m"></script>
+<script src="admissions.js?v=20261222m"></script>
+<script src="accounts.js?v=20261222m"></script>
+<script src="audit.js?v=20261222m"></script>
 <style>
 .plan-frame{width:100%;min-height:80vh;border:0;border-radius:12px;background:transparent}
 .cols-chart{display:flex;gap:3px;height:150px;align-items:stretch;overflow-x:auto;padding-bottom:2px}
@@ -245,8 +245,9 @@ function timeChart(host, recs, from, to, noun = 'جلسة') {
   };
   draw();
 }
-function bars(items, color, fmt) {
-  const max = Math.max(1, ...items.map(i => i[1]));
+// mx: أقصى قيمة للمقياس، لتتساوى أشرطة جدولين متجاورين
+function bars(items, color, fmt, mx) {
+  const max = mx || Math.max(1, ...items.map(i => i[1]));
   return `<div class="bars">${items.map(([l, v, c]) => `<div class="br"><span class="lb" title="${esc(l)}">${esc(l)}</span><span class="t"><span class="f" style="width:${(v / max * 100).toFixed(1)}%;background:${c || color || 'var(--teal)'}"></span></span><span class="n">${fmt ? fmt(v) : fmtNum(v)}</span></div>`).join('') || '<div class="empty">لا توجد بيانات</div>'}</div>`;
 }
 function donut(parts, centerLabel) {
@@ -308,10 +309,11 @@ SECTIONS.home = async el => {
 // كل توقف مرحلة مفتوح لطالب منتظم: في مهمة ما قبل الاختبار، أو ينتظر الاختبار عند الطالب (إلكتروني) أو عند المعلم (شفهي)، أو سلّم وينتظر التصحيح.
 // من استنفد محاولاته يظهر في «درجات الاختبارات» (محالون للمشرف).
 const HX = { f: '' };
-async function homeExams(box) {
-  const X = await examData(); if (!box.isConnected) return;
+// حالة كل توقف مرحلة مفتوح لطالب منتظم: pre (مهمة ما قبل الاختبار)، online (عند الطالب)، oral (عند المعلم)، grade (بانتظار التصحيح)؛
+// ومن استنفد محاولاته في referred
+function examStateRows(X) {
   const PL = PLANS_FULL || {};
-  const rows = [];
+  const rows = [], referred = [];
   (D.holds || []).filter(h => !h.hold_to).forEach(h => {
     const s = D.studentById[h.student_id]; if (!s || s.status !== 'active' || s.is_archived) return;
     const ph = holdPhase(h, X); if (!ph) return;
@@ -321,11 +323,16 @@ async function homeExams(box) {
     if (ph.pre) { o.k = 'pre'; o.det = `يوم ${fmtNum(Math.min(ph.n, ph.done + (ph.today === 'pretask' ? 1 : 0)))} من ${fmtNum(ph.n)}${ph.task ? ' · ' + ph.task : ''}`; o.since = h.hold_from; }
     else if (mine.some(a => a.status === 'submitted')) { o.k = 'grade'; const a = mine.find(a => a.status === 'submitted'); o.since = (a.submitted_at || '').slice(0, 10); o.det = 'سلّم في ' + (o.since ? A.greg(o.since) : '—'); }
     else if (!e || mine.some(a => a.passed)) return;
-    else if (mine.length >= e.max_attempts && !mine.some(a => a.status !== 'graded')) return;
+    else if (mine.length >= e.max_attempts && !mine.some(a => a.status !== 'graded')) { referred.push(o); return; }
     else { o.k = e.mode === 'oral' ? 'oral' : 'online'; const hr = (s.assign.tl || []).find(r => r.dt >= h.hold_from && r.kind === 'hold'); o.since = hr?.dt || h.hold_from;
       o.det = mine.length ? `المحاولة ${fmtNum(mine.length + 1)} من ${fmtNum(e.max_attempts)}` : 'المحاولة الأولى'; }
     rows.push(o);
   });
+  return { rows, referred };
+}
+async function homeExams(box) {
+  const X = await examData(); if (!box.isConnected) return;
+  const { rows } = examStateRows(X);
   // موعد فتح الاختبار الإلكتروني لكل طالب ينتظره
   await Promise.all(rows.filter(o => o.k === 'online').map(async o => { const { data } = await db.rpc('exam_open_date', { p_student: o.s.id, p_exam: o.e.id }); o.open = data || null; }));
   if (!box.isConnected) return;
@@ -1229,7 +1236,7 @@ SECTIONS.exams = el => {
   EX.tab = 'stages';
   if (EX.edit) { const sid = EX.edit, tab = EX.editTab || 'settings'; EX.edit = null;
     el.innerHTML = `${secHead('محرر الاختبار', 'الإعدادات والأسئلة والاستيراد من الإكسل والمعاينة', 'amber', `<button class="btn ghost sm" id="back">‹ كل الاختبارات</button>`)}
-      <iframe class="plan-frame" id="ef" src="exam.html?v=20261222l&embed=1&${String(sid).startsWith('adm:') ? (sid === 'adm:new' ? 'admission=1' : 'exam=' + encodeURIComponent(sid.slice(4))) : 'stage=' + encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
+      <iframe class="plan-frame" id="ef" src="exam.html?v=20261222m&embed=1&${String(sid).startsWith('adm:') ? (sid === 'adm:new' ? 'admission=1' : 'exam=' + encodeURIComponent(sid.slice(4))) : 'stage=' + encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#ef'), fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
     f.onload = () => { fit(); try { new ResizeObserver(fit).observe(f.contentDocument.body); } catch (e) {} };
@@ -2010,7 +2017,7 @@ SECTIONS.plans = async el => {
   const edit = SECTIONS.plans.edit, tab = SECTIONS.plans.tab; SECTIONS.plans.edit = null; SECTIONS.plans.tab = null;
   if (edit) {
     el.innerHTML = `${secHead(edit === 'new' ? 'خطة جديدة' : tab === 'assign' ? 'إضافة طلاب للخطة' : 'تعديل الخطة', 'التعديلات لا تؤثر على ما رُصد سابقًا', 'gold', `<button class="btn ghost sm" id="back">رجوع لقائمة الخطط</button>`)}
-      <iframe class="plan-frame" id="pf" src="plans.html?v=20261222l&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
+      <iframe class="plan-frame" id="pf" src="plans.html?v=20261222m&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#pf');
     const fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
@@ -2671,6 +2678,9 @@ SECTIONS.reports = async el => {
   const studs = D.students.filter(s => !s.is_archived && inScope(s) && (!st.sst || s.status === st.sst));
   const sIds = new Set(studs.map(s => s.id));
   const recs = D.recs.filter(r => r.rec_date >= st.from && r.rec_date <= st.to && sIds.has(r.student_id));
+  // الإنجاز العلمي يشمل كل ما في المنصة، ومنه الطلاب المؤرشفون
+  const studsAll = D.students.filter(s => inScope(s) && (!st.sst || s.status === st.sst)), sIdsAll = new Set(studsAll.map(s => s.id));
+  const recsAll = D.recs.filter(r => r.rec_date >= st.from && r.rec_date <= st.to && sIdsAll.has(r.student_id));
   const by = k => recs.filter(r => A.recStatus(r) === k).length;
   const scores = recs.filter(r => r.score != null).map(r => +r.score);
   const avg = scores.length ? scores.reduce((a, b) => a + b, 0) / scores.length : null;
@@ -2689,6 +2699,7 @@ SECTIONS.reports = async el => {
   const recDays = new Set(recs.filter(r => ACH.includes(r.status)).map(r => r.rec_date)).size, nSess = by('present') + by('makeup') + by('catchup');
   const tBars = D.teachers.map(t => { const rs = recs.filter(r => r.teacher_id === t.id); const sc = rs.filter(r => r.score != null).map(r => +r.score); return [t.name, rs.length, sc.length ? sc.reduce((a, b) => a + b, 0) / sc.length : 0]; }).filter(x => x[1]).sort((a, b) => b[1] - a[1]);
   const rBars = D.rooms.map(r => [r.name, recs.filter(x => x.room_id === r.id).length]).filter(x => x[1]).sort((a, b) => b[1] - a[1]);
+  const rHalf = Math.ceil(rBars.length / 2), rMax = Math.max(1, ...rBars.map(x => x[1]));
   // بيانات الطلاب: كل غير المؤرشفين (مع فلتر الحالة وفلاتر المعلم والفترة والخطة)
   const SC = studentProfileCards(studs);
   const pctBands = [['90٪ فأكثر', started.filter(x => x.st.pct >= 90).length, 'var(--green)'], ['70–89٪', started.filter(x => x.st.pct >= 70 && x.st.pct < 90).length, 'var(--teal)'], ['50–69٪', started.filter(x => x.st.pct >= 50 && x.st.pct < 70).length, 'var(--amber)'], ['أقل من 50٪', started.filter(x => x.st.pct < 50).length, 'var(--red)'], ['لم يبدأ التسميع بعد', notStarted, 'var(--slate)']];
@@ -2698,34 +2709,39 @@ SECTIONS.reports = async el => {
       <input type="date" id="rF" value="${st.from}" style="width:auto"><input type="date" id="rT" value="${st.to}" style="width:auto">
       <select id="fTe" style="width:auto"><option value="">كل المعلمين</option>${teacherOpts(st.teacher)}</select><select id="fRo" style="width:auto"><option value="">كل الفترات</option>${roomOpts(st.room)}</select><select id="fPl" style="width:auto"><option value="">كل الخطط</option>${D.plans.map(p => opt(p.id, p.name, p.id === st.plan)).join('')}</select><select id="fSs" style="width:auto"><option value="">كل الحالات</option>${Object.entries(STU_STATUS).map(([k, x]) => opt(k, x[0], k === st.sst)).join('')}</select>
     </div></div>
-    <div class="sec-h" style="--c:var(--teal)"><b>نظرة عامة</b><span>في الفترة المختارة</span></div>
-    <div class="card" style="--a:var(--teal);margin-bottom:10px"><div class="minis">
-      ${mini('الطلاب المنتظمون', fmtNum(act.length), 'blue')}${mini('جلسات التسميع', fmtNum(nSess), 'teal', 'حضور + تعويض + استدراك')}${mini('أيام التسميع', fmtNum(recDays), 'blue', 'أيام فيها رصد')}${mini('متوسط الجلسات يوميًا', recDays ? fmtNum(nSess / recDays, 1) : '—', 'violet')}
-      ${mini('حضور', fmtNum(by('present')), 'green')}${mini('تعويض يوم', fmtNum(by('makeup')), 'amber')}${mini('استدراك نقص', fmtNum(by('catchup')), 'orange')}${mini('سجلات الاستئذان', fmtNum(by('excused')), 'violet')}
-      ${mini('متوسط الدرجة', avg == null ? '—' : fmtNum(avg, 2) + '<em>/10</em>', 'orange')}${mini('المنجز من ' + mtName, fmtNum(memTotal, 1), 'green', 'دون عدّ المُعاد')}${mini('متوسط مستوى الإنجاز', avgPct == null ? '—' : avgPct + '٪', 'teal', 'للمنتظمين الذين بدؤوا')}
-    </div></div>
-    <div class="sec-h" style="--c:var(--green)"><b>الإنجاز العلمي</b><span>مهام الخطط بأسمائها فيها، حسب من ينفّذها</span></div>
+    <style>.m2 .minis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.m2 .mini{min-width:0}.rhalf{display:grid;grid-template-columns:1fr 1fr;gap:0 24px}@media(max-width:700px){.rhalf{grid-template-columns:1fr}}</style>
+    <div class="sec-h" style="--c:var(--gold)"><b>بيانات الطلاب</b><span>كل طلاب الفلاتر</span></div>
+    <div class="grid">${SC.status}${SC.plans}${SC.res}</div>
+    <div class="grid">${SC.quran}${SC.nat}${SC.nat2}</div>
+    <div class="grid">${SC.age}${SC.edu}</div>
+    <div class="sec-h" style="--c:var(--teal)"><b>التسميع</b><span>في الفترة المختارة</span></div>
+    <div class="grid">
+      <div class="card span6 c-teal"><div class="head"><h3>جلسات التسميع</h3><span class="hint">حضور + تعويض + استدراك</span></div>${donut(['present', 'makeup', 'catchup'].map(k => [STATUS[k].label, by(k), STATUS[k].color]), 'جلسة')}</div>
+      <div class="card span6 c-teal m2"><div class="minis">
+        ${mini('أيام التسميع', fmtNum(recDays), 'blue', 'أيام فيها رصد')}${mini('متوسط الجلسات يوميًا', recDays ? fmtNum(nSess / recDays, 1) : '—', 'violet')}
+        ${mini('سجلات الاستئذان', fmtNum(by('excused')), 'violet', 'لا تُعدّ جلسات')}${mini('المنجز من ' + mtName, fmtNum(memTotal, 1), 'green', 'دون عدّ المُعاد')}
+        ${mini('متوسط مستوى الإنجاز', avgPct == null ? '—' : avgPct + '٪', 'teal', 'للمنتظمين الذين بدؤوا')}</div></div>
+    </div>
+    <div class="sec-h" style="--c:var(--green)"><b>الإنجاز العلمي</b><span>كل ما في المنصة لطلاب الفلاتر، بكل حالاتهم ومنهم المؤرشفون</span></div>
     <div id="repAch"><div class="card"><div class="loading">جارٍ الحساب…</div></div></div>
+    <div class="sec-h" style="--c:var(--amber)"><b>الاختبارات</b><span>المصحّحة في الفترة المختارة، والحالات الآن</span></div>
+    <div id="repEx"><div class="card"><div class="loading">جارٍ الحساب…</div></div></div>
     <div class="sec-h" style="--c:var(--orange)"><b>الإجراءات الإشرافية</b><span>الإجراءات المفتوحة في الفترة لطلاب الفلاتر</span></div>
     <div id="repAct"><div class="card"><div class="loading">جارٍ الحساب…</div></div></div>
-    <div class="sec-h" style="--c:var(--blue)"><b>التسميع والمعلمون</b><span>في الفترة المختارة</span></div>
+    <div class="sec-h" style="--c:var(--blue)"><b>المعلمون والفترات</b><span>في الفترة المختارة</span></div>
     <div class="grid">
       <div class="card span12 c-amber"><div class="head"><h3>الجلسات اليومية</h3></div><div id="repTime"></div></div>
       <div class="card span6 c-blue"><div class="head"><h3>الجلسات حسب المعلم</h3></div>${bars(tBars.map(x => [x[0], x[1]]), 'var(--blue)')}</div>
       <div class="card span6 c-violet"><div class="head"><h3>متوسط الدرجة حسب المعلم</h3></div>${bars(tBars.map(x => [x[0], x[2]]), 'var(--violet)', v => fmtNum(v, 2))}</div>
-      <div class="card span6 c-green"><div class="head"><h3>مستوى الإنجاز في ${esc(mtName)}</h3><span class="hint">الطلاب المنتظمون</span></div>${donut(pctBands, 'طالب')}
+      <div class="card span12 c-teal"><div class="head"><h3>الجلسات حسب الفترة</h3><span class="hint">${fmtNum(rBars.length)} فترة</span></div><div class="rhalf"><div>${bars(rBars.slice(0, rHalf), 'var(--teal)', null, rMax)}</div><div>${rBars.length > 1 ? bars(rBars.slice(rHalf), 'var(--teal)', null, rMax) : ''}</div></div></div>
+      <div class="card span12 c-green"><div class="head"><h3>مستوى الإنجاز في ${esc(mtName)}</h3><span class="hint">الطلاب المنتظمون</span></div>${donut(pctBands, 'طالب')}
         <p class="note">لكل طالب: ما رصده المعلم من ${esc(mtName)} في الفترة ÷ ما كان مطلوبًا منه حسب خطته في الفترة نفسها، بعد طرح أيام الاستئذان والتوقف. مثال: خطته 5 أحاديث يوميًا والفترة 20 يوم دراسة، فالمطلوب 100؛ فإن رُصد له 80 فمستواه 80٪.<br>«لم يبدأ التسميع بعد»: منتظم لم يُرصد له شيء في الفترة (أغلبهم ملتحقون جدد)، ولا يدخل في المتوسط.${act.length - started.length - notStarted > 0 ? ` و${fmtNum(act.length - started.length - notStarted)} طالبًا بلا خطة لا يظهرون هنا.` : ''}</p></div>
-      ${SC.plans}
-      <div class="card span12 c-teal"><div class="head"><h3>الجلسات حسب الفترة</h3></div>${bars(rBars, 'var(--teal)')}</div>
     </div>
-    <div class="sec-h" style="--c:var(--gold)"><b>بيانات الطلاب</b><span>كل طلاب الفلاتر</span></div>
-    <div class="grid">${SC.status}${SC.res}${SC.quran}</div>
-    <div class="grid">${SC.nat}${SC.age}</div>
-    <div class="grid">${SC.edu}</div>
     <div class="sec-h" style="--c:var(--green)"><b>إنجاز الطلاب</b><span>اضغط على العنوان للترتيب، وعلى الطالب لفتح ملفه</span></div>
     <div class="card c-green" id="achCard"><div class="head"><h3>جدول الإنجاز</h3></div><div id="achTbl"></div></div></div>`;
   timeChart($('#repTime'), recs, st.from, st.to);
-  repAchieve($('#repAch'), studs, recs, st).catch(e => { $('#repAch').innerHTML = `<div class="card"><p class="hint">تعذّر الحساب: ${esc(e.message)}</p></div>`; });
+  repAchieve($('#repAch'), studsAll, recsAll, st).catch(e => { $('#repAch').innerHTML = `<div class="card"><p class="hint">تعذّر الحساب: ${esc(e.message)}</p></div>`; });
+  repExams($('#repEx'), studs, sIdsAll, st).catch(e => { $('#repEx').innerHTML = `<div class="card"><p class="hint">تعذّر الحساب: ${esc(e.message)}</p></div>`; });
   repActions($('#repAct'), sIds, st).catch(e => { $('#repAct').innerHTML = `<div class="card"><p class="hint">تعذّر الحساب: ${esc(e.message)}</p></div>`; });
   const DCr = await loadDayCounts(st.from, st.to);
   dataTable($('#achTbl'), { rows: per.map(x => { const c = dcOf(DCr, x.s.id); return { s: x.s, name: x.s.name, teacher: x.s.teacher, room: x.s.room, expected: x.st.expected, ach: c.done + c.madeup, present: c.done, makeup: c.madeup, excused: c.leave, absent: c.stumble, pct: x.st.pct, avg: x.st.avg, mem: x.st.memorized, last: x.st.last }; }), sortKey: 'pct', dir: -1, pageSize: 300, onRow: r => studentFile(r.s.id), cols: [
@@ -2782,14 +2798,31 @@ async function repAchieve(box, studs, recs, st) {
   // المقارنة على مربع الطالب: تنفيذه نسبةً مما رصده المعلم من المهمة نفسها
   const cmp = (k, b) => { const a = T[k]; return a && a.n ? [repNote(b), `يعادل ${Math.round(b.n / a.n * 100)}٪ مما رصده المعلم`].filter(Boolean).join(' · ') : repNote(b); };
   const tK = Object.keys(T), sK = Object.keys(S);
-  const teacher = tK.length || got.length ? `<div class="card c-teal" style="margin-bottom:10px"><div class="head"><h3>رصد المعلم (التسميع)</h3><span class="hint">ما رصده المعلم فعلًا في الجلسات</span></div><div class="minis">
+  const sc = recs.filter(r => r.score != null).map(r => +r.score), avgSc = sc.length ? sc.reduce((a, b) => a + b, 0) / sc.length : null;
+  const teacher = tK.length || got.length ? `<div class="card c-teal span6 m2"><div class="head"><h3>رصد المعلم (التسميع)</h3><span class="hint">ما رصده المعلم فعلًا في الجلسات</span></div><div class="minis">
       ${tK.map((k, i) => mini(lbl(T[k]), fmtNum(T[k].n), COL[i % COL.length], repNote(T[k]))).join('')}
-</div></div>` : '';
-  const student = sK.length ? `<div class="card c-gold"><div class="head"><h3>تنفيذ الطالب</h3><span class="hint">ما سجّله الطالب من تنفيذ</span></div><div class="minis">
+      ${mini('متوسط الدرجة', avgSc == null ? '—' : fmtNum(avgSc, 2) + '<em>/10</em>', 'orange', 'درجة التسميع')}</div></div>` : '';
+  const student = sK.length ? `<div class="card c-gold span6 m2"><div class="head"><h3>تنفيذ الطالب</h3><span class="hint">ما سجّله الطالب من تنفيذ</span></div><div class="minis">
       ${sK.map((k, i) => mini(lbl(S[k]), fmtNum(S[k].n), COL[i % COL.length], cmp(k, S[k]))).join('')}
       ${mini('مهام التنفيذ', fmtNum(exTasks), 'teal', 'كل مهمة سجّلها طالب تُعدّ مرة')}${mini('أيام التنفيذ', fmtNum(exDays.size), 'blue', 'كل يوم سجّل فيه طالب تنفيذًا يُعدّ مرة')}${mini('نسبة التنفيذ من المطلوب', need ? Math.round(ok / need * 100) + '٪' : '—', 'green', 'للطلاب الحاليين')}</div>
       <p class="note">المقدار حسب طريقة إدخال الطالب في الخطة: إن كان يكتب ما نفّذه فبما كتبه، وإن كان يعلّم على المهمة فبمقرر يومه في الخطة. ويُحسب بتاريخ تسجيله. ولا يُجمع مع رصد المعلم لأنه العمل نفسه.</p></div>` : '';
-  box.innerHTML = teacher + student || '<div class="card"><p class="hint">لا يوجد إنجاز في هذه الفترة.</p></div>';
+  box.innerHTML = teacher || student ? `<div class="grid">${teacher}${student}</div>` : '<div class="card"><p class="hint">لا يوجد إنجاز في هذه الفترة.</p></div>';
+}
+
+// ============ لوحة التقارير: الاختبارات ============
+// المصحّحة واجتيازها: في الفترة المختارة لطلاب الفلاتر (بكل حالاتهم). الحالات (بانتظار الاختبار…): الآن، للمنتظمين.
+async function repExams(box, studs, sIdsAll, st) {
+  const X = await examData(); if (!box.isConnected) return;
+  const ids = new Set(studs.map(s => s.id)), stageEx = new Set(X.exams.filter(e => e.stage_id).map(e => e.id));
+  const graded = X.attempts.filter(a => a.status === 'graded' && stageEx.has(a.exam_id) && sIdsAll.has(a.student_id) && (a.graded_at || a.submitted_at || '').slice(0, 10) >= st.from && (a.graded_at || a.submitted_at || '').slice(0, 10) <= st.to);
+  const pass = graded.filter(a => a.passed).length;
+  const { rows, referred } = examStateRows(X), mine = rows.filter(o => ids.has(o.s.id)), n = k => mine.filter(o => o.k === k).length;
+  box.innerHTML = `<div class="grid">
+    <div class="card span6 c-amber"><div class="head"><h3>نتائج الاختبارات المصحّحة</h3><span class="hint">في الفترة</span></div>${donut([['مجتاز', pass, 'var(--green)'], ['غير مجتاز', graded.length - pass, 'var(--red)']], 'اختبار')}</div>
+    <div class="card span6 c-amber m2"><div class="minis">
+      ${mini('الاختبارات المصحّحة', fmtNum(graded.length), 'blue', 'في الفترة')}${mini('نسبة الاجتياز', graded.length ? Math.round(pass / graded.length * 100) + '٪' : '—', 'green', 'في الفترة')}
+      ${mini('بانتظار الاختبار', fmtNum(n('online') + n('oral')), 'amber', `عند الطالب ${fmtNum(n('online'))} · عند المعلم ${fmtNum(n('oral'))}`)}${mini('بانتظار التصحيح', fmtNum(n('grade')), 'violet', 'الآن')}
+      ${mini('في مهمة ما قبل الاختبار', fmtNum(n('pre')), 'slate', 'الآن')}${mini('محالون للمشرف', fmtNum(referred.filter(o => ids.has(o.s.id)).length), 'red', 'استنفدوا المحاولات')}</div></div></div>`;
 }
 
 // ============ لوحة التقارير: الإجراءات الإشرافية ============
@@ -2826,7 +2859,7 @@ function studentProfileCards(list) {
   const res = s => (s.residence || '').trim();
   const inK = list.filter(s => res(s) && KSA_RE.test(res(s))).length, outK = list.filter(s => res(s) && !KSA_RE.test(res(s))).length;
   // الجنسيات: أكثر 20 بأشرطة، والباقي سطر تحتها (شريط «أخرى» كان يوهم أنها جنسية كبيرة)
-  const nat = count(s => (s.nationality || '').trim()), natTop = nat.slice(0, 20), natRest = nat.slice(20).reduce((a, x) => a + x[1], 0);
+  const nat = count(s => (s.nationality || '').trim()), natRest = nat.slice(20).reduce((a, x) => a + x[1], 0);
   // الفئات العمرية بالسنوات
   const age = s => { if (!s.birth_date) return null; const b = s.birth_date, y = +TODAY.slice(0, 4) - +b.slice(0, 4) - (TODAY.slice(5) < b.slice(5, 10) ? 1 : 0); return y > 3 && y < 100 ? y : null; };
   const BANDS = [[0, 10, '10 فأقل'], [11, 15, '11–15'], [16, 20, '16–20'], [21, 25, '21–25'], [26, 30, '26–30'], [31, 35, '31–35'], [36, 40, '36–40'], [41, 45, '41–45'], [46, 50, '46–50'], [51, 55, '51–55'], [56, 200, 'أكثر من 55']];
@@ -2839,14 +2872,17 @@ function studentProfileCards(list) {
   const qP = [['أقل من 1', q.filter(x => x < 1).length, 'var(--slate)'], ['1–10 أجزاء', q.filter(x => x >= 1 && x <= 10).length, 'var(--teal)'], ['11–20 جزءًا', q.filter(x => x > 10 && x <= 20).length, 'var(--blue)'], ['21–29 جزءًا', q.filter(x => x > 20 && x < 30).length, 'var(--green)'], ['30 جزءًا', q.filter(x => x >= 30).length, 'var(--gold)']].filter(x => x[1]);
   const qAvg = q.length ? q.reduce((a, b) => a + b, 0) / q.length : null;
   // توزيع الطلاب على الخطط (يتحدث مع كل خطة جديدة فيها طلاب)
-  const plP = D.plans.map((pl, i) => [pl.name, list.filter(s => s.assign?.plan_id === pl.id).length, PAL[i % PAL.length]]).filter(x => x[1]).sort((a, b) => b[1] - a[1]);
-  const noPl = list.filter(s => !s.assign).length; if (noPl) plP.push(['بلا خطة', noPl, 'var(--track)']);
+  // توزيع الطلاب على الخطط: المنتظمون فقط، ومن لم تُسند له خطة «بلا خطة»
+  const reg = list.filter(s => s.status === 'active');
+  const plP = D.plans.map((pl, i) => [pl.name, reg.filter(s => s.assign?.plan_id === pl.id).length, PAL[i % PAL.length]]).filter(x => x[1]).sort((a, b) => b[1] - a[1]);
+  const noPl = reg.filter(s => !s.assign).length; if (noPl) plP.push(['بلا خطة', noPl, 'var(--track)']);
   return { status: card('c-teal', 'حالات الطلاب', `${fmtNum(n)} طالب`, donut(stP, 'طالب')),
-    plans: card('c-gold', 'توزيع الطلاب على الخطط', `${fmtNum(plP.filter(x => x[0] !== 'بلا خطة').length)} خطة`, donut(plP, 'طالب'), '', 'span6'),
+    plans: card('c-gold', 'توزيع الطلاب على الخطط', `المنتظمون · ${fmtNum(plP.filter(x => x[0] !== 'بلا خطة').length)} خطة`, donut(plP, 'طالب')),
     res: card('c-blue', 'مكان الإقامة', 'داخل السعودية وخارجها', donut([['داخل السعودية', inK, 'var(--green)'], ['خارج السعودية', outK, 'var(--blue)']], 'طالب'), miss('مكان إقامة', res)),
-    nat: card('c-gold', 'الجنسيات', `${fmtNum(nat.length)} جنسية`, bars(natTop, 'var(--gold)'), [natRest ? `و${fmtNum(natRest)} طالبًا من ${fmtNum(nat.length - 20)} جنسية أخرى.` : '', miss('جنسية', s => (s.nationality || '').trim())].filter(Boolean).join(' '), 'span6'),
+    nat: card('c-gold', 'الجنسيات (1–10)', `${fmtNum(nat.length)} جنسية`, bars(nat.slice(0, 10), 'var(--gold)'), miss('جنسية', s => (s.nationality || '').trim())),
+    nat2: nat.length > 10 ? card('c-gold', 'الجنسيات (11–20)', 'الأكثر بعد العشر الأولى', bars(nat.slice(10, 20), 'var(--gold)'), natRest ? `و${fmtNum(natRest)} طالبًا من ${fmtNum(nat.length - 20)} جنسية أخرى.` : '') : '',
     age: card('c-teal', 'الفئات العمرية', `بالسنوات${ages.length ? ' · المتوسط ' + fmtNum(ages.reduce((a, b) => a + b, 0) / ages.length, 1) + ' سنة' : ''}`, bars(ageB, 'var(--teal)'), miss('تاريخ ميلاد', age), 'span6'),
-    edu: card('c-violet', 'المستوى التعليمي', `${fmtNum(edu.length)} مستويات`, bars(edu, 'var(--violet)'), miss('مستوى تعليمي', s => (s.education || '').trim()), 'span12'),
+    edu: card('c-violet', 'المستوى التعليمي', `${fmtNum(edu.length)} مستويات`, bars(edu, 'var(--violet)'), miss('مستوى تعليمي', s => (s.education || '').trim()), 'span6'),
     quran: card('c-green', 'حفظ القرآن الكريم', `عدد الأجزاء المحفوظة${qAvg != null ? ' · المتوسط ' + fmtNum(qAvg, 1) + ' جزءًا' : ''}`, donut(qP, 'طالب'), miss('عدد أجزاء', s => s.quran_parts)) };
 }
 
