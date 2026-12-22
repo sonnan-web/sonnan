@@ -21,15 +21,15 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261222n">
+<link rel="stylesheet" href="app.css?v=20261222o">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="app.js?v=20261222n"></script>
-<link rel="stylesheet" href="intro.css?v=20261222n">
-<script src="intro.js?v=20261222n"></script>
-<script src="admissions.js?v=20261222n"></script>
-<script src="accounts.js?v=20261222n"></script>
-<script src="audit.js?v=20261222n"></script>
+<script src="app.js?v=20261222o"></script>
+<link rel="stylesheet" href="intro.css?v=20261222o">
+<script src="intro.js?v=20261222o"></script>
+<script src="admissions.js?v=20261222o"></script>
+<script src="accounts.js?v=20261222o"></script>
+<script src="audit.js?v=20261222o"></script>
 <style>
 .plan-frame{width:100%;min-height:80vh;border:0;border-radius:12px;background:transparent}
 .cols-chart{display:flex;gap:3px;height:150px;align-items:stretch;overflow-x:auto;padding-bottom:2px}
@@ -1236,7 +1236,7 @@ SECTIONS.exams = el => {
   EX.tab = 'stages';
   if (EX.edit) { const sid = EX.edit, tab = EX.editTab || 'settings'; EX.edit = null;
     el.innerHTML = `${secHead('محرر الاختبار', 'الإعدادات والأسئلة والاستيراد من الإكسل والمعاينة', 'amber', `<button class="btn ghost sm" id="back">‹ كل الاختبارات</button>`)}
-      <iframe class="plan-frame" id="ef" src="exam.html?v=20261222n&embed=1&${String(sid).startsWith('adm:') ? (sid === 'adm:new' ? 'admission=1' : 'exam=' + encodeURIComponent(sid.slice(4))) : 'stage=' + encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
+      <iframe class="plan-frame" id="ef" src="exam.html?v=20261222o&embed=1&${String(sid).startsWith('adm:') ? (sid === 'adm:new' ? 'admission=1' : 'exam=' + encodeURIComponent(sid.slice(4))) : 'stage=' + encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#ef'), fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
     f.onload = () => { fit(); try { new ResizeObserver(fit).observe(f.contentDocument.body); } catch (e) {} };
@@ -2017,7 +2017,7 @@ SECTIONS.plans = async el => {
   const edit = SECTIONS.plans.edit, tab = SECTIONS.plans.tab; SECTIONS.plans.edit = null; SECTIONS.plans.tab = null;
   if (edit) {
     el.innerHTML = `${secHead(edit === 'new' ? 'خطة جديدة' : tab === 'assign' ? 'إضافة طلاب للخطة' : 'تعديل الخطة', 'التعديلات لا تؤثر على ما رُصد سابقًا', 'gold', `<button class="btn ghost sm" id="back">رجوع لقائمة الخطط</button>`)}
-      <iframe class="plan-frame" id="pf" src="plans.html?v=20261222n&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
+      <iframe class="plan-frame" id="pf" src="plans.html?v=20261222o&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#pf');
     const fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
@@ -2719,7 +2719,7 @@ SECTIONS.reports = async el => {
       <div class="card span6 c-teal"><div class="head"><h3>جلسات التسميع</h3><span class="hint">حضور + تعويض + استدراك</span></div>${donut(['present', 'makeup', 'catchup'].map(k => [STATUS[k].label, by(k), STATUS[k].color]), 'جلسة')}</div>
       <div class="card span6 c-teal m2"><div class="minis">
         ${mini('أيام التسميع', fmtNum(recDays), 'blue', 'أيام فيها رصد')}${mini('متوسط الجلسات يوميًا', recDays ? fmtNum(nSess / recDays, 1) : '—', 'violet')}
-        ${mini('سجلات الاستئذان', fmtNum(by('excused')), 'violet', 'لا تُعدّ جلسات')}${mini('المنجز من ' + mtName, fmtNum(memTotal, 1), 'green', 'دون عدّ المُعاد')}
+        ${mini('سجلات الاستئذان', fmtNum(by('excused')), 'violet', 'لا تُعدّ جلسات')}
         ${mini('متوسط مستوى الإنجاز', avgPct == null ? '—' : avgPct + '٪', 'teal', 'للمنتظمين الذين بدؤوا')}</div></div>
     </div>
     <div class="sec-h" style="--c:var(--green)"><b>الإنجاز العلمي</b><span>كل ما في المنصة لطلاب الفلاتر، بكل حالاتهم ومنهم المؤرشفون</span></div>
@@ -2820,7 +2820,7 @@ async function repExams(box, studs, sIdsAll, st) {
   box.innerHTML = `<div class="grid">
     <div class="card span6 c-amber"><div class="head"><h3>نتائج الاختبارات المصحّحة</h3><span class="hint">في الفترة</span></div>${donut([['مجتاز', pass, 'var(--green)'], ['غير مجتاز', graded.length - pass, 'var(--red)']], 'اختبار')}</div>
     <div class="card span6 c-amber m2"><div class="minis">
-      ${mini('الاختبارات المصحّحة', fmtNum(graded.length), 'blue', 'في الفترة')}${mini('نسبة الاجتياز', graded.length ? Math.round(pass / graded.length * 100) + '٪' : '—', 'green', 'في الفترة')}
+      ${mini('نسبة الاجتياز', graded.length ? Math.round(pass / graded.length * 100) + '٪' : '—', 'green', 'في الفترة')}
       ${mini('بانتظار الاختبار', fmtNum(n('online') + n('oral')), 'amber', `عند الطالب ${fmtNum(n('online'))} · عند المعلم ${fmtNum(n('oral'))}`)}${mini('بانتظار التصحيح', fmtNum(n('grade')), 'violet', 'الآن')}
       ${mini('في مهمة ما قبل الاختبار', fmtNum(n('pre')), 'slate', 'الآن')}${mini('محالون للمشرف', fmtNum(referred.filter(o => ids.has(o.s.id)).length), 'red', 'استنفدوا المحاولات')}</div></div></div>`;
 }
@@ -2880,7 +2880,7 @@ function studentProfileCards(list) {
     plans: card('c-gold', 'توزيع الطلاب على الخطط', `المنتظمون · ${fmtNum(plP.filter(x => x[0] !== 'بلا خطة').length)} خطة`, donut(plP, 'طالب')),
     res: card('c-blue', 'مكان الإقامة', 'داخل السعودية وخارجها', donut([['داخل السعودية', inK, 'var(--green)'], ['خارج السعودية', outK, 'var(--blue)']], 'طالب'), miss('مكان إقامة', res)),
     nat: (() => { const mx = nat[0]?.[1] || 1, notes = [natRest ? `و${fmtNum(natRest)} طالبًا من ${fmtNum(nat.length - 20)} جنسية أخرى.` : '', miss('جنسية', s => (s.nationality || '').trim())].filter(Boolean).join(' ');
-      return card('c-gold', 'الجنسيات', `أكثر ${fmtNum(Math.min(20, nat.length))} من ${fmtNum(nat.length)} جنسية`, `<div class="rhalf sm"><div>${bars(nat.slice(0, 10), 'var(--gold)', null, mx)}</div><div>${nat.length > 10 ? bars(nat.slice(10, 20), 'var(--gold)', null, mx) : ''}</div></div>`, notes, 'span8'); })(),
+      return card('c-gold', 'الجنسيات', `${fmtNum(nat.length)} جنسية`, `<div class="rhalf sm"><div>${bars(nat.slice(0, 10), 'var(--gold)', null, mx)}</div><div>${nat.length > 10 ? bars(nat.slice(10, 20), 'var(--gold)', null, mx) : ''}</div></div>`, notes, 'span8'); })(),
     age: card('c-teal', 'الفئات العمرية', `بالسنوات${ages.length ? ' · المتوسط ' + fmtNum(ages.reduce((a, b) => a + b, 0) / ages.length, 1) + ' سنة' : ''}`, bars(ageB, 'var(--teal)'), miss('تاريخ ميلاد', age), 'span6'),
     edu: card('c-violet', 'المستوى التعليمي', `${fmtNum(edu.length)} مستويات`, bars(edu, 'var(--violet)'), miss('مستوى تعليمي', s => (s.education || '').trim()), 'span6'),
     quran: card('c-green', 'حفظ القرآن الكريم', `عدد الأجزاء المحفوظة${qAvg != null ? ' · المتوسط ' + fmtNum(qAvg, 1) + ' جزءًا' : ''}`, donut(qP, 'طالب'), miss('عدد أجزاء', s => s.quran_parts)) };
