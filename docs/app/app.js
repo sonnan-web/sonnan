@@ -964,6 +964,8 @@
       // مهمة ما قبل الاختبار اليوم
       S.pre = null;
       const a = ctx.assign;
+      // صفحة فُتحت في يوم سابق: مسار الطالب لا يعرف اليوم، فيُعاد تحميله له وحده قبل تحديد مطلوب اليوم
+      if (a && !a.tlMap?.[TODAY]) { try { await loadTimeline([a], ctx.stu.id); } catch (e) {} }
       if (a?.tl?.some(r => r.dt === TODAY && r.kind === 'pretask')) { const { data: sts } = await db.from('plan_stages').select('*').eq('plan_id', a.plan_id); S.pre = preTaskFor(a, sts || [], TODAY); }
     }
     function drawHist() {
@@ -1069,7 +1071,7 @@
         ${showFields ? `<div class="stack" style="margin-top:12px">
           ${tTasks.filter(t => st !== 'catchup' || !due || t.cols.some(c => c.id === due.mc.id)).map(t => { const gi = graded.findIndex(g => g.key === t.key), det = taskDetails(t, day?.vals), dDeg = dayDegrees(P, day?.vals);
             const tParty = commitParties(P).t, deg = dDeg[t.key] == null ? null : Math.round(dDeg[t.key] * tParty);
-            return `<div class="task-f${gi >= 0 ? ' graded' : ''}"${gi >= 0 ? ' title="الضبط مقترن بهذه المهمة"' : ''}><div class="row"><b>${esc(t.name)}${perTask ? (gi >= 0 ? ` <span class="pill violet">تقييم الضبط${graded.length > 1 ? ' ' + Math.round(gW[gi] * 100) + '٪' : ''}</span>` : '') : ''}${deg != null && tParty ? ` <span class="pill gold" title="رصدك لهذه المهمة يحسب للطالب في الالتزام">${deg} درجة</span>` : ''}${gi < 0 && deg == null ? ' <span class="pill plain">رصد فقط</span>' : ''}</b>${st !== 'catchup' ? `<label class="small" style="white-space:nowrap"><input type="checkbox" data-skip="${t.key}"${S.skip.has(t.key) ? ' checked' : ''}> لم ينفّذ</label>` : ''}<span class="hint">المقرر: ${esc(fmtTaskVal(t, due ? { ...(day?.vals || {}), [due.mc.id]: due.from, ...(due.mp ? { [due.mp.id]: due.to } : {}) } : day?.vals) ?? '—')}</span></div>
+            return `<div class="task-f${gi >= 0 ? ' graded' : ''}"${gi >= 0 ? ' title="الضبط مقترن بهذه المهمة"' : ''}><div class="row"><b>${esc(t.name)}${perTask ? (gi >= 0 ? ` <span class="pill violet">تقييم الضبط${graded.length > 1 ? ' ' + Math.round(gW[gi] * 100) + '٪' : ''}</span>` : '') : ''}${deg != null && tParty ? ` <span class="pill gold" title="رصدك لهذه المهمة يحسب للطالب في الالتزام">${deg} درجة</span>` : ''}${gi < 0 && deg == null ? ' <span class="pill plain">رصد فقط</span>' : ''}</b>${st !== 'catchup' ? `<label class="small" style="white-space:nowrap"><input type="checkbox" data-skip="${t.key}"${S.skip.has(t.key) ? ' checked' : ''}> لم ينفّذ</label>` : ''}<span class="hint">المقرر: ${esc((pre && t === preT ? fmtTaskVal(t, preT.from ? { [preT.from.id]: pre.from, [preT.to.id]: pre.to } : preT.single ? { [preT.single.id]: pre.to } : {}) : fmtTaskVal(t, due ? { ...(day?.vals || {}), [due.mc.id]: due.from, ...(due.mp ? { [due.mp.id]: due.to } : {}) } : day?.vals)) ?? '—')}</span></div>
               ${det.length ? `<div class="hint" style="margin:2px 0 4px">${det.map(([n, v]) => esc(n) + ': ' + esc(v)).join(' · ')}</div>` : ''}
               ${due && t.cols.some(c => c.id === due.mc.id) ? `${due.carry ? `<div class="notice" style="margin:4px 0;font-size:12px">أُضيف لواجب اليوم ${fmtNum(due.carry)} ${esc(due.unit || '')} لم تُسمَّع سابقًا: من ${fmtNum(due.from)} بدل ${fmtNum(due.planFrom)}</div>` : ''}<div id="rwShort" class="small" style="color:var(--red);margin:2px 0;display:none"></div>` : ''}
               <div class="rng-rows">${rangeRows(t)}</div>${perTask && gi >= 0 && !reviewOnly && (R.deductions || []).length ? dedBox(t.key, 'أخطاء ' + esc(t.name)) : ''}</div>`; }).join('') || '<div class="hint">لا توجد أعمدة يرصدها المعلم في هذه الخطة.</div>'}
@@ -1368,6 +1370,10 @@
   const zoneCountry = tz => !tz ? '' : TZ_COUNTRY[tz] || tz.split('/').pop().replace(/_/g, ' ');
   // يُستدعى عند فتح صفحة الطالب أو المعلم
   async function setupPWA({ ask = true } = {}) {
+    // صفحة بقيت مفتوحة من يوم سابق: تُحدَّث عند العودة إليها حتى لا تعرض مطلوب الأمس
+    const day0 = todayMakkah();
+    const fresh = () => { if (!document.hidden && todayMakkah() !== day0 && !document.getElementById('drawer')) location.reload(); };
+    document.addEventListener('visibilitychange', fresh); window.addEventListener('focus', fresh);
     const reg = await registerSW();
     // جهاز سبق أن سمح بالإشعارات: نتأكد أن اشتراكه محفوظ
     if (reg && pushSupported() && Notification.permission === 'granted') { try { await saveSubscription(reg); } catch (e) {} }
