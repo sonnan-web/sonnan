@@ -21,9 +21,9 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261222a">
+<link rel="stylesheet" href="app.css?v=20261222b">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=20261222a"></script>
+<script src="app.js?v=20261222b"></script>
 <style>
 /* تصميم الجوال أولًا: بطاقات مضغوطة، مهام اليوم في الأعلى، والتنقل أسفل الشاشة */
 body{font-size:14px;-webkit-tap-highlight-color:transparent}
@@ -222,7 +222,7 @@ function examCard(hold) {
   else action = `<a class="btn block" href="#exam">ابدأ الاختبار</a>`;
   return `<div class="card" style="--a:var(--gold);border:1px solid #CBB994"><h3 style="margin-bottom:6px">🎓 ${esc(e.title)}</h3>
     ${pre ? `<p class="small">أنهيت حفظ <b>${esc(st?.name || 'المرحلة')}</b> 🎉 وقبل اختبارها عندك ${pre.n === 1 ? 'يوم واحد' : pre.n === 2 ? 'يومان' : pre.n + ' ' + (pre.n < 11 ? 'أيام' : 'يومًا')} ${pre.n === 1 ? 'تنفّذ فيه' : 'تنفّذ فيها'} المهمة المكتوبة أدناه وتُسمّعها لمعلمك كالمعتاد. اليوم الذي لا تُسمّع فيه يُحسب عليك تعثرًا.</p>
-      <div class="task graded" style="margin:8px 0"><span class="tick none"></span><div><b>${esc((A.groupTasks(cols, () => true).find(t => t.cols.some(c => c.id === pre.colId)) || {}).name || 'المهمة')}</b><span class="v">${A.preRange(pre)} · اليوم ${pre.i} من ${pre.n}</span></div></div>`
+      <div class="task graded" style="margin:8px 0"><span class="tick none"></span><div><b>${esc((A.groupTasks(cols, () => true).find(t => t.cols.some(c => c.id === pre.colId)) || {}).name || 'المهمة')}</b><span class="v">${A.preRange(pre)}${pre.n > 1 ? ` · يوم ${pre.i} من ${pre.n}` : ''}</span></div></div>`
       : `<p class="small">أكملت <b>${esc(st?.name || 'المرحلة')}</b>، وتوقفت خطتك حتى تجتاز اختبارها. أيام الانتظار لا تُحسب عليك.</p>`}
     <div class="chipsm lt n" style="margin:6px 0">${e.mode === 'online' ? `<span>${e.duration_min ? e.duration_min + ' دقيقة' : 'بلا وقت محدد'}</span>` : ''}<span>النجاح ${+e.pass_score}٪</span><span>المحاولات ${mine.length} من ${e.max_attempts}</span></div>
     ${action}${hist}</div>`;

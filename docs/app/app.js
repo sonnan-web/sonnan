@@ -478,7 +478,17 @@
     return { st, i, n, full, allFrom: from, allTo: to, from: full ? from : Math.min(f, to), to: full ? to : Math.min(to, f + chunk - 1), colId: st.pre_task, kind: row.kind };
   }
   // نص مطلوب اليوم في أيام ما قبل الاختبار: مع المدى الكامل دائمًا
-  const preRange = pre => pre.full ? `من ${fmtNum(pre.from)} إلى ${fmtNum(pre.to)} كاملة` : `من ${fmtNum(pre.from)} إلى ${fmtNum(pre.to)}${pre.allFrom !== pre.from || pre.allTo !== pre.to ? ` (من أصل ${fmtNum(pre.allFrom)}–${fmtNum(pre.allTo)} على ${pre.n} ${pre.n > 2 && pre.n < 11 ? 'أيام' : 'يومًا'})` : ''}`;
+  // يوم واحد: النطاق فقط. مقسّم على أيام: نصيب اليوم مع النطاق كله. كاملًا كل يوم: النطاق مع أنه يُعاد كل يوم
+  const daysN = n => n === 2 ? 'يومين' : n > 2 && n < 11 ? n + ' أيام' : n + ' يومًا';
+  const preRange = pre => pre.n <= 1 ? `${fmtNum(pre.from)} إلى ${fmtNum(pre.to)}`
+    : pre.full ? `${fmtNum(pre.from)} إلى ${fmtNum(pre.to)} كاملة (تُعاد كاملة كل يوم، على ${daysN(pre.n)})`
+    : `${fmtNum(pre.from)} إلى ${fmtNum(pre.to)}${pre.allFrom !== pre.from || pre.allTo !== pre.to ? ` (النطاق كله ${fmtNum(pre.allFrom)}–${fmtNum(pre.allTo)} مقسّم على ${daysN(pre.n)})` : ''}`;
+  // شرح أيام ما قبل الاختبار للمعلم: يتغير حسب عدد الأيام وطريقة التوزيع وحال الطالب اليوم
+  const preNote = (pre, taskName, dayN) => { const one = pre.n <= 1, off = pre.kind === 'leave' || pre.kind === 'vacation';
+    return `<b>قبل اختبار «${esc(pre.st.name)}» — ${one ? 'يوم واحد' : `يوم ${fmtNum(pre.i)} من ${fmtNum(pre.n)}`}</b><br>
+      المطلوب اليوم: <b>${esc(taskName || 'المهمة')}</b> ${preRange(pre)}<br>
+      <span class="small">${one ? 'هذا اليوم لا يُحسب' : 'هذه الأيام لا تُحسب'} من أيام الخطة، فيبقى الطالب على <b>اليوم ${fmtNum(dayN)}</b> حتى ${one ? 'ينتهي منه' : 'ينتهي منها'}.
+      ${off ? `والطالب اليوم ${pre.kind === 'leave' ? 'مستأذن' : 'في إجازة'}، فلا يُحسب عليه تعثر.` : `ويُرصد ${one ? 'فيه' : 'فيها'} الحضور كالمعتاد، ومن لم يسمّع يُحسب عليه تعثر.`}</span>`; };
   // الاختبار عند المعلم: يرى الأسئلة وإجاباتها الصحيحة، ويرصد صح أو خطأ لكل سؤال فتُحسب الدرجة
   // خانة درجة السؤال: كاملة، ‎+‎، الرقم، −، صفر — تبدأ فارغة حتى يحدد المصحح الدرجة
   function markStepper(q, val) {
@@ -1048,7 +1058,7 @@
       fa.innerHTML = `<div class="card c-teal">
         <div class="row"><div><h2>${esc(stu.name)}</h2><p class="small muted">${esc(P.name)}${ctx.roomName ? ' · الفترة: ' + esc(ctx.roomName) : ''}</p></div>
           <div style="text-align:left"><span class="pill gold">اليوم ${dayN} من الخطة</span><div class="hint" style="margin-top:3px">${recDay ? 'اليوم يوم تسميع' : 'اليوم ليس من أيام التسميع (' + recDays.map(i => DAYS[i]).join('، ') + ')'}</div></div></div>
-        ${pre ? `<div class="notice" style="margin-top:8px">قبل اختبار «${esc(pre.st.name)}»: اليوم ${pre.i} من ${pre.n}. المطلوب اليوم: <b>${esc(preT?.name || 'المهمة')}</b> ${preRange(pre)}. هذه الأيام تُحسب حضورًا وتعثرًا، ولا تُقدّم يوم الخطة.</div>`
+        ${pre ? `<div class="notice" style="margin-top:8px;line-height:1.9">${preNote(pre, preT?.name, dayN)}</div>`
           : holdOn(a, TODAY) ? '<div class="hintbox" style="margin-top:8px">الطالب متوقف بانتظار اختبار المرحلة، فلا يتقدّم في الخطة حتى يجتازه.</div>' : ''}
         ${ed ? `<div class="hintbox" style="margin-top:8px">تعدّل رصد يوم ${greg(ed.rec_date)}. يُحفظ التعديل سجلًا جديدًا ويبقى القديم في التاريخ. <button class="btn ghost sm" id="rwCancelEdit" type="button">إلغاء التعديل</button></div>` : ''}
         ${ctx.teachers ? `<label class="f" for="rwT" style="margin-top:10px">المعلم الذي سمّع<select id="rwT">${ctx.teachers.map(t => `<option value="${t.id}"${t.id === S.teacherId ? ' selected' : ''}>${esc(t.name)}</option>`).join('')}</select></label>` : ''}
@@ -1391,5 +1401,5 @@
 
   window.App = { SUPABASE_URL, SUPABASE_KEY, setBrand, paintBrand, brandUrl: () => brandUrl, setBrandNames, brandNames: () => ({ ...brandNames }), exportXlsx, recordWidget, loadPlansFull, setupPWA, installSheet, pushSheet, enableFlow, enableBanner, enablePush, pushState, isIOS, isAndroid, isMobile, isStandalone, donut, tally, PALETTE, topIcons, refreshBell, openInbox, profileSection, ICON, db, $, $$, esc, norm, fmtNum, todayMakkah, nowMakkahHM, meetHref, dowMakkah, addDays, daysBetween, hijri, greg, dayName, DAYS, workdaysBetween,
     STATUS, statusPill, recStatus, STU_STATUS, toast, setReadOnly, staffGate, cleanEmail, fetchAll, requireRole, guardSession, sessionExpired, passMe, homeOf, logout, dataTable, fullscreenBtn, drawer, closeDrawer, confirmBox, examIntro, examGuard, rpcBeacon, logView, examBar, examSubmitCheck, examMissClear, pwaSheet: sheet, closePwaSheet: closeSheet,
-    linkify, markStepper, wireSteppers, unionCount, planDayFor, loadTimeline, timelineRows, tlAt, tView, sepMode, measureSide, dueRange, holdOn, stageBounds, stageStatus, stagePanelHtml, daysAr, duePhrase, levelColor, levelPill, preTaskFor, preRange, oralExam, formName, studentPanel, finishDate, finishText, stumbleInfo, discRules, periodFor, periodName, ladder, ladderExample, discStatus, leaveInfo, ordinal, ACT_MSG_VARS, ACT_MSG_DEFAULT, fillActMsg, trackVisit, startTracking, autoFresh, zoneCountry, devicePlatform, BASIS, isRecitationDay, TASKS, taskName, unitOf, mainTask, groupTasks, fmtTaskVal, taskAmount, taskDetails, normWeights, taskWeight, gradeWeight, isViewOnly, gradedTasks, commitParties, commitTasks, dayDegrees, execTasks, dayExec, sessionScore, svg };
+    linkify, markStepper, wireSteppers, unionCount, planDayFor, loadTimeline, timelineRows, tlAt, tView, sepMode, measureSide, dueRange, holdOn, stageBounds, stageStatus, stagePanelHtml, daysAr, duePhrase, levelColor, levelPill, preTaskFor, preRange, preNote, oralExam, formName, studentPanel, finishDate, finishText, stumbleInfo, discRules, periodFor, periodName, ladder, ladderExample, discStatus, leaveInfo, ordinal, ACT_MSG_VARS, ACT_MSG_DEFAULT, fillActMsg, trackVisit, startTracking, autoFresh, zoneCountry, devicePlatform, BASIS, isRecitationDay, TASKS, taskName, unitOf, mainTask, groupTasks, fmtTaskVal, taskAmount, taskDetails, normWeights, taskWeight, gradeWeight, isViewOnly, gradedTasks, commitParties, commitTasks, dayDegrees, execTasks, dayExec, sessionScore, svg };
 })();
