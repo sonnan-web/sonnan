@@ -966,6 +966,17 @@
       const a = ctx.assign;
       // صفحة فُتحت في يوم سابق: مسار الطالب لا يعرف اليوم، فيُعاد تحميله له وحده قبل تحديد مطلوب اليوم
       if (a && !a.tlMap?.[TODAY]) { try { await loadTimeline([a], ctx.stu.id); } catch (e) {} }
+      S.wait = null;
+      const hw = !a?.tl?.some(r => r.dt === TODAY && r.kind === 'pretask') ? holdOn(a, TODAY) : null;
+      if (hw && !hw.hold_to) {
+        const [{ data: stg }, { data: ex }, { data: at }] = await Promise.all([
+          db.from('plan_stages').select('*').eq('id', hw.stage_id).maybeSingle(),
+          db.from('exams').select('*').eq('stage_id', hw.stage_id).eq('active', true).limit(1),
+          db.from('exam_attempts').select('exam_id, status, score, passed, started_at, submitted_at').eq('student_id', ctx.stu.id).order('started_at', { ascending: false })]);
+        const e = (ex || [])[0] || null, mine = e ? (at || []).filter(x => x.exam_id === e.id) : [];
+        let open = null; if (e && e.mode !== 'oral') { const { data: od } = await db.rpc('exam_open_date', { p_student: ctx.stu.id, p_exam: e.id }); open = od || null; }
+        S.wait = { hold: hw, st: stg, e, mine, open };
+      }
       if (a?.tl?.some(r => r.dt === TODAY && r.kind === 'pretask')) { const { data: sts } = await db.from('plan_stages').select('*').eq('plan_id', a.plan_id); S.pre = preTaskFor(a, sts || [], TODAY); }
     }
     function drawHist() {
@@ -988,12 +999,47 @@
       S.makeup = r.makes_up_date; S.draft = null; S.notes = null; S.teacherId = r.teacher_id || S.teacherId;
       drawForm(); fa.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
+    // بطاقة أيام انتظار اختبار المرحلة: لا تسميع ولا تعثر حتى يجتاز
+    function waitCard(dayN) {
+      const { stu, P } = ctx, W = S.wait, e = W.e, st = W.st || {};
+      const done = W.mine.filter(x => x.status === 'graded').length, sub = W.mine.some(x => x.status === 'submitted');
+      const last = W.mine[0], left = e ? Math.max(0, (e.max_attempts || 1) - W.mine.length) : 0;
+      const retry = e && last?.status === 'graded' && !last.passed && e.retry_wait_days ? addDays((last.submitted_at || last.started_at).slice(0, 10), e.retry_wait_days) : null;
+      const pd = st.pre_mode === 'task' && +st.pre_days > 0 ? +st.pre_days : 0;
+      let who, act = '';
+      if (!e) who = '<p class="small">لم يُجهَّز اختبار لهذه المرحلة بعد. راجع مشرف الخطة.</p>';
+      else if (e.mode === 'oral') {
+        who = '<p class="small"><b>الاختبار شفهي يجريه المعلم.</b> يظهر للطالب أنه بانتظار اختبار معلمه.</p>';
+        act = sub ? '<div class="hintbox" style="margin-top:8px">اختبار الطالب بانتظار التصحيح.</div>'
+          : left <= 0 ? '<div class="hintbox" style="margin-top:8px">استنفد الطالب محاولاته. يُرجع فيه إلى مشرف الخطة.</div>'
+          : retry && TODAY < retry ? `<div class="hintbox" style="margin-top:8px">يمكن إعادة اختباره يوم <b>${dayName(retry)} ${greg(retry)}</b>.</div>`
+          : '<div class="row" style="margin-top:10px;justify-content:flex-start"><button class="btn gold" type="button" data-oral-now>اختبار الطالب الآن</button></div>';
+      } else {
+        who = '<p class="small"><b>الاختبار عند الطالب:</b> يؤدّيه بنفسه من صفحته في المنصة، ولا يحتاج إجراءً منك.</p>';
+        act = sub ? '<div class="hintbox" style="margin-top:8px">أدّى الطالب الاختبار، وهو بانتظار التصحيح.</div>'
+          : left <= 0 ? '<div class="hintbox" style="margin-top:8px">استنفد الطالب محاولاته. يُرجع فيه إلى مشرف الخطة.</div>'
+          : retry && TODAY < retry ? `<div class="hintbox" style="margin-top:8px">لم يجتز المحاولة السابقة، ويمكنه الإعادة يوم <b>${dayName(retry)} ${greg(retry)}</b>.</div>`
+          : W.open && TODAY < W.open ? `<div class="hintbox" style="margin-top:8px">يُفتح الاختبار للطالب يوم <b>${dayName(W.open)} ${greg(W.open)}</b>.</div>`
+          : '<div class="hintbox" style="margin-top:8px">الاختبار مفتوح للطالب الآن. ذكّره بأدائه.</div>';
+      }
+      return `<div class="card c-teal">
+        <div class="row"><div><h2>${esc(stu.name)}</h2><p class="small muted">${esc(P.name)}${ctx.roomName ? ' · الفترة: ' + esc(ctx.roomName) : ''}</p></div>
+          <div style="text-align:left"><span class="pill gold">اليوم ${dayN} من الخطة</span></div></div>
+        <div class="notice" style="margin-top:10px;line-height:1.9">
+          <b>${pd ? `انتهت أيام ${pd > 1 ? 'ما قبل الاختبار (' + pd + ' أيام)' : 'ما قبل الاختبار'}، والطالب` : 'الطالب'} ينتظر ${esc(e?.title || 'اختبار «' + (st.name || 'المرحلة') + '»')}</b>
+          ${who}
+          ${e ? `<p class="small">المحاولات: ${W.mine.length} من ${e.max_attempts || 1}${done ? '' : ''} · درجة الاجتياز ${e.pass_score ?? '—'}٪</p>` : ''}
+          <p class="small">لا يُرصد له تسميع حتى يجتاز الاختبار، ولا يُحسب عليه تعثر في هذه الأيام.</p>
+        </div>${act}</div>`;
+    }
     function drawForm() {
       const { stu, assign: a, P } = ctx;
       if (!a || !P) { fa.innerHTML = '<div class="card c-red"><div class="error" style="margin:0">لم تُسند للطالب خطة بعد، فلا يظهر نموذج الرصد. اطلب من المشرف إسناد خطة له.</div></div>'; return; }
       if (P.recitation_mode === 'none') { fa.innerHTML = `<div class="card"><div class="hintbox">خطة الطالب «${esc(P.name)}» بلا تسميع، فلا يُرصد له تسميع.</div></div>`; return; }
       const nDays = Object.keys(P.days).length;
       const dayN = planDayFor(a, P, nDays, TODAY, true, 't');
+      if (S.wait && !S.editing) { fa.innerHTML = waitCard(dayN); const ob = $('[data-oral-now]', fa);
+        if (ob) ob.onclick = () => oralExam(stu, S.wait.e, async () => { await loadHist(); drawForm(); drawHist(); }); return; }
       const recDay = isRecitationDay(P, TODAY);
       const recDays = P.recitation_mode === 'daily' ? P.workdays : P.recitation_days;
       const DR = P.discipline_rules || {}, mkWin = DR.makeup_within_days ?? 14, lvWin = DR.leave_makeup_days ?? null;
