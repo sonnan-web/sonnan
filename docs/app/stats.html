@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="color-scheme" content="only light">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>إحصائيات التعليم عن بعد</title>
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=hf1">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap">
+<link rel="stylesheet" href="app.css?v=20261223b">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="app.js?v=20261223b"></script>
+<style>
+body{background:var(--bg)}
+.st-top{background:var(--primary);color:#fff;border-bottom:2px solid var(--gold);padding:12px max(16px,env(safe-area-inset-left,0px))}
+.st-top b{font-size:16px}.st-top span{color:#DCE8E8;font-size:12px;margin-inline-start:8px}
+.st{max-width:1200px;margin:0 auto;padding:12px max(14px,env(safe-area-inset-left,0px)) 40px}
+.sec-h{display:flex;align-items:center;gap:10px;background:var(--primary);color:#fff;border-radius:10px;padding:9px 14px;margin:16px 0 10px;border-inline-start:5px solid var(--c,var(--gold))}
+.sec-h b{font-size:15px}.sec-h span{color:var(--gold);font-size:12px;margin-inline-start:auto}
+.m2 .minis{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+.rhalf{display:grid;grid-template-columns:1fr 1fr;gap:0 24px}.rhalf>div+div{border-inline-start:1px solid var(--soft-line,#e6eded);padding-inline-start:24px}
+.qr{display:grid;grid-template-columns:minmax(90px,1fr) 2fr 52px minmax(120px,auto);gap:10px;align-items:center;padding:6px 0;border-bottom:1px dashed var(--soft-line)}.qr:last-child{border:0}
+.qr .t{display:block;height:9px;background:var(--track);border-radius:9px;overflow:hidden}.qr .f{display:block;height:100%;border-radius:9px}.qr b{text-align:left;font-variant-numeric:tabular-nums}.qr small{color:var(--muted);font-size:11px}.qr .ql{font-weight:700;font-size:13px}.qh{font-weight:800;font-size:13px;margin:2px 0 4px}
+@media(max-width:700px){.rhalf{grid-template-columns:1fr}.rhalf>div+div{border:0;padding:0}.qr{grid-template-columns:80px 1fr 44px}.qr small{grid-column:1/-1}}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+</style>
+</head>
+<body>
+<div class="st-top"><b>إحصائيات التعليم عن بعد</b><span>أرقام إجمالية محدّثة من المنصة لحظة الفتح</span></div>
+<main class="st" id="main"><div class="loading">جارٍ التحميل…</div></main>
+<script>
+(async () => {
+const A = window.App, db = A.db, { $, $$, esc, fmtNum } = A;
+const KEY = new URLSearchParams(location.search).get('k') || '';
+const main = $('#main');
+if (!KEY) { main.innerHTML = '<div class="error">الرابط ناقص: لا يوجد مفتاح.</div>'; return; }
+const TODAY = A.todayMakkah();
+const st = { preset: 'month', from: TODAY.slice(0, 8) + '01', to: TODAY };
+const setPreset = p => { st.preset = p; if (p === 'week') { st.from = A.addDays(TODAY, -A.dowMakkah()); st.to = TODAY; } else if (p === 'month') { st.from = TODAY.slice(0, 8) + '01'; st.to = TODAY; }
+  else if (p === 'sem') { st.from = A.addDays(TODAY, -89); st.to = TODAY; } else if (p === 'all') { st.from = '2000-01-01'; st.to = TODAY; } };
+const PAL = ['var(--teal)', 'var(--gold)', 'var(--blue)', 'var(--green)', 'var(--violet)', 'var(--orange)', 'var(--red)', 'var(--slate)'];
+const mini = (label, val, color, small) => `<div class="mini" style="--c:var(--${color})"><span>${esc(label)}</span><b>${val}</b>${small ? `<small>${small}</small>` : ''}</div>`;
+const card = (cls, title, sub, body, note, span = 'span4') => `<div class="card ${span} ${cls}"><div class="head"><h3>${title}</h3><span class="hint">${sub || ''}</span></div>${body}${note ? `<p class="note">${note}</p>` : ''}</div>`;
+function bars(items, color, mx) { const max = mx || Math.max(1, ...items.map(i => i[1]));
+  return `<div class="bars">${items.map(([l, v]) => `<div class="br"><span class="lb" title="${esc(l)}">${esc(l)}</span><span class="t"><span class="f" style="width:${(v / max * 100).toFixed(1)}%;background:${color}"></span></span><span class="n">${fmtNum(v)}</span></div>`).join('') || '<div class="empty">لا توجد بيانات</div>'}</div>`; }
+function donut(parts, centerLabel) { const total = parts.reduce((a, p) => a + p[1], 0) || 1; let acc = 0;
+  const grad = parts.map(([, v, c]) => { const a = acc / total * 360; acc += v; return `${c} ${a}deg ${acc / total * 360}deg`; }).join(',');
+  return `<div class="donut-wrap"><div class="donut" style="background:conic-gradient(${grad || 'var(--track) 0deg 360deg'})"><div class="mid"><b>${fmtNum(parts.some(p => p[1]) ? total : 0)}</b><span>${esc(centerLabel)}</span></div></div>
+    <div class="legend">${parts.map(([l, v, c]) => `<div class="lg"><i style="background:${c}"></i><em>${esc(l)}</em><span class="n">${fmtNum(v)}</span><span class="p">${(v / total * 100).toFixed(0)}٪</span></div>`).join('')}</div></div>`; }
+const pctColor = v => v >= 90 ? 'var(--green)' : v >= 70 ? 'var(--teal)' : v >= 50 ? '#9A6A08' : 'var(--red)';
+const MK_FMT = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Riyadh' }), mkDate = ts => ts ? MK_FMT.format(new Date(ts)) : '';
+const isWork = (P, d) => (P.workdays || []).includes(new Date(d + 'T12:00:00Z').getUTCDay());
+function datesBetween(a, b) { const out = []; for (let d = a; d <= b && out.length < 400; d = A.addDays(d, 1)) out.push(d); return out; }
+const rangeLen = (a, b) => (a == null || b == null || a === '' || b === '' || a === false || b === false || !+a || !+b) ? 0 : Math.abs(+b - +a) + 1;
+// نفس حساب لوحة التقارير في لوحة المشرف
+const repUnit = t => ((String((t.from || t.single)?.header || '').match(/(?:من|إلى)\s+([^\s\d]+)/) || [])[1] || 'مرة');
+const repAmt = (t, v) => { if (!v) return 0; if (t.single) return (t.task === 'repeat' || t.single.counter) ? (+v[t.single.id] || 0) : (v[t.single.id] ? 1 : 0); return rangeLen(v[t.from.id], v[t.to.id]); };
+const ACH = ['present', 'makeup', 'review_only'];
+
+// يحسب كل شيء للفترة، ويرجع كائن النتائج (للعرض وللنسخ)
+async function compute() {
+  const { data: F, error } = await db.rpc('stats_feed', { p_key: KEY, p_from: st.from, p_to: st.to });
+  if (error) throw new Error(/صالح|موقوف/.test(error.message) ? 'هذا الرابط غير صالح أو أُوقف. تواصل مع إدارة المنصة.' : error.message);
+  // الخطط بأعمدتها وأيامها
+  const PL = {}; F.program_plans.forEach(p => PL[p.id] = { ...p, cols: [], days: {} });
+  F.plan_columns.forEach(c => PL[c.plan_id]?.cols.push(c));
+  const dayOf = {}; F.plan_days.forEach(([id, pid, n, vals]) => { if (PL[pid]) PL[pid].days[n] = { id, plan_id: pid, day_number: n, vals }; dayOf[id] = [pid, n]; });
+  // الإسنادات ومساراتها
+  const holdsBy = {}; F.holds.forEach(h => (holdsBy[h.student_id] ||= []).push(h));
+  const tlBy = {}; F.timeline.forEach(([sid, dt, day_n, adv]) => (tlBy[sid] ||= []).push({ student_id: sid, dt, day_n, adv }));
+  const asg = {}; F.assigns.forEach(a => { a.holds = holdsBy[a.student_id] || []; a.tl = tlBy[a.student_id] || []; a.tlMap = Object.fromEntries(a.tl.map(r => [r.dt, r])); asg[a.student_id] = a; });
+  const studs = F.students.map(([id, status, is_archived, join_date]) => ({ id, status, is_archived, join_date, assign: asg[id] || null }));
+  const sIds = new Set(studs.map(s => s.id));
+  const recs = F.recs.map(([student_id, plan_id, status, score, vals, memo_from, memo_to, rec_date]) => ({ student_id, plan_id, status, score, vals, memo_from, memo_to, rec_date }));
+  const lv = F.leaves.map(([student_id, date_from, date_to]) => ({ student_id, date_from, date_to }));
+  const tasksOf = (P, who) => A.groupTasks(P.cols, c => c.executor === who || c.executor === 'both').filter(t => !A.isViewOnly(t));
+  const T = {}, S = {};
+  const put = (M, t, n) => { const k = t.task + '|' + repUnit(t), x = M[k] ||= { names: new Set(), unit: repUnit(t), n: 0 }; x.names.add(t.name); x.n += n; };
+  // رصد المعلم
+  const got = recs.filter(r => ACH.includes(r.status) && PL[r.plan_id]);
+  got.forEach(r => { const P = PL[r.plan_id], MT = A.mainTask(P);
+    tasksOf(P, 'teacher').forEach(t => { let n = repAmt(t, r.vals || {}); if (!n && !t.single && MT && t.from.id === MT.mc.id) n = rangeLen(r.memo_from, r.memo_to); if (n) put(T, t, n); }); });
+  const sc = recs.filter(r => r.score != null).map(r => +r.score), avgSc = sc.length ? sc.reduce((a, b) => a + b, 0) / sc.length : null;
+  // تعليمات الطلاب لكل خطة فيها تنفيذ للطالب
+  const plans = [...new Set([...studs.map(s => s.assign?.plan_id), ...recs.map(r => r.plan_id)].filter(id => id && PL[id] && PL[id].student_execution !== 'none' && tasksOf(PL[id], 'student').length))];
+  const progs = {}, PV = {};
+  await Promise.all(plans.map(async id => { const { data, error: e } = await db.rpc('stats_progress', { p_key: KEY, p_plan: id }); if (e) throw e;
+    const by = {}, pv = PV[id] = {};
+    (data || []).forEach(([sid, pd, col, done_at, vals]) => { const dn = dayOf[pd]?.[1]; if (dn == null) return; if (vals && Object.keys(vals).length) ((pv[sid] ||= {})[dn] ||= {})[col] = vals; ((by[sid] ||= {})[dn] ||= new Map()).set(col, mkDate(done_at)); });
+    progs[id] = by; }));
+  const exDays = new Set(); let exTasks = 0;
+  plans.forEach(id => { const P = PL[id], tk = tasksOf(P, 'student');
+    Object.entries(progs[id]).forEach(([sid, byDay]) => { if (!sIds.has(sid)) return;
+      Object.entries(byDay).forEach(([dn, m]) => { const v = P.days[dn]?.vals || {}, typed = PV[id]?.[sid]?.[dn] || {};
+        tk.forEach(t => { const d = t.cols.map(c => m.get(c.id)).filter(Boolean).sort()[0]; if (!d || d < st.from || d > st.to) return;
+          exTasks++; exDays.add(sid + '|' + d); const n = repAmt(t, typed[t.key] || v); if (n) put(S, t, n); }); }); }); });
+  // الإنجاز من المطلوب: المنتظمون الذين لهم خطة، أيام الدراسة حتى أمس بلا استئذان ولا توقف
+  const QT = {}, QS = {}, q = (M, t) => M[t.task + '|' + repUnit(t)] ||= { names: new Set(), unit: repUnit(t), need: 0, done: 0 };
+  const regs = studs.filter(s => s.status === 'active' && !s.is_archived && s.assign && PL[s.assign.plan_id]), regIds = new Set(regs.map(s => s.id));
+  regs.forEach(s => { const P = PL[s.assign.plan_id], nD = Object.keys(P.days).length, tT = tasksOf(P, 'teacher'), tS = P.student_execution !== 'none' ? tasksOf(P, 'student') : [];
+    const start = [s.assign.start_date || s.join_date, st.from].filter(Boolean).sort().pop();
+    datesBetween(start, [st.to, A.addDays(TODAY, -1)].sort()[0]).forEach(d => { if (!isWork(P, d) || lv.some(l => l.student_id === s.id && l.date_from <= d && l.date_to >= d) || A.holdOn(s.assign, d)) return;
+      const dn = A.planDayFor(s.assign, P, nD, d), v = P.days[dn]?.vals || {};
+      tT.forEach(t => { const n = repAmt(t, v); if (n) { const x = q(QT, t); x.names.add(t.name); x.need += n; } });
+      tS.forEach(t => { const n = repAmt(t, v); if (n) { const x = q(QS, t); x.names.add(t.name); x.need += n; } }); }); });
+  got.filter(r => regIds.has(r.student_id)).forEach(r => { const P = PL[r.plan_id], MT = A.mainTask(P);
+    tasksOf(P, 'teacher').forEach(t => { let n = repAmt(t, r.vals || {}); if (!n && !t.single && MT && t.from.id === MT.mc.id) n = rangeLen(r.memo_from, r.memo_to); const x = QT[t.task + '|' + repUnit(t)]; if (n && x) x.done += n; }); });
+  regs.forEach(s => { const P = PL[s.assign.plan_id]; if (P.student_execution === 'none') return; const tk = tasksOf(P, 'student');
+    Object.entries(progs[P.id]?.[s.id] || {}).forEach(([dn, m]) => { const v = P.days[dn]?.vals || {}, typed = PV[P.id]?.[s.id]?.[dn] || {};
+      tk.forEach(t => { const d = t.cols.map(c => m.get(c.id)).filter(Boolean).sort()[0]; if (!d || d < st.from || d > st.to) return;
+        const n = repAmt(t, typed[t.key] || v), x = QS[t.task + '|' + repUnit(t)]; if (n && x) x.done += n; }); }); });
+  const list = M => Object.values(M).map(x => ({ name: [...x.names].join(' / '), unit: x.unit, n: x.n }));
+  const need = M => Object.values(M).filter(x => x.need).map(x => ({ name: [...x.names].join(' / '), unit: x.unit, required: x.need, done: x.done, pct: Math.round(x.done / x.need * 100) }));
+  return { F, teacher: list(T), avgScore: avgSc, student: list(S), exTasks, exDays: exDays.size, needT: need(QT), needS: need(QS), regs: regs.length };
+}
+
+// نص منظم للذكاء الصناعي / للنسخ
+function asText(R) {
+  const F = R.F, s = F.sessions, L = [], per = st.preset === 'all' ? 'منذ البداية حتى ' + st.to : `من ${st.from} إلى ${st.to}`;
+  L.push(`إحصائيات التعليم عن بعد (${per})`, 'ملاحظة: الإنجاز بالأحاديث والمرات، لا بالأوجه.', '');
+  L.push('حالات الطلاب (كل الطلاب غير المؤرشفين، الآن):'); Object.entries(F.status || {}).forEach(([k, n]) => L.push(`- ${(A.STU_STATUS[k] || [k])[0]}: ${n}`)); L.push(`- الإجمالي: ${F.total}`, '');
+  L.push('توزيع الطلاب المنتظمين على الخطط:'); F.plans.forEach(p => L.push(`- ${p.name}: ${p.n}`)); if (F.no_plan) L.push(`- بلا خطة: ${F.no_plan}`); L.push('');
+  L.push(`مكان الإقامة: داخل السعودية ${F.residence.in_ksa}، خارج السعودية ${F.residence.out_ksa}، غير محدد ${F.residence.missing}`);
+  const Q = F.quran; L.push(`حفظ القرآن (أجزاء): أقل من 1: ${Q.lt1}، 1–10: ${Q.p1_10}، 11–20: ${Q.p11_20}، 21–29: ${Q.p21_29}، 30 جزءًا: ${Q.p30}، المتوسط ${Q.avg ?? '—'} جزءًا، غير محدد ${Q.missing}`);
+  L.push(`الجنسيات (${F.nationality.length} جنسية): ` + F.nationality.map(x => `${x.name} ${x.n}`).join('، ') + (F.nationality_missing ? `، غير محدد ${F.nationality_missing}` : ''));
+  L.push(`الفئات العمرية (المتوسط ${F.age.avg ?? '—'} سنة): ` + F.age.bands.filter(b => b.n).map(b => `${b.name}: ${b.n}`).join('، '));
+  L.push('المستوى التعليمي: ' + F.education.map(x => `${x.name} ${x.n}`).join('، '), '');
+  L.push(`جلسات التسميع: ${s.present + s.makeup + s.catchup} (حضور ${s.present}، تعويض يوم ${s.makeup}، استدراك نقص ${s.catchup})`, `مرات الاستئذان: ${s.excused}`, '');
+  L.push('رصد المعلم:'); R.teacher.forEach(x => L.push(`- ${x.name}: ${x.n} ${x.unit}`)); L.push(`- متوسط التقييم: ${R.avgScore == null ? '—' : R.avgScore.toFixed(2)} من 10`, '');
+  L.push('تنفيذ الطالب:'); R.student.forEach(x => L.push(`- ${x.name}: ${x.n} ${x.unit}`)); L.push(`- المهام المنفذة: ${R.exTasks}`, '');
+  L.push(`الإنجاز من المطلوب (المنتظمون الذين لهم خطة: ${R.regs}):`);
+  R.needT.forEach(x => L.push(`- رصد المعلم · ${x.name}: ${x.done} من ${x.required} ${x.unit} (${x.pct}٪)`));
+  R.needS.forEach(x => L.push(`- تنفيذ الطالب · ${x.name}: ${x.done} من ${x.required} ${x.unit} (${x.pct}٪)`)); L.push('');
+  const E = F.exams; L.push(`الاختبارات المصحّحة: ${E.graded} (مجتاز ${E.passed}، غير مجتاز ${E.graded - E.passed}، نسبة الاجتياز ${E.graded ? Math.round(E.passed / E.graded * 100) + '٪' : '—'})`);
+  L.push(`إجمالي الإجراءات الإشرافية: ${F.actions}`);
+  return L.join('\n');
+}
+
+async function render() {
+  main.innerHTML = `<div class="card" style="margin-bottom:10px"><div class="tools">
+      <div class="seg" id="pre">${[['week', 'هذا الأسبوع'], ['month', 'هذا الشهر'], ['sem', 'آخر 3 أشهر (فصل)'], ['all', 'منذ البداية'], ['custom', 'فترة محددة']].map(([k, l]) => `<button type="button" data-p="${k}" aria-pressed="${st.preset === k}">${l}</button>`).join('')}</div>
+      <input type="date" id="rF" value="${st.preset === 'all' ? '' : st.from}" style="width:auto" aria-label="من"><input type="date" id="rT" value="${st.to}" style="width:auto" aria-label="إلى">
+      <button class="btn sm gold" id="cp" type="button" disabled>نسخ للذكاء الصناعي</button></div></div><div id="out"><div class="loading">جارٍ الحساب…</div></div>`;
+  $$('#pre [data-p]').forEach(b => b.onclick = () => { if (b.dataset.p !== 'custom') setPreset(b.dataset.p); else st.preset = 'custom'; render(); });
+  $('#rF').onchange = e => { if (e.target.value) { st.from = e.target.value; st.preset = 'custom'; render(); } };
+  $('#rT').onchange = e => { if (e.target.value) { st.to = e.target.value; st.preset = 'custom'; render(); } };
+  let R; try { R = await compute(); } catch (e) { $('#out').innerHTML = `<div class="error">${esc(e.message)}</div>`; return; }
+  const F = R.F, s = F.sessions, E = F.exams, COL = ['green', 'teal', 'blue', 'violet', 'gold', 'orange', 'amber'];
+  const STC = { active: 'var(--green)', paused: 'var(--amber)', graduated: 'var(--blue)', withdrawn: 'var(--orange)', dismissed: 'var(--red)' };
+  const stP = Object.keys(A.STU_STATUS).map(k => [A.STU_STATUS[k][0], F.status?.[k] || 0, STC[k]]).filter(x => x[1]);
+  const plP = F.plans.map((p, i) => [p.name, p.n, PAL[i % PAL.length]]); if (F.no_plan) plP.push(['بلا خطة', F.no_plan, 'var(--track)']);
+  const Q = F.quran, qP = [['أقل من 1', Q.lt1, 'var(--slate)'], ['1–10 أجزاء', Q.p1_10, 'var(--teal)'], ['11–20 جزءًا', Q.p11_20, 'var(--blue)'], ['21–29 جزءًا', Q.p21_29, 'var(--green)'], ['30 جزءًا', Q.p30, 'var(--gold)']].filter(x => x[1]);
+  const nat = F.nationality.map(x => [x.name, x.n]), mx = nat[0]?.[1] || 1, natRest = nat.slice(20).reduce((a, x) => a + x[1], 0);
+  const miss = (n, k) => n ? `${fmtNum(n)} طالب بلا ${k}` : '';
+  const qRows = M => M.map(x => { const c = pctColor(Math.min(x.pct, 100)); return `<div class="qr"><span class="ql">${esc(x.name)}</span><span class="t"><span class="f" style="width:${Math.min(x.pct, 100)}%;background:${c}"></span></span><b style="color:${c}">${x.pct}٪</b><small>${fmtNum(x.done)} من ${fmtNum(x.required)} ${esc(x.unit)}</small></div>`; }).join('') || '<p class="hint">لا توجد مهام مطلوبة في الفترة.</p>';
+  const per = st.preset === 'all' ? 'منذ البداية' : `${A.greg(st.from)} – ${A.greg(st.to)}`;
+  $('#out').innerHTML = `
+    <div class="sec-h" style="--c:var(--gold)"><b>بيانات الطلاب</b><span>الآن · كل الطلاب غير المؤرشفين</span></div>
+    <div class="grid">${card('c-teal', 'حالات الطلاب', `${fmtNum(F.total)} طالب`, donut(stP, 'طالب'))}${card('c-gold', 'توزيع الطلاب على الخطط', 'المنتظمون', donut(plP, 'طالب'))}${card('c-blue', 'مكان الإقامة', 'داخل السعودية وخارجها', donut([['داخل السعودية', F.residence.in_ksa, 'var(--green)'], ['خارج السعودية', F.residence.out_ksa, 'var(--blue)']], 'طالب'), miss(F.residence.missing, 'مكان إقامة'))}</div>
+    <div class="grid">${card('c-green', 'حفظ القرآن الكريم', `عدد الأجزاء${Q.avg != null ? ' · المتوسط ' + fmtNum(Q.avg, 1) + ' جزءًا' : ''}`, donut(qP, 'طالب'), miss(Q.missing, 'عدد أجزاء'))}
+      ${card('c-gold', 'الجنسيات', `${fmtNum(nat.length)} جنسية`, `<div class="rhalf"><div>${bars(nat.slice(0, 10), 'var(--gold)', mx)}</div><div>${nat.length > 10 ? bars(nat.slice(10, 20), 'var(--gold)', mx) : ''}</div></div>`, [natRest ? `و${fmtNum(natRest)} طالبًا من ${fmtNum(nat.length - 20)} جنسية أخرى.` : '', miss(F.nationality_missing, 'جنسية')].filter(Boolean).join(' '), 'span8')}</div>
+    <div class="grid">${card('c-teal', 'الفئات العمرية', `بالسنوات${F.age.avg != null ? ' · المتوسط ' + fmtNum(F.age.avg, 1) + ' سنة' : ''}`, bars(F.age.bands.filter(b => b.n).map(b => [b.name, b.n]), 'var(--teal)'), miss(F.age.missing, 'تاريخ ميلاد'), 'span6')}
+      ${card('c-violet', 'المستوى التعليمي', `${fmtNum(F.education.length)} مستويات`, bars(F.education.map(x => [x.name, x.n]), 'var(--violet)'), miss(F.education_missing, 'مستوى تعليمي'), 'span6')}</div>
+    <div class="sec-h" style="--c:var(--teal)"><b>التسميع</b><span>${per}</span></div>
+    <div class="grid">${card('c-teal', 'جلسات التسميع', 'حضور + تعويض + استدراك', donut([['حاضر', s.present, 'var(--green)'], ['تعويض يوم', s.makeup, 'var(--gold)'], ['استدراك نقص', s.catchup, 'var(--orange)']], 'جلسة'), '', 'span6')}
+      <div class="card span6 c-violet m2"><div class="minis">${mini('مرات الاستئذان', fmtNum(s.excused), 'violet', 'لا تُعدّ جلسات')}</div></div></div>
+    <div class="sec-h" style="--c:var(--green)"><b>الإنجاز العلمي</b><span>${per}</span></div>
+    <div class="grid">
+      <div class="card span6 c-teal m2"><div class="head"><h3>رصد المعلم</h3><span class="hint">ما رصده المعلم في الجلسات</span></div><div class="minis">${R.teacher.map((x, i) => mini(x.name + ' · ' + x.unit, fmtNum(x.n), COL[i % COL.length])).join('')}${mini('متوسط التقييم', R.avgScore == null ? '—' : fmtNum(R.avgScore, 2) + '<em>/10</em>', 'orange')}</div></div>
+      <div class="card span6 c-gold m2"><div class="head"><h3>تنفيذ الطالب</h3><span class="hint">ما سجّله الطالب من تنفيذ</span></div><div class="minis">${R.student.map((x, i) => mini(x.name + ' · ' + x.unit, fmtNum(x.n), COL[i % COL.length])).join('')}${mini('المهام المنفذة', fmtNum(R.exTasks), 'teal', 'كل مهمة سجّلها طالب تُعدّ مرة')}</div></div>
+      <div class="card span12 c-green"><div class="head"><h3>الإنجاز من المطلوب حسب المهمة</h3><span class="hint">المنتظمون الذين لهم خطة · ${fmtNum(R.regs)} طالب</span></div>
+        <div class="rhalf"><div><div class="qh" style="color:var(--teal)">رصد المعلم</div>${qRows(R.needT)}</div><div><div class="qh" style="color:var(--gold)">تنفيذ الطالب</div>${qRows(R.needS)}</div></div>
+        <p class="note">المطلوب: مجموع مقرر الخطة لكل طالب منتظم في أيام الدراسة من الفترة حتى أمس، دون أيام الاستئذان والتوقف وما قبل بدايته. المنجز: ما رصده المعلم له، أو ما سجّله هو، في الفترة نفسها.</p></div></div>
+    <div class="sec-h" style="--c:var(--amber)"><b>الاختبارات والإجراءات</b><span>${per}</span></div>
+    <div class="grid">${card('c-amber', 'الاختبارات المصحّحة', 'اختبارات المراحل', donut([['مجتاز', E.passed, 'var(--green)'], ['غير مجتاز', E.graded - E.passed, 'var(--red)']], 'اختبار'), '', 'span6')}
+      <div class="card span6 c-amber m2"><div class="minis">${mini('نسبة الاجتياز', E.graded ? Math.round(E.passed / E.graded * 100) + '٪' : '—', 'green')}${mini('إجمالي الإجراءات الإشرافية', fmtNum(F.actions), 'orange')}</div></div></div>
+    <p class="hint" style="margin-top:14px">الإنجاز بالأحاديث والمرات (لا بالأوجه). الأرقام إجمالية بلا بيانات شخصية.</p>`;
+  const txt = asText(R), cp = $('#cp'); cp.disabled = false;
+  cp.onclick = async () => { try { await navigator.clipboard.writeText(txt); A.toast('نُسخت الأرقام، الصقها للذكاء الصناعي'); } catch (e) { prompt('انسخ النص:', txt); } };
+}
+render();
+})();
+</script>
+</body>
+</html>

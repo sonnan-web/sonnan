@@ -21,15 +21,15 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261223a">
+<link rel="stylesheet" href="app.css?v=20261223b">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="app.js?v=20261223a"></script>
-<link rel="stylesheet" href="intro.css?v=20261223a">
-<script src="intro.js?v=20261223a"></script>
-<script src="admissions.js?v=20261223a"></script>
-<script src="accounts.js?v=20261223a"></script>
-<script src="audit.js?v=20261223a"></script>
+<script src="app.js?v=20261223b"></script>
+<link rel="stylesheet" href="intro.css?v=20261223b">
+<script src="intro.js?v=20261223b"></script>
+<script src="admissions.js?v=20261223b"></script>
+<script src="accounts.js?v=20261223b"></script>
+<script src="audit.js?v=20261223b"></script>
 <style>
 .plan-frame{width:100%;min-height:80vh;border:0;border-radius:12px;background:transparent}
 .cols-chart{display:flex;gap:3px;height:150px;align-items:stretch;overflow-x:auto;padding-bottom:2px}
@@ -1238,7 +1238,7 @@ SECTIONS.exams = el => {
   EX.tab = 'stages';
   if (EX.edit) { const sid = EX.edit, tab = EX.editTab || 'settings'; EX.edit = null;
     el.innerHTML = `${secHead('محرر الاختبار', 'الإعدادات والأسئلة والاستيراد من الإكسل والمعاينة', 'amber', `<button class="btn ghost sm" id="back">‹ كل الاختبارات</button>`)}
-      <iframe class="plan-frame" id="ef" src="exam.html?v=20261223a&embed=1&${String(sid).startsWith('adm:') ? (sid === 'adm:new' ? 'admission=1' : 'exam=' + encodeURIComponent(sid.slice(4))) : 'stage=' + encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
+      <iframe class="plan-frame" id="ef" src="exam.html?v=20261223b&embed=1&${String(sid).startsWith('adm:') ? (sid === 'adm:new' ? 'admission=1' : 'exam=' + encodeURIComponent(sid.slice(4))) : 'stage=' + encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#ef'), fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
     f.onload = () => { fit(); try { new ResizeObserver(fit).observe(f.contentDocument.body); } catch (e) {} };
@@ -2022,7 +2022,7 @@ SECTIONS.plans = async el => {
   const edit = SECTIONS.plans.edit, tab = SECTIONS.plans.tab; SECTIONS.plans.edit = null; SECTIONS.plans.tab = null;
   if (edit) {
     el.innerHTML = `${secHead(edit === 'new' ? 'خطة جديدة' : tab === 'assign' ? 'إضافة طلاب للخطة' : 'تعديل الخطة', 'التعديلات لا تؤثر على ما رُصد سابقًا', 'gold', `<button class="btn ghost sm" id="back">رجوع لقائمة الخطط</button>`)}
-      <iframe class="plan-frame" id="pf" src="plans.html?v=20261223a&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
+      <iframe class="plan-frame" id="pf" src="plans.html?v=20261223b&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#pf');
     const fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
@@ -2708,7 +2708,7 @@ SECTIONS.reports = async el => {
   // بيانات الطلاب: كل غير المؤرشفين (مع فلتر الحالة وفلاتر المعلم والفترة والخطة)
   const SC = studentProfileCards(studs);
   const pctBands = [['ممتاز: 90٪ فأكثر', started.filter(x => x.st.pct >= 90).length, 'var(--green)'], ['جيد: 70–89٪', started.filter(x => x.st.pct >= 70 && x.st.pct < 90).length, 'var(--teal)'], ['متوسط: 50–69٪', started.filter(x => x.st.pct >= 50 && x.st.pct < 70).length, 'var(--amber)'], ['ضعيف: أقل من 50٪', started.filter(x => x.st.pct < 50).length, 'var(--red)'], ['لم يبدأ التسميع بعد', notStarted, 'var(--slate)']];
-  el.innerHTML = `<div id="repRoot">${secHead('لوحة تقارير التعليم عن بعد', A.greg(st.from) + ' – ' + A.greg(st.to), 'gold', `<button class="btn ghost sm" id="repFull">ملء الشاشة</button>`)}
+  el.innerHTML = `<div id="repRoot">${secHead('لوحة تقارير التعليم عن بعد', A.greg(st.from) + ' – ' + A.greg(st.to), 'gold', `${IS_STAFF ? '' : '<button class="btn ghost sm" id="repLinks">روابط الإحصائيات</button>'}<button class="btn ghost sm" id="repFull">ملء الشاشة</button>`)}
     <div class="card" style="--a:var(--teal);margin-bottom:10px"><div class="tbl-tools" style="margin:0">
       <div class="seg" id="pre">${[['week', 'هذا الأسبوع'], ['month', 'هذا الشهر'], ['30', 'آخر 30 يومًا'], ['all', 'منذ البداية'], ['custom', 'مخصص']].map(([k, l]) => `<button type="button" data-p="${k}" aria-pressed="${st.preset === k}">${l}</button>`).join('')}</div>
       <input type="date" id="rF" value="${st.from}" style="width:auto"><input type="date" id="rT" value="${st.to}" style="width:auto">
@@ -2754,6 +2754,7 @@ SECTIONS.reports = async el => {
     { key: 'pct', label: 'مستوى الإنجاز', num: true, html: r => r.pct == null ? '—' : `<b style="color:${pctColor(r.pct)}">${r.pct}٪</b>` },
     { key: 'avg', label: 'متوسط الدرجة', num: true, html: r => r.avg == null ? '—' : fmtNum(r.avg, 2) }, { key: 'mem', label: 'المنجز من المهمة الأساسية', num: true, html: r => fmtNum(r.mem, 1) }, { key: 'last', label: 'آخر رصد', html: r => r.last ? A.greg(r.last) : '—' }] });
   const root = $('#repRoot');
+  if ($('#repLinks')) $('#repLinks').onclick = statsLinks;
   $('#repFull').onclick = () => { const on = !root.classList.contains('is-full'); root.classList.toggle('is-full', on); root.style.background = on ? 'var(--bg)' : ''; root.style.padding = on ? '12px 16px' : ''; $('#repFull').textContent = on ? 'إغلاق ملء الشاشة' : 'ملء الشاشة'; document.body.style.overflow = on ? 'hidden' : ''; };
   $$('#pre [data-p]').forEach(b => b.onclick = () => { setPreset(b.dataset.p); route(); });
   $('#rF').onchange = e => { st.preset = 'custom'; st.from = e.target.value; route(); };
@@ -2831,6 +2832,29 @@ async function repAchieve(box, studs, recs, st) {
       ${mini('مهام التنفيذ', fmtNum(exTasks), 'teal', 'كل مهمة سجّلها طالب تُعدّ مرة')}${mini('أيام التنفيذ', fmtNum(exDays.size), 'blue', 'كل يوم سجّل فيه طالب تنفيذًا يُعدّ مرة')}</div>
       <p class="note">المقدار حسب طريقة إدخال الطالب في الخطة: إن كان يكتب ما نفّذه فبما كتبه، وإن كان يعلّم على المهمة فبمقرر يومه في الخطة. ويُحسب بتاريخ تسجيله. ولا يُجمع مع رصد المعلم لأنه العمل نفسه.</p></div>` : '';
   box.innerHTML = teacher || student || need ? `<div class="grid">${teacher}${student}${need}</div>` : '<div class="card"><p class="hint">لا يوجد إنجاز في هذه الفترة.</p></div>';
+}
+
+// ============ روابط الإحصائيات الخارجية (للمشرف) ============
+// رابط بمفتاح سري يفتح stats.html بأرقام إجمالية محدّثة، بلا تسجيل دخول ولا بيانات شخصية
+async function statsLinks() {
+  const url = k => new URL('stats.html?k=' + k, location.href).href;
+  const draw = async root => {
+    const { data, error } = await db.from('stats_links').select('*').order('created_at');
+    if (error) { root.innerHTML = `<p class="error">${esc(error.message)}</p>`; return; }
+    root.innerHTML = `<div class="stack"><div class="hintbox">من معه الرابط يرى أرقامًا إجمالية من المنصة (حالات الطلاب، وتوزيعهم، وبياناتهم العامة، والتسميع، والإنجاز، والاختبارات، وعدد الإجراءات)، ويختار الفترة بنفسه. لا يرى أسماء ولا جوالات. أوقف الرابط متى شئت فيتعطل فورًا.</div>
+      ${(data || []).map(x => `<div class="hist"><div class="row"><b>${esc(x.label || 'رابط')}</b>${x.active ? '<span class="pill ok">يعمل</span>' : '<span class="pill bad">موقوف</span>'}</div>
+        <div class="small muted">أُنشئ ${A.greg(riyDate(x.created_at))}${x.last_used_at ? ' · آخر فتح ' + A.greg(riyDate(x.last_used_at)) : ' · لم يُفتح بعد'}</div>
+        <div class="row" style="justify-content:flex-start;gap:6px;margin-top:6px;flex-wrap:wrap">${x.active ? `<button class="btn sm" type="button" data-cp="${x.key}">نسخ الرابط</button><a class="btn sm ghost" href="${esc(url(x.key))}" target="_blank" rel="noopener">فتح</a>` : ''}
+          <button class="btn sm ${x.active ? 'danger' : 'ok'}" type="button" data-tg="${x.id}" data-on="${x.active ? 0 : 1}">${x.active ? 'إيقاف' : 'تفعيل'}</button></div></div>`).join('') || '<div class="empty">لا توجد روابط بعد.</div>'}
+      <label class="f">رابط جديد لـ<input id="slL" placeholder="مثل: قسم التعليم الحضوري"></label><button class="btn" id="slNew" type="button">إنشاء رابط</button></div>`;
+    $$('[data-cp]', root).forEach(b => b.onclick = async () => { try { await navigator.clipboard.writeText(url(b.dataset.cp)); toast('نُسخ الرابط'); } catch (e) { prompt('انسخ الرابط:', url(b.dataset.cp)); } });
+    $$('[data-tg]', root).forEach(b => b.onclick = async () => { const on = b.dataset.on === '1';
+      if (!on && !await confirmBox('إيقاف هذا الرابط؟ لن يفتح لمن معه حتى تعيد تفعيله.')) return;
+      const { error: e } = await db.from('stats_links').update({ active: on }).eq('id', b.dataset.tg); if (e) return toast(e.message, true); draw(root); });
+    $('#slNew', root).onclick = async () => { const label = $('#slL', root).value.trim(); if (!label) return toast('اكتب لمن الرابط', true);
+      const { error: e } = await db.from('stats_links').insert({ label }); if (e) return toast(e.message, true); toast('أُنشئ الرابط'); draw(root); };
+  };
+  drawer('روابط الإحصائيات الخارجية', '<div id="slBox"><div class="loading">جارٍ التحميل…</div></div>', root => draw($('#slBox', root)));
 }
 
 // ============ لوحة التقارير: الاختبارات ============
