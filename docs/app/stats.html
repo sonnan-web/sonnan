@@ -10,9 +10,9 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=hf1">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap">
-<link rel="stylesheet" href="app.css?v=20261223u">
+<link rel="stylesheet" href="app.css?v=20261223v">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=20261223u"></script>
+<script src="app.js?v=20261223v"></script>
 <style>
 body{background:var(--bg)}
 .st-top{background:var(--primary);color:#fff;border-bottom:2px solid var(--gold);padding:12px max(16px,env(safe-area-inset-left,0px))}
@@ -46,9 +46,9 @@ const mini = (label, val, color, small) => `<div class="mini" style="--c:var(--$
 const card = (cls, title, sub, body, note, span = 'span4') => `<div class="card ${span} ${cls}"><div class="head"><h3>${title}</h3><span class="hint">${sub || ''}</span></div>${body}${note ? `<p class="note">${note}</p>` : ''}</div>`;
 function bars(items, color, mx) { const max = mx || Math.max(1, ...items.map(i => i[1]));
   return `<div class="bars">${items.map(([l, v]) => `<div class="br"><span class="lb" title="${esc(l)}">${esc(l)}</span><span class="t"><span class="f" style="width:${(v / max * 100).toFixed(1)}%;background:${color}"></span></span><span class="n">${fmtNum(v)}</span></div>`).join('') || '<div class="empty">لا توجد بيانات</div>'}</div>`; }
-function donut(parts, centerLabel) { const total = parts.reduce((a, p) => a + p[1], 0) || 1; let acc = 0;
+function donut(parts, centerLabel, centerVal) { const total = parts.reduce((a, p) => a + p[1], 0) || 1; let acc = 0;
   const grad = parts.map(([, v, c]) => { const a = acc / total * 360; acc += v; return `${c} ${a}deg ${acc / total * 360}deg`; }).join(',');
-  return `<div class="donut-wrap"><div class="donut" style="background:conic-gradient(${grad || 'var(--track) 0deg 360deg'})"><div class="mid"><b>${fmtNum(parts.some(p => p[1]) ? total : 0)}</b><span>${esc(centerLabel)}</span></div></div>
+  return `<div class="donut-wrap"><div class="donut" style="background:conic-gradient(${grad || 'var(--track) 0deg 360deg'})"><div class="mid"><b>${fmtNum(centerVal ?? (parts.some(p => p[1]) ? total : 0))}</b><span>${esc(centerLabel)}</span></div></div>
     <div class="legend">${parts.map(([l, v, c]) => `<div class="lg"><i style="background:${c}"></i><em>${esc(l)}</em><span class="n">${fmtNum(v)}</span><span class="p">${(v / total * 100).toFixed(0)}٪</span></div>`).join('')}</div></div>`; }
 const pctColor = v => v >= 90 ? 'var(--green)' : v >= 70 ? 'var(--teal)' : v >= 50 ? '#9A6A08' : 'var(--red)';
 const MK_FMT = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Riyadh' }), mkDate = ts => ts ? MK_FMT.format(new Date(ts)) : '';
@@ -128,6 +128,7 @@ function asText(R) {
   L.push(`الجنسيات (${F.nationality.length} جنسية): ` + F.nationality.map(x => `${x.name} ${x.n}`).join('، ') + (F.nationality_missing ? `، غير محدد ${F.nationality_missing}` : ''));
   L.push(`الفئات العمرية (المتوسط ${F.age.avg ?? '—'} سنة): ` + F.age.bands.filter(b => b.n).map(b => `${b.name}: ${b.n}`).join('، '));
   L.push('المستوى التعليمي: ' + F.education.map(x => `${x.name} ${x.n}`).join('، '), '');
+  if (F.teachers) { L.push(`المعلمون غير المؤرشفين: ${F.teachers.total}، وتوزيعهم على البرامج (من خطط طلابهم المنتظمين، ومن له طلاب في خطتين يُعدّ في الاثنتين):`); F.teachers.plans.forEach(p => L.push(`- ${p.name}: ${p.n}`)); L.push(''); }
   L.push(`جلسات التسميع: ${s.present + s.makeup + s.catchup} (حضور ${s.present}، تعويض يوم ${s.makeup}، استدراك نقص ${s.catchup})`, `مرات الاستئذان: ${s.excused}`, '');
   L.push('رصد المعلم:'); R.teacher.forEach(x => L.push(`- ${x.name}: ${x.n} ${x.unit}`)); L.push(`- متوسط التقييم: ${R.avgScore == null ? '—' : R.avgScore.toFixed(2)} من 10`, '');
   L.push('تنفيذ الطالب:'); R.student.forEach(x => L.push(`- ${x.name}: ${x.n} ${x.unit}`)); L.push(`- المهام المنفذة: ${R.exTasks}`, '');
@@ -164,6 +165,8 @@ async function render() {
       ${card('c-gold', 'الجنسيات', `${fmtNum(nat.length)} جنسية`, `<div class="rhalf"><div>${bars(nat.slice(0, 10), 'var(--gold)', mx)}</div><div>${nat.length > 10 ? bars(nat.slice(10, 20), 'var(--gold)', mx) : ''}</div></div>`, [natRest ? `و${fmtNum(natRest)} طالبًا من ${fmtNum(nat.length - 20)} جنسية أخرى.` : '', miss(F.nationality_missing, 'جنسية')].filter(Boolean).join(' '), 'span8')}</div>
     <div class="grid">${card('c-teal', 'الفئات العمرية', `بالسنوات${F.age.avg != null ? ' · المتوسط ' + fmtNum(F.age.avg, 1) + ' سنة' : ''}`, bars(F.age.bands.filter(b => b.n).map(b => [b.name, b.n]), 'var(--teal)'), miss(F.age.missing, 'تاريخ ميلاد'), 'span6')}
       ${card('c-violet', 'المستوى التعليمي', `${fmtNum(F.education.length)} مستويات`, bars(F.education.map(x => [x.name, x.n]), 'var(--violet)'), miss(F.education_missing, 'مستوى تعليمي'), 'span6')}</div>
+    ${F.teachers ? `<div class="sec-h" style="--c:var(--violet)"><b>المعلمون</b><span>الآن</span></div>
+    <div class="grid">${card('c-violet', 'المعلمون وتوزيعهم على البرامج', `${fmtNum(F.teachers.total)} معلم غير مؤرشف`, F.teachers.plans.length ? donut(F.teachers.plans.map((p, i) => [p.name, p.n, ['var(--violet)', 'var(--teal)', 'var(--gold)', 'var(--blue)', 'var(--orange)', 'var(--green)'][i % 6]]), 'معلم', F.teachers.total) : '<p class="hint">لا يوجد</p>', 'برنامج المعلم من خطط طلابه المنتظمين؛ من له طلاب في خطتين يُعدّ في الاثنتين، فقد يزيد المجموع على عدد المعلمين.', 'span6')}</div>` : ''}
     <div class="sec-h" style="--c:var(--teal)"><b>التسميع</b><span>${per}</span></div>
     <div class="grid">${card('c-teal', 'جلسات التسميع', 'حضور + تعويض + استدراك', donut([['حاضر', s.present, 'var(--green)'], ['تعويض يوم', s.makeup, 'var(--gold)'], ['استدراك نقص', s.catchup, 'var(--orange)']], 'جلسة'), '', 'span6')}
       <div class="card span6 c-violet m2"><div class="minis">${mini('مرات الاستئذان', fmtNum(s.excused), 'violet', 'لا تُعدّ جلسات')}</div></div></div>
