@@ -21,15 +21,15 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261223p">
+<link rel="stylesheet" href="app.css?v=20261223q">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="app.js?v=20261223p"></script>
-<link rel="stylesheet" href="intro.css?v=20261223p">
-<script src="intro.js?v=20261223p"></script>
-<script src="admissions.js?v=20261223p"></script>
-<script src="accounts.js?v=20261223p"></script>
-<script src="audit.js?v=20261223p"></script>
+<script src="app.js?v=20261223q"></script>
+<link rel="stylesheet" href="intro.css?v=20261223q">
+<script src="intro.js?v=20261223q"></script>
+<script src="admissions.js?v=20261223q"></script>
+<script src="accounts.js?v=20261223q"></script>
+<script src="audit.js?v=20261223q"></script>
 <style>
 .plan-frame{width:100%;min-height:80vh;border:0;border-radius:12px;background:transparent}
 .cols-chart{display:flex;gap:3px;height:150px;align-items:stretch;overflow-x:auto;padding-bottom:2px}
@@ -1238,7 +1238,7 @@ SECTIONS.exams = el => {
   EX.tab = 'stages';
   if (EX.edit) { const sid = EX.edit, tab = EX.editTab || 'settings'; EX.edit = null;
     el.innerHTML = `${secHead('محرر الاختبار', 'الإعدادات والأسئلة والاستيراد من الإكسل والمعاينة', 'amber', `<button class="btn ghost sm" id="back">‹ كل الاختبارات</button>`)}
-      <iframe class="plan-frame" id="ef" src="exam.html?v=20261223p&embed=1&${String(sid).startsWith('adm:') ? (sid === 'adm:new' ? 'admission=1' : 'exam=' + encodeURIComponent(sid.slice(4))) : 'stage=' + encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
+      <iframe class="plan-frame" id="ef" src="exam.html?v=20261223q&embed=1&${String(sid).startsWith('adm:') ? (sid === 'adm:new' ? 'admission=1' : 'exam=' + encodeURIComponent(sid.slice(4))) : 'stage=' + encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#ef'), fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
     f.onload = () => { fit(); try { new ResizeObserver(fit).observe(f.contentDocument.body); } catch (e) {} };
@@ -2022,7 +2022,7 @@ SECTIONS.plans = async el => {
   const edit = SECTIONS.plans.edit, tab = SECTIONS.plans.tab; SECTIONS.plans.edit = null; SECTIONS.plans.tab = null;
   if (edit) {
     el.innerHTML = `${secHead(edit === 'new' ? 'خطة جديدة' : tab === 'assign' ? 'إضافة طلاب للخطة' : 'تعديل الخطة', 'التعديلات لا تؤثر على ما رُصد سابقًا', 'gold', `<button class="btn ghost sm" id="back">رجوع لقائمة الخطط</button>`)}
-      <iframe class="plan-frame" id="pf" src="plans.html?v=20261223p&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
+      <iframe class="plan-frame" id="pf" src="plans.html?v=20261223q&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#pf');
     const fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
@@ -2699,10 +2699,7 @@ SECTIONS.reports = async el => {
   const PLf = await plansFull();
   const gotIds = new Set(recs.filter(r => ACH.includes(r.status)).map(r => r.student_id));
   const act = per.filter(x => x.s.status === 'active' && !x.s.is_archived), notStarted = act.filter(x => !gotIds.has(x.s.id)).length;
-  const started = act.filter(x => gotIds.has(x.s.id) && x.st.pct != null);
-  const avgPct = started.length ? Math.round(started.reduce((a, x) => a + x.st.pct, 0) / started.length) : null;
   // اسم المهمة الأساسية من الخطط نفسها (مثل «الحفظ»)
-  const mtName = [...new Set(act.map(x => PLf[x.s.assign?.plan_id]).filter(Boolean).map(P => A.mainTask(P)?.name).filter(Boolean))].join(' / ') || 'المهمة الأساسية';
   const recDays = new Set(recs.filter(r => ACH.includes(r.status)).map(r => r.rec_date)).size, nSess = by('present') + by('makeup') + by('catchup');
   const tBars = D.teachers.map(t => { const rs = recs.filter(r => r.teacher_id === t.id); const sc = rs.filter(r => r.score != null).map(r => +r.score); return [t.name, rs.length, sc.length ? sc.reduce((a, b) => a + b, 0) / sc.length : 0]; }).filter(x => x[1]).sort((a, b) => b[1] - a[1]);
   // المعلمون: طلابهم المنتظمون (بالفلاتر)، وبرامجهم من خطط طلابهم
@@ -2716,7 +2713,6 @@ SECTIONS.reports = async el => {
   const rHalf = Math.ceil(rBars.length / 2), rMax = Math.max(1, ...rBars.map(x => x[1]));
   // بيانات الطلاب: كل غير المؤرشفين (مع فلتر الحالة وفلاتر المعلم والفترة والخطة)
   const SC = studentProfileCards(studs);
-  const pctBands = [['ممتاز: 90٪ فأكثر', started.filter(x => x.st.pct >= 90).length, 'var(--green)'], ['جيد: 70–89٪', started.filter(x => x.st.pct >= 70 && x.st.pct < 90).length, 'var(--teal)'], ['متوسط: 50–69٪', started.filter(x => x.st.pct >= 50 && x.st.pct < 70).length, 'var(--amber)'], ['ضعيف: أقل من 50٪', started.filter(x => x.st.pct < 50).length, 'var(--red)'], ['لم يبدأ التسميع بعد', notStarted, 'var(--slate)']];
   el.innerHTML = `<div id="repRoot">${secHead('لوحة تقارير التعليم عن بعد', A.greg(st.from) + ' – ' + A.greg(st.to), 'gold', `${IS_STAFF ? '' : '<button class="btn ghost sm" id="repLinks">روابط الإحصائيات</button>'}<button class="btn ghost sm" id="repFull">ملء الشاشة</button>`)}
     <div class="card" style="--a:var(--teal);margin-bottom:10px"><div class="tbl-tools" style="margin:0">
       <div class="seg" id="pre">${[['week', 'هذا الأسبوع'], ['month', 'هذا الشهر'], ['30', 'آخر 30 يومًا'], ['all', 'منذ البداية'], ['custom', 'مخصص']].map(([k, l]) => `<button type="button" data-p="${k}" aria-pressed="${st.preset === k}">${l}</button>`).join('')}</div>
@@ -2750,8 +2746,6 @@ SECTIONS.reports = async el => {
       <div class="card span6 c-blue"><div class="head"><h3>الجلسات حسب المعلم</h3></div>${bars(tBars.map(x => [x[0], x[1]]), 'var(--blue)')}</div>
       <div class="card span6 c-violet"><div class="head"><h3>متوسط الدرجة حسب المعلم</h3></div>${bars(tBars.map(x => [x[0], x[2]]), 'var(--violet)', v => fmtNum(v, 2))}</div>
       <div class="card span12 c-teal"><div class="head"><h3>الجلسات حسب الفترة</h3><span class="hint">${fmtNum(rBars.length)} فترة</span></div><div class="rhalf"><div>${bars(rBars.slice(0, rHalf), 'var(--teal)', null, rMax)}</div><div>${rBars.length > 1 ? bars(rBars.slice(rHalf), 'var(--teal)', null, rMax) : ''}</div></div></div>
-      <div class="card span12 c-green"><div class="head"><h3>توزيع الطلاب حسب نسبة إنجازهم في ${esc(mtName)}</h3><span class="hint">الطلاب المنتظمون</span></div>${donut(pctBands, 'طالب')}
-        <p class="note">لكل طالب: ما رصده المعلم من ${esc(mtName)} في الفترة ÷ ما كان مطلوبًا منه حسب خطته في الفترة نفسها، بعد طرح أيام الاستئذان والتوقف. مثال: خطته 5 أحاديث يوميًا والفترة 20 يوم دراسة، فالمطلوب 100؛ فإن رُصد له 80 فمستواه 80٪.<br>«لم يبدأ التسميع بعد»: منتظم لم يُرصد له شيء في الفترة (أغلبهم ملتحقون جدد)، ولا يدخل في المتوسط.${act.length - started.length - notStarted > 0 ? ` و${fmtNum(act.length - started.length - notStarted)} طالبًا بلا خطة لا يظهرون هنا.` : ''}</p></div>
     </div>
     <div class="sec-h" style="--c:var(--green)"><b>إنجاز الطلاب</b><span>اضغط على العنوان للترتيب، وعلى الطالب لفتح ملفه</span></div>
     <div class="card c-green" id="achCard"><div class="head"><h3>جدول الإنجاز</h3><button class="btn ghost sm" id="achExp" type="button">تصدير إلى إكسل</button></div><div id="achTbl"></div></div></div>`;
