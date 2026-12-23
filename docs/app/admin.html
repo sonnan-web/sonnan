@@ -21,15 +21,15 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261223q">
+<link rel="stylesheet" href="app.css?v=20261223r">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="app.js?v=20261223q"></script>
-<link rel="stylesheet" href="intro.css?v=20261223q">
-<script src="intro.js?v=20261223q"></script>
-<script src="admissions.js?v=20261223q"></script>
-<script src="accounts.js?v=20261223q"></script>
-<script src="audit.js?v=20261223q"></script>
+<script src="app.js?v=20261223r"></script>
+<link rel="stylesheet" href="intro.css?v=20261223r">
+<script src="intro.js?v=20261223r"></script>
+<script src="admissions.js?v=20261223r"></script>
+<script src="accounts.js?v=20261223r"></script>
+<script src="audit.js?v=20261223r"></script>
 <style>
 .plan-frame{width:100%;min-height:80vh;border:0;border-radius:12px;background:transparent}
 .cols-chart{display:flex;gap:3px;height:150px;align-items:stretch;overflow-x:auto;padding-bottom:2px}
@@ -1238,7 +1238,7 @@ SECTIONS.exams = el => {
   EX.tab = 'stages';
   if (EX.edit) { const sid = EX.edit, tab = EX.editTab || 'settings'; EX.edit = null;
     el.innerHTML = `${secHead('محرر الاختبار', 'الإعدادات والأسئلة والاستيراد من الإكسل والمعاينة', 'amber', `<button class="btn ghost sm" id="back">‹ كل الاختبارات</button>`)}
-      <iframe class="plan-frame" id="ef" src="exam.html?v=20261223q&embed=1&${String(sid).startsWith('adm:') ? (sid === 'adm:new' ? 'admission=1' : 'exam=' + encodeURIComponent(sid.slice(4))) : 'stage=' + encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
+      <iframe class="plan-frame" id="ef" src="exam.html?v=20261223r&embed=1&${String(sid).startsWith('adm:') ? (sid === 'adm:new' ? 'admission=1' : 'exam=' + encodeURIComponent(sid.slice(4))) : 'stage=' + encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#ef'), fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
     f.onload = () => { fit(); try { new ResizeObserver(fit).observe(f.contentDocument.body); } catch (e) {} };
@@ -2022,7 +2022,7 @@ SECTIONS.plans = async el => {
   const edit = SECTIONS.plans.edit, tab = SECTIONS.plans.tab; SECTIONS.plans.edit = null; SECTIONS.plans.tab = null;
   if (edit) {
     el.innerHTML = `${secHead(edit === 'new' ? 'خطة جديدة' : tab === 'assign' ? 'إضافة طلاب للخطة' : 'تعديل الخطة', 'التعديلات لا تؤثر على ما رُصد سابقًا', 'gold', `<button class="btn ghost sm" id="back">رجوع لقائمة الخطط</button>`)}
-      <iframe class="plan-frame" id="pf" src="plans.html?v=20261223q&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
+      <iframe class="plan-frame" id="pf" src="plans.html?v=20261223r&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#pf');
     const fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
@@ -2724,13 +2724,6 @@ SECTIONS.reports = async el => {
     <div class="grid">${SC.status}${SC.plans}${SC.res}</div>
     <div class="grid">${SC.quran}${SC.nat}</div>
     <div class="grid">${SC.age}${SC.edu}</div>
-    <div class="sec-h" style="--c:var(--teal)"><b>التسميع</b><span>في الفترة المختارة</span></div>
-    <div class="grid">
-      <div class="card span6 c-teal"><div class="head"><h3>جلسات التسميع</h3><span class="hint">حضور + تعويض + استدراك</span></div>${donut(['present', 'makeup', 'catchup'].map(k => [STATUS[k].label, by(k), STATUS[k].color]), 'جلسة')}</div>
-      <div class="card span6 c-teal m2"><div class="minis">
-        ${mini('أيام التسميع', fmtNum(recDays), 'blue', 'أيام فيها رصد')}${mini('متوسط الجلسات يوميًا', recDays ? fmtNum(nSess / recDays, 1) : '—', 'violet')}
-        ${mini('سجلات الاستئذان', fmtNum(by('excused')), 'violet', 'لا تُعدّ جلسات')}</div></div>
-    </div>
     <div class="sec-h" style="--c:var(--green)"><b>الإنجاز العلمي</b><span>كل ما في المنصة لطلاب الفلاتر، بكل حالاتهم ومنهم المؤرشفون</span></div>
     <div id="repAch"><div class="card"><div class="loading">جارٍ الحساب…</div></div></div>
     <div class="sec-h" style="--c:var(--amber)"><b>الاختبارات</b><span>المصحّحة في الفترة المختارة، والحالات الآن</span></div>
@@ -2750,7 +2743,7 @@ SECTIONS.reports = async el => {
     <div class="sec-h" style="--c:var(--green)"><b>إنجاز الطلاب</b><span>اضغط على العنوان للترتيب، وعلى الطالب لفتح ملفه</span></div>
     <div class="card c-green" id="achCard"><div class="head"><h3>جدول الإنجاز</h3><button class="btn ghost sm" id="achExp" type="button">تصدير إلى إكسل</button></div><div id="achTbl"></div></div></div>`;
   timeChart($('#repTime'), recs, st.from, st.to);
-  repAchieve($('#repAch'), studsAll, recsAll, st, { ilT: spAvg('iltizam_t'), ilS: spAvg('iltizam_s'), dabt: spAvg('dabt') }).catch(e => { $('#repAch').innerHTML = `<div class="card"><p class="hint">تعذّر الحساب: ${esc(e.message)}</p></div>`; });
+  repAchieve($('#repAch'), studsAll, recsAll, st, { ilT: spAvg('iltizam_t'), ilS: spAvg('iltizam_s'), dabt: spAvg('dabt'), ses: { n: nSess, present: by('present'), makeup: by('makeup'), catchup: by('catchup'), days: recDays, excused: by('excused') } }).catch(e => { $('#repAch').innerHTML = `<div class="card"><p class="hint">تعذّر الحساب: ${esc(e.message)}</p></div>`; });
   repExams($('#repEx'), studs, sIdsAll, st).catch(e => { $('#repEx').innerHTML = `<div class="card"><p class="hint">تعذّر الحساب: ${esc(e.message)}</p></div>`; });
   repActions($('#repAct'), sIdsAll, st).catch(e => { $('#repAct').innerHTML = `<div class="card"><p class="hint">تعذّر الحساب: ${esc(e.message)}</p></div>`; });
   const DCr = await loadDayCounts(st.from, st.to);
@@ -2843,6 +2836,7 @@ async function repAchieve(box, studs, recs, st, KP = {}) {
   const tK = Object.keys(T), sK = Object.keys(S);
   const sc = recs.filter(r => r.score != null).map(r => +r.score), avgSc = sc.length ? sc.reduce((a, b) => a + b, 0) / sc.length : null;
   const teacher = tK.length || got.length ? `<div class="card c-teal span6 m2"><div class="head"><h3>رصد المعلم (التسميع)</h3><span class="hint">ما رصده المعلم فعلًا في الجلسات</span></div><div class="minis">
+      ${KP.ses ? mini('الجلسات', fmtNum(KP.ses.n), 'teal', `حاضر ${fmtNum(KP.ses.present)} · تعويض ${fmtNum(KP.ses.makeup)} · استدراك ${fmtNum(KP.ses.catchup)}`) + mini('أيام التسميع', fmtNum(KP.ses.days), 'blue', 'أيام فيها رصد') + mini('متوسط الجلسات يوميًا', KP.ses.days ? fmtNum(KP.ses.n / KP.ses.days, 1) : '—', 'violet') + mini('سجلات الاستئذان', fmtNum(KP.ses.excused), 'orange', 'لا تُعدّ جلسات') : ''}
       ${tK.map((k, i) => mini(lbl(T[k]), fmtNum(T[k].n), COL[i % COL.length], repNote(T[k]))).join('')}
       </div></div>` : '';
   const student = sK.length ? `<div class="card c-gold span6 m2"><div class="head"><h3>تنفيذ الطالب</h3><span class="hint">ما سجّله الطالب من تنفيذ</span></div><div class="minis">
