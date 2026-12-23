@@ -21,15 +21,15 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261223h">
+<link rel="stylesheet" href="app.css?v=20261223i">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="app.js?v=20261223h"></script>
-<link rel="stylesheet" href="intro.css?v=20261223h">
-<script src="intro.js?v=20261223h"></script>
-<script src="admissions.js?v=20261223h"></script>
-<script src="accounts.js?v=20261223h"></script>
-<script src="audit.js?v=20261223h"></script>
+<script src="app.js?v=20261223i"></script>
+<link rel="stylesheet" href="intro.css?v=20261223i">
+<script src="intro.js?v=20261223i"></script>
+<script src="admissions.js?v=20261223i"></script>
+<script src="accounts.js?v=20261223i"></script>
+<script src="audit.js?v=20261223i"></script>
 <style>
 .plan-frame{width:100%;min-height:80vh;border:0;border-radius:12px;background:transparent}
 .cols-chart{display:flex;gap:3px;height:150px;align-items:stretch;overflow-x:auto;padding-bottom:2px}
@@ -1238,7 +1238,7 @@ SECTIONS.exams = el => {
   EX.tab = 'stages';
   if (EX.edit) { const sid = EX.edit, tab = EX.editTab || 'settings'; EX.edit = null;
     el.innerHTML = `${secHead('محرر الاختبار', 'الإعدادات والأسئلة والاستيراد من الإكسل والمعاينة', 'amber', `<button class="btn ghost sm" id="back">‹ كل الاختبارات</button>`)}
-      <iframe class="plan-frame" id="ef" src="exam.html?v=20261223h&embed=1&${String(sid).startsWith('adm:') ? (sid === 'adm:new' ? 'admission=1' : 'exam=' + encodeURIComponent(sid.slice(4))) : 'stage=' + encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
+      <iframe class="plan-frame" id="ef" src="exam.html?v=20261223i&embed=1&${String(sid).startsWith('adm:') ? (sid === 'adm:new' ? 'admission=1' : 'exam=' + encodeURIComponent(sid.slice(4))) : 'stage=' + encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#ef'), fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
     f.onload = () => { fit(); try { new ResizeObserver(fit).observe(f.contentDocument.body); } catch (e) {} };
@@ -2022,7 +2022,7 @@ SECTIONS.plans = async el => {
   const edit = SECTIONS.plans.edit, tab = SECTIONS.plans.tab; SECTIONS.plans.edit = null; SECTIONS.plans.tab = null;
   if (edit) {
     el.innerHTML = `${secHead(edit === 'new' ? 'خطة جديدة' : tab === 'assign' ? 'إضافة طلاب للخطة' : 'تعديل الخطة', 'التعديلات لا تؤثر على ما رُصد سابقًا', 'gold', `<button class="btn ghost sm" id="back">رجوع لقائمة الخطط</button>`)}
-      <iframe class="plan-frame" id="pf" src="plans.html?v=20261223h&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
+      <iframe class="plan-frame" id="pf" src="plans.html?v=20261223i&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#pf');
     const fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
@@ -2757,11 +2757,11 @@ SECTIONS.reports = async el => {
   const achTbl = dataTable($('#achTbl'), { rows: achRows, sortKey: 'ilT', dir: -1, pageSize: 50, onRow: r => studentFile(r.s.id), cols: [
     { key: 'name', label: 'الطالب' }, { key: 'plan', label: 'الخطة', filter: true }, { key: 'status', label: 'الحالة', filter: true },
     { key: 'ilT', label: 'الالتزام في التسميع', num: true, html: r => pcH(r.ilT) }, { key: 'ilS', label: 'الالتزام في الواجب', num: true, html: r => pcH(r.ilS) },
-    { key: 'dabt', label: 'مستوى الضبط', num: true, html: r => pcH(r.dabt) }, { key: 'avg', label: 'متوسط الدرجة', num: true, html: r => r.avg == null ? '—' : fmtNum(r.avg, 2) },
+    { key: 'dabt', label: 'مستوى الضبط', num: true, html: r => pcH(r.dabt) }, 
     { key: 'mem', label: 'المنجز من المهمة الأساسية', num: true, html: r => fmtNum(r.mem, 1) }, { key: 'last', label: 'آخر رصد', html: r => r.last ? A.greg(r.last) : '—' }] });
   $('#achExp').onclick = () => A.exportXlsx(`جدول الإنجاز - ${st.from} إلى ${st.to}`, 'الإنجاز', [['الطالب', r => r.name], ['البريد', r => r.s.email || ''], ['الخطة', r => r.plan], ['الحالة', r => r.status],
     ['الالتزام في التسميع ٪', r => r.ilT], ['الالتزام في الواجب ٪', r => r.ilS], ['مستوى الضبط ٪', r => r.dabt],
-    ['متوسط الدرجة', r => r.avg == null ? null : +r.avg.toFixed(2)], ['المنجز من المهمة الأساسية', r => r.mem], ['آخر رصد', r => r.last || '']], achTbl.getRows());
+    ['المنجز من المهمة الأساسية', r => r.mem], ['آخر رصد', r => r.last || '']], achTbl.getRows());
   const root = $('#repRoot');
   if ($('#repLinks')) $('#repLinks').onclick = statsLinks;
   $('#repFull').onclick = () => { const on = !root.classList.contains('is-full'); root.classList.toggle('is-full', on); root.style.background = on ? 'var(--bg)' : ''; root.style.padding = on ? '12px 16px' : ''; $('#repFull').textContent = on ? 'إغلاق ملء الشاشة' : 'ملء الشاشة'; document.body.style.overflow = on ? 'hidden' : ''; };
@@ -2835,7 +2835,7 @@ async function repAchieve(box, studs, recs, st, KP = {}) {
   const sc = recs.filter(r => r.score != null).map(r => +r.score), avgSc = sc.length ? sc.reduce((a, b) => a + b, 0) / sc.length : null;
   const teacher = tK.length || got.length ? `<div class="card c-teal span6 m2"><div class="head"><h3>رصد المعلم (التسميع)</h3><span class="hint">ما رصده المعلم فعلًا في الجلسات</span></div><div class="minis">
       ${tK.map((k, i) => mini(lbl(T[k]), fmtNum(T[k].n), COL[i % COL.length], repNote(T[k]))).join('')}
-      ${mini('متوسط الدرجة', avgSc == null ? '—' : fmtNum(avgSc, 2) + '<em>/10</em>', 'orange', 'درجة التسميع')}${mini('الالتزام في التسميع', KP.ilT == null ? '—' : KP.ilT + '٪', 'teal', 'ما رصده المعلم من مهام أيام الدراسة')}${mini('الضبط', KP.dabt == null ? '—' : KP.dabt + '٪', 'violet', 'متوسط الدرجة كنسبة')}</div>
+      ${mini('الالتزام في التسميع', KP.ilT == null ? '—' : KP.ilT + '٪', 'teal', 'ما رصده المعلم من مهام أيام الدراسة')}${mini('الضبط', KP.dabt == null ? '—' : KP.dabt + '٪', 'violet', avgSc == null ? 'متوسط درجة التسميع' : 'متوسط الدرجة ' + fmtNum(avgSc, 2) + ' من 10')}</div>
       <p class="note">الالتزام: لكل يوم دراسة مضى في الفترة (دون الاستئذان والإجازة والتوقف)، نسبة مهام اليوم التي أُنجزت حسب أوزانها في الخطة، ثم متوسط الأيام؛ للمنتظمين الذين لهم خطة.</p></div>` : '';
   const student = sK.length ? `<div class="card c-gold span6 m2"><div class="head"><h3>تنفيذ الطالب</h3><span class="hint">ما سجّله الطالب من تنفيذ</span></div><div class="minis">
       ${sK.map((k, i) => mini(lbl(S[k]), fmtNum(S[k].n), COL[i % COL.length], cmp(k, S[k]))).join('')}
