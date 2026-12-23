@@ -21,9 +21,9 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261223t">
+<link rel="stylesheet" href="app.css?v=20261223u">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=20261223t"></script>
+<script src="app.js?v=20261223u"></script>
 <style>
 /* تصميم الجوال أولًا: بطاقات مضغوطة، مهام اليوم في الأعلى، والتنقل أسفل الشاشة */
 body{font-size:14px;-webkit-tap-highlight-color:transparent}
@@ -159,7 +159,7 @@ function nextRecCard() {
   if (!SEP || !TDAY || !days[TDAY]) return '';
   const mt = A.groupTasks(cols, () => true).find(t => t.cols.some(c => c.is_progress && !c.detail_of));
   const vals = { ...days[TDAY].vals, ...(TDUE ? { [TDUE.mc.id]: TDUE.from, ...(TDUE.mp ? { [TDUE.mp.id]: TDUE.to } : {}) } : {}) };
-  const what = mt ? A.fmtTaskVal(mt, vals) : null;
+  const what = TDUE?.done ? 'أكملتَ المهمة الأساسية' : TDUE?.covered ? `لا حفظ جديد، فأنت حافظ حتى ${TDUE.cov}` : TDUE?.beyond ? `انتهت أيام الخطة، أكمل الباقي ${TDUE.from}–${TDUE.to}` : mt ? A.fmtTaskVal(mt, vals) : null;
   return `<div class="notice blue" style="margin-bottom:8px"><span><b>مطلوب في التسميع القادم:</b> اليوم ${TDAY}${what ? ` (${esc(what)})` : ''}${dayN > TDAY ? ` · أنت متقدّم في خطتك إلى اليوم ${dayN}` : ''}</span></div>`;
 }
 let unreadCount = unread.count || 0;

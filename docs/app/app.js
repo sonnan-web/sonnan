@@ -420,7 +420,26 @@
     const r = tView(tlAt(assign, d || todayMakkah()), P, side); if (!r) return { mc, mp, from: f, to: t, carry: 0, planFrom: f };
     const cov = +(r.dt === (d || todayMakkah()) && !after ? r.cov0 : r.cov1);
     const from = cov + 1 <= t ? cov + 1 : f;
-    return { mc, mp, from, to: t, planFrom: f, carry: Math.max(0, f - from), ahead: Math.max(0, from - f), unit: (String(mc.header).match(/(?:من|إلى)\s+([^\s\d]+)/) || [])[1] || '' };
+    // انتهت أيام الخطة: المؤشر تقدّم من آخر يوم سابقًا، فالمطلوب الباقي من المهمة الأساسية فقط
+    const nd = Math.max(0, ...Object.keys(P.days || {}).map(Number)), dd = d || todayMakkah();
+    const beyond = dayN >= nd && (assign.tl || []).some(x => x.dt < dd && x.kind === 'work' && (v2 => v2.day_n === nd && v2.adv > 0)(tView(x, P, side)));
+    const fin = beyond ? Math.max(t, ...Object.values(P.days || {}).map(x => num(x.vals?.[(mp || mc).id])).filter(x => x != null)) : t;
+    if (beyond) return { mc, mp, from: cov + 1, to: fin, planFrom: cov + 1, carry: 0, ahead: 0, cov, beyond: true, done: cov >= fin, unit: (String(mc.header).match(/(?:من|إلى)\s+([^\s\d]+)/) || [])[1] || '' };
+    return { mc, mp, from, to: t, planFrom: f, carry: Math.max(0, f - from), ahead: Math.max(0, from - f), cov, covered: cov >= t, unit: (String(mc.header).match(/(?:من|إلى)\s+([^\s\d]+)/) || [])[1] || '' };
+  }
+  // قيم واجب اليوم بعد القواعد: المحفوظ مسبقًا لا يُطلب، والربط والمراجعة لا يتجاوزان ما حفظه، وبعد آخر يوم يُطلب الباقي فقط
+  function capDue(P, vals, due) {
+    const out = { ...(vals || {}) }, notes = {};
+    if (!due || due.cov == null) return { vals: out, notes };
+    const num = x => x != null && x !== '' && !isNaN(+x) ? +x : null, cov = due.cov, u = due.unit ? ' ' + due.unit : '';
+    if (due.covered || due.done) { delete out[due.mc.id]; if (due.mp) delete out[due.mp.id]; }
+    (P.cols || []).filter(c => c.range_role === 'start' && c.pair_column_id && !c.is_progress && !c.detail_of && c.value_type === 'number').forEach(c => {
+      const f = num(out[c.id]), t = num(out[c.pair_column_id]); if (f == null || t == null) return;
+      if (due.beyond) { delete out[c.id]; delete out[c.pair_column_id]; notes[c.id] = 'انتهت أيام الخطة: المطلوب إكمال الباقي فقط، ويمكن رصد هذه المهمة إن سمّعها.'; }
+      else if (f > cov) { delete out[c.id]; delete out[c.pair_column_id]; notes[c.id] = `لا تُطلب اليوم: مقررها (${f}–${t}) لم يحفظه بعد، فهو حافظ حتى ${cov}${u}.`; }
+      else if (t > cov) { out[c.pair_column_id] = cov; notes[c.id] = `قُصرت على ما حفظه: حتى ${cov} بدل ${t}.`; }
+    });
+    return { vals: out, notes };
   }
   // هل الطالب متوقف للاختبار في هذا اليوم؟
   const holdOn = (assign, d) => (assign?.holds || []).find(h => d >= h.hold_from && (!h.hold_to || d < h.hold_to)) || null;
@@ -1063,7 +1082,8 @@
       const debt = due0 && due0.carry > 0 ? { ...due0, to: due0.planFrom - 1, carry: 0 } : null;
       const due = st === 'catchup' ? debt : due0;
       S.skip ||= new Set();
-      const vals = Object.assign({}, ed ? (ed.vals || {}) : (day?.vals || {}), due ? { [due.mc.id]: due.from, ...(due.mp ? { [due.mp.id]: due.to } : {}) } : {}, S.draft || {});
+      const cap = !ed && due && st !== 'catchup' ? capDue(P, Object.assign({}, day?.vals || {}, { [due.mc.id]: due.from, ...(due.mp ? { [due.mp.id]: due.to } : {}) }), due) : null, CAPN = cap?.notes || {};
+      const vals = Object.assign({}, cap ? cap.vals : Object.assign({}, ed ? (ed.vals || {}) : (day?.vals || {}), due ? { [due.mc.id]: due.from, ...(due.mp ? { [due.mp.id]: due.to } : {}) } : {}), S.draft || {});
       const tTasks0 = groupTasks(P.cols, c => c.executor === 'teacher' || c.executor === 'both');
       const preT = pre ? groupTasks(P.cols, () => true).find(t => t.cols.some(c => c.id === pre.colId)) : null;
       const tTasks = preT ? [preT] : tTasks0;
@@ -1120,6 +1140,8 @@
             const tParty = commitParties(P).t, deg = dDeg[t.key] == null ? null : Math.round(dDeg[t.key] * tParty);
             return `<div class="task-f${gi >= 0 ? ' graded' : ''}"${gi >= 0 ? ' title="الضبط مقترن بهذه المهمة"' : ''}><div class="row"><b>${esc(t.name)}${perTask ? (gi >= 0 ? ` <span class="pill violet">تقييم الضبط${graded.length > 1 ? ' ' + Math.round(gW[gi] * 100) + '٪' : ''}</span>` : '') : ''}${deg != null && tParty ? ` <span class="pill gold" title="رصدك لهذه المهمة يحسب للطالب في الالتزام">${deg} درجة</span>` : ''}${gi < 0 && deg == null ? ' <span class="pill plain">رصد فقط</span>' : ''}</b>${st !== 'catchup' ? `<label class="small" style="white-space:nowrap"><input type="checkbox" data-skip="${t.key}"${S.skip.has(t.key) ? ' checked' : ''}> لم ينفّذ</label>` : ''}<span class="hint">المقرر: ${esc((pre && t === preT ? fmtTaskVal(t, preT.from ? { [preT.from.id]: pre.from, [preT.to.id]: pre.to } : preT.single ? { [preT.single.id]: pre.to } : {}) : fmtTaskVal(t, due ? { ...(day?.vals || {}), [due.mc.id]: due.from, ...(due.mp ? { [due.mp.id]: due.to } : {}) } : day?.vals)) ?? '—')}</span></div>
               ${det.length ? `<div class="hint" style="margin:2px 0 4px">${det.map(([n, v]) => esc(n) + ': ' + esc(v)).join(' · ')}</div>` : ''}
+              ${t.cols.map(c => CAPN[c.id]).filter(Boolean).map(n => `<div class="notice" style="margin:4px 0;font-size:12px">${esc(n)}</div>`).join('')}
+              ${due && t.cols.some(c => c.id === due.mc.id) && (due.covered || due.beyond) ? `<div class="notice gold" style="margin:4px 0;font-size:12px">${due.beyond ? (due.done ? 'أكمل الطالب المهمة الأساسية كلها، فلا يُطلب منه شيء.' : `انتهت أيام الخطة: المطلوب إكمال الباقي ${fmtNum(due.from)}–${fmtNum(due.to)}، ولا يُحسب عليه تعثر ما دام يسمّع.`) : `مقرر اليوم محفوظ مسبقًا (حافظ حتى ${fmtNum(due.cov)}): لا يُطلب حفظ جديد، ويمكن رصده إن سمّع.`}</div>` : ''}
               ${due && t.cols.some(c => c.id === due.mc.id) ? `${due.carry ? `<div class="notice" style="margin:4px 0;font-size:12px">أُضيف لواجب اليوم ${fmtNum(due.carry)} ${esc(due.unit || '')} لم تُسمَّع سابقًا: من ${fmtNum(due.from)} بدل ${fmtNum(due.planFrom)}</div>` : ''}<div id="rwShort" class="small" style="color:var(--red);margin:2px 0;display:none"></div>` : ''}
               <div class="small" data-far="${esc(t.key)}" style="color:var(--red);margin:2px 0;display:none"></div><div class="rng-rows">${rangeRows(t)}</div>${perTask && gi >= 0 && !reviewOnly && (R.deductions || []).length ? dedBox(t.key, 'أخطاء ' + esc(t.name)) : ''}</div>`; }).join('') || '<div class="hint">لا توجد أعمدة يرصدها المعلم في هذه الخطة.</div>'}
           ${refTasks.map(t => { const v = fmtTaskVal(t, day?.vals); return v == null ? '' : `<div class="task-f ref"><b>${esc(t.name)} <span class="hint">للعرض</span></b><span class="small">${t.cols[0].value_type === 'url' ? `<a href="${esc(day.vals[t.cols[0].id])}" target="_blank" rel="noopener">فتح الرابط</a>` : esc(v)}</span></div>`; }).join('')}
@@ -1134,13 +1156,13 @@
       </div>`;
       const keep = () => { S.draft = {}; $$('[data-c]', fa).forEach(i => { S.draft[i.dataset.c] = i.type === 'checkbox' ? i.checked : (i.value === '' ? null : (i.type === 'number' ? Number(i.value) : i.value)); }); S.notes = $('#rwNotes', fa).value; if ($('#rwT', fa)) S.teacherId = $('#rwT', fa).value; };
       // تنبيه أحمر إذا رُصد أقل من الواجب
-      const shortCheck = () => { const box = $('#rwShort', fa); if (!box || !due) return; const fi = $(`[data-c="${due.mc.id}"]`, fa), ti = due.mp ? $(`[data-c="${due.mp.id}"]`, fa) : fi;
+      const shortCheck = () => { const box = $('#rwShort', fa); if (!box || !due) return; if (due.covered || due.done) { box.style.display = 'none'; return; } const fi = $(`[data-c="${due.mc.id}"]`, fa), ti = due.mp ? $(`[data-c="${due.mp.id}"]`, fa) : fi;
         const f = fi && fi.value !== '' ? +fi.value : null, t = ti && ti.value !== '' ? +ti.value : null;
         const got = f != null && t != null && t >= f ? t - Math.max(f, due.from) + 1 : 0, need = due.to - due.from + 1, miss = Math.max(0, need - Math.max(0, got));
         box.style.display = f != null && miss > 0 ? '' : 'none'; box.textContent = `أقل من الواجب بـ ${fmtNum(miss)} ${due.unit || ''} (الواجب ${fmtNum(due.from)}–${fmtNum(due.to)}). يُضاف الباقي لواجبه القادم.`; };
       if (due) { $$(`[data-c="${due.mc.id}"]${due.mp ? `, [data-c="${due.mp.id}"]` : ''}`, fa).forEach(i => i.addEventListener('input', shortCheck)); shortCheck(); }
       // تنبيه أحمر (لا يمنع الحفظ) إذا كُتب في مهمة أكثر من مقرر اليوم واليومين التاليين في الخطة
-      const farCheck = () => { const num = x => x != null && x !== '' && x !== false && !isNaN(+x) ? +x : null, ds = [0, 1, 2].map(i => P.days[targetDayN + i]?.vals).filter(Boolean);
+      const farCheck = () => { if (pre) { $$('[data-far]', fa).forEach(b => b.style.display = 'none'); return; } const num = x => x != null && x !== '' && x !== false && !isNaN(+x) ? +x : null, ds = [0, 1, 2].map(i => P.days[targetDayN + i]?.vals).filter(Boolean);
         $$('[data-far]', fa).forEach(box => { const t = tTasks.find(x => x.key === box.dataset.far); let msg = '';
           if (t && t.from && t.to) { const inp = $(`[data-c="${t.to.id}"]`, fa) || $(`[data-c="${t.from.id}"]`, fa), v = inp ? num(inp.value) : null, lims = ds.map(x => num(x[t.to.id]) ?? num(x[t.from.id])).filter(x => x != null), lim = lims.length ? Math.max(...lims) : null;
             if (v != null && lim != null && v > lim) msg = `تجاوز مقرر يومين: مقرر ${t.name} لهذا اليوم واليومين التاليين ينتهي عند ${fmtNum(lim)}، والمكتوب ${fmtNum(v)}. تأكد من الرقم.`; }
@@ -1463,5 +1485,5 @@
 
   window.App = { SUPABASE_URL, SUPABASE_KEY, setBrand, paintBrand, brandUrl: () => brandUrl, setBrandNames, brandNames: () => ({ ...brandNames }), exportXlsx, recordWidget, loadPlansFull, setupPWA, installSheet, pushSheet, enableFlow, enableBanner, enablePush, pushState, isIOS, isAndroid, isMobile, isStandalone, donut, tally, PALETTE, topIcons, refreshBell, openInbox, profileSection, ICON, db, $, $$, esc, norm, fmtNum, todayMakkah, nowMakkahHM, meetHref, dowMakkah, addDays, daysBetween, hijri, greg, dayName, DAYS, workdaysBetween,
     STATUS, statusPill, recStatus, STU_STATUS, toast, setReadOnly, staffGate, cleanEmail, fetchAll, requireRole, guardSession, sessionExpired, passMe, homeOf, logout, dataTable, fullscreenBtn, drawer, closeDrawer, confirmBox, examIntro, examGuard, rpcBeacon, logView, examBar, examSubmitCheck, examMissClear, pwaSheet: sheet, closePwaSheet: closeSheet,
-    linkify, markStepper, wireSteppers, unionCount, planDayFor, loadTimeline, timelineRows, tlAt, tView, sepMode, measureSide, dueRange, holdOn, stageBounds, stageStatus, stagePanelHtml, daysAr, duePhrase, levelColor, levelPill, preTaskFor, preRange, preNote, oralExam, formName, studentPanel, finishDate, finishText, stumbleInfo, discRules, periodFor, periodName, ladder, ladderExample, discStatus, leaveInfo, ordinal, ACT_MSG_VARS, ACT_MSG_DEFAULT, fillActMsg, trackVisit, startTracking, autoFresh, zoneCountry, devicePlatform, BASIS, isRecitationDay, TASKS, taskName, unitOf, mainTask, groupTasks, fmtTaskVal, taskAmount, taskDetails, normWeights, taskWeight, gradeWeight, isViewOnly, gradedTasks, commitParties, commitTasks, dayDegrees, execTasks, dayExec, sessionScore, svg };
+    linkify, markStepper, wireSteppers, unionCount, planDayFor, loadTimeline, timelineRows, tlAt, tView, sepMode, measureSide, dueRange, capDue, holdOn, stageBounds, stageStatus, stagePanelHtml, daysAr, duePhrase, levelColor, levelPill, preTaskFor, preRange, preNote, oralExam, formName, studentPanel, finishDate, finishText, stumbleInfo, discRules, periodFor, periodName, ladder, ladderExample, discStatus, leaveInfo, ordinal, ACT_MSG_VARS, ACT_MSG_DEFAULT, fillActMsg, trackVisit, startTracking, autoFresh, zoneCountry, devicePlatform, BASIS, isRecitationDay, TASKS, taskName, unitOf, mainTask, groupTasks, fmtTaskVal, taskAmount, taskDetails, normWeights, taskWeight, gradeWeight, isViewOnly, gradedTasks, commitParties, commitTasks, dayDegrees, execTasks, dayExec, sessionScore, svg };
 })();
