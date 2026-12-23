@@ -241,6 +241,7 @@ input:disabled,select:disabled{background:var(--track);color:var(--muted)}
 .cm-d.today{border-color:#CBB994;box-shadow:0 0 0 2px #CBB99466}
 .cm-n{font-size:12px;font-weight:700}
 .cm-b{font-size:10px;border-radius:5px;padding:1px 3px;text-align:center;line-height:1.4}
+.cm-b i{font-style:normal;font-weight:400;opacity:.85;margin-inline-end:3px}.cm-b i::after{content:':'}
 @media (max-width:560px){.cm-d{min-height:58px}.cm-b{font-size:8.5px}}
 /* أزرار بالرموز */
 .ibtns{display:inline-flex;flex-wrap:nowrap;gap:3px;white-space:nowrap}
