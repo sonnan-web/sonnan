@@ -21,15 +21,15 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261223f">
+<link rel="stylesheet" href="app.css?v=20261223g">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="app.js?v=20261223f"></script>
-<link rel="stylesheet" href="intro.css?v=20261223f">
-<script src="intro.js?v=20261223f"></script>
-<script src="admissions.js?v=20261223f"></script>
-<script src="accounts.js?v=20261223f"></script>
-<script src="audit.js?v=20261223f"></script>
+<script src="app.js?v=20261223g"></script>
+<link rel="stylesheet" href="intro.css?v=20261223g">
+<script src="intro.js?v=20261223g"></script>
+<script src="admissions.js?v=20261223g"></script>
+<script src="accounts.js?v=20261223g"></script>
+<script src="audit.js?v=20261223g"></script>
 <style>
 .plan-frame{width:100%;min-height:80vh;border:0;border-radius:12px;background:transparent}
 .cols-chart{display:flex;gap:3px;height:150px;align-items:stretch;overflow-x:auto;padding-bottom:2px}
@@ -1238,7 +1238,7 @@ SECTIONS.exams = el => {
   EX.tab = 'stages';
   if (EX.edit) { const sid = EX.edit, tab = EX.editTab || 'settings'; EX.edit = null;
     el.innerHTML = `${secHead('محرر الاختبار', 'الإعدادات والأسئلة والاستيراد من الإكسل والمعاينة', 'amber', `<button class="btn ghost sm" id="back">‹ كل الاختبارات</button>`)}
-      <iframe class="plan-frame" id="ef" src="exam.html?v=20261223f&embed=1&${String(sid).startsWith('adm:') ? (sid === 'adm:new' ? 'admission=1' : 'exam=' + encodeURIComponent(sid.slice(4))) : 'stage=' + encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
+      <iframe class="plan-frame" id="ef" src="exam.html?v=20261223g&embed=1&${String(sid).startsWith('adm:') ? (sid === 'adm:new' ? 'admission=1' : 'exam=' + encodeURIComponent(sid.slice(4))) : 'stage=' + encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#ef'), fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
     f.onload = () => { fit(); try { new ResizeObserver(fit).observe(f.contentDocument.body); } catch (e) {} };
@@ -2022,7 +2022,7 @@ SECTIONS.plans = async el => {
   const edit = SECTIONS.plans.edit, tab = SECTIONS.plans.tab; SECTIONS.plans.edit = null; SECTIONS.plans.tab = null;
   if (edit) {
     el.innerHTML = `${secHead(edit === 'new' ? 'خطة جديدة' : tab === 'assign' ? 'إضافة طلاب للخطة' : 'تعديل الخطة', 'التعديلات لا تؤثر على ما رُصد سابقًا', 'gold', `<button class="btn ghost sm" id="back">رجوع لقائمة الخطط</button>`)}
-      <iframe class="plan-frame" id="pf" src="plans.html?v=20261223f&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
+      <iframe class="plan-frame" id="pf" src="plans.html?v=20261223g&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#pf');
     const fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
@@ -2689,8 +2689,11 @@ SECTIONS.reports = async el => {
   const by = k => recs.filter(r => A.recStatus(r) === k).length;
   const scores = recs.filter(r => r.score != null).map(r => +r.score);
   const avg = scores.length ? scores.reduce((a, b) => a + b, 0) / scores.length : null;
-  const { data: mR } = await db.rpc('plan_metrics', { p_plan: null, p_from: st.from, p_to: st.to, p_student: null });
-  const mOf = Object.fromEntries((mR || []).map(x => [x.student_id, x]));
+  const [{ data: mR }, { data: spR }] = await Promise.all([db.rpc('plan_metrics', { p_plan: null, p_from: st.from, p_to: st.to, p_student: null }),
+    db.rpc('plan_metrics_split', { p_plan: null, p_from: st.from, p_to: st.to })]);
+  const mOf = Object.fromEntries((mR || []).map(x => [x.student_id, x])), spOf = Object.fromEntries((spR || []).map(x => [x.student_id, x]));
+  const spAvg = k => { const v = studs.map(s => spOf[s.id]?.[k]).filter(x => x != null).map(Number); return v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length) : null; };
+  const pcT = v => v == null ? '—' : v + '٪';
   const per = studs.map(s => { const x = statsOf(s, st.from, st.to), m = mOf[s.id]; if (m?.ach != null) x.pct = Math.round(+m.ach); x.stumbles = m?.stumbles ?? x.absences; x.il = m?.iltizam == null ? null : Math.round(+m.iltizam); return { s, st: x }; });
   const memTotal = per.reduce((a, x) => a + x.st.memorized, 0);
   // مستوى الإنجاز: للمنتظمين فقط. من لم يُرصد له شيء في الفترة «لم يبدأ التسميع بعد» ولا يدخل في النِّسب
@@ -2742,17 +2745,31 @@ SECTIONS.reports = async el => {
         <p class="note">لكل طالب: ما رصده المعلم من ${esc(mtName)} في الفترة ÷ ما كان مطلوبًا منه حسب خطته في الفترة نفسها، بعد طرح أيام الاستئذان والتوقف. مثال: خطته 5 أحاديث يوميًا والفترة 20 يوم دراسة، فالمطلوب 100؛ فإن رُصد له 80 فمستواه 80٪.<br>«لم يبدأ التسميع بعد»: منتظم لم يُرصد له شيء في الفترة (أغلبهم ملتحقون جدد)، ولا يدخل في المتوسط.${act.length - started.length - notStarted > 0 ? ` و${fmtNum(act.length - started.length - notStarted)} طالبًا بلا خطة لا يظهرون هنا.` : ''}</p></div>
     </div>
     <div class="sec-h" style="--c:var(--green)"><b>إنجاز الطلاب</b><span>اضغط على العنوان للترتيب، وعلى الطالب لفتح ملفه</span></div>
-    <div class="card c-green" id="achCard"><div class="head"><h3>جدول الإنجاز</h3></div><div id="achTbl"></div></div></div>`;
+    <div class="card c-teal m2" style="margin-bottom:12px"><div class="head"><h3>الالتزام والضبط</h3><span class="hint">متوسط الطلاب المنتظمين الذين لهم خطة</span></div>
+      <div class="minis">${mini('الالتزام في التسميع', pcT(spAvg('iltizam_t')), 'teal', 'ما رصده المعلم من مهام أيام الدراسة')}${mini('الالتزام في تنفيذ الواجب', pcT(spAvg('iltizam_s')), 'gold', 'ما سجّله الطالب من مهام أيام الدراسة')}${mini('الضبط', pcT(spAvg('dabt')), 'violet', avg == null ? '' : 'متوسط الدرجة ' + fmtNum(avg, 2) + ' من 10')}</div>
+      <p class="note">الالتزام: لكل يوم دراسة مضى في الفترة (دون الاستئذان والإجازة والتوقف)، نسبة مهام اليوم التي أُنجزت حسب أوزانها في الخطة، ثم متوسط الأيام. الضبط: متوسط درجة التسميع من 10 محوّلًا إلى نسبة.</p></div>
+    <div class="card c-green" id="achCard"><div class="head"><h3>جدول الإنجاز</h3><button class="btn ghost sm" id="achExp" type="button">تصدير إلى إكسل</button></div><div id="achTbl"></div></div></div>`;
   timeChart($('#repTime'), recs, st.from, st.to);
   repAchieve($('#repAch'), studsAll, recsAll, st).catch(e => { $('#repAch').innerHTML = `<div class="card"><p class="hint">تعذّر الحساب: ${esc(e.message)}</p></div>`; });
   repExams($('#repEx'), studs, sIdsAll, st).catch(e => { $('#repEx').innerHTML = `<div class="card"><p class="hint">تعذّر الحساب: ${esc(e.message)}</p></div>`; });
   repActions($('#repAct'), sIds, st).catch(e => { $('#repAct').innerHTML = `<div class="card"><p class="hint">تعذّر الحساب: ${esc(e.message)}</p></div>`; });
   const DCr = await loadDayCounts(st.from, st.to);
-  dataTable($('#achTbl'), { rows: per.map(x => { const c = dcOf(DCr, x.s.id); return { s: x.s, name: x.s.name, teacher: x.s.teacher, room: x.s.room, expected: x.st.expected, ach: c.done + c.madeup, present: c.done, makeup: c.madeup, excused: c.leave, absent: c.stumble, pct: x.st.pct, avg: x.st.avg, mem: x.st.memorized, last: x.st.last }; }), sortKey: 'pct', dir: -1, pageSize: 300, onRow: r => studentFile(r.s.id), cols: [
-    { key: 'name', label: 'الطالب' }, { key: 'teacher', label: 'المعلم', filter: true }, { key: 'room', label: 'الفترة', filter: true }, { key: 'expected', label: 'أيام الخطة', num: true }, { key: 'ach', label: 'أيام الحضور', num: true },
-    { key: 'present', label: 'منجز', num: true }, { key: 'makeup', label: 'تعويض', num: true }, { key: 'excused', label: 'مستأذن', num: true }, { key: 'absent', label: 'متعثر', num: true, html: r => r.absent ? `<b style="color:var(--red)">${r.absent}</b>` : '0' },
-    { key: 'pct', label: 'مستوى الإنجاز', num: true, html: r => r.pct == null ? '—' : `<b style="color:${pctColor(r.pct)}">${r.pct}٪</b>` },
-    { key: 'avg', label: 'متوسط الدرجة', num: true, html: r => r.avg == null ? '—' : fmtNum(r.avg, 2) }, { key: 'mem', label: 'المنجز من المهمة الأساسية', num: true, html: r => fmtNum(r.mem, 1) }, { key: 'last', label: 'آخر رصد', html: r => r.last ? A.greg(r.last) : '—' }] });
+  const pcH = v => v == null ? '—' : `<b style="color:${pctColor(v)}">${v}٪</b>`, rnd = v => v == null ? null : Math.round(+v);
+  const achRows = per.map(x => { const c = dcOf(DCr, x.s.id), sp = spOf[x.s.id] || {}; return { s: x.s, name: x.s.name, plan: x.s.plan || 'بلا خطة', status: x.s.statusLabel || A.STU_STATUS[x.s.status]?.[0] || x.s.status,
+    expected: x.st.expected, ach: c.done + c.madeup, present: c.done, makeup: c.madeup, excused: c.leave, vacation: c.vacation, absent: c.stumble,
+    achT: rnd(sp.ach_t), achS: rnd(sp.ach_s), ilT: rnd(sp.iltizam_t), ilS: rnd(sp.iltizam_s), dabt: rnd(sp.dabt), avg: x.st.avg, mem: x.st.memorized, last: x.st.last }; });
+  const achTbl = dataTable($('#achTbl'), { rows: achRows, sortKey: 'achT', dir: -1, pageSize: 50, onRow: r => studentFile(r.s.id), cols: [
+    { key: 'name', label: 'الطالب' }, { key: 'plan', label: 'الخطة', filter: true }, { key: 'status', label: 'الحالة', filter: true },
+    { key: 'expected', label: 'أيام الخطة', num: true }, { key: 'present', label: 'منجز', num: true }, { key: 'makeup', label: 'تعويض', num: true }, { key: 'excused', label: 'مستأذن', num: true }, { key: 'vacation', label: 'إجازة', num: true },
+    { key: 'absent', label: 'متعثر', num: true, html: r => r.absent ? `<b style="color:var(--red)">${r.absent}</b>` : '0' },
+    { key: 'achT', label: 'مستوى إنجاز التسميع', num: true, html: r => pcH(r.achT) }, { key: 'achS', label: 'مستوى إنجاز التنفيذ', num: true, html: r => pcH(r.achS) },
+    { key: 'ilT', label: 'الالتزام في التسميع', num: true, html: r => pcH(r.ilT) }, { key: 'ilS', label: 'الالتزام في الواجب', num: true, html: r => pcH(r.ilS) },
+    { key: 'dabt', label: 'مستوى الضبط', num: true, html: r => pcH(r.dabt) }, { key: 'avg', label: 'متوسط الدرجة', num: true, html: r => r.avg == null ? '—' : fmtNum(r.avg, 2) },
+    { key: 'mem', label: 'المنجز من المهمة الأساسية', num: true, html: r => fmtNum(r.mem, 1) }, { key: 'last', label: 'آخر رصد', html: r => r.last ? A.greg(r.last) : '—' }] });
+  $('#achExp').onclick = () => A.exportXlsx(`جدول الإنجاز - ${st.from} إلى ${st.to}`, 'الإنجاز', [['الطالب', r => r.name], ['البريد', r => r.s.email || ''], ['الخطة', r => r.plan], ['الحالة', r => r.status],
+    ['أيام الخطة', r => r.expected], ['منجز', r => r.present], ['تعويض', r => r.makeup], ['مستأذن', r => r.excused], ['إجازة', r => r.vacation], ['متعثر', r => r.absent],
+    ['مستوى إنجاز التسميع ٪', r => r.achT], ['مستوى إنجاز التنفيذ ٪', r => r.achS], ['الالتزام في التسميع ٪', r => r.ilT], ['الالتزام في الواجب ٪', r => r.ilS], ['مستوى الضبط ٪', r => r.dabt],
+    ['متوسط الدرجة', r => r.avg == null ? null : +r.avg.toFixed(2)], ['المنجز من المهمة الأساسية', r => r.mem], ['آخر رصد', r => r.last || '']], achTbl.getRows());
   const root = $('#repRoot');
   if ($('#repLinks')) $('#repLinks').onclick = statsLinks;
   $('#repFull').onclick = () => { const on = !root.classList.contains('is-full'); root.classList.toggle('is-full', on); root.style.background = on ? 'var(--bg)' : ''; root.style.padding = on ? '12px 16px' : ''; $('#repFull').textContent = on ? 'إغلاق ملء الشاشة' : 'ملء الشاشة'; document.body.style.overflow = on ? 'hidden' : ''; };
