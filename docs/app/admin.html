@@ -21,15 +21,15 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261223m">
+<link rel="stylesheet" href="app.css?v=20261223n">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="app.js?v=20261223m"></script>
-<link rel="stylesheet" href="intro.css?v=20261223m">
-<script src="intro.js?v=20261223m"></script>
-<script src="admissions.js?v=20261223m"></script>
-<script src="accounts.js?v=20261223m"></script>
-<script src="audit.js?v=20261223m"></script>
+<script src="app.js?v=20261223n"></script>
+<link rel="stylesheet" href="intro.css?v=20261223n">
+<script src="intro.js?v=20261223n"></script>
+<script src="admissions.js?v=20261223n"></script>
+<script src="accounts.js?v=20261223n"></script>
+<script src="audit.js?v=20261223n"></script>
 <style>
 .plan-frame{width:100%;min-height:80vh;border:0;border-radius:12px;background:transparent}
 .cols-chart{display:flex;gap:3px;height:150px;align-items:stretch;overflow-x:auto;padding-bottom:2px}
@@ -1238,7 +1238,7 @@ SECTIONS.exams = el => {
   EX.tab = 'stages';
   if (EX.edit) { const sid = EX.edit, tab = EX.editTab || 'settings'; EX.edit = null;
     el.innerHTML = `${secHead('محرر الاختبار', 'الإعدادات والأسئلة والاستيراد من الإكسل والمعاينة', 'amber', `<button class="btn ghost sm" id="back">‹ كل الاختبارات</button>`)}
-      <iframe class="plan-frame" id="ef" src="exam.html?v=20261223m&embed=1&${String(sid).startsWith('adm:') ? (sid === 'adm:new' ? 'admission=1' : 'exam=' + encodeURIComponent(sid.slice(4))) : 'stage=' + encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
+      <iframe class="plan-frame" id="ef" src="exam.html?v=20261223n&embed=1&${String(sid).startsWith('adm:') ? (sid === 'adm:new' ? 'admission=1' : 'exam=' + encodeURIComponent(sid.slice(4))) : 'stage=' + encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#ef'), fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
     f.onload = () => { fit(); try { new ResizeObserver(fit).observe(f.contentDocument.body); } catch (e) {} };
@@ -2022,7 +2022,7 @@ SECTIONS.plans = async el => {
   const edit = SECTIONS.plans.edit, tab = SECTIONS.plans.tab; SECTIONS.plans.edit = null; SECTIONS.plans.tab = null;
   if (edit) {
     el.innerHTML = `${secHead(edit === 'new' ? 'خطة جديدة' : tab === 'assign' ? 'إضافة طلاب للخطة' : 'تعديل الخطة', 'التعديلات لا تؤثر على ما رُصد سابقًا', 'gold', `<button class="btn ghost sm" id="back">رجوع لقائمة الخطط</button>`)}
-      <iframe class="plan-frame" id="pf" src="plans.html?v=20261223m&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
+      <iframe class="plan-frame" id="pf" src="plans.html?v=20261223n&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#pf');
     const fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
@@ -2837,10 +2837,11 @@ async function repAchieve(box, studs, recs, st, KP = {}) {
   const qRows = M => Object.values(M).filter(x => x.need).map(x => { const pc = Math.round(x.done / x.need * 100), c = pctColor(Math.min(pc, 100));
     return `<div class="qr"><span class="ql">${esc([...x.names].join(' / '))}</span><span class="t"><span class="f" style="width:${Math.min(pc, 100)}%;background:${c}"></span></span><b style="color:${c}">${pc}٪</b><small>${fmtNum(x.done)} من ${fmtNum(x.need)} ${esc(x.unit)}</small></div>`; }).join('') || '<p class="hint">لا توجد مهام مطلوبة في الفترة.</p>';
   const scA = recs.filter(r => r.score != null && regIds.has(r.student_id)).map(r => +r.score), scAvg = scA.length ? scA.reduce((a, b) => a + b, 0) / scA.length : null;
-  const kpT = `<div class="minis" style="margin-top:10px">${mini('الالتزام في التسميع', KP.ilT == null ? '—' : KP.ilT + '٪', 'teal', 'ما رصده المعلم من مهام أيام الدراسة')}${mini('الضبط', KP.dabt == null ? '—' : KP.dabt + '٪', 'violet', scAvg == null ? 'متوسط درجة التسميع' : 'متوسط الدرجة ' + fmtNum(scAvg, 2) + ' من 10')}</div>`;
-  const kpS = `<div class="minis" style="margin-top:10px">${mini('الالتزام في تنفيذ الواجب', KP.ilS == null ? '—' : KP.ilS + '٪', 'gold', 'ما سجّله الطالب من مهام أيام الدراسة')}</div>`;
+  const kRow = (l, v, sub) => { const c = v == null ? 'var(--muted)' : pctColor(v); return `<div class="qr qk"><span class="ql">${l}</span><span class="t"><span class="f" style="width:${v ?? 0}%;background:${c}"></span></span><b style="color:${c}">${v == null ? '—' : v + '٪'}</b><small>${sub}</small></div>`; };
+  const kpT = `<div class="qk-box">${kRow('الالتزام', KP.ilT, 'مهام أيام الدراسة المرصودة')}${kRow('الضبط', KP.dabt, scAvg == null ? 'متوسط درجة التسميع' : 'متوسط الدرجة ' + fmtNum(scAvg, 2) + ' من 10')}</div>`;
+  const kpS = `<div class="qk-box">${kRow('الالتزام', KP.ilS, 'مهام أيام الدراسة المسجّلة')}</div>`;
   const need = Object.keys(QT).length || Object.keys(QS).length ? `<div class="card span12 c-green"><div class="head"><h3>الإنجاز من المطلوب حسب المهمة</h3><span class="hint">المنتظمون الذين لهم خطة · ${fmtNum(regs.length)} طالب${noPlan ? ` (و${fmtNum(noPlan)} بلا خطة لا يدخلون)` : ''}</span></div>
-      <style>.qr{display:grid;grid-template-columns:minmax(90px,1fr) 2fr 52px minmax(120px,auto);gap:10px;align-items:center;padding:6px 0;border-bottom:1px dashed var(--soft-line)}.qr:last-child{border:0}.qr .t{display:block;height:9px;background:var(--track);border-radius:9px;overflow:hidden}.qr .f{display:block;height:100%;border-radius:9px}.qr b{text-align:left;font-variant-numeric:tabular-nums}.qr small{color:var(--muted);font-size:11px}.qr .ql{font-weight:700;font-size:13px}.qh{font-weight:800;font-size:13px;margin:2px 0 4px}</style>
+      <style>.qk-box{margin-top:12px;padding:4px 12px;background:var(--soft,#F6F8F7);border-radius:10px;border:1px solid var(--soft-line)}.qk-box .qr:last-child{border:0}.qr.qk .ql{font-weight:700}.qr{display:grid;grid-template-columns:minmax(90px,1fr) 2fr 52px minmax(120px,auto);gap:10px;align-items:center;padding:6px 0;border-bottom:1px dashed var(--soft-line)}.qr:last-child{border:0}.qr .t{display:block;height:9px;background:var(--track);border-radius:9px;overflow:hidden}.qr .f{display:block;height:100%;border-radius:9px}.qr b{text-align:left;font-variant-numeric:tabular-nums}.qr small{color:var(--muted);font-size:11px}.qr .ql{font-weight:700;font-size:13px}.qh{font-weight:800;font-size:13px;margin:2px 0 4px}</style>
       <div class="rhalf"><div><div class="qh" style="color:var(--teal)">رصد المعلم</div>${qRows(QT)}${kpT}</div><div><div class="qh" style="color:var(--gold)">تنفيذ الطالب</div>${Object.keys(QS).length ? qRows(QS) + kpS : '<p class="hint">لا توجد مهام ينفذها الطالب في خطط هؤلاء.</p>'}</div></div>
       <p class="note">الالتزام: لكل يوم دراسة مضى في الفترة (دون الاستئذان والإجازة والتوقف)، نسبة مهام اليوم التي أُنجزت حسب أوزانها في الخطة، ثم متوسط الأيام. الضبط: متوسط درجة التسميع كنسبة.</p>
       <p class="note">المطلوب: مجموع مقرر الخطة لكل طالب منتظم في أيام الدراسة من الفترة حتى أمس، دون أيام الاستئذان والتوقف وما قبل بدايته. المنجز: ما رصده المعلم له، أو ما سجّله هو، في الفترة نفسها. مثال: مقرره 5 أحاديث يوميًا و20 يوم دراسة، فالمطلوب 100؛ فإن رُصد له 80 فالنسبة 80٪.</p></div>` : '';
