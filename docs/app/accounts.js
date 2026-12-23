@@ -5,7 +5,7 @@ const A = App, { db, $, $$, esc, toast, drawer, closeDrawer, confirmBox, dataTab
 const ST = { tab: 'users' };
 const LV = [['', 'لا يرى'], ['view', 'مشاهدة'], ['edit', 'تعديل']];
 // أقسام تُشاهَد فقط (لا تعديل فيها)
-const VIEW_ONLY = new Set(['home', 'honor', 'summary', 'tsess', 'reports', 'activity', 'audit', 'ntlog']);
+const VIEW_ONLY = new Set(['home', 'honor', 'tsess', 'reports', 'activity', 'audit', 'ntlog']);
 // أقسام لا تدخل في الصلاحيات: ملف المشرف، وإدارة الحسابات نفسها (للمشرف وحده)
 const SKIP = new Set(['profile', 'accounts']);
 const arMsg = e => { const m = String(e?.message || e || ''); return /[؀-ۿ]/.test(m) ? m.replace(/^.*?ERROR:\s*/, '') : /foreign key|violates/i.test(m) ? 'لا يمكن الحذف: المجموعة مسندة إلى حسابات' : /duplicate|unique/i.test(m) ? 'يوجد اسم مجموعة مطابق' : 'تعذّر الحفظ، أعد المحاولة'; };
