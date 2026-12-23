@@ -21,15 +21,15 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261223b">
+<link rel="stylesheet" href="app.css?v=20261223c">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="app.js?v=20261223b"></script>
-<link rel="stylesheet" href="intro.css?v=20261223b">
-<script src="intro.js?v=20261223b"></script>
-<script src="admissions.js?v=20261223b"></script>
-<script src="accounts.js?v=20261223b"></script>
-<script src="audit.js?v=20261223b"></script>
+<script src="app.js?v=20261223c"></script>
+<link rel="stylesheet" href="intro.css?v=20261223c">
+<script src="intro.js?v=20261223c"></script>
+<script src="admissions.js?v=20261223c"></script>
+<script src="accounts.js?v=20261223c"></script>
+<script src="audit.js?v=20261223c"></script>
 <style>
 .plan-frame{width:100%;min-height:80vh;border:0;border-radius:12px;background:transparent}
 .cols-chart{display:flex;gap:3px;height:150px;align-items:stretch;overflow-x:auto;padding-bottom:2px}
@@ -1238,7 +1238,7 @@ SECTIONS.exams = el => {
   EX.tab = 'stages';
   if (EX.edit) { const sid = EX.edit, tab = EX.editTab || 'settings'; EX.edit = null;
     el.innerHTML = `${secHead('محرر الاختبار', 'الإعدادات والأسئلة والاستيراد من الإكسل والمعاينة', 'amber', `<button class="btn ghost sm" id="back">‹ كل الاختبارات</button>`)}
-      <iframe class="plan-frame" id="ef" src="exam.html?v=20261223b&embed=1&${String(sid).startsWith('adm:') ? (sid === 'adm:new' ? 'admission=1' : 'exam=' + encodeURIComponent(sid.slice(4))) : 'stage=' + encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
+      <iframe class="plan-frame" id="ef" src="exam.html?v=20261223c&embed=1&${String(sid).startsWith('adm:') ? (sid === 'adm:new' ? 'admission=1' : 'exam=' + encodeURIComponent(sid.slice(4))) : 'stage=' + encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#ef'), fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
     f.onload = () => { fit(); try { new ResizeObserver(fit).observe(f.contentDocument.body); } catch (e) {} };
@@ -2022,7 +2022,7 @@ SECTIONS.plans = async el => {
   const edit = SECTIONS.plans.edit, tab = SECTIONS.plans.tab; SECTIONS.plans.edit = null; SECTIONS.plans.tab = null;
   if (edit) {
     el.innerHTML = `${secHead(edit === 'new' ? 'خطة جديدة' : tab === 'assign' ? 'إضافة طلاب للخطة' : 'تعديل الخطة', 'التعديلات لا تؤثر على ما رُصد سابقًا', 'gold', `<button class="btn ghost sm" id="back">رجوع لقائمة الخطط</button>`)}
-      <iframe class="plan-frame" id="pf" src="plans.html?v=20261223b&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
+      <iframe class="plan-frame" id="pf" src="plans.html?v=20261223c&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#pf');
     const fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
@@ -3210,15 +3210,17 @@ function dayState(s, P, d, ctx) {
   const rs = (D.recsByStudent[s.id] || []).filter(r => r.plan_id === P.id);
   const start = s.assign.start_date || s.join_date;
   const before = d < start, fut = d > TODAY;
+  // يوم ليس له حالة في مسار الخطة والطالب له مسار = إجازة عامة (له أو لخطته أو للجميع)، لا تعثر
+  const dsS = D.ds?.[s.id], holi = !before && !fut && !!dsS && Object.keys(dsS).length > 0 && !(d in dsS);
   if (P.recitation_mode !== 'none') {
     const on = rs.filter(r => r.rec_date === d), mk = rs.find(r => r.status === 'makeup' && r.makes_up_date === d);
     const has = st => on.some(r => r.status === st);
     const ds = before || !A.isRecitationDay(P, d) ? null : D.ds?.[s.id]?.[d];
-    out.rec = ds ? (ds === 'pending' ? 'open' : ds) : before || !A.isRecitationDay(P, d) ? 'off' : fut ? 'future' : on.length ? 'done' : ctx.leaveOn(s.id, d) ? 'leave' : d === TODAY ? 'open' : 'stumble';
+    out.rec = ds ? (ds === 'pending' ? 'open' : ds) : holi && A.isRecitationDay(P, d) ? 'vacation' : before || !A.isRecitationDay(P, d) ? 'off' : fut ? 'future' : on.length ? 'done' : ctx.leaveOn(s.id, d) ? 'leave' : d === TODAY ? 'open' : 'stumble';
     out.recs = on.concat(mk ? [mk] : []);
   }
   if (ctx.hasExec) {
-    if (before || !isWork(P, d)) out.exe = 'off';
+    if (before || !isWork(P, d) || holi) out.exe = 'off';
     else if (fut) out.exe = 'future';
     else if (ctx.leaveOn(s.id, d)) out.exe = 'excused';
     else {
