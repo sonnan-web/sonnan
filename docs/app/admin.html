@@ -21,15 +21,15 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261223k">
+<link rel="stylesheet" href="app.css?v=20261223l">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="app.js?v=20261223k"></script>
-<link rel="stylesheet" href="intro.css?v=20261223k">
-<script src="intro.js?v=20261223k"></script>
-<script src="admissions.js?v=20261223k"></script>
-<script src="accounts.js?v=20261223k"></script>
-<script src="audit.js?v=20261223k"></script>
+<script src="app.js?v=20261223l"></script>
+<link rel="stylesheet" href="intro.css?v=20261223l">
+<script src="intro.js?v=20261223l"></script>
+<script src="admissions.js?v=20261223l"></script>
+<script src="accounts.js?v=20261223l"></script>
+<script src="audit.js?v=20261223l"></script>
 <style>
 .plan-frame{width:100%;min-height:80vh;border:0;border-radius:12px;background:transparent}
 .cols-chart{display:flex;gap:3px;height:150px;align-items:stretch;overflow-x:auto;padding-bottom:2px}
@@ -1238,7 +1238,7 @@ SECTIONS.exams = el => {
   EX.tab = 'stages';
   if (EX.edit) { const sid = EX.edit, tab = EX.editTab || 'settings'; EX.edit = null;
     el.innerHTML = `${secHead('محرر الاختبار', 'الإعدادات والأسئلة والاستيراد من الإكسل والمعاينة', 'amber', `<button class="btn ghost sm" id="back">‹ كل الاختبارات</button>`)}
-      <iframe class="plan-frame" id="ef" src="exam.html?v=20261223k&embed=1&${String(sid).startsWith('adm:') ? (sid === 'adm:new' ? 'admission=1' : 'exam=' + encodeURIComponent(sid.slice(4))) : 'stage=' + encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
+      <iframe class="plan-frame" id="ef" src="exam.html?v=20261223l&embed=1&${String(sid).startsWith('adm:') ? (sid === 'adm:new' ? 'admission=1' : 'exam=' + encodeURIComponent(sid.slice(4))) : 'stage=' + encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#ef'), fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
     f.onload = () => { fit(); try { new ResizeObserver(fit).observe(f.contentDocument.body); } catch (e) {} };
@@ -2022,7 +2022,7 @@ SECTIONS.plans = async el => {
   const edit = SECTIONS.plans.edit, tab = SECTIONS.plans.tab; SECTIONS.plans.edit = null; SECTIONS.plans.tab = null;
   if (edit) {
     el.innerHTML = `${secHead(edit === 'new' ? 'خطة جديدة' : tab === 'assign' ? 'إضافة طلاب للخطة' : 'تعديل الخطة', 'التعديلات لا تؤثر على ما رُصد سابقًا', 'gold', `<button class="btn ghost sm" id="back">رجوع لقائمة الخطط</button>`)}
-      <iframe class="plan-frame" id="pf" src="plans.html?v=20261223k&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
+      <iframe class="plan-frame" id="pf" src="plans.html?v=20261223l&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#pf');
     const fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
@@ -2705,6 +2705,15 @@ SECTIONS.reports = async el => {
   const mtName = [...new Set(act.map(x => PLf[x.s.assign?.plan_id]).filter(Boolean).map(P => A.mainTask(P)?.name).filter(Boolean))].join(' / ') || 'المهمة الأساسية';
   const recDays = new Set(recs.filter(r => ACH.includes(r.status)).map(r => r.rec_date)).size, nSess = by('present') + by('makeup') + by('catchup');
   const tBars = D.teachers.map(t => { const rs = recs.filter(r => r.teacher_id === t.id); const sc = rs.filter(r => r.score != null).map(r => +r.score); return [t.name, rs.length, sc.length ? sc.reduce((a, b) => a + b, 0) / sc.length : 0]; }).filter(x => x[1]).sort((a, b) => b[1] - a[1]);
+  // المعلمون: طلابهم المنتظمون (بالفلاتر)، وبرامجهم من خطط طلابهم
+  const actS = studs.filter(s => s.status === 'active'), tStu = {}, tPlans = {};
+  actS.forEach(s => { if (!s.teacher_id) return; tStu[s.teacher_id] = (tStu[s.teacher_id] || 0) + 1; if (s.assign) (tPlans[s.teacher_id] ||= new Set()).add(s.plan); });
+  const tList = D.teachers.filter(t => !t.is_archived && (!st.teacher || t.id === st.teacher) && (st.room || st.plan ? tStu[t.id] : true));
+  const tRecIds = new Set(recs.map(r => r.teacher_id)), tWithStu = tList.filter(t => tStu[t.id]);
+  const avgStu = tWithStu.length ? tWithStu.reduce((a, t) => a + tStu[t.id], 0) / tWithStu.length : null;
+  const pT = {}; tList.forEach(t => (tPlans[t.id] || []).forEach(n => pT[n] = (pT[n] || 0) + 1));
+  const pTBars = Object.entries(pT).sort((a, b) => b[1] - a[1]);
+  const sTBars = tList.map(t => [t.name, tStu[t.id] || 0]).sort((a, b) => b[1] - a[1]);
   const rBars = D.rooms.map(r => [r.name, recs.filter(x => x.room_id === r.id).length]).filter(x => x[1]).sort((a, b) => b[1] - a[1]);
   const rHalf = Math.ceil(rBars.length / 2), rMax = Math.max(1, ...rBars.map(x => x[1]));
   // بيانات الطلاب: كل غير المؤرشفين (مع فلتر الحالة وفلاتر المعلم والفترة والخطة)
@@ -2736,6 +2745,11 @@ SECTIONS.reports = async el => {
     <div id="repAct"><div class="card"><div class="loading">جارٍ الحساب…</div></div></div>
     <div class="sec-h" style="--c:var(--blue)"><b>المعلمون والفترات</b><span>في الفترة المختارة</span></div>
     <div class="grid">
+      <div class="card span4 c-blue"><div class="head"><h3>المعلمون</h3><span class="hint">غير المؤرشفين</span></div><div class="minis">
+        ${mini('عدد المعلمين', fmtNum(tList.length), 'blue')}${mini('رصدوا في الفترة', fmtNum(tList.filter(t => tRecIds.has(t.id)).length), 'teal', 'من سجّل جلسة واحدة على الأقل')}${mini('متوسط الطلاب لكل معلم', avgStu == null ? '—' : fmtNum(avgStu, 1), 'gold', 'الطلاب المنتظمون، للمعلمين الذين لهم طلاب')}</div></div>
+      <div class="card span4 c-violet"><div class="head"><h3>توزيع المعلمين على البرامج</h3></div>${pTBars.length ? bars(pTBars, 'var(--violet)') : '<p class="hint">لا يوجد</p>'}
+        <p class="note">برنامج المعلم من خطط طلابه المنتظمين؛ من له طلاب في خطتين يُعدّ في الاثنتين.</p></div>
+      <div class="card span4 c-gold"><div class="head"><h3>الطلاب حسب المعلم</h3><span class="hint">الطلاب المنتظمون</span></div>${sTBars.length ? bars(sTBars, 'var(--gold)') : '<p class="hint">لا يوجد</p>'}</div>
       <div class="card span12 c-amber"><div class="head"><h3>الجلسات اليومية</h3></div><div id="repTime"></div></div>
       <div class="card span6 c-blue"><div class="head"><h3>الجلسات حسب المعلم</h3></div>${bars(tBars.map(x => [x[0], x[1]]), 'var(--blue)')}</div>
       <div class="card span6 c-violet"><div class="head"><h3>متوسط الدرجة حسب المعلم</h3></div>${bars(tBars.map(x => [x[0], x[2]]), 'var(--violet)', v => fmtNum(v, 2))}</div>
