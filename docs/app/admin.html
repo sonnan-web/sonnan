@@ -21,15 +21,15 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261224b">
+<link rel="stylesheet" href="app.css?v=20261224c">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="app.js?v=20261224b"></script>
-<link rel="stylesheet" href="intro.css?v=20261224b">
-<script src="intro.js?v=20261224b"></script>
-<script src="admissions.js?v=20261224b"></script>
-<script src="accounts.js?v=20261224b"></script>
-<script src="audit.js?v=20261224b"></script>
+<script src="app.js?v=20261224c"></script>
+<link rel="stylesheet" href="intro.css?v=20261224c">
+<script src="intro.js?v=20261224c"></script>
+<script src="admissions.js?v=20261224c"></script>
+<script src="accounts.js?v=20261224c"></script>
+<script src="audit.js?v=20261224c"></script>
 <style>
 .plan-frame{width:100%;min-height:80vh;border:0;border-radius:12px;background:transparent}
 .cols-chart{display:flex;gap:3px;height:150px;align-items:stretch;overflow-x:auto;padding-bottom:2px}
@@ -1317,7 +1317,7 @@ SECTIONS.exams = el => {
   EX.tab = 'stages';
   if (EX.edit) { const sid = EX.edit, tab = EX.editTab || 'settings'; EX.edit = null;
     el.innerHTML = `${secHead('محرر الاختبار', 'الإعدادات والأسئلة والاستيراد من الإكسل والمعاينة', 'amber', `<button class="btn ghost sm" id="back">‹ كل الاختبارات</button>`)}
-      <iframe class="plan-frame" id="ef" src="exam.html?v=20261224b&embed=1&${String(sid).startsWith('adm:') ? (sid === 'adm:new' ? 'admission=1' : 'exam=' + encodeURIComponent(sid.slice(4))) : 'stage=' + encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
+      <iframe class="plan-frame" id="ef" src="exam.html?v=20261224c&embed=1&${String(sid).startsWith('adm:') ? (sid === 'adm:new' ? 'admission=1' : 'exam=' + encodeURIComponent(sid.slice(4))) : 'stage=' + encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#ef'), fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
     f.onload = () => { fit(); try { new ResizeObserver(fit).observe(f.contentDocument.body); } catch (e) {} };
@@ -1624,6 +1624,7 @@ const actMsgVals = (s, P, dues, keys, from, to) => { const end = to > TODAY ? (f
 const daysTxt = n => n === 1 ? 'يومًا واحدًا' : n === 2 ? 'يومين' : n > 2 && n < 11 ? n + ' أيام' : n + ' يومًا';
 // آخر إجراء للطالب (من سجل الإجراءات)
 let ACX = { fa: [], fc: [] };
+const actCountOf = (sid, X = ACX) => { const fs = X.fa.filter(f => f.student_id === sid), ids = new Set(fs.map(f => f.id)); return fs.filter(f => f.contact_date).length + X.fc.filter(c => ids.has(c.action_id)).length; };
 const lastActionOf = sid => { const cs = ACX.fa.filter(f => f.student_id === sid).map(f => f.id); const c = ACX.fc.filter(x => cs.includes(x.action_id)).sort((a, b) => (b.contact_date || b.created_at || '').localeCompare(a.contact_date || a.created_at || ''))[0]; return c || null; };
 // نافذة «اتخاذ إجراء»: الوحيدة في المنصة، تُفتح من «إجراءات المشرف»
 // ctx = { P, from, to, TR }
@@ -1798,7 +1799,7 @@ SECTIONS.actions = async el => {
     o.lv = A.leaveInfo(s.assign, P, { from, to }); o.lvU = o.lv.used;
     const m = X.pc[s.id]; o.ach = m?.ach == null ? null : Math.round(+m.ach); o.last = lastRecOf(s);
     o.sts = stByStu[s.id] || new Set();
-    o.la = lastActionOf(s.id); o.laD = o.la ? (o.la.contact_date || o.la.created_at || '').slice(0, 10) : '';
+    o.la = lastActionOf(s.id); o.laD = o.la ? (o.la.contact_date || o.la.created_at || '').slice(0, 10) : ''; o.nAct = actCountOf(s.id);
     return o;
   });
   box.innerHTML = `<div class="acbar">
@@ -1844,6 +1845,7 @@ SECTIONS.actions = async el => {
     { key: 'name', label: 'الطالب' }, { key: 'teacher', label: 'المعلم' }, ...trackCols,
     { key: 'lvU', label: 'الاستئذان', num: true, html: r => r.lv.max == null ? fmtNum(r.lv.used) : `<span class="pill ${r.lv.over ? 'bad' : r.lv.used >= r.lv.max ? 'warn' : 'ok'}">${r.lv.used} من ${r.lv.max}${r.lv.over ? ' · تجاوز ' + r.lv.over : ''}</span>` },
     { key: 'laD', label: 'آخر إجراء', html: r => r.la ? `${A.greg(r.laD)}<div class="hint">${esc(stTxt(r.la))}</div>` : '<span class="muted">—</span>' },
+    { key: 'nAct', label: 'عدد الإجراءات', num: true, html: r => r.nAct ? `<b>${fmtNum(r.nAct)}</b>` : '<span class="muted">0</span>' },
     { key: 'ach', label: 'الإنجاز', num: true, html: r => r.ach == null ? '—' : r.ach + '٪' },
     { key: 'last', label: 'آخر رصد', html: r => r.last ? A.greg(r.last) : '—' },
     { key: 'act', label: '', html: r => `<button class="btn sm ${TT.some(t => r['d_' + t.key]?.pend) ? 'gold' : 'ghost'}" type="button" data-take="${r.s.id}">اتخاذ إجراء</button>` }],
@@ -1863,7 +1865,7 @@ SECTIONS.actions = async el => {
   syncSel();
   $('#fExp').onclick = () => A.exportXlsx('إجراءات المشرف - ' + P.name + ' - ' + from + ' إلى ' + to, 'الطلاب', [['الطالب', r => r.name], ['المعلم', r => r.teacher],
     ...TT.flatMap(t => [[t.label + ' · أيام التعثر', r => r[`n_${t.key}`]], [t.label + ' · تواريخ التعثر', r => (r[`d_${t.key}`]?.dates || []).join('، ')], ...t.levels.map((L, i) => [t.label + ' · ' + L.name, r => r[`L_${t.key}_${i}`]])]),
-    ['الاستئذان في المدة', r => r.lvU], ['حد الاستئذان', r => r.lv.max ?? ''], ['آخر إجراء', r => r.laD], ['الإنجاز', r => r.ach], ['آخر رصد', r => r.last]], filtered());
+    ['الاستئذان في المدة', r => r.lvU], ['حد الاستئذان', r => r.lv.max ?? ''], ['آخر إجراء', r => r.laD], ['عدد الإجراءات', r => r.nAct], ['الإنجاز', r => r.ach], ['آخر رصد', r => r.last]], filtered());
   cardFull($('#acCard'));
 };
 // إجراء لعدة طلاب: لكل طالب صف مستقل في السجل وسببه الخاص حسب تعثره
@@ -1930,7 +1932,8 @@ function actionsLog(box, X, only) {
   // آخر صف في كل حالة يعرض وضع الحالة نفسها
   const ord = r => (r.date || '') + (r.c?.created_at || '');
   const lastOf = {}; rows.forEach(r => { const k = r.f.id; if (k && (!lastOf[k] || ord(r) >= ord(lastOf[k]))) lastOf[k] = r; });
-  rows.forEach(r => { if (r.f.id && lastOf[r.f.id] === r && r.f.status) { r.status = stTxt(r.f); r.cls = stCls(r.f); } r.closed = riyDate(r.f.closed_at); });
+  const nBy = {}; rows.forEach(r => { if (r.f.student_id && !(r.f.student_id in nBy)) nBy[r.f.student_id] = actCountOf(r.f.student_id, X); });
+  rows.forEach(r => { if (r.f.id && lastOf[r.f.id] === r && r.f.status) { r.status = stTxt(r.f); r.cls = stCls(r.f); } r.closed = riyDate(r.f.closed_at); r.nAct = nBy[r.f.student_id] || 0; });
   const sts = [...new Set(rows.map(r => r.status).filter(Boolean))];
   box.innerHTML = `<style>.lg-tiles{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}.lg-t{all:unset;box-sizing:border-box;cursor:pointer;min-width:130px;padding:7px 12px;border-radius:10px;background:color-mix(in srgb,var(--c) 9%,#fff);border:1px solid color-mix(in srgb,var(--c) 30%,#fff);display:flex;flex-direction:column}
   .lg-t b{font-size:20px;color:var(--c);line-height:1.2}.lg-t span{font-size:11.5px;color:var(--muted);font-weight:700}.lg-t:hover{box-shadow:0 4px 12px rgba(15,47,51,.08)}.lg-t.on{box-shadow:0 0 0 2px var(--c)}.lg-det{display:block;max-width:135px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}.lg-det.open{white-space:normal}</style><div class="card c-orange" id="lgCard"><div class="head"><h3>سجل الإجراءات</h3><span class="hint">كل إجراء صف مستقل</span></div>
@@ -1956,7 +1959,7 @@ function actionsLog(box, X, only) {
   const cut = t => t ? `<span class="small lg-det" title="اضغط لعرض النص كاملًا">${esc(t)}</span>` : '<span class="muted">—</span>';
   const draw = () => dataTable($('#lgTbl'), { noTools: true, rows: list(), sortKey: 'date', dir: -1, pageSize: 300, onRow: r => caseDrawer({ f: r.f, s: r.s }),
     after: root => $$('.lg-det', root).forEach(d => d.addEventListener('click', e => { e.stopPropagation(); d.classList.toggle('open'); })), cols: [
-    { key: 'date', label: 'تاريخ الإجراء', html: r => r.date ? A.greg(r.date) : '—' }, { key: 'name', label: 'اسم الطالب', html: r => esc(r.name) + (r.s?.status && r.s.status !== 'active' ? ` <span class="pill ${(A.STU_STATUS?.[r.s.status] || [])[1] || 'plain'}">${esc((A.STU_STATUS?.[r.s.status] || [r.s.status])[0])}</span>` : '') }, { key: 'teacher', label: 'المعلم' }, { key: 'reason', label: 'سبب التعثر', html: r => cut(r.reason) },
+    { key: 'date', label: 'تاريخ الإجراء', html: r => r.date ? A.greg(r.date) : '—' }, { key: 'name', label: 'اسم الطالب', html: r => esc(r.name) + (r.s?.status && r.s.status !== 'active' ? ` <span class="pill ${(A.STU_STATUS?.[r.s.status] || [])[1] || 'plain'}">${esc((A.STU_STATUS?.[r.s.status] || [r.s.status])[0])}</span>` : '') }, { key: 'teacher', label: 'المعلم' }, { key: 'nAct', label: 'عدد الإجراءات', num: true, html: r => `<b>${fmtNum(r.nAct)}</b>` }, { key: 'reason', label: 'سبب التعثر', html: r => cut(r.reason) },
     { key: 'method', label: 'طريقة التواصل' },
     { key: 'summary', label: 'خلاصة إجراء المشرف', html: r => cut(r.summary) }, { key: 'reply', label: 'خلاصة رد الطالب', html: r => cut(r.reply) },
     { key: 'status', label: 'حالة الإجراء', html: r => `<span class="pill ${r.cls || 'plain'}">${esc(r.status || '—')}</span>` },
@@ -1966,7 +1969,7 @@ function actionsLog(box, X, only) {
   $('#lgS').onchange = e => { AC.status = e.target.value; tiles(); draw(); };
   $('#lgT').onchange = e => { AC.lt = e.target.value; tiles(); draw(); };
   $('#lgM').onchange = e => { AC.lm = e.target.value; tiles(); draw(); };
-  $('#lgExp').onclick = () => A.exportXlsx('سجل إجراءات المشرف - ' + TODAY, 'سجل إجراءات المشرف', [['تاريخ الإجراء', r => r.date], ['اسم الطالب', r => r.name], ['المعلم', r => r.teacher], ['سبب التعثر', r => r.reason], ['طريقة التواصل', r => r.method], ['خلاصة اجراء المشرف', r => r.summary], ['خلاصة رد الطالب', r => r.reply], ['حالة الإجراء', r => r.status], ['تاريخ الإغلاق', r => lastOf[r.f.id] === r ? r.closed : '']], list());
+  $('#lgExp').onclick = () => A.exportXlsx('سجل إجراءات المشرف - ' + TODAY, 'سجل إجراءات المشرف', [['تاريخ الإجراء', r => r.date], ['اسم الطالب', r => r.name], ['المعلم', r => r.teacher], ['عدد الإجراءات', r => r.nAct], ['سبب التعثر', r => r.reason], ['طريقة التواصل', r => r.method], ['خلاصة اجراء المشرف', r => r.summary], ['خلاصة رد الطالب', r => r.reply], ['حالة الإجراء', r => r.status], ['تاريخ الإغلاق', r => lastOf[r.f.id] === r ? r.closed : '']], list());
   cardFull($('#lgCard'));
 }
 let X_openCache = [];
@@ -2118,7 +2121,7 @@ SECTIONS.plans = async el => {
   const edit = SECTIONS.plans.edit, tab = SECTIONS.plans.tab; SECTIONS.plans.edit = null; SECTIONS.plans.tab = null;
   if (edit) {
     el.innerHTML = `${secHead(edit === 'new' ? 'خطة جديدة' : tab === 'assign' ? 'إضافة طلاب للخطة' : 'تعديل الخطة', 'التعديلات لا تؤثر على ما رُصد سابقًا', 'gold', `<button class="btn ghost sm" id="back">رجوع لقائمة الخطط</button>`)}
-      <iframe class="plan-frame" id="pf" src="plans.html?v=20261224b&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
+      <iframe class="plan-frame" id="pf" src="plans.html?v=20261224c&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#pf');
     const fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
