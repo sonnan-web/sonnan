@@ -25,9 +25,17 @@ const FIELD = {
   birth_date: 'تاريخ الميلاد', education: 'التعليم', quran_parts: 'حفظ القرآن', join_date: 'تاريخ الالتحاق', start_date: 'تاريخ البداية',
   start_day: 'يوم البداية', end_date: 'تاريخ النهاية', end_reason: 'سبب النهاية', ended_at: 'انتهى في', is_archived: 'مؤرشف', title: 'العنوان',
   date: 'التاريخ', case_date: 'تاريخ الحالة', action: 'الإجراء', response: 'الرد', result: 'النتيجة', id_type: 'نوع الإثبات', id_number: 'رقم الإثبات',
-  attempt_no: 'رقم المحاولة', passed: 'اجتاز', current_plan_id: 'الخطة الحالية', memorized_hadiths: 'المحفوظ', app_status: 'حالة الطلب', closed_at: 'أُغلقت في', reply: 'الرد', channel: 'وسيلة التواصل', contacted_at: 'وقت التواصل', note: 'ملاحظة', due_date: 'الموعد', is_active: 'مفعّل', expires_on: 'ينتهي في', role_id: 'المجموعة', plan_ids: 'الخطط', perms: 'الصلاحيات'
+  attempt_no: 'رقم المحاولة', passed: 'اجتاز', current_plan_id: 'الخطة الحالية', memorized_hadiths: 'المحفوظ', app_status: 'حالة الطلب', closed_at: 'أُغلقت في', reply: 'الرد', channel: 'وسيلة التواصل', contacted_at: 'وقت التواصل', note: 'ملاحظة', due_date: 'الموعد', is_active: 'مفعّل', expires_on: 'ينتهي في', role_id: 'المجموعة', plan_ids: 'الخطط', perms: 'الصلاحيات',
+  close_reason: 'سبب الإغلاق', outcome: 'النتيجة النهائية', summary: 'الملخص', action_summary: 'ملخص الإجراء', action_id: 'الإجراء', status_note: 'ملاحظة الحالة',
+  student_reply: 'رد الطالب', contact_date: 'تاريخ التواصل', contact_method: 'وسيلة التواصل', method: 'الطريقة', deadline_at: 'المهلة حتى',
+  accepted_at: 'وقت القبول', accepted_by: 'قبِله', account_new: 'حساب جديد', answers: 'الإجابات', application_id: 'طلب التسجيل', assignee_id: 'المسند إليه',
+  assignee_type: 'نوع المسند إليه', capacity: 'السعة', exam_id: 'الاختبار', exam_name: 'اسم الاختبار', form: 'النموذج', graded_at: 'وقت التصحيح', graded_by: 'المصحّح',
+  hold_from: 'الإيقاف من', hold_to: 'الإيقاف إلى', marks: 'الدرجات', meet_url: 'رابط الغرفة', opt_order: 'ترتيب الخيارات', password_set_at: 'تعيين كلمة المرور',
+  program_id: 'البرنامج', questions: 'الأسئلة', room_ids: 'الفترات', seq: 'الترتيب', stage: 'المرحلة', started_at: 'وقت البدء', student_hidden: 'مخفي عن الطالب',
+  student_ids: 'الطلاب', submitted_at: 'وقت التسليم', taken_by: 'أجراه', tracks: 'المسارات', user_id: 'المستخدم', username: 'اسم المستخدم', volume: 'المجلد'
 };
-const NOISE = new Set(['id', 'created_at', 'updated_at', 'created_by', 'updated_by', 'origin_at', 'legacy', 'assigned_at', 'assigned_by']);
+const fld = k => FIELD[k] || 'حقل آخر';
+const NOISE = new Set(['id', 'created_at', 'updated_at', 'created_by', 'updated_by', 'origin_at', 'legacy', 'legacy_ref', 'assigned_at', 'assigned_by']);
 const VAL = { approved: 'مقبولة', rejected: 'مرفوضة', pending: 'بانتظار القرار', active: 'نشط', paused: 'موقوف', withdrawn: 'منسحب', dismissed: 'مفصول',
   graduated: 'خاتم', alert: 'تنبيه', warning: 'إنذار', dismissal: 'إحالة للفصل', student: 'طالب', teacher: 'معلم', admin: 'مشرف', staff: 'عضو إدارة' };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -58,7 +66,7 @@ function describe(r, ctx, noVerb) {
   const when = x.rec_date || x.event_date || x.date_from || x.case_date || x.date;
   if (when) s += ' · ' + A.greg(when) + (x.date_to && x.date_to !== x.date_from ? ' إلى ' + A.greg(x.date_to) : '');
   if (r.kind === 'update' && !(r.tbl === 'plan_recitations' && r.after?.superseded_by)) {
-    const ks = Object.keys(r.after || {}).filter(k => !NOISE.has(k)).map(k => FIELD[k] || k);
+    const ks = Object.keys(r.after || {}).filter(k => !NOISE.has(k)).map(k => fld(k));
     if (ks.length) s += ' (' + ks.slice(0, 4).join('، ') + (ks.length > 4 ? '…' : '') + ')';
   }
   return s;
@@ -69,9 +77,9 @@ function detailHtml(r, ctx) {
   const keys = r.kind === 'update' ? Object.keys(r.after || {}) : Object.keys(r.after || r.before || {});
   const rows = keys.filter(k => !NOISE.has(k) && (r.kind === 'update' || (r.after || r.before)[k] != null && (r.after || r.before)[k] !== ''));
   if (!rows.length) return '<p class="muted small">لا تفاصيل.</p>';
-  if (r.kind === 'update') return `<div class="tbl-wrap"><table><thead><tr><th>الحقل</th><th>قبل</th><th>بعد</th></tr></thead><tbody>${rows.map(k => `<tr><td>${esc(FIELD[k] || k)}</td><td>${esc(fmtVal(k, r.before?.[k], nameOf))}</td><td><b>${esc(fmtVal(k, r.after?.[k], nameOf))}</b></td></tr>`).join('')}</tbody></table></div>`;
+  if (r.kind === 'update') return `<div class="tbl-wrap"><table><thead><tr><th>الحقل</th><th>قبل</th><th>بعد</th></tr></thead><tbody>${rows.map(k => `<tr><td>${esc(fld(k))}</td><td>${esc(fmtVal(k, r.before?.[k], nameOf))}</td><td><b>${esc(fmtVal(k, r.after?.[k], nameOf))}</b></td></tr>`).join('')}</tbody></table></div>`;
   const src = r.after || r.before;
-  return `<div class="tbl-wrap"><table><thead><tr><th>الحقل</th><th>${r.kind === 'delete' ? 'القيمة المحذوفة' : 'القيمة'}</th></tr></thead><tbody>${rows.map(k => `<tr><td>${esc(FIELD[k] || k)}</td><td>${esc(fmtVal(k, src[k], nameOf))}</td></tr>`).join('')}</tbody></table></div>`;
+  return `<div class="tbl-wrap"><table><thead><tr><th>الحقل</th><th>${r.kind === 'delete' ? 'القيمة المحذوفة' : 'القيمة'}</th></tr></thead><tbody>${rows.map(k => `<tr><td>${esc(fld(k))}</td><td>${esc(fmtVal(k, src[k], nameOf))}</td></tr>`).join('')}</tbody></table></div>`;
 }
 
 // ctx: { nameOf(uuid), personOf(userId)→{name, role}, studentName(id), titles, isAdmin, student (اختياري), compact, state, people: [{id,name,role}], sections: [[key,label]], onOpenFull(studentId) }
