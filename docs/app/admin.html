@@ -21,15 +21,15 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261223v">
+<link rel="stylesheet" href="app.css?v=20261223w">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="app.js?v=20261223v"></script>
-<link rel="stylesheet" href="intro.css?v=20261223v">
-<script src="intro.js?v=20261223v"></script>
-<script src="admissions.js?v=20261223v"></script>
-<script src="accounts.js?v=20261223v"></script>
-<script src="audit.js?v=20261223v"></script>
+<script src="app.js?v=20261223w"></script>
+<link rel="stylesheet" href="intro.css?v=20261223w">
+<script src="intro.js?v=20261223w"></script>
+<script src="admissions.js?v=20261223w"></script>
+<script src="accounts.js?v=20261223w"></script>
+<script src="audit.js?v=20261223w"></script>
 <style>
 .plan-frame{width:100%;min-height:80vh;border:0;border-radius:12px;background:transparent}
 .cols-chart{display:flex;gap:3px;height:150px;align-items:stretch;overflow-x:auto;padding-bottom:2px}
@@ -266,41 +266,93 @@ const roomOpts = sel => D.rooms.map(r => opt(r.id, r.name + (r.start_time ? ' ('
 const planOpts = sel => D.plans.filter(p => p.status !== 'archived').map(p => opt(p.id, p.name, p.id === sel)).join('');
 
 // ============ الرئيسية ============
+// اليوم المعروض في المربعات ونشاط المعلمين (أمس افتراضيًا)، والقائمة المفتوحة، وترتيب جدول المتعثرين
+const HOME = { day: 'y', tday: 'y', open: '', sort: 'sev', dir: -1 };
 SECTIONS.home = async el => {
   // كل ما تحتاجه الرئيسية بالتوازي
-  const [, { data: warns }, MX, TR] = await Promise.all([loadRecs(), db.from('discipline_events').select('id, kind').eq('status', 'active').gte('event_date', A.addDays(TODAY, -30)), loadMetrics(), loadTracks(), plansFull()]);
+  const [, { data: warns }, MX, TR, , openCases] = await Promise.all([loadRecs(), db.from('discipline_events').select('id, kind').eq('status', 'active').gte('event_date', A.addDays(TODAY, -30)), loadMetrics(), loadTracks(), plansFull(),
+    fetchAll(() => db.from('follow_up_actions').select('id, student_id, status, case_date').is('closed_at', null).order('case_date').order('id'))]);
   const act = actives();
-  const todayRecs = D.recs.filter(r => r.rec_date === TODAY);
-  const todayStu = new Set(todayRecs.map(r => r.student_id));
   const stale = act.filter(s => s.assign).map(s => ({ s, l: lastRecOf(s), sb: discOf(s, TR, MX[s.id]) })).filter(x => x.sb?.inWin).sort((a, b) => b.sb.sev - a.sb.sev || b.sb.inWin - a.sb.inWin);
-  const recToday = act.filter(s => s.planObj && s.planObj.recitation_mode !== 'none' && A.isRecitationDay(s.planObj, TODAY) && !A.holdOn(s.assign, TODAY));
   const stats = act.map(s => ({ s, st: statsOf(s) }));
   const top = stats.slice().sort((a, b) => b.st.memorized - a.st.memorized).slice(0, 5);
   // وحدة المهمة الأساسية (حديث، صفحة…): تُكتب إذا كانت واحدة لكل الطلاب المعروضين
   const PLh = await plansFull(), units = [...new Set(top.map(x => A.mainTask(PLh[x.s.assign?.plan_id])?.unit || ''))], topUnit = units.length === 1 ? units[0] : '';
-  const tAct = D.teachers.map(t => ({ t, n: todayRecs.filter(r => r.teacher_id === t.id).length, stu: D.students.filter(s => s.teacher_id === t.id && s.status === 'active').length })).sort((a, b) => b.n - a.n);
+  // رصد يوم (أمس أو اليوم): من رُصد، ومن عليه تسميع ولم يُرصد
+  const dayOf = k => k === 't' ? TODAY : A.addDays(TODAY, -1);
+  const dayData = k => { const d = dayOf(k), rs = D.recs.filter(r => r.rec_date === d), got = new Set(rs.map(r => r.student_id));
+    const due = act.filter(s => s.planObj && s.planObj.recitation_mode !== 'none' && A.isRecitationDay(s.planObj, d) && !A.holdOn(s.assign, d));
+    return { d, rs, got, due, miss: due.filter(s => !got.has(s.id)) }; };
+  const caseIds = new Set((openCases || []).map(f => f.student_id)), lateCases = (openCases || []).filter(f => f.case_date && f.case_date <= A.addDays(TODAY, -3));
   el.innerHTML = `${secHead('أهلًا بك، ' + me.name, A.hijri(TODAY) + ' · ' + A.dayName(TODAY), 'gold')}
-    <div class="card" style="--a:var(--teal);margin-bottom:10px"><div class="minis">
-      ${mini('الطلاب المنتظمون', fmtNum(act.length), 'teal', 'من ' + fmtNum(D.students.length) + ' مسجلًا')}
-      ${mini('المعلمون', fmtNum(D.teachers.filter(t => !t.is_archived).length), 'blue')}
-      ${mini('رُصد اليوم', fmtNum(todayStu.size) + '<em>طالبًا</em>', 'green', act.length ? Math.round(todayStu.size / act.length * 100) + '٪ من المنتظمين' : '')}
-      ${mini('لم يُرصدوا اليوم', recToday.length ? fmtNum(recToday.filter(s => !todayStu.has(s.id)).length) : '—', 'amber', recToday.length ? 'من ' + fmtNum(recToday.length) + ' عليهم تسميع اليوم' : 'اليوم ليس يوم تسميع')}
-      ${mini('استئذانات بانتظار القرار', fmtNum(D.pendingLeaves), 'violet')}
-      ${mini('تنبيهات وإنذارات (30 يومًا)', fmtNum((warns || []).length), 'red')}
-    </div></div>
+    <style>.hm-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:10px}
+      .hm-t{all:unset;box-sizing:border-box;cursor:pointer;padding:11px 13px;border-radius:12px;background:color-mix(in srgb,var(--c) 7%,#fff);border:1px solid color-mix(in srgb,var(--c) 28%,#fff);display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto auto;column-gap:10px;align-items:center;transition:transform .12s,box-shadow .12s}
+      .hm-t:hover,.hm-t:focus-visible{transform:translateY(-2px);box-shadow:0 6px 16px rgba(15,47,51,.08)}.hm-t.on{box-shadow:0 0 0 2px var(--c)}
+      .hm-t .ic{grid-row:1/4;width:34px;height:34px;padding:7px;border-radius:10px;color:var(--c);background:color-mix(in srgb,var(--c) 15%,#fff)}
+      .hm-t strong{font-size:12.5px;color:var(--muted)}.hm-t b{font-size:24px;line-height:1.2;color:var(--c);font-variant-numeric:tabular-nums}.hm-t small{font-size:11px;color:var(--muted)}
+      .hm-seg{display:inline-flex;gap:4px}.hm-seg button{all:unset;cursor:pointer;padding:3px 12px;border-radius:99px;font-size:12px;font-weight:700;border:1px solid var(--line);color:var(--muted)}.hm-seg button.on{background:var(--teal);border-color:var(--teal);color:#fff}
+      th.srt{cursor:pointer;user-select:none;white-space:nowrap}th.srt:hover{color:var(--teal)}th.srt i{font-style:normal;font-size:10px;margin-inline-start:3px;opacity:.7}</style>
+    <div class="card" style="margin-bottom:10px" id="hmTop"></div>
     <div id="homeEx"><div class="card"><div class="loading">جارٍ تحميل الاختبارات…</div></div></div>
     ${(() => { const nr = act.filter(s => !D.roomOfStudent[s.id]); return nr.length ? `<div class="card c-red hx-card" style="margin-bottom:10px"><div class="head"><h3>منتظمون بلا فترة</h3><span class="pill bad">${fmtNum(nr.length)}</span><span class="hint">لا تظهر لهم جلسة تسميع حتى تُسند لهم فترة</span></div>
       <div class="tbl-wrap" style="max-height:260px"><table><thead><tr><th>الطالب</th><th>الخطة</th><th>المعلم</th><th>التحق في</th><th>الناقص</th></tr></thead><tbody>
       ${nr.map(s => `<tr class="click" data-stu="${s.id}"><td>${esc(s.name)}</td><td>${esc(s.planObj?.name || '—')}</td><td>${s.teacher_id ? esc(s.teacher) : '<span class="pill bad">بلا معلم</span>'}</td><td>${s.join_date ? A.greg(s.join_date) : '—'}</td><td>${['فترة', !s.assign && 'خطة', !s.teacher_id && 'معلم'].filter(Boolean).map(x => `<span class="pill warn">${x}</span>`).join(' ')}</td></tr>`).join('')}</tbody></table></div></div>` : ''; })()}
     <div class="grid">
-      <div class="card c-red span6"><div class="head"><h3>المتعثرون هذه المدة</h3><a href="#actions" class="small">إجراءات المشرف</a> <span class="pill bad">${stale.length}</span></div>
-        <div class="tbl-wrap" style="max-height:340px"><table><thead><tr><th>الطالب</th><th>المعلم</th><th>أيام التعثر</th><th>الحالة</th><th>آخر رصد</th></tr></thead><tbody>
-        ${stale.slice(0, 50).map(x => `<tr class="click" data-stu="${x.s.id}"><td>${esc(x.s.name)}</td><td>${esc(x.s.teacher)}</td><td class="num">${x.sb.inWin}</td><td><span class="pill ${x.sb.sev >= 3 ? 'bad' : 'warn'}">${x.sb.label}</span></td><td>${x.l ? A.greg(x.l) : 'لا يوجد'}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">لا يوجد</td></tr>'}</tbody></table></div></div>
+      <div class="card c-red span6"><div class="head"><h3>المتعثرون هذه المدة</h3><a href="#actions" class="small">إجراءات المشرف</a> <span class="pill bad">${stale.length}</span></div><div id="hmStale"></div></div>
+      <div class="card c-orange span6"><div class="head"><h3>إجراءات المشرف</h3><a href="#actions" class="small">فتح الإجراءات</a></div><div id="hmAct"></div></div>
       <div class="card c-green span6"><div class="head"><h3>الأعلى إنجازًا في المهمة الأساسية</h3><a href="#honor" class="small">لوحة الشرف (حسب الالتزام)</a></div>
         ${bars(top.map(x => [x.s.name, x.st.memorized]), 'var(--green)', v => fmtNum(v, 1) + (topUnit ? ' ' + topUnit : ''))}</div>
-      <div class="card c-blue span12"><div class="head"><h3>نشاط المعلمين اليوم</h3></div>
-        ${bars(tAct.map(x => [x.t.name + ' (' + x.stu + ' طالب)', x.n]), 'var(--blue)', v => fmtNum(v) + ' رصد')}</div>
+      <div class="card c-blue span6"><div class="head"><h3>نشاط المعلمين</h3><span class="hm-seg" id="hmTSeg"></span></div><div id="hmTeach"></div></div>
     </div>`;
+  const seg = (cur, attr) => [['y', 'أمس'], ['t', 'اليوم']].map(([k, l]) => `<button type="button" class="${cur === k ? 'on' : ''}" ${attr}="${k}">${l}</button>`).join('');
+  // المربعات العلوية: تُضغط لفتح قائمتها أو صفحتها
+  const drawTop = () => { const box = $('#hmTop', el); if (!box) return; const X = dayData(HOME.day), dl = HOME.day === 't' ? 'اليوم' : 'أمس';
+    const isDay = X.due.length > 0, T = [
+      ['reg', 'users', 'الطلاب المنتظمون', fmtNum(act.length), 'من ' + fmtNum(D.students.length) + ' مسجلًا', 'teal'],
+      ['got', 'mic', 'رُصد ' + dl, fmtNum(X.got.size), act.length ? Math.round(X.got.size / act.length * 100) + '٪ من المنتظمين' : '', 'green'],
+      ['miss', 'alert', 'لم يُرصدوا ' + dl, isDay ? fmtNum(X.miss.length) : '—', isDay ? 'من ' + fmtNum(X.due.length) + ' عليهم تسميع' : dl + ' ليس يوم تسميع', 'amber'],
+      ['leaves', 'leave', 'استئذانات بانتظار القرار', fmtNum(D.pendingLeaves), 'اضغط لفتح الإجازات', 'violet'],
+      ['cases', 'bell', 'حالات مفتوحة في الإجراءات', fmtNum((openCases || []).length), lateCases.length ? fmtNum(lateCases.length) + ' منها مضى عليها 3 أيام فأكثر' : 'لا حالات متأخرة', 'orange'],
+      ['warns', 'report', 'تنبيهات وإنذارات', fmtNum((warns || []).length), 'الصادرة في آخر 30 يومًا', 'red']];
+    const list = HOME.open === 'got' ? [...X.got].map(id => D.students.find(s => s.id === id)).filter(Boolean) : HOME.open === 'miss' ? X.miss : null;
+    box.innerHTML = `<div class="head"><h3>نظرة سريعة</h3><span class="hm-seg">${seg(HOME.day, 'data-hd')}</span><span class="hint">${A.greg(X.d)} · ${A.dayName(X.d)}</span></div>
+      <div class="hm-tiles">${T.map(([k, ic, l, v, sm, c]) => `<button type="button" class="hm-t${HOME.open === k ? ' on' : ''}" data-ht="${k}" style="--c:var(--${c})">${svg(ic)}<strong>${l}</strong><b>${v}</b><small>${esc(sm)}</small></button>`).join('')}</div>
+      ${list ? `<div class="tbl-wrap" style="max-height:320px;margin-top:10px"><table><thead><tr><th>الطالب</th><th>المعلم</th><th>الخطة</th><th>الفترة</th>${HOME.open === 'got' ? '<th>الحالة</th>' : ''}</tr></thead><tbody>
+        ${list.sort((a, b) => (a.teacher || '').localeCompare(b.teacher || '', 'ar') || a.name.localeCompare(b.name, 'ar')).map(s => `<tr class="click" data-stu="${s.id}"><td>${esc(s.name)}</td><td>${esc(s.teacher || '—')}</td><td>${esc(s.planObj?.name || '—')}</td><td>${esc(D.rooms.find(r => r.id === D.roomOfStudent[s.id])?.name || '—')}</td>${HOME.open === 'got' ? `<td>${statusPill(X.rs.find(r => r.student_id === s.id)?.status)}</td>` : ''}</tr>`).join('') || `<tr><td colspan="5" class="muted">لا يوجد</td></tr>`}</tbody></table></div>` : ''}`;
+    $$('[data-hd]', box).forEach(b => b.onclick = () => { HOME.day = b.dataset.hd; drawTop(); });
+    $$('[data-ht]', box).forEach(b => b.onclick = () => { const k = b.dataset.ht;
+      if (k === 'got' || k === 'miss') { HOME.open = HOME.open === k ? '' : k; drawTop(); }
+      else location.hash = { reg: 'students', leaves: 'leaves', cases: 'actions', warns: 'actions' }[k]; });
+    $$('[data-stu]', box).forEach(tr => tr.onclick = () => studentFile(tr.dataset.stu)); };
+  // جدول المتعثرين: يترتب بالضغط على رأس العمود
+  const drawStale = () => { const box = $('#hmStale', el); if (!box) return;
+    const C = [['name', 'الطالب', x => x.s.name], ['teacher', 'المعلم', x => x.s.teacher || ''], ['days', 'أيام التعثر', x => x.sb.inWin], ['sev', 'الحالة', x => x.sb.sev * 1000 + x.sb.inWin], ['last', 'آخر رصد', x => x.l || '']];
+    const c = C.find(x => x[0] === HOME.sort) || C[3], rows = stale.slice().sort((a, b) => { const va = c[2](a), vb = c[2](b); return (typeof va === 'number' ? va - vb : String(va).localeCompare(String(vb), 'ar')) * HOME.dir; });
+    box.innerHTML = `<div class="tbl-wrap" style="max-height:340px"><table><thead><tr>${C.map(([k, l]) => `<th class="srt" data-sk="${k}">${l}${HOME.sort === k ? `<i>${HOME.dir > 0 ? '▲' : '▼'}</i>` : ''}</th>`).join('')}</tr></thead><tbody>
+      ${rows.map(x => `<tr class="click" data-stu="${x.s.id}"><td>${esc(x.s.name)}</td><td>${esc(x.s.teacher)}</td><td class="num">${x.sb.inWin}</td><td><span class="pill ${x.sb.sev >= 3 ? 'bad' : 'warn'}">${x.sb.label}</span></td><td>${x.l ? A.greg(x.l) : 'لا يوجد'}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">لا يوجد</td></tr>'}</tbody></table></div>`;
+    $$('[data-sk]', box).forEach(th => th.onclick = () => { const k = th.dataset.sk; if (HOME.sort === k) HOME.dir = -HOME.dir; else { HOME.sort = k; HOME.dir = ['name', 'teacher'].includes(k) ? 1 : -1; } drawStale(); });
+    $$('[data-stu]', box).forEach(tr => tr.onclick = () => studentFile(tr.dataset.stu)); };
+  // بطاقة الإجراءات: الحالات المفتوحة بحالتها، والمتأخرة، والمتعثرون بلا إجراء، ومستحقو المستويات
+  const drawAct = () => { const box = $('#hmAct', el); if (!box) return; const oc = openCases || [];
+    const byStatus = {}; oc.forEach(f => byStatus[f.status || 'مفتوحة'] = (byStatus[f.status || 'مفتوحة'] || 0) + 1);
+    const noCase = stale.filter(x => !caseIds.has(x.s.id)), due = {}, base = l => String(l).replace(/\s+(رقم\s+\d+|أول|ثانٍ|ثاني|ثالث|رابع|خامس|سادس|سابع|ثامن|تاسع|عاشر)$/, '');
+    // كل طالب مرة واحدة بأعلى مستوى مستحق له، والمستوى باسمه دون رقم تكراره
+    stale.forEach(x => { const ps = x.sb.pending || []; if (!ps.length) return; const top = ps.reduce((m, p) => p.level > m.level ? p : m, ps[0]); const k = base(top.label); (due[k] ||= { n: 0, lv: top.level }).n++; });
+    const dueN = stale.filter(x => (x.sb.pending || []).length).length;
+    box.innerHTML = `<div class="minis">
+        ${mini('حالات مفتوحة', fmtNum(oc.length), 'orange', Object.entries(byStatus).map(([k, n]) => k + ' ' + fmtNum(n)).join(' · ') || 'لا يوجد')}
+        ${mini('حالات متأخرة', fmtNum(lateCases.length), 'red', 'مفتوحة منذ 3 أيام فأكثر')}
+        ${mini('متعثرون بلا إجراء', fmtNum(noCase.length), 'amber', 'من ' + fmtNum(stale.length) + ' متعثرًا هذه المدة')}
+        ${mini('مستحقو مستوى لم يصدر', fmtNum(dueN), 'violet', 'بانتظار «إصدار» من الإجراءات')}</div>
+      ${Object.keys(due).length ? `<div class="small" style="margin-top:10px;display:flex;flex-wrap:wrap;gap:6px;align-items:center"><b>المستحق:</b>${Object.entries(due).sort((a, b) => b[1].lv - a[1].lv).map(([l, x]) => `<span class="pill ${x.lv >= 2 ? 'bad' : 'warn'}">${esc(l)}: ${fmtNum(x.n)}</span>`).join('')}</div>` : ''}
+      <p class="note">اضغط «فتح الإجراءات» لمتابعة الحالات وإصدار المستحق.</p>`; };
+  // نشاط المعلمين: أمس أو اليوم
+  const drawTeach = () => { const box = $('#hmTeach', el); if (!box) return; $('#hmTSeg', el).innerHTML = seg(HOME.tday, 'data-td');
+    const d = dayOf(HOME.tday), rs = D.recs.filter(r => r.rec_date === d);
+    const tA = D.teachers.filter(t => !t.is_archived).map(t => ({ t, n: rs.filter(r => r.teacher_id === t.id).length, stu: D.students.filter(s => s.teacher_id === t.id && s.status === 'active').length })).sort((a, b) => b.n - a.n);
+    box.innerHTML = `<p class="hint" style="margin:0 0 6px">${A.greg(d)} · ${A.dayName(d)} · ${fmtNum(rs.length)} رصد</p>${bars(tA.map(x => [x.t.name + ' (' + x.stu + ' طالب)', x.n]), 'var(--blue)', v => fmtNum(v) + ' رصد')}`;
+    $$('[data-td]', el).forEach(b => b.onclick = () => { HOME.tday = b.dataset.td; drawTeach(); }); };
+  drawTop(); drawStale(); drawAct(); drawTeach();
   $$('[data-stu]', el).forEach(tr => tr.onclick = () => studentFile(tr.dataset.stu));
   homeExams($('#homeEx')).catch(e => { const b = $('#homeEx'); if (b) b.innerHTML = `<div class="card"><p class="hint">تعذّر تحميل الاختبارات: ${esc(e.message)}</p></div>`; });
 };
@@ -350,11 +402,11 @@ async function homeExams(box) {
     .hx-t:hover,.hx-t:focus-visible{transform:translateY(-2px);box-shadow:0 6px 16px rgba(15,47,51,.08)}.hx-t.on{box-shadow:0 0 0 2px var(--c)}
     .hx-t b{font-size:26px;color:var(--c);line-height:1.2}.hx-t strong{font-size:14px}.hx-t span{font-size:12px;color:var(--muted)}</style>
     <div class="card c-amber" style="margin-bottom:10px"><div class="head"><h3>الطلاب الذين عندهم اختبار</h3><span class="pill warn">${fmtNum(rows.length)}</span><a href="#examScores" class="small">درجات الاختبارات</a></div>
-      <div class="hx-tiles">${K.map(([k, l, d, c]) => `<button type="button" class="hx-t${HX.f === k ? ' on' : ''}" data-hx="${k}" style="--c:var(--${c})" title="اضغط لعرض طلابها فقط"><b>${fmtNum(n(k))}</b><strong>${l}</strong><span>${d}</span></button>`).join('')}</div>
-      ${shown.length ? `<div class="tbl-wrap" style="max-height:360px"><table><thead><tr><th>الطالب</th><th>المعلم</th><th>الخطة</th><th>الاختبار</th><th>الحالة</th><th>التفاصيل</th><th>منذ</th></tr></thead><tbody>
+      <div class="hx-tiles">${K.map(([k, l, d, c]) => `<button type="button" class="hx-t${HX.f === k ? ' on' : ''}" data-hx="${k}" style="--c:var(--${c})" title="اضغط لعرض أسماء طلابها أو إخفائها"><b>${fmtNum(n(k))}</b><strong>${l}</strong><span>${d}</span></button>`).join('')}</div>
+      ${!HX.f ? '' : shown.length ? `<div class="tbl-wrap" style="max-height:360px"><table><thead><tr><th>الطالب</th><th>المعلم</th><th>الخطة</th><th>الاختبار</th><th>الحالة</th><th>التفاصيل</th><th>منذ</th></tr></thead><tbody>
         ${shown.map(o => { const k = K.find(x => x[0] === o.k), dd = days(o.since); return `<tr class="click" data-stu="${o.s.id}"><td>${esc(o.s.name)}</td><td>${esc(o.s.teacher)}</td><td>${esc(o.plan)}</td><td>${esc(o.e?.title || o.st?.name || '—')}</td><td><span class="pill ${k[4]}">${k[1]}</span></td><td>${esc(o.det)}</td><td class="num"${o.k !== 'pre' && dd >= 3 ? ' style="color:var(--red);font-weight:700"' : ''}>${dd == null ? '—' : dd === 0 ? 'اليوم' : fmtNum(dd) + ' يوم'}</td></tr>`; }).join('')}</tbody></table></div>`
         : `<div class="empty">${rows.length ? 'لا يوجد طلاب في هذه الحالة.' : 'لا يوجد طلاب عندهم اختبار الآن.'}</div>`}
-      <p class="note">اضغط على مربع لعرض طلابه فقط، وعلى الطالب لفتح ملفه. «منذ» بالأحمر: ينتظر 3 أيام فأكثر.</p></div>`;
+      <p class="note">${HX.f ? 'اضغط على المربع نفسه مرة أخرى لإخفاء الأسماء، وعلى الطالب لفتح ملفه. «منذ» بالأحمر: ينتظر 3 أيام فأكثر.' : 'اضغط على مربع لعرض أسماء طلابه.'}</p></div>`;
   $$('[data-hx]', box).forEach(b => b.onclick = () => { HX.f = HX.f === b.dataset.hx ? '' : b.dataset.hx; draw(); });
   $$('[data-stu]', box).forEach(tr => tr.onclick = () => studentFile(tr.dataset.stu)); };
   draw();
@@ -1238,7 +1290,7 @@ SECTIONS.exams = el => {
   EX.tab = 'stages';
   if (EX.edit) { const sid = EX.edit, tab = EX.editTab || 'settings'; EX.edit = null;
     el.innerHTML = `${secHead('محرر الاختبار', 'الإعدادات والأسئلة والاستيراد من الإكسل والمعاينة', 'amber', `<button class="btn ghost sm" id="back">‹ كل الاختبارات</button>`)}
-      <iframe class="plan-frame" id="ef" src="exam.html?v=20261223v&embed=1&${String(sid).startsWith('adm:') ? (sid === 'adm:new' ? 'admission=1' : 'exam=' + encodeURIComponent(sid.slice(4))) : 'stage=' + encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
+      <iframe class="plan-frame" id="ef" src="exam.html?v=20261223w&embed=1&${String(sid).startsWith('adm:') ? (sid === 'adm:new' ? 'admission=1' : 'exam=' + encodeURIComponent(sid.slice(4))) : 'stage=' + encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#ef'), fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
     f.onload = () => { fit(); try { new ResizeObserver(fit).observe(f.contentDocument.body); } catch (e) {} };
@@ -2022,7 +2074,7 @@ SECTIONS.plans = async el => {
   const edit = SECTIONS.plans.edit, tab = SECTIONS.plans.tab; SECTIONS.plans.edit = null; SECTIONS.plans.tab = null;
   if (edit) {
     el.innerHTML = `${secHead(edit === 'new' ? 'خطة جديدة' : tab === 'assign' ? 'إضافة طلاب للخطة' : 'تعديل الخطة', 'التعديلات لا تؤثر على ما رُصد سابقًا', 'gold', `<button class="btn ghost sm" id="back">رجوع لقائمة الخطط</button>`)}
-      <iframe class="plan-frame" id="pf" src="plans.html?v=20261223v&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
+      <iframe class="plan-frame" id="pf" src="plans.html?v=20261223w&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#pf');
     const fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
