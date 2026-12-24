@@ -202,7 +202,11 @@ async function boot() {
   const { data: { session } } = await db.auth.getSession();
   if (!session) { if (EMBED) { $('#app').innerHTML = '<div class="empty">انتهت الجلسة. أعد الدخول من صفحة الدخول.</div>'; return; } return renderLogin(); }
   const { data: me } = await db.from('users').select('id, name, role').eq('id', session.user.id).maybeSingle();
-  if (!me || me.role !== 'admin') { renderLogin('هذه الصفحة للمشرف فقط.'); return; }
+  if (!me || !['admin', 'staff'].includes(me.role)) { renderLogin('هذه الصفحة للمشرف ولأعضاء الإدارة.'); return; }
+  if (me.role === 'staff') { const { data: acc } = await db.rpc('my_access');
+    if (!acc?.active || acc.perms?.plans !== 'edit') { $('#app').innerHTML = '<div class="empty">ليس لك صلاحية «تعديل» في «خطط البرامج». يضيفها المشرف لمجموعة صلاحياتك من «الحسابات والصلاحيات».</div>'; return; }
+    // من نطاقه خطط محددة لا ينشئ خطة جديدة (لا تدخل في نطاقه)
+    S.noNew = !!acc.plan_ids; }
   S.user = me;
   $('#who').textContent = me.name;
   $('#logout').hidden = false;
@@ -254,6 +258,7 @@ async function openPlan(id) {
 }
 const logoPath = u => { const i = String(u || '').indexOf('/branding/'); return i < 0 ? null : decodeURIComponent(u.slice(i + 10).split('?')[0]); };
 function startNew() {
+  if (S.noNew) { toast('إنشاء خطة جديدة لمن نطاقه كل الخطط فقط. اطلب من المشرف إنشاءها أو توسيع نطاقك.', true); if (!S.plan && S.plans.length) openPlan(S.plans[0].id); return; }
   S.plan = blankPlan();
   S.savedLogo = null;
   S.cols = [
@@ -271,7 +276,7 @@ function render() {
   const P = S.plan;
   $('#app').innerHTML = `<div class="layout"${EMBED ? ' style="grid-template-columns:minmax(0,1fr);padding:0"' : ''}>
     <aside class="card grid"${EMBED ? ' hidden' : ''}>
-      <div class="row"><h3>الخطط</h3><button class="btn sm gold" type="button" id="newPlan">+ خطة جديدة</button></div>
+      <div class="row"><h3>الخطط</h3>${S.noNew ? '' : '<button class="btn sm gold" type="button" id="newPlan">+ خطة جديدة</button>'}</div>
       <div class="plans-list">${S.plans.map(p => `<button type="button" data-open="${p.id}" aria-current="${P && p.id === P.id}">${esc(p.name)}<small>${esc(p.book_name || '')} · ${p.status === 'active' ? 'مفعّلة' : p.status === 'archived' ? 'مؤرشفة' : 'مسودة'}</small></button>`).join('') || '<p class="muted small">لا توجد خطط بعد.</p>'}</div>
       <p class="hint">الخطة هي طريقة البرنامج: أعمدتها، ولمن تظهر، وأيام التسميع، وقواعد التنبيه والإنذار. أنشئها ثم أسندها للطلاب.</p>
     </aside>

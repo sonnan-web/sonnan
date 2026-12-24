@@ -231,7 +231,9 @@ async function boot() {
   const { data: { session } } = await db.auth.getSession();
   if (!session) { $('#app').innerHTML = '<div class="empty">انتهت الجلسة. أعد الدخول من صفحة الدخول.</div>'; return; }
   const { data: me } = await db.from('users').select('id, name, role').eq('id', session.user.id).maybeSingle();
-  if (!me || me.role !== 'admin') { $('#app').innerHTML = '<div class="empty">هذه الصفحة للمشرف فقط.</div>'; return; }
+  if (!me || !['admin', 'staff'].includes(me.role)) { $('#app').innerHTML = '<div class="empty">هذه الصفحة للمشرف ولأعضاء الإدارة.</div>'; return; }
+  if (me.role === 'staff') { const { data: acc } = await db.rpc('my_access');
+    if (!acc?.active || acc.perms?.exams !== 'edit') { $('#app').innerHTML = '<div class="empty">ليس لك صلاحية «تعديل» في «نماذج الاختبارات». يضيفها المشرف لمجموعة صلاحياتك من «الحسابات والصلاحيات».</div>'; return; } }
   S.user = me; $('#who').textContent = me.name;
   const [pl, st, ex, qc] = await Promise.all([db.from('program_plans').select('id, name, status, workdays').neq('status', 'archived').order('created_at'), db.from('plan_stages').select('*').order('seq'), db.from('exams').select('*'), db.from('exam_questions').select('exam_id')]);
   S.plans = pl.data || []; S.stages = st.data || []; (ex.data || []).forEach(e => S.exams[e.stage_id] = e); (qc.data || []).forEach(q => S.qcount[q.exam_id] = (S.qcount[q.exam_id] || 0) + 1);
