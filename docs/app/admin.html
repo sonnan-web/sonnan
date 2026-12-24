@@ -21,15 +21,15 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261224a">
+<link rel="stylesheet" href="app.css?v=20261224b">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="app.js?v=20261224a"></script>
-<link rel="stylesheet" href="intro.css?v=20261224a">
-<script src="intro.js?v=20261224a"></script>
-<script src="admissions.js?v=20261224a"></script>
-<script src="accounts.js?v=20261224a"></script>
-<script src="audit.js?v=20261224a"></script>
+<script src="app.js?v=20261224b"></script>
+<link rel="stylesheet" href="intro.css?v=20261224b">
+<script src="intro.js?v=20261224b"></script>
+<script src="admissions.js?v=20261224b"></script>
+<script src="accounts.js?v=20261224b"></script>
+<script src="audit.js?v=20261224b"></script>
 <style>
 .plan-frame{width:100%;min-height:80vh;border:0;border-radius:12px;background:transparent}
 .cols-chart{display:flex;gap:3px;height:150px;align-items:stretch;overflow-x:auto;padding-bottom:2px}
@@ -1115,12 +1115,14 @@ async function studentFile(id) {
     <div class="card c-teal"><div class="minis">${mini(MTk ? 'المنجز من ' + MTk.name : 'المنجز', fmtNum(st.memorized, 1) + (MTk?.unit ? '<em>' + esc(MTk.unit) + '</em>' : ''), 'green')}${mini('مستوى الإنجاز', mm?.ach == null ? (st.pct == null ? '—' : st.pct + '٪') : Math.round(+mm.ach) + '٪', 'teal', mm?.ach_total ? `${mm.ach_days} من ${mm.ach_due} مستحق حتى أمس` : '')}${mini('الختم المتوقع', A.finishText(fin), 'gold', mm?.ach_left ? `باقي ${mm.ach_left} حتى الختم` : '')}${mini('الالتزام', mm?.iltizam == null ? '—' : Math.round(+mm.iltizam) + '٪', 'green')}${mini('الضبط', mm?.dabt == null ? '—' : Math.round(+mm.dabt) + '٪', 'blue')}${mini('أيام التعثر', fmtNum(mm?.stumbles ?? st.absences), 'red', sbi && sbi.sev >= 2 ? sbi.label : sbi?.window ? `${sbi.inWin} في ${sbi.window}` : '')}</div></div>
     ${P ? `<div class="card c-teal"><div class="head"><h3>تقويم الشهر</h3><div class="row" style="gap:4px"><button class="btn ghost sm" id="smPrev" type="button">‹ السابق</button><b id="smLbl" class="small"></b><button class="btn ghost sm" id="smNext" type="button">التالي ›</button></div></div>
       <div class="hint" style="margin-bottom:6px">لكل يوم شارتان: «تسميع» لحالة رصد المعلم، و«واجب» لحالة تنفيذ الطالب. اضغط على اليوم للتفاصيل.</div><div id="smCal"></div></div>` : '<div class="card c-teal"><h3>تقويم الشهر</h3><div class="empty">الطالب غير مسند إلى خطة، فلا يوجد له تقويم. أسنده من «خطط البرامج» ← «إضافة طلاب».</div></div>'}
+    <div class="card c-orange"><div class="head"><h3>سجل الإجراءات</h3><span class="hint">كل تواصل مع الطالب: ما كان عليه، وما أُرسل له، ورده، وكيف أُغلق</span></div><div id="sdActs"><div class="loading">جارٍ التحميل…</div></div></div>
     <div class="card"><dl class="dl"><dt>البريد</dt><dd dir="ltr" style="text-align:right">${esc(s.email || '')}</dd><dt>الجوال</dt><dd dir="ltr" style="text-align:right">${esc(s.phone || '—')}</dd><dt>المعلم</dt><dd>${esc(s.teacher)}</dd><dt>الفترة</dt><dd>${esc(s.room)}</dd><dt>الخطة</dt><dd>${esc(s.plan)}</dd></dl></div>
     <div class="card c-green"><h3>آخر الرصد</h3><div class="tbl-wrap" style="margin-top:8px;max-height:300px"><table><thead><tr><th>التاريخ</th><th>الحالة</th><th>${esc(MTk?.name || 'المهمة الأساسية')}</th><th>الدرجة</th><th>المعلم</th></tr></thead><tbody>
       ${recs.map(r => `<tr><td>${A.greg(r.rec_date)}</td><td>${statusPill(r.status)}</td><td>${r.memo_from ? +r.memo_from + '–' + +r.memo_to : '—'}</td><td>${r.score != null ? fmtNum(r.score, 2) : '—'}</td><td>${esc(D.teacherById[r.teacher_id]?.name || '—')}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">لا يوجد</td></tr>'}</tbody></table></div></div>
     ${canAudit ? '<div class="card c-blue"><h3>سجل النشاط على الطالب</h3><p class="hint" style="margin:4px 0 8px">كل إضافة وتعديل وحذف تم عليه ومن قام به، ومن فتح ملفه.</p><div id="sdAudit"></div></div>' : ''}`, root => {
     if (canAudit && window.Audit) Audit.mount($('#sdAudit', root), auditCtx({ student: s.id, compact: true, state: {}, onOpenFull: sid => { closeDrawer(); AUD.studentQ = D.studentById[sid]?.name || ''; AUD.from = A.addDays(TODAY, -364); location.hash = '#audit'; route(); } })).catch(e => { $('#sdAudit', root).innerHTML = `<div class="error">${esc(e.message || e)}</div>`; });
     $('#qEdit', root).onclick = () => studentForm(s);
+    studentActs($('#sdActs', root), s).catch(e => { const b = $('#sdActs', root); if (b) b.innerHTML = `<p class="hint">تعذّر تحميل الإجراءات: ${esc(e.message)}</p>`; });
     $('#qBack', root) && ($('#qBack', root).onclick = async () => { if (!await confirmBox(`إعادة «${s.name}» للانتظام وتفعيل دخوله؟ بعدها أسند له خطته من «خطط البرامج» وغرفته من «الفترات».`, 'إعادة')) return;
       const { error } = await db.rpc('reactivate_student', { p_student: s.id }); if (error) return toast(error.message, true); toast('أُعيد للانتظام. أسند له الخطة والغرفة.'); closeDrawer(); await loadCore(); route(); });
     if (!P) return;
@@ -1130,6 +1132,31 @@ async function studentFile(id) {
     $('#smNext', root).onclick = () => { month = shift(1); show(); };
     show();
   });
+}
+// سجل إجراءات الطالب في ملفه: كل حالة بتواصلاتها، الأحدث أولًا
+async function studentActs(box, s) {
+  const { data: fa, error } = await db.from('follow_up_actions').select('*').eq('student_id', s.id).order('case_date', { ascending: false }).order('created_at', { ascending: false });
+  if (error) throw error; if (!box.isConnected) return;
+  if (!fa?.length) { box.innerHTML = '<div class="empty">لم يُتخذ مع الطالب أي إجراء.</div>'; return; }
+  const { data: fc, error: e2 } = await db.from('follow_up_contacts').select('*').in('action_id', fa.map(f => f.id)).order('created_at');
+  if (e2) throw e2; if (!box.isConnected) return;
+  const by = {}; (fc || []).forEach(c => (by[c.action_id] ||= []).push(c));
+  const txt = (label, t, bg) => t ? `<div class="small" style="white-space:pre-line;margin-top:4px${bg ? ';background:#f3f7f7;border-radius:8px;padding:6px 8px' : ''}"><b>${label}</b> ${esc(t)}</div>` : '';
+  const nContacts = fa.reduce((n, f) => n + (f.contact_date ? 1 : 0) + (by[f.id] || []).length, 0);
+  box.innerHTML = `<div class="hint" style="margin-bottom:8px">${fmtNum(fa.length)} حالة · ${fmtNum(nContacts)} تواصل</div>` + fa.map(f => {
+    // التواصل الأول القديم المحفوظ في الحالة نفسها، ثم سجل التواصل
+    const log = [...(f.contact_date ? [{ contact_date: f.contact_date, method: f.contact_method, summary: f.action_summary, reply: f.student_reply, reason: f.reason }] : []), ...(by[f.id] || [])];
+    const closed = !!f.closed_at, closeTxt = closed ? [f.close_reason, f.outcome && !log.some(x => x.summary === f.outcome) ? f.outcome : ''].filter(Boolean).join(' — ') : '';
+    return `<div class="hist" style="border-inline-start:4px solid var(--${closed ? 'slate' : 'orange'});padding-inline-start:10px;margin-bottom:10px">
+      <div class="row"><b>حالة ${A.greg(f.case_date)}</b><span class="pill ${stCls(f)}">${esc(stTxt(f))}</span><button class="btn ghost sm" type="button" data-case="${f.id}">فتح الحالة</button></div>
+      ${f.reason ? `<div class="small muted">${esc(f.reason)}</div>` : ''}
+      ${log.map((x, i) => `<div style="margin-top:8px;padding-top:6px;border-top:1px dashed var(--line)">
+        <div class="small"><b>${i + 1}. ${x.contact_date ? A.greg(x.contact_date) : '—'}</b> · ${esc(x.method || '—')}${x.created_by && D.userById[x.created_by] ? ` · <span class="muted">${esc(D.userById[x.created_by].name)}</span>` : ''}</div>
+        ${x.reason && x.reason !== f.reason ? txt('ما كان عليه:', x.reason) : ''}
+        ${txt('ما أُرسل له:', x.summary)}
+        ${x.reply ? txt('رده:', x.reply, true) : '<div class="hint" style="margin-top:4px">لا رد</div>'}</div>`).join('') || '<div class="hint" style="margin-top:6px">لا تواصل بعد.</div>'}
+      ${closed ? `<div class="small" style="margin-top:8px;color:var(--slate)"><b>الإغلاق:</b> ${A.greg(riyDate(f.closed_at))}${closeTxt ? ' · ' + esc(closeTxt) : ''}</div>` : ''}</div>`; }).join('');
+  $$('[data-case]', box).forEach(b => b.onclick = () => caseDrawer({ f: fa.find(f => f.id === b.dataset.case), s }));
 }
 const KIND = { alert: 'تنبيه', warning: 'إنذار', dismissal: 'إحالة للفصل' };
 const leavePill = st => `<span class="pill ${{ pending: 'warn', approved: 'ok', rejected: 'bad', cancelled: 'plain' }[st]}">${{ pending: 'بانتظار القرار', approved: 'مقبول', rejected: 'مرفوض', cancelled: 'ملغى' }[st]}</span>`;
@@ -1290,7 +1317,7 @@ SECTIONS.exams = el => {
   EX.tab = 'stages';
   if (EX.edit) { const sid = EX.edit, tab = EX.editTab || 'settings'; EX.edit = null;
     el.innerHTML = `${secHead('محرر الاختبار', 'الإعدادات والأسئلة والاستيراد من الإكسل والمعاينة', 'amber', `<button class="btn ghost sm" id="back">‹ كل الاختبارات</button>`)}
-      <iframe class="plan-frame" id="ef" src="exam.html?v=20261224a&embed=1&${String(sid).startsWith('adm:') ? (sid === 'adm:new' ? 'admission=1' : 'exam=' + encodeURIComponent(sid.slice(4))) : 'stage=' + encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
+      <iframe class="plan-frame" id="ef" src="exam.html?v=20261224b&embed=1&${String(sid).startsWith('adm:') ? (sid === 'adm:new' ? 'admission=1' : 'exam=' + encodeURIComponent(sid.slice(4))) : 'stage=' + encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#ef'), fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
     f.onload = () => { fit(); try { new ResizeObserver(fit).observe(f.contentDocument.body); } catch (e) {} };
@@ -2091,7 +2118,7 @@ SECTIONS.plans = async el => {
   const edit = SECTIONS.plans.edit, tab = SECTIONS.plans.tab; SECTIONS.plans.edit = null; SECTIONS.plans.tab = null;
   if (edit) {
     el.innerHTML = `${secHead(edit === 'new' ? 'خطة جديدة' : tab === 'assign' ? 'إضافة طلاب للخطة' : 'تعديل الخطة', 'التعديلات لا تؤثر على ما رُصد سابقًا', 'gold', `<button class="btn ghost sm" id="back">رجوع لقائمة الخطط</button>`)}
-      <iframe class="plan-frame" id="pf" src="plans.html?v=20261224a&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
+      <iframe class="plan-frame" id="pf" src="plans.html?v=20261224b&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#pf');
     const fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
