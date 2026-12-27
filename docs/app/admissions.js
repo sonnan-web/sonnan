@@ -622,7 +622,7 @@
       const wa = 'https://wa.me/' + encodeURIComponent(x.phone);
       const line = (l, v) => `<div class="row" style="justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--soft-line)"><span class="hint" style="font-size:12.5px">${l}</span><b style="text-align:left">${v}</b></div>`;
       A.drawer('طلب ' + x.code, `
-        <div class="card"><div class="head"><h3>${esc(x.name)}</h3><span class="pill ${(APP_ST[x.status] || [, 'plain'])[1]}">${esc(st)}</span></div>
+        <div class="card"><div class="head"><h3>${esc(x.name)}</h3><span id="axSt" class="pill ${(APP_ST[x.status] || [, 'plain'])[1]}">${esc(st)}</span></div>
           ${x.status_note ? `<div class="hintbox">${esc(x.status_note)}</div>` : ''}
           ${x.existing_user_id && x.status === 'new' ? (() => { const es = (ctx.D.students || []).find(v => v.user_id === x.existing_user_id);
             if (!es) return '<div class="hintbox" style="margin-top:6px">هذا البريد مسجّل لحساب موجود في المنصة. عند القبول يُستعمل حسابه نفسه وتبقى كلمة مروره القديمة.</div>';
@@ -641,13 +641,23 @@
           <button class="btn ghost sm" type="button" id="axSaveNote" style="margin-top:6px;justify-self:start">حفظ الملاحظة</button></div>
         ${x.status === 'new' ? `<div class="card c-green"><h3>قبول الطلب</h3>
           ${test && !test.passed ? `<div class="hintbox" style="margin-top:6px;border-color:#e0b4b4">لم ينجح هذا المتقدم في اختبار القبول${test.v === -1 ? ' (لم يبدأه بعد)' : ''}. يمكنك قبوله مع ذلك إن رأيتِ.</div>` : ''}
-          <p class="hint" style="margin-top:4px">ينشئ حساب الطالب ويسنده للمعلم والفترة والخطة كما في «إضافة طالب». بعد القبول تختار كيف تبلغه: إشعار في حسابه، أو بالبريد، أو برسالة واتساب.</p>
+          <p class="hint" style="margin-top:4px">ينشئ حساب الطالب ويسنده للمعلم والفترة والخطة كما في «إضافة طالب»، ثم يبلغه بالطريقة التي تختارها هنا.</p>
           <div class="g2" style="margin-top:8px">
             <label class="f">الفترة <span class="hint">${x.room_id ? 'اختيار المتقدم محدد مسبقًا' : 'لم يختر المتقدم فترة بعد'}</span><select id="axRoom"><option value="">— بلا فترة —</option></select></label>
             <div class="f">المعلم <span class="hint">يتحدد تلقائيًا من الفترة</span><div id="axTeacher" style="padding:10px 12px;border:1px solid var(--line,#dde3e5);border-radius:10px;background:#f6f8f8;font-weight:700">—</div></div>
             <label class="f">تاريخ البدء في الخطة<input type="date" id="axStart"></label>
           </div>
-          <button class="btn ok" type="button" id="axAccept" style="margin-top:8px">قبول وإنشاء الحساب</button></div>` : ''}
+          <div id="aqBox"><h3 style="margin-top:12px;font-size:14px">كيف تبلغه بالقبول؟</h3>
+          <div class="row" style="justify-content:flex-start;gap:14px;flex-wrap:wrap;margin-top:6px">
+            <label class="small"><input type="checkbox" id="aqInbox"> إشعار في حسابه في المنصة</label>
+            <label class="small"><input type="checkbox" id="aqMail"${x.email ? '' : ' disabled'}> بالبريد الإلكتروني</label>
+            <label class="small"><input type="checkbox" id="aqWa"${x.phone ? '' : ' disabled'}> رسالة واتساب</label></div>
+          <details style="margin-top:6px"><summary class="small" style="cursor:pointer;color:var(--blue,#1d5f8a)">معاينة الرسالة وتعديلها</summary>
+            <textarea id="aqMsg" rows="6" style="margin-top:6px">${esc(acceptMsgOf(x, plan))}</textarea>
+            <p class="hint">تُحدَّث الرسالة تلقائيًا بعد القبول بحسب حساب الطالب، إلا إذا عدّلتها هنا.</p></details>
+          <button class="btn ok" type="button" id="axAccept" style="margin-top:8px">قبول وإبلاغ الطالب</button>
+          <div id="aqConfirm" hidden class="hintbox" style="margin-top:8px"></div></div>
+          <div id="aqDone" hidden style="margin-top:8px"></div></div>` : ''}
         ${x.status === 'accepted' ? `<div class="card c-green"><h3>مقبول</h3><div style="margin-top:6px">
           ${line('تاريخ القبول', esc(A.greg(atMakkah(x.accepted_at))))}${line('يبدأ في الخطة', x.start_date ? esc(A.hijri(x.start_date) + ' · ' + A.greg(x.start_date)) : '—')}
           ${line('الفترة', esc(ctx.D.roomById?.[x.room_id]?.name || '—'))}
@@ -710,17 +720,56 @@
             roomSel.innerHTML = '<option value="">— بلا فترة —</option>' + list.map(r => `<option value="${esc(r.id)}"${r.left != null && r.left <= 0 && r.id !== x.room_id ? ' disabled' : ''}>${esc(r.name)}${r.left != null ? ` (متبقٍ ${Math.max(0, r.left)})` : ''}</option>`).join('');
             roomSel.value = x.room_id || ''; showT();
           });
-          acc.onclick = async () => {
-            if (!await A.confirmBox(`قبول ${x.name} وإنشاء حسابه طالبًا؟`, 'قبول', false)) return;
-            acc.disabled = true;
+          const PREF = 'axNotifyPref', pref = (() => { try { return JSON.parse(localStorage.getItem(PREF)) || {}; } catch (e) { return {}; } })();
+          const ckIn = $('#aqInbox', root), ckMail = $('#aqMail', root), ckWa = $('#aqWa', root), msgIn = $('#aqMsg', root), cf = $('#aqConfirm', root);
+          ckIn.checked = pref.inbox ?? true; ckMail.checked = !ckMail.disabled && (pref.mail ?? false); ckWa.checked = !ckWa.disabled && (pref.wa ?? true);
+          let edited = false; msgIn.addEventListener('input', () => { edited = true; });
+          const ways = () => [ckIn.checked && 'إشعار في حسابه', ckMail.checked && 'البريد', ckWa.checked && 'الواتساب'].filter(Boolean);
+          acc.onclick = () => {
+            const w = ways();
+            cf.hidden = false; acc.hidden = true;
+            cf.innerHTML = `قبول <b>${esc(x.name)}</b> وإنشاء حسابه طالبًا، ${w.length ? 'وإبلاغه عبر: <b>' + w.join('، ') + '</b>' : '<b>دون إبلاغه</b>'}؟
+              <div class="row" style="justify-content:flex-start;gap:6px;margin-top:8px"><button class="btn ok sm" type="button" id="aqYes">تأكيد القبول</button><button class="btn ghost sm" type="button" id="aqNo">تراجع</button></div>`;
+            $('#aqNo', root).onclick = () => { cf.hidden = true; acc.hidden = false; };
+            $('#aqYes', root).onclick = () => go();
+          };
+          const go = async () => {
+            const inbox = ckIn.checked, mail = ckMail.checked, wa = ckWa.checked;
+            try { localStorage.setItem(PREF, JSON.stringify({ inbox, mail, wa })); } catch (e) { /* التفضيل اختياري */ }
+            // نافذة الواتساب تُفتح الآن (مع الضغطة) حتى لا يمنعها المتصفح، ثم يوضع فيها الرابط بعد القبول
+            const waWin = wa ? window.open('', '_blank') : null;
+            $('#aqYes', root).disabled = true; $('#aqNo', root).disabled = true;
             const { data, error } = await db.rpc('admission_accept', { p_app: x.id, p_room: roomSel.value || null, p_teacher: teacherOfRoom(roomSel.value) || null, p_start: startIn.value || null });
-            if (error) { acc.disabled = false; return toast(arMsg(error), true); }
-            toast(data.account_new ? 'قُبل الطالب. أبلغه بالقبول من الأسفل ليضع كلمة المرور' : 'قُبل الطالب على حسابه السابق. أبلغه بالقبول من الأسفل');
-            A.closeDrawer();
+            if (error) { if (waWin) waWin.close(); cf.hidden = true; acc.hidden = false; return toast(arMsg(error), true); }
+            const fresh = (await db.from('applications').select('*').eq('id', x.id).single()).data || { ...x, account_new: data.account_new };
+            const msg = (edited ? msgIn.value : acceptMsgOf(fresh, plan)).trim();
+            const res = [['ok', data.account_new ? 'قُبل الطالب وأُنشئ حسابه' : 'قُبل الطالب على حسابه السابق']];
+            if (inbox || mail) {
+              const { error: e2 } = await db.rpc('admission_notify', { p_app: x.id, p_inbox: inbox, p_email: mail, p_title: 'مبارك، قُبل طلبك في ' + plan, p_body: msg.replace(/^السلام عليكم[^\n]*\n/, ''), p_link: null });
+              if (e2) res.push(['bad', 'تعذّر إرسال الإشعار: ' + arMsg(e2)]);
+              else { if (inbox) res.push(['ok', 'أُرسل إشعار في حسابه']); if (mail) res.push(['ok', 'البريد في الطريق، يصل خلال دقائق']); }
+            }
+            const waUrl = 'https://wa.me/' + encodeURIComponent(String(x.phone || '').replace(/[^\d]/g, '')) + '?text=' + encodeURIComponent(msg);
+            if (wa) {
+              try { await navigator.clipboard.writeText(msg); } catch (e) { /* النسخ غير متاح؛ الرسالة مكتوبة في المحادثة */ }
+              if (waWin && !waWin.closed) { waWin.opener = null; waWin.location.href = waUrl; res.push(['ok', 'نُسخت الرسالة وفُتحت محادثة الواتساب']); }
+              else res.push(['warn', 'لم تُفتح محادثة الواتساب، اضغط الزر بالأسفل']);
+            }
+            if (!inbox && !mail && !wa) res.push(['warn', 'لم يُبلَّغ الطالب بعد']);
+            const accCard = acc.closest('.card');
+            roomSel.closest('.g2').hidden = true; accCard.querySelector('p.hint').hidden = true; accCard.querySelector('.hintbox')?.remove();
+            $('#aqBox', root).remove();
+            const stp = $('#axSt', root); if (stp) { stp.className = 'pill ' + APP_ST.accepted[1]; stp.textContent = APP_ST.accepted[0]; }
+            $('#axReject', root)?.closest('.card')?.remove();
+            const done = $('#aqDone', root); done.hidden = false;
+            done.innerHTML = res.map(([k, t]) => `<div style="padding:4px 0;font-weight:700;color:${k === 'ok' ? '#1f7a4d' : k === 'bad' ? '#b42318' : '#9a6a00'}">${k === 'ok' ? '✔' : '!'} ${esc(t)}</div>`).join('')
+              + `<div class="row" style="justify-content:flex-start;gap:6px;margin-top:8px;flex-wrap:wrap">${x.phone ? '<button class="btn ghost sm" type="button" id="aqWaAgain">' + (wa ? 'إعادة فتح الواتساب' : 'نسخ الرسالة وفتح واتساب') + '</button>' : ''}<button class="btn ghost sm" type="button" id="aqClose">إغلاق</button></div>`;
+            const again = $('#aqWaAgain', root); if (again) again.onclick = async () => { try { await navigator.clipboard.writeText(msg); toast('نُسخت الرسالة'); } catch (e) { /* اختياري */ } window.open(waUrl, '_blank', 'noopener'); };
+            $('#aqClose', root).onclick = () => A.closeDrawer();
+            toast('تم القبول');
+            // تحديث القائمة خلف النافذة دون إغلاقها
             if (ctx.reload) await ctx.reload();
             await applications(el, ctx);
-            const fresh = (await db.from('applications').select('*').eq('id', x.id).single()).data;
-            if (fresh) openApp({ x: fresh, plan, st: APP_ST.accepted[0], age });
           };
         }
       });
