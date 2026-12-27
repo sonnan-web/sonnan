@@ -22,12 +22,16 @@ function sectionGroups(NAV) {
 const permSummary = perms => { const v = Object.values(perms || {}); const e = v.filter(x => x === 'edit').length; return `يرى ${v.length} قسمًا${e ? `، ويعدّل ${e}` : '، مشاهدة فقط'}`; };
 
 async function section(el, ctx) {
-  const [lst, grp] = await Promise.all([db.rpc('staff_list'), db.from('access_roles').select('*').order('sort').order('name')]);
+  const [lst, grp, ext] = await Promise.all([db.rpc('staff_list'), db.from('access_roles').select('*').order('sort').order('name'), db.rpc('staff_extra_list')]);
   if (lst.error || grp.error) throw (lst.error || grp.error);
-  const users = lst.data || [], groups = grp.data || [];
+  const EXTRA = Object.fromEntries((ext.data || []).map(x => [x.user_id, x.perms_extra || {}]));
+  const users = (lst.data || []).map(u => ({ ...u, extra: EXTRA[u.user_id] || {} })), groups = grp.data || [];
+  const SG = sectionGroups(ctx.NAV), secLabel = Object.fromEntries(SG.flatMap(([, it]) => it));
   const plans = (ctx.D.plans || []).filter(p => p.status !== 'archived');
   const planName = id => plans.find(p => p.id === id)?.name || (ctx.D.plans || []).find(p => p.id === id)?.name || 'خطة محذوفة';
   const useCount = id => users.filter(u => u.role_id === id).length;
+  const LVN = { view: 'مشاهدة', edit: 'تعديل', none: 'ممنوع' };
+  const extraText = x => Object.entries(x || {}).map(([k, v]) => `${secLabel[k] || k}: ${LVN[v] || v}`).join('، ');
   const reload = () => section(el, ctx);
   const tabs = `<div class="seg" style="margin-bottom:12px">${[['users', `الحسابات (${users.length})`], ['groups', `مجموعات الصلاحيات (${groups.length})`]].map(([k, l]) => `<button type="button" data-acct="${k}" aria-pressed="${ST.tab === k}">${l}</button>`).join('')}</div>`;
   const head = `<div class="sec-h" style="--c:var(--blue)"><b>الحسابات والصلاحيات</b><span>حسابات الإدارة والمصححين والداعمين، وما يراه ويعدّله كل حساب</span>
@@ -36,7 +40,7 @@ async function section(el, ctx) {
   if (ST.tab === 'users') {
     const stOf = u => !u.is_active ? ['موقوف', 'bad'] : u.expires_on && u.expires_on < today() ? ['منتهي', 'plain'] : !u.role_id ? ['بلا مجموعة', 'warn'] : ['نشط', 'ok'];
     el.innerHTML = `${head}${tabs}
-      <div class="hintbox">كل حساب يأخذ صلاحياته من <b>مجموعة</b> تحددها له، ويمكن قصره على <b>خطط محددة</b>. التعديلات التي يقوم بها تظهر في «سجل النشاط».
+      <div class="hintbox">كل حساب يأخذ صلاحياته من <b>مجموعة</b> تحددها له، ويمكنك أن تزيده أو تنقصه في أقسام محددة من «صلاحيات خاصة بهذا الشخص»، وأن تقصره على <b>خطط محددة</b>. التعديلات التي يقوم بها تظهر في «سجل النشاط».
       <br><b>ملاحظة:</b> صاحب الحساب يدخل من صفحة الدخول نفسها، فيرى أقسام مجموعته داخل خططه فقط، ويعدّل فيما له فيه «تعديل». وكل ما يعدّله يظهر في «سجل النشاط».</div>
       <div class="card c-blue" id="acCard"><div class="head"><h3>الحسابات</h3></div><div id="acTbl"></div></div>`;
     const rows = users.map(u => ({ u, name: u.name, email: u.email, group: u.group_name || '—', plans: u.plan_ids ? u.plan_ids.map(planName).join('، ') : 'كل الخطط',
@@ -44,7 +48,7 @@ async function section(el, ctx) {
     if (!rows.length) $('#acTbl', el).innerHTML = '<p class="hint" style="padding:12px">لا توجد حسابات بعد. اضغط «+ حساب جديد».</p>';
     else dataTable($('#acTbl', el), { rows, sortKey: 'name', cols: [
       { key: 'name', label: 'الاسم' }, { key: 'email', label: 'البريد', html: r => `<span dir="ltr">${esc(r.email)}</span>` },
-      { key: 'group', label: 'المجموعة' }, { key: 'plans', label: 'الخطط' },
+      { key: 'group', label: 'المجموعة', html: r => esc(r.group) + (Object.keys(r.u.extra).length ? ` <span class="pill gold" title="${esc(extraText(r.u.extra))}">+ صلاحيات خاصة</span>` : '') }, { key: 'plans', label: 'الخطط' },
       { key: 'exp', label: 'ينتهي', html: r => r.exp ? esc(A.greg(r.exp)) : '<span class="hint">بلا مدة</span>' },
       { key: 'last', label: 'آخر دخول', html: r => r.last ? esc(A.greg(r.last.slice(0, 10))) : '<span class="hint">لم يدخل</span>' },
       { key: 'st', label: 'الحالة', html: r => { const [l, c] = stOf(r.u); return `<span class="pill ${c}">${l}</span>`; } },
@@ -55,7 +59,7 @@ async function section(el, ctx) {
     $('#acNew', el).onclick = () => userForm(null);
   } else {
     el.innerHTML = `${head}${tabs}
-      <div class="hintbox">المجموعة تحدد لكل قسم: <b>لا يرى</b> أو <b>مشاهدة</b> أو <b>تعديل</b>. تغيير المجموعة يسري على كل الحسابات المسندة إليها.</div>
+      <div class="hintbox">المجموعة تحدد لكل قسم: <b>لا يرى</b> أو <b>مشاهدة</b> أو <b>تعديل</b>. تغيير المجموعة يسري على كل الحسابات المسندة إليها، إلا ما خُصّص لشخص في «صلاحيات خاصة بهذا الشخص» فيبقى له.</div>
       <div class="g3" id="grList" style="align-items:stretch">${groups.map(g => `<div class="card c-blue" style="display:flex;flex-direction:column;gap:6px">
         <div class="row"><b style="font-size:15px">${esc(g.name)}</b>${g.hide_personal ? '<span class="pill gold">بلا بيانات شخصية</span>' : ''}</div>
         ${g.description ? `<div class="small" style="color:var(--muted)">${esc(g.description)}</div>` : ''}
@@ -81,6 +85,13 @@ async function section(el, ctx) {
       </div></div>
       <div class="card"><label class="f" for="uGroup">مجموعة الصلاحيات *<select id="uGroup"><option value="">— اختر —</option>${groups.map(g => `<option value="${g.id}"${g.id === g0 ? ' selected' : ''}>${esc(g.name)}</option>`).join('')}</select></label>
         <div class="small" id="uGInfo" style="margin-top:6px;color:var(--muted)"></div></div>
+      <div class="card"><details id="uXDet"${Object.keys(u?.extra || {}).length ? ' open' : ''}><summary style="cursor:pointer;font-weight:800">صلاحيات خاصة بهذا الشخص <span class="pill gold" id="uXCount"></span></summary>
+        <p class="hint" style="margin:6px 0">زِده أو أنقصه عن مجموعته في أقسام محددة. ما تتركه على «كالمجموعة» يتبع المجموعة ويتغيّر معها، وما تخصّصه هنا يبقى له ولو عدّلت المجموعة.</p>
+        <div id="uXList">${SG.map(([name, items]) => `<div class="pg"><div class="pg-h">${esc(name)}</div>${items.map(([k, l]) => `<div class="pr" data-xrow="${k}"><span>${esc(l)} <small class="hint" data-xg="${k}"></small></span>
+          <div class="seg sm">${[['', 'كالمجموعة'], ['none', 'ممنوع'], ['view', 'مشاهدة'], ['edit', 'تعديل']].filter(([v]) => !(v === 'edit' && VIEW_ONLY.has(k))).map(([v, t]) => `<button type="button" data-xk="${k}" data-xv="${v}">${t}</button>`).join('')}</div></div>`).join('')}</div>`).join('')}</div></details></div>
+      <style>.pg{border:1px solid var(--line);border-radius:10px;margin-bottom:8px;overflow:hidden}.pg-h{background:#F4F7F7;padding:6px 10px;font-weight:800;font-size:13px}
+        .pr{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 10px;border-top:1px solid var(--line);font-size:13px;flex-wrap:wrap}.pr.x{background:#FFF8E6}
+        .seg.sm button{padding:4px 10px;font-size:12px;min-height:0}</style>
       <div class="card"><b>الخطط التي يراها</b>
         <div class="seg" style="margin:8px 0"><button type="button" data-all="1" aria-pressed="${all}">كل الخطط</button><button type="button" data-all="0" aria-pressed="${!all}">خطط محددة</button></div>
         <div id="uPlans"${all ? ' hidden' : ''} style="display:grid;gap:6px">${plans.map(p => `<label class="opt"><input type="checkbox" data-plan="${p.id}"${sel.has(p.id) ? ' checked' : ''}> ${esc(p.name)}</label>`).join('')}</div>
@@ -90,7 +101,16 @@ async function section(el, ctx) {
         <p class="hint">بعد تاريخ الانتهاء يُمنع من الأقسام تلقائيًا.</p></div>
       <p class="error" id="uErr" hidden></p>
       <button class="btn" id="uSave">${isNew ? 'إنشاء الحساب' : 'حفظ التعديلات'}</button>`, root => {
-      const info = () => { const g = groups.find(x => x.id === $('#uGroup', root).value); $('#uGInfo', root).textContent = g ? `${g.description ? g.description + ' · ' : ''}${permSummary(g.perms)}${g.hide_personal ? ' · بلا بيانات شخصية' : ''}` : ''; };
+      const extra = { ...(u?.extra || {}) };
+      const paintX = () => {
+        const g = groups.find(x => x.id === $('#uGroup', root).value), gp = g?.perms || {};
+        $$('[data-xk]', root).forEach(b => b.setAttribute('aria-pressed', (extra[b.dataset.xk] || '') === b.dataset.xv));
+        $$('[data-xg]', root).forEach(x => { const v = gp[x.dataset.xg]; x.textContent = '· في المجموعة: ' + (v ? LVN[v] : 'لا يرى'); });
+        $$('[data-xrow]', root).forEach(r => r.classList.toggle('x', !!extra[r.dataset.xrow]));
+        const n = Object.keys(extra).length; $('#uXCount', root).textContent = n ? n + ' قسم' : ''; $('#uXCount', root).hidden = !n;
+      };
+      $$('[data-xk]', root).forEach(b => b.onclick = () => { b.dataset.xv ? extra[b.dataset.xk] = b.dataset.xv : delete extra[b.dataset.xk]; paintX(); });
+      const info = () => { const g = groups.find(x => x.id === $('#uGroup', root).value); $('#uGInfo', root).textContent = g ? `${g.description ? g.description + ' · ' : ''}${permSummary(g.perms)}${g.hide_personal ? ' · بلا بيانات شخصية' : ''}` : ''; paintX(); };
       $('#uGroup', root).onchange = info; info();
       let allP = all;
       $$('[data-all]', root).forEach(b => b.onclick = () => { allP = b.dataset.all === '1'; $$('[data-all]', root).forEach(x => x.setAttribute('aria-pressed', x === b)); $('#uPlans', root).hidden = allP; });
@@ -104,8 +124,9 @@ async function section(el, ctx) {
         if (!$('#uGroup', root).value) return err('اختر مجموعة الصلاحيات');
         if (pids && !pids.length) return err('اختر خطة واحدة على الأقل، أو «كل الخطط»');
         const b = $('#uSave', root); b.disabled = true;
-        const { error } = await db.rpc('staff_save', { p_user: u?.user_id || null, p_name: $('#uName', root).value, p_email: App.cleanEmail($('#uEmail', root).value), p_phone: $('#uPhone', root).value,
+        const { data: uid, error } = await db.rpc('staff_save', { p_user: u?.user_id || null, p_name: $('#uName', root).value, p_email: App.cleanEmail($('#uEmail', root).value), p_phone: $('#uPhone', root).value,
           p_password: pw || null, p_role_id: $('#uGroup', root).value, p_plan_ids: pids, p_expires: $('#uExp', root).value || null, p_note: $('#uNote', root).value });
+        if (!error) { const r2 = await db.rpc('staff_set_extra', { p_user: uid || u?.user_id, p_extra: extra }); if (r2.error) { b.disabled = false; return err('حُفظ الحساب، وتعذّر حفظ الصلاحيات الخاصة: ' + arMsg(r2.error)); } }
         b.disabled = false;
         if (error) return err(arMsg(error));
         closeDrawer(); toast(isNew ? 'أُنشئ الحساب' : 'حُفظت التعديلات');
@@ -131,7 +152,7 @@ async function section(el, ctx) {
 
   // ===== محرر المجموعة =====
   function groupForm(g) {
-    const isNew = !g?.id, perms = { ...(g?.perms || {}) }, SG = sectionGroups(ctx.NAV);
+    const isNew = !g?.id, perms = { ...(g?.perms || {}) };
     drawer(isNew ? 'مجموعة صلاحيات جديدة' : 'تعديل المجموعة: ' + g.name, `
       <div class="card"><div class="g2"><label class="f" for="gName">اسم المجموعة *<input id="gName" type="text" maxlength="60" value="${esc(g?.name || '')}"></label>
         <label class="f" for="gDesc">وصف مختصر<input id="gDesc" type="text" maxlength="140" value="${esc(g?.description || '')}"></label></div>
@@ -142,6 +163,7 @@ async function section(el, ctx) {
       <style>.pg{border:1px solid var(--line);border-radius:10px;margin-bottom:8px;overflow:hidden}.pg-h{background:#F4F7F7;padding:6px 10px;font-weight:800;font-size:13px}
         .pr{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 10px;border-top:1px solid var(--line);font-size:13px;flex-wrap:wrap}
         .seg.sm button{padding:4px 10px;font-size:12px;min-height:0}</style>
+      ${(() => { const xs = users.filter(x => x.role_id === g?.id && Object.keys(x.extra).length); return xs.length ? `<div class="hintbox">لهؤلاء صلاحيات خاصة تبقى كما هي مهما عدّلت المجموعة: ${xs.map(x => `<b>${esc(x.name)}</b> (${esc(extraText(x.extra))})`).join('؛ ')}</div>` : ''; })()}
       <p class="error" id="gErr" hidden></p>
       <button class="btn" id="gSave">${isNew ? 'إنشاء المجموعة' : 'حفظ'}</button>`, root => {
       const paint = () => $$('[data-k]', root).forEach(b => b.setAttribute('aria-pressed', (perms[b.dataset.k] || '') === b.dataset.v));
