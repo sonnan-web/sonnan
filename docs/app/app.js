@@ -585,7 +585,7 @@
     if (P && P.recitation_mode !== 'none') tracks.push({ key: 'recitation', label: 'التسميع', who: 'المعلم', levels: lv('recitation') });
     if (P && P.student_execution === 'counts') tracks.push({ key: 'execution', label: 'التنفيذ', who: 'الطالب', levels: lv('execution') });
     tracks.forEach(t => t.configured = t.levels.length > 0);
-    return { period: R.period || 'month', days: num(R.period_days) || 7, start: null, leaveMax: num(R.leave_max ?? R.leave_max_month), makeup: num(R.makeup_within_days), leaveMakeup: num(R.leave_makeup_days), keepStumble: R.makeup_keeps_stumble === 'true', tracks };
+    return { period: R.period || 'month', days: num(R.period_days) || 7, start: null, leaveMax: num(R.leave_max ?? R.leave_max_month), execLeaveMax: num(R.exec_leave_max), makeup: num(R.makeup_within_days), leaveMakeup: num(R.leave_makeup_days), keepStumble: R.makeup_keeps_stumble === 'true', tracks };
   }
   const MONTH_FMT = new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn', { month: 'long', year: 'numeric', timeZone: 'UTC' });
   // المدة التي يقع فيها اليوم d، أو مدة سابقة (offset سالب)
@@ -702,6 +702,10 @@
     const list = stageStatus({ P, stages, exams, attempts, assign: { ...assign, holds }, recs: rc || [], progress });
     const m = (pc || [])[0] || { iltizam: null, dabt: null };
     box.innerHTML = stagePanelHtml(list, m, P);
+    // إشارة للمعلم: استأذن الطالب اليوم من صفحته عن التنفيذ (التسميع على حاله)
+    if (P.student_execution === 'counts') db.from('exec_leaves').select('id').eq('student_id', stu.id).eq('leave_date', todayMakkah()).is('cancelled_at', null).limit(1).then(({ data }) => {
+      if (data?.length && box.isConnected) box.insertAdjacentHTML('afterbegin', '<div class="note" style="border-inline-start:3px solid var(--violet);margin-bottom:8px">الطالب مستأذن اليوم عن <b>التنفيذ</b> من صفحته. الاستئذان عن التسميع منفصل، ويسجّله المعلم «مستأذن» إن رأى ذلك.</div>');
+    }, () => {});
     $$('[data-oral]', box).forEach(b => b.onclick = () => { const x = list.find(y => y.e?.id === b.dataset.oral); if (x) oralExam(stu, x.e, () => studentPanel(box, stu, assign, P)); });
   }
   // لوحة مراحل الطالب (للمعلم والمشرف عند اختياره للرصد)

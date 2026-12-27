@@ -21,15 +21,15 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261224d">
+<link rel="stylesheet" href="app.css?v=20261227a">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="app.js?v=20261224d"></script>
-<link rel="stylesheet" href="intro.css?v=20261224d">
-<script src="intro.js?v=20261224d"></script>
-<script src="admissions.js?v=20261224d"></script>
-<script src="accounts.js?v=20261224d"></script>
-<script src="audit.js?v=20261224d"></script>
+<script src="app.js?v=20261227a"></script>
+<link rel="stylesheet" href="intro.css?v=20261227a">
+<script src="intro.js?v=20261227a"></script>
+<script src="admissions.js?v=20261227a"></script>
+<script src="accounts.js?v=20261227a"></script>
+<script src="audit.js?v=20261227a"></script>
 <style>
 .plan-frame{width:100%;min-height:80vh;border:0;border-radius:12px;background:transparent}
 .cols-chart{display:flex;gap:3px;height:150px;align-items:stretch;overflow-x:auto;padding-bottom:2px}
@@ -1190,6 +1190,21 @@ SECTIONS.leaves = async el => {
     after: root => { $$('.lv-det', root).forEach(d => d.onclick = () => d.classList.toggle('open')); $$('[data-ap]', root).forEach(b => b.onclick = () => decideLeave(b.dataset.ap, 'approved')); $$('[data-rj]', root).forEach(b => b.onclick = () => decideLeave(b.dataset.rj, 'rejected'));
       $$('[data-rp]', root).forEach(b => b.onclick = () => replyLeave(rows.find(r => r.l.id === b.dataset.rp))); } });
   cardFull($('#lCard'));
+  // استئذان الطلاب عن التنفيذ: يرفعه الطالب من صفحته لليوم نفسه ضمن حد خطته، بلا اعتماد (للاطلاع)
+  if (D.plans.some(p => p.student_execution === 'counts')) {
+    const { data: xl } = await db.from('exec_leaves').select('id, student_id, plan_id, leave_date, created_at, cancelled_at, voided').order('leave_date', { ascending: false }).limit(3000);
+    const xr = (xl || []).map(x => { const s = D.studentById[x.student_id] || {}; return { x, name: s.name || '—', teacher: s.teacher || '—', plan: D.planById[x.plan_id]?.name || '—', dt: x.leave_date,
+      st: x.cancelled_at ? 'أُلغي' : 'مستأذن', at: x.created_at, nv: Array.isArray(x.voided) ? x.voided.length : 0 }; });
+    el.insertAdjacentHTML('beforeend', `<div class="card c-violet" id="xCard" style="margin-top:12px"><div class="head"><h3>استئذان الطلاب عن التنفيذ</h3><span class="hint">يرفعه الطالب من صفحته لليوم نفسه فقط، ويُقبل مباشرة ضمن حد خطته. يعفيه من التنفيذ فقط، وما علّمه ذلك اليوم لا يُحسب. ويمكنه إلغاؤه في اليوم نفسه.</span></div><div id="xTbl"></div></div>`);
+    dataTable($('#xTbl'), { rows: xr, sortKey: 'dt', dir: -1, pageSize: 100, empty: 'لا يوجد استئذان عن التنفيذ بعد', cols: [
+      { key: 'name', label: 'الطالب', html: r => `<a href="#" data-stu="${r.x.student_id}">${esc(r.name)}</a>` }, { key: 'dt', label: 'اليوم', html: r => A.dayName(r.dt) + ' ' + A.greg(r.dt) },
+      { key: 'st', label: 'الحالة', filter: true, html: r => `<span class="pill ${r.x.cancelled_at ? 'plain' : 'violet'}">${r.st}</span>` },
+      { key: 'plan', label: 'الخطة', filter: true }, { key: 'teacher', label: 'المعلم', filter: true },
+      { key: 'at', label: 'وقت التسجيل', html: r => new Date(r.at).toLocaleTimeString('ar-SA-u-nu-latn', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Riyadh' }) },
+      { key: 'nv', label: 'مهام علّمها قبل الاستئذان', num: true, html: r => r.nv ? fmtNum(r.nv) + ' (لم تُحسب)' : '—' }],
+      after: root => $$('[data-stu]', root).forEach(a => a.onclick = e => { e.preventDefault(); studentFile(a.dataset.stu); }) });
+    cardFull($('#xCard'));
+  }
   const afterHol = () => { D.metrics = null; D.ds = null; D.loaded = false; route(); };
   $$('[data-hdel]', el).forEach(b => b.onclick = async () => { if (!await confirmBox('حذف هذه الإجازة العامة؟ ستعود أيامها أيام خطة عادية.', 'حذف')) return; const { error } = await db.from('holidays').delete().eq('id', b.dataset.hdel); if (error) return toast(error.message, true); toast('حُذفت الإجازة'); afterHol(); });
   $('#addHol').onclick = () => drawer('إجازة عامة', `<label class="f" for="hN">اسم الإجازة<input id="hN" type="text" placeholder="مثل: إجازة عيد الفطر"></label>
@@ -1317,7 +1332,7 @@ SECTIONS.exams = el => {
   EX.tab = 'stages';
   if (EX.edit) { const sid = EX.edit, tab = EX.editTab || 'settings'; EX.edit = null;
     el.innerHTML = `${secHead('محرر الاختبار', 'الإعدادات والأسئلة والاستيراد من الإكسل والمعاينة', 'amber', `<button class="btn ghost sm" id="back">‹ كل الاختبارات</button>`)}
-      <iframe class="plan-frame" id="ef" src="exam.html?v=20261224d&embed=1&${String(sid).startsWith('adm:') ? (sid === 'adm:new' ? 'admission=1' : 'exam=' + encodeURIComponent(sid.slice(4))) : 'stage=' + encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
+      <iframe class="plan-frame" id="ef" src="exam.html?v=20261227a&embed=1&${String(sid).startsWith('adm:') ? (sid === 'adm:new' ? 'admission=1' : 'exam=' + encodeURIComponent(sid.slice(4))) : 'stage=' + encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#ef'), fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
     f.onload = () => { fit(); try { new ResizeObserver(fit).observe(f.contentDocument.body); } catch (e) {} };
@@ -2121,7 +2136,7 @@ SECTIONS.plans = async el => {
   const edit = SECTIONS.plans.edit, tab = SECTIONS.plans.tab; SECTIONS.plans.edit = null; SECTIONS.plans.tab = null;
   if (edit) {
     el.innerHTML = `${secHead(edit === 'new' ? 'خطة جديدة' : tab === 'assign' ? 'إضافة طلاب للخطة' : 'تعديل الخطة', 'التعديلات لا تؤثر على ما رُصد سابقًا', 'gold', `<button class="btn ghost sm" id="back">رجوع لقائمة الخطط</button>`)}
-      <iframe class="plan-frame" id="pf" src="plans.html?v=20261224d&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
+      <iframe class="plan-frame" id="pf" src="plans.html?v=20261227a&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#pf');
     const fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
@@ -2165,7 +2180,7 @@ SECTIONS.plans = async el => {
           ${r.stages ? `${rule('نماذج بأسئلة', r.ready === r.stages ? `<span class="pill ok">كلها جاهزة</span>` : `<span class="pill warn">${r.stages - r.ready} بلا أسئلة</span>`)}${pass.length ? rule('نسبة النجاح', pass.map(x => x + '٪').join('، ')) : ''}${tries.length ? rule('المحاولات', tries.join('، ')) : ''}` : '<span class="small muted">لا مراحل في هذه الخطة</span>'}</div>
         <div class="dtrack"><div class="dt-h"><b>نظام الانضباط</b><span>مدة العدّ: ${esc(A.periodName(R))}</span></div>
           ${R.tracks.map(trk).join('') || '<span class="small muted">لا مسارات انضباط</span>'}
-          <div style="margin-top:6px">${rule('حد الاستئذان', R.leaveMax != null ? dayN(R.leaveMax) : 'بلا حد')}${rule('مهلة تعويض التعثر', R.makeup != null ? dayN(R.makeup) : '—')}</div></div>
+          <div style="margin-top:6px">${p.recitation_mode !== 'none' ? rule('حد استئذان المعلم', R.leaveMax != null ? dayN(R.leaveMax) : 'بلا حد') : ''}${p.student_execution === 'counts' ? rule('حد استئذان الطالب', R.execLeaveMax ? dayN(R.execLeaveMax) : 'لا يوجد') : ''}${rule('مهلة تعويض التعثر', R.makeup != null ? dayN(R.makeup) : '—')}</div></div>
         <div class="row" style="gap:6px;justify-content:flex-start;flex-wrap:wrap"><button class="btn sm" data-edit="${p.id}">تعديل الخطة</button><button class="btn gold sm" data-assign="${p.id}">إضافة طلاب</button><button class="btn danger sm" data-del="${p.id}" style="margin-inline-start:auto">حذف</button></div>
       </div></div>`;
   };

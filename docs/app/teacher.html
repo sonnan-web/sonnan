@@ -21,9 +21,9 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261224d">
+<link rel="stylesheet" href="app.css?v=20261227a">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=20261224d"></script>
+<script src="app.js?v=20261227a"></script>
 <style>
 .wa-ic{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:50%;background:#25D366;color:#fff;flex:none;text-decoration:none;box-shadow:0 1px 3px rgba(0,0,0,.15)}.wa-ic:hover{background:#1ebe5a}
 .wrap{max-width:1200px;margin:0 auto;padding:12px max(14px,env(safe-area-inset-left,0px)) calc(90px + env(safe-area-inset-bottom,0px))}
@@ -261,6 +261,8 @@ SECTIONS.rooms = async el => {
   const inRoom = id => allStudents.filter(s => roomOf[s.id] === id && s.status === 'active').sort((a, b) => a.name.localeCompare(b.name, 'ar'));
   const openIds = mine.filter(r => OPEN.has(r.id)).flatMap(r => inRoom(r.id).map(s => s.id));
   const last = await roomLast(openIds);
+  // من استأذن اليوم عن التنفيذ من صفحته (إشارة للمعلم فقط؛ التسميع على حاله وقراره للمعلم)
+  const XLT = new Set(openIds.length ? ((await db.from('exec_leaves').select('student_id').eq('leave_date', A.todayMakkah()).is('cancelled_at', null).in('student_id', openIds)).data || []).map(x => x.student_id) : []);
   const RR = {}; await Promise.all(mine.filter(r => OPEN.has(r.id) && r.reminder_enabled).map(async r => { const { data } = await db.rpc('room_reminder_status', { p_room: r.id }); if (data) RR[r.id] = data; }));
   const tmR = t => new Date(t).toLocaleTimeString('ar', { timeZone: 'Asia/Riyadh', hour: '2-digit', minute: '2-digit' });
   const rrBtn = r => { const x = RR[r.id]; if (!x) return '';
@@ -293,7 +295,7 @@ SECTIONS.rooms = async el => {
         ${open ? `<div class="room-body">
           <div class="row" style="margin-bottom:8px">${r.meet_url && (live || r.outside_behavior === 'always_visible') ? `<a class="btn" href="${esc(A.meetHref(r.meet_url))}" target="_blank" rel="noopener">ادخل الغرفة</a>` : r.outside_behavior === 'hidden' ? '' : '<button class="btn" disabled title="يُفتح في وقت الفترة">ادخل الغرفة</button>'}${rrBtn(r)}</div>
           <div>${st.map(s => { const l = last[s.id]; const P = PLANS[assignOf[s.id]?.plan_id]; return `<div class="rs" data-row="${s.id}"><b>${esc(s.name)}</b><span class="row" style="gap:4px;flex-wrap:nowrap">${waBtn(r, s)}${rrBell(r, s.id)}<button class="btn sm" data-rec="${s.id}" type="button">تسجيل الرصد</button></span>
-            <div class="meta"><span>${esc(P?.name || 'بلا خطة')}</span><span>·</span>${l ? `<span>آخر رصد ${A.greg(l.rec_date)}</span>${statusPill(l.status)}` : '<span>لا يوجد رصد</span>'}</div></div>`; }).join('') || '<div class="empty">لا يوجد طلاب في هذه الغرفة</div>'}</div></div>` : ''}
+            <div class="meta"><span>${esc(P?.name || 'بلا خطة')}</span><span>·</span>${l ? `<span>آخر رصد ${A.greg(l.rec_date)}</span>${statusPill(l.status)}` : '<span>لا يوجد رصد</span>'}${XLT.has(s.id) ? '<span class="pill violet" title="استأذن اليوم من صفحته عن التنفيذ فقط؛ التسميع على حاله">مستأذن عن التنفيذ اليوم</span>' : ''}</div></div>`; }).join('') || '<div class="empty">لا يوجد طلاب في هذه الغرفة</div>'}</div></div>` : ''}
       </div>`; }).join('') || '<div class="empty">لا توجد غرف مسندة إليك</div>'}</div>`;
   $$('.room-head', el).forEach(b => b.onclick = () => { const id = b.closest('.room-card').dataset.room; OPEN.has(id) ? OPEN.delete(id) : OPEN.add(id); SECTIONS.rooms(el); });
   const rrSend = async (room, sid, b) => {

@@ -21,9 +21,9 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261224d">
+<link rel="stylesheet" href="app.css?v=20261227a">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=20261224d"></script>
+<script src="app.js?v=20261227a"></script>
 <style>
 /* تصميم الجوال أولًا: بطاقات مضغوطة، مهام اليوم في الأعلى، والتنقل أسفل الشاشة */
 body{font-size:14px;-webkit-tap-highlight-color:transparent}
@@ -56,6 +56,11 @@ body{font-size:14px;-webkit-tap-highlight-color:transparent}
 .notice{border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.7;margin-top:6px}
 .notice.gold{background:color-mix(in srgb,var(--gold) 14%,#fff);border:1px solid color-mix(in srgb,var(--gold) 45%,#fff);color:#5E4D27}
 .notice.blue{background:color-mix(in srgb,var(--blue) 9%,#fff);border:1px solid color-mix(in srgb,var(--blue) 25%,#fff);color:#24496B;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.xlcard{background:color-mix(in srgb,var(--violet) 9%,#fff);border:1px solid color-mix(in srgb,var(--violet) 30%,#fff);border-radius:14px;padding:14px;display:grid;gap:8px;color:#3E2F6B}
+.xlcard b{font-size:15px}.xlcard span{font-size:13px;line-height:1.8}.xlcard small{font-size:11.5px;opacity:.85;line-height:1.7}
+.btn.xloff{background:var(--violet);color:#fff;justify-content:center}.btn.xloff:hover{filter:brightness(.92)}
+.xlrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 4px 0}
+.btn.xlon{border-color:color-mix(in srgb,var(--violet) 45%,#fff);color:var(--violet)}
 .notice.green{background:color-mix(in srgb,var(--green) 10%,#fff);border:1px solid color-mix(in srgb,var(--green) 30%,#fff);color:#1E5B3F}
 .links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .links a{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px;text-decoration:none;color:var(--primary);font-weight:700;font-size:13.5px;min-height:50px}
@@ -409,6 +414,13 @@ async function dash(el, view) {
   // تاريخ اليوم المعروض: اليوم، أو من مسار الطالب للأيام السابقة، أو بعدّ أيام الخطة للقادمة
   const vDayDate = !planLive ? null : isCur ? TODAY : vN < dayN ? ((asg.tl || []).find(r => r.day_n === vN && r.kind === 'work') || {}).dt || null : (() => { let d = TODAY, n = vN - dayN, g = 0; while (n > 0 && g++ < 400) { d = A.addDays(d, 1); if (wd.includes(new Date(d + 'T12:00:00Z').getUTCDay())) n--; } return d; })();
   if (planLive && vDay) { const { data } = await db.from('plan_progress').select('column_id, vals').eq('student_id', stu.id).eq('plan_day_id', vDay.id); (data || []).forEach(x => { progress.add(x.column_id); if (x.vals) pvals[x.column_id] = x.vals; }); }
+  // استئذان الطالب عن التنفيذ (الخطط التي التنفيذ فيها يُحسب): لليوم نفسه، بلا اعتماد، ضمن رصيد المدة
+  const XL = planLive && P.student_execution === 'counts' ? ((await db.rpc('exec_leave_info')).data || null) : null, onXL = !!(XL?.enabled && XL.today);
+  const xlPer = XL ? ({ month: 'هذا الشهر', days: 'في هذه المدة', program: 'خلال البرنامج' })[XL.period] || 'في هذه المدة' : '';
+  const xlLeft = () => `بقي لك ${fmtNum(XL.remaining)} من ${fmtNum(XL.max)} ${xlPer}`;
+  const xlCard = () => `<div class="xlcard"><b>أنت مستأذن اليوم عن التنفيذ</b><span>لا يُحسب عليك تنفيذ هذا اليوم، ويعود لك واجبه في يوم الخطة القادم. ${xlLeft()}.</span><button type="button" class="btn xloff" id="xlOff">إلغاء الاستئذان</button><small>إن تغيّر ظرفك وتستطيع التنفيذ اليوم فألغِ الاستئذان، فيرجع واجب اليوم وما علّمته منه.</small></div>`;
+  const xlBtn = () => XL.remaining > 0 ? `<div class="xlrow"><button type="button" class="btn ghost xlon" id="xlOn">استئذان عن تنفيذ اليوم</button><span class="hint">${xlLeft()}</span></div>`
+    : '<div class="xlrow"><button type="button" class="btn ghost" disabled>نفد رصيدك خلال الفترة المحددة في الخطة</button></div>';
   const canExec = planLive && P.student_execution !== 'none';
   const tasks = planLive ? A.groupTasks(cols, c => ['student', 'both', 'info'].includes(c.executor)) : [];
   const now = A.nowMakkahHM(), dn = A.DAYS[A.dowMakkah()];
@@ -441,18 +453,19 @@ async function dash(el, view) {
     ` : ''}</div>
     ${A.enableBanner()}
     ${sessionCard()}${finishCard()}
-    ${planLive ? `<a class="plancta" href="#plan"><div><b>${hold ? 'خطتك متوقفة حتى تختبر' : workToday ? 'مهام اليوم' : 'خطتك'}</b><span>${hold ? 'افتح الخطة لترى الاختبار' : workToday && execN && canExec ? `أنجزت ${doneN} من ${execN}` : `اليوم ${dayN} من ${nDays}`}</span></div><i>افتح الخطة ←</i></a>${nextRecCard()}` : ''}` : ''}${view === 'plan' ? `
+    ${planLive ? `<a class="plancta" href="#plan"><div><b>${hold ? 'خطتك متوقفة حتى تختبر' : workToday ? 'مهام اليوم' : 'خطتك'}</b><span>${hold ? 'افتح الخطة لترى الاختبار' : workToday && onXL ? 'مستأذن اليوم عن التنفيذ' : workToday && execN && canExec ? `أنجزت ${doneN} من ${execN}` : `اليوم ${dayN} من ${nDays}`}</span></div><i>افتح الخطة ←</i></a>${nextRecCard()}` : ''}` : ''}${view === 'plan' ? `
     <div class="planhead"><div><b>${esc(P?.name || 'الخطة')}</b>${P?.book_name ? `<span>${esc(P.book_name)}</span>` : ''}</div>
-      ${execN && canExec && !future && !(hold && isCur) ? `<div class="pbar"><div class="row"><span>أنجزت ${doneN} من ${execN}</span><b>${Math.round(doneN / execN * 100)}٪</b></div><i><s style="width:${Math.round(doneN / execN * 100)}%"></s></i></div>` : ''}</div>
+      ${execN && canExec && !future && !(hold && isCur) && !(onXL && isCur) ? `<div class="pbar"><div class="row"><span>أنجزت ${doneN} من ${execN}</span><b>${Math.round(doneN / execN * 100)}٪</b></div><i><s style="width:${Math.round(doneN / execN * 100)}%"></s></i></div>` : ''}</div>
     <div class="h3row"><h3>${isCur ? 'مهام اليوم' : future ? 'مهام يوم قادم' : 'مهام يوم سابق'}</h3><span></span></div>
     ${view !== 'home' ? nextRecCard() : ''}
-    ${isCur && execN && canExec && doneN === execN && workToday && !hold ? `<div class="notice green" style="margin-bottom:6px"><span>أنجزت مهام اليوم ${dayN}، وينتقل لك اليوم ${Math.min(dayN + 1, nDays)} في يوم الخطة القادم.</span></div>` : ''}
+    ${isCur && execN && canExec && doneN === execN && workToday && !hold && !onXL ? `<div class="notice green" style="margin-bottom:6px"><span>أنجزت مهام اليوم ${dayN}، وينتقل لك اليوم ${Math.min(dayN + 1, nDays)} في يوم الخطة القادم.</span></div>` : ''}
     ${planLive && nDays ? `<div class="daynav"><button type="button" class="dbtn" data-dn="-1"${vN <= 1 ? ' disabled' : ''}>→ اليوم السابق</button><div class="dmid"><b>اليوم ${vN} من ${nDays}</b><span>${vDayDate ? A.dayName(vDayDate) + ' ' + A.greg(vDayDate) : ''}</span>${!isCur ? '<button type="button" class="dlink" data-dn="0">العودة لليوم</button>' : ''}</div><button type="button" class="dbtn" data-dn="1"${vN >= nDays ? ' disabled' : ''}>اليوم التالي ←</button></div>` : ''}
     ${future ? '<p class="hint" style="margin:0 4px 6px">للاطلاع فقط: لا يُعلَّم على يوم لم يأتِ بعد.</p>' : !isCur ? '<p class="hint" style="margin:0 4px 6px">يوم سابق: يمكنك تعليم ما أنجزته منه ولم تعلّمه.</p>' : ''}
     ${hold && isCur ? examCard(hold)
       : !P ? '<div class="empty">لم تُسند لك خطة بعد. تواصل مع إدارة البرنامج.</div>'
       : !planLive ? '<div class="empty">خطتك لم تُفعَّل بعد.</div>'
       : !workToday && isCur ? '<div class="empty">اليوم ليس من أيام الخطة. استرح وراجع ما سبق.</div>'
+      : isCur && onXL ? xlCard()
       : `${DUE?.carry && isCur ? `<div class="notice gold" style="margin-bottom:6px">أُضيف لواجبك اليوم ${fmtNum(DUE.carry)} ${esc(DUE.unit || '')} ${SEP ? 'لم تنفّذها' : 'لم تُسمِّعها'} بعد، فيبدأ واجبك من ${fmtNum(DUE.from)}.</div>` : ''}${visTasks.map((t, ti) => { const tc = ['#2A8C8C', '#3C82C4', '#7B6CC4', '#C9A227', '#E07B4F', '#2F9E6E'][ti % 6]; const v = A.fmtTaskVal(t, vDay?.vals); const info = viewOnly(t); const can = canExec && !info && !future; const on = t.cols.some(c => progress.has(c.id)); const isUrl = t.single?.value_type === 'url';
           const gr = t.cols.some(c => c.graded);
           const inC = t.cols.filter(c => c.value_type !== 'bool' && c.value_type !== 'url');
@@ -467,6 +480,7 @@ async function dash(el, view) {
                 <button type="button" class="btn block" data-sv="${t.key}">رصد الإنجاز</button></div>`}</div>`; }
           return `<div class="task${on ? ' done' : ''}${gr ? ' graded' : ''}" style="--tc:${tc}"${gr ? ' title="يُقيَّم ضبطك في هذه المهمة"' : ''}><button type="button" class="tick ${can ? (on ? 'on' : '') : 'none'}" ${can && !on ? `data-tick="${t.key}" aria-label="تم الإنجاز: ${esc(t.name)}"` : on ? `disabled aria-label="منجز: ${esc(t.name)}"` : 'disabled aria-hidden="true"'}>${on ? '✓' : ''}</button>
             <div><b>${esc(t.single?.value_type === 'bool' ? (t.single.header || t.name).trim() : t.name)}${degToday[t.key] != null ? ` <span class="pill gold" style="font-size:10px">${degToday[t.key]} درجة</span>` : ''}</b><span class="v">${isUrl ? `<a href="${esc(vDay.vals[t.single.id])}" target="_blank" rel="noopener">فتح الرابط</a>` : t.single?.value_type === 'bool' ? esc(A.taskAmount(t, vDay?.vals, cols) || 'مطلوب اليوم') : t.task === 'repeat' || t.single?.counter ? esc(v) + ' مرة' : esc(v)}</span>${A.taskDetails(t, vDay?.vals).map(([n, x]) => `<span class="v" style="display:block;font-size:12px">${esc(n)}: ${esc(x)}</span>`).join('')}</div></div>`; }).join('') || '<div class="empty">لا مهام في هذا اليوم.</div>'}
+      ${isCur && XL?.enabled && XL.duty && !onXL && !hold ? xlBtn() : ''}
       ${canExec && execN ? `<p class="hint" style="margin:2px 4px 0">${P.student_execution === 'counts' ? (P.student_input === 'values' ? 'اكتب ما نفّذته ثم اضغط «رصد الإنجاز»' : 'علّم على المهمة بعد إنجازها') + '، ويدخل تنفيذك في تقييمك. لا يُلغى الرصد بعد حفظه، وأي خطأ يصححه المشرف.' : (P.student_input === 'values' ? 'اكتب ما نفّذته ثم اضغط «رصد الإنجاز» لمتابعة نفسك.' : 'علّم على المهمة بعد إنجازها لمتابعة نفسك.')}</p>` : ''}
       ${isCur && A.isRecitationDay(P, TODAY) ? `<div class="notice gold">اليوم يوم تسميع${room ? ' في ' + esc(room.name) + ' الساعة ' + (room.start_time || '').slice(0, 5) + ' بتوقيت مكة' : ''}.</div>` : ''}`}
     ${hold ? '' : stageMeter()}${examResults()}${(() => { const L = `      
@@ -481,6 +495,19 @@ async function dash(el, view) {
     if (res.error) { b.disabled = false; return toast('لم يُحفظ: ' + res.error.message, true); }
     if (navigator.vibrate) try { navigator.vibrate(15); } catch (e) {}
     toast('أحسنت، سُجّل الإنجاز'); route(true);
+  });
+  $('#xlOn', el)?.addEventListener('click', async () => {
+    const msg = `هل أنت متأكد أنك تستأذن عن تنفيذ اليوم؟ يختفي واجب اليوم ولا يُحسب لك ولا عليك، ويعود لك في يوم الخطة القادم.${doneN ? ' وما علّمته اليوم لن يُحسب، وستعيد واجب اليوم كاملًا.' : ''}${A.isRecitationDay(P, TODAY) ? ' والاستئذان هنا عن التنفيذ فقط؛ أما التسميع فتستأذن له من معلمك.' : ''} ويبقى لك بعده ${fmtNum(XL.remaining - 1)} من ${fmtNum(XL.max)} ${xlPer}.`;
+    if (!await A.confirmBox(msg, 'نعم، أستأذن', false)) return;
+    const { error } = await withAuth(() => db.rpc('exec_leave_take'));
+    if (error) return toast(error.message, true);
+    toast('سُجّل استئذانك عن تنفيذ اليوم'); route(true);
+  });
+  $('#xlOff', el)?.addEventListener('click', async () => {
+    if (!await A.confirmBox('إلغاء الاستئذان؟ يرجع واجب اليوم وما علّمته منه، ويعود اليوم إلى رصيدك.', 'إلغاء الاستئذان', false)) return;
+    const { error } = await withAuth(() => db.rpc('exec_leave_cancel'));
+    if (error) return toast(error.message, true);
+    toast('أُلغي الاستئذان، ورجع واجب اليوم'); route(true);
   });
   // «يكتب ما نفّذه»: القيم مكتوبة في البطاقة، و«رصد الإنجاز» يحفظها ويقفلها
   $$('[data-sv]', el).forEach(b => b.onclick = async () => {

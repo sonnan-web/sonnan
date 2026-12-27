@@ -778,7 +778,7 @@ const DA = {
     const lv = k => (Array.isArray(R.levels?.[k]) ? R.levels[k] : legacy(k === 'recitation' ? 'rec' : 'exe')).filter(x => x && String(x.name || '').trim() && +x.every > 0).map(x => ({ name: String(x.name).trim(), every: +x.every }));
     if (P && P.recitation_mode !== 'none') tracks.push({ key: 'recitation', levels: lv('recitation') });
     if (P && P.student_execution === 'counts') tracks.push({ key: 'execution', levels: lv('execution') });
-    return { period: R.period || 'month', leaveMax: num(R.leave_max ?? R.leave_max_month), makeup: num(R.makeup_within_days), leaveMakeup: num(R.leave_makeup_days), keepStumble: R.makeup_keeps_stumble === 'true', tracks };
+    return { period: R.period || 'month', leaveMax: num(R.leave_max ?? R.leave_max_month), execLeaveMax: num(R.exec_leave_max), makeup: num(R.makeup_within_days), leaveMakeup: num(R.leave_makeup_days), keepStumble: R.makeup_keeps_stumble === 'true', tracks };
   },
   ladderExample(levels) {
     if (!levels?.length) return '';
@@ -808,8 +808,9 @@ function tabDiscipline() {
     ${hasRec ? levelsBox('recitation', 'مسار التسميع (على المعلم)', 'سمِّ المستويات كما تريد (تنبيه، إشعار، إنذار، فصل…)، وحدّد متى يُستحق كل مستوى. بلا مستويات لا يُحسب في هذا المسار تنبيه ولا إنذار.') : '<p class="hint">الخطة بلا تسميع، فلا مسار انضباط للتسميع.</p>'}
     ${hasExe ? levelsBox('execution', 'مسار التنفيذ (على الطالب)', 'المستويات الخاصة بعدم تنفيذ الطالب لمهامه. بلا مستويات لا يُحسب في هذا المسار تنبيه ولا إنذار.') : `<p class="hint">تنفيذ الطالب في هذه الخطة ${P.student_execution === 'record_only' ? '«للتسجيل فقط»' : 'غير مفعّل'}، فلا مسار انضباط للتنفيذ.</p>`}
     <fieldset class="c-blue"><legend>الاستئذان والتعويض</legend>
-      <div class="g2"><label class="f">حد الاستئذان في كل مدة <span class="hint">أيام استئذان المعلم؛ ما زاد يُحسب تعثرًا. وطلب الإجازة الرسمي يكون لما زاد عليه. فارغ = بلا حد</span><input type="number" min="0" data-r="leave_max" value="${v(R.leaveMax)}"></label>
-      <label class="f">مهلة تعويض الاستئذان <span class="hint">أيام يُسمح فيها للمعلم بتعويض يوم الاستئذان؛ بعدها يبقى «مستأذن» ولا يُحسب تعثرًا. فارغ = مثل مهلة تعويض التعثر</span><input type="number" min="0" data-r="leave_makeup_days" value="${v(R.leaveMakeup)}"></label></div>
+      ${hasExe ? `<div class="g2"><label class="f">حد استئذان الطالب عن التنفيذ في كل مدة <span class="hint">يظهر للطالب زر «استئذان» في صفحته لليوم نفسه فقط، ويُقبل مباشرة بلا اعتماد ما دام في رصيده. ما علّمه في يوم الاستئذان لا يُحسب، ويوم الاستئذان لا يدخل في نسبة التنفيذ. فارغ أو 0 = لا يظهر له الاستئذان</span><input type="number" min="0" data-r="exec_leave_max" value="${v(R.execLeaveMax)}"></label><span></span></div>` : ''}
+      <div class="g2">${hasRec ? `<label class="f">حد استئذان المعلم عن التسميع في كل مدة <span class="hint">«مستأذن» يسجّله المعلم في نموذج الرصد، ويعفي من التسميع فقط${hasExe ? '، والتنفيذ يستأذن له الطالب من صفحته' : ''}؛ ما زاد يُحسب تعثرًا. وطلب الإجازة الرسمي يكون لما زاد عليه. فارغ = بلا حد</span><input type="number" min="0" data-r="leave_max" value="${v(R.leaveMax)}"></label>` : ''}
+      ${hasRec ? `<label class="f">مهلة تعويض الاستئذان <span class="hint">أيام يُسمح فيها للمعلم بتعويض يوم الاستئذان؛ بعدها يبقى «مستأذن» ولا يُحسب تعثرًا. فارغ = مثل مهلة تعويض التعثر</span><input type="number" min="0" data-r="leave_makeup_days" value="${v(R.leaveMakeup)}"></label>` : ''}</div>
       <div class="g2"><label class="f">مهلة تعويض التعثر <span class="hint">أيام يُسمح فيها للمعلم بتعويض يوم التعثر</span><input type="number" min="0" data-r="makeup_within_days" value="${v(R.makeup)}"></label>
       <label class="f">إذا عوّض الطالب يوم التعثر <span class="hint">في الحالتين يظهر اليوم «معوَّض»</span><select data-r="makeup_keeps_stumble"><option value=""${R.keepStumble ? '' : ' selected'}>يُلغى التعثر ولا يُحسب عليه</option><option value="true"${R.keepStumble ? ' selected' : ''}>يبقى التعثر محسوبًا في الانضباط</option></select></label></div></fieldset>
     <fieldset class="c-green"><legend>رسالة الإجراء الجاهزة</legend>
