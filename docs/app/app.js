@@ -37,7 +37,7 @@
   function guardSession() { guarded = true; }
   // وضع المشاهدة (أعضاء الإدارة): يمنع أي كتابة من المتصفح عدا دوال القراءة المسموحة. الحماية الحقيقية في الخادم (السياسات)، وهذا لرسالة واضحة فقط
   let readOnly = null, staffMode = false;
-  const READ_RPC = ['plan_metrics', 'plan_timeline_u', 'track_stumbles_agg', 'day_states', 'day_state_counts', 'honor_board', 'user_last_sign_in', 'exam_paper', 'log_activity', 'log_visit', 'log_visit_diag', 'my_access', 'staff_people', 'staff_students', 'admission_rooms_of', 'plan_duties', 'room_seats_left', 'landing_public', 'email_status', 'rule_matches', 'update_my_name', 'set_my_password'];
+  const READ_RPC = ['plan_metrics', 'plan_timeline_u', 'track_stumbles_agg', 'day_states', 'day_state_counts', 'honor_board', 'user_last_sign_in', 'exam_paper', 'log_activity', 'log_visit', 'log_visit_diag', 'my_access', 'staff_people', 'staff_students', 'admission_rooms_of', 'plan_duties', 'room_seats_left', 'landing_public', 'email_status', 'rule_matches', 'update_my_name', 'set_my_password', 'forum_list', 'forum_member_list', 'forum_report_list', 'forum_mark_read', 'forum_unread_total'];
   const setReadOnly = on => { staffMode = true; readOnly = on ? new Set(READ_RPC) : null; };
   // عضو الإدارة: رفض الخادم (السياسات أو «للمشرف فقط») يُعرض برسالة عربية واضحة
   const STAFF_DENY = 'ليست لديك صلاحية لهذا الإجراء';
@@ -813,6 +813,7 @@
 
   const icon = name => ({
     home: 'M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z',
+    chat: 'M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12zM8.5 11h.01M12 11h.01M15.5 11h.01',
     chart: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
     mic: 'M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5 11a7 7 0 0 0 14 0M12 18v3',
     list: 'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01',

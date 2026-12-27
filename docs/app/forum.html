@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="color-scheme" content="only light">
+<title>الملتقى — منصة حفاظ</title>
+<meta name="theme-color" content="#0F2F33">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="حفاظ">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=hf1">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=hf1">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap">
+<script>
+/* تحديث تلقائي: إذا نُشرت نسخة أحدث تُعاد الصفحة مرة واحدة لتحمّلها (لا تبقى نسخة قديمة مخزّنة) */
+document.addEventListener('DOMContentLoaded', function () { try { var l = document.querySelector('link[href*="app.css"]'), cur = l && (l.getAttribute('href').match(/v=([^&]+)/) || [])[1]; if (!cur) return;
+  fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
+    var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
+</script>
+<link rel="stylesheet" href="app.css?v=20261228b">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="app.js?v=20261228b"></script>
+<script src="forum.js?v=20261228b"></script>
+<style>
+.wrap{max-width:900px;margin:0 auto;padding:10px max(10px,env(safe-area-inset-left,0px)) 0}
+@media (max-width:700px){.wrap{padding:0}}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><a class="icbtn" id="homeBtn" href="#" title="العودة لصفحتي" aria-label="العودة لصفحتي" style="margin-inline-end:6px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a><span class="mark">سنن</span><h1>الملتقى<span class="sep">|</span><span class="prog" id="who"></span></h1></div>
+  <div class="icons" id="icons"></div>
+</header>
+<div class="wrap">
+  <div id="main"><div class="loading">جارٍ التحميل…</div></div>
+</div>
+<script>
+(async () => {
+'use strict';
+const A = App, { $ } = A;
+const me = await A.requireRole(['student', 'teacher']);
+if (!me) return;
+$('#who').textContent = me.name;
+const home = A.homeOf(me.role);
+$('#homeBtn').href = home;
+await A.topIcons($('#icons'));
+const pf = $('#icons a[href="#profile"]'); if (pf) pf.href = home + '#profile';
+await Forum.list($('#main'), { me });
+A.setupPWA({ ask: false });
+A.startTracking && A.startTracking();
+})();
+</script>
+</body>
+</html>
