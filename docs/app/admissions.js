@@ -641,7 +641,7 @@
           <button class="btn ghost sm" type="button" id="axSaveNote" style="margin-top:6px;justify-self:start">حفظ الملاحظة</button></div>
         ${x.status === 'new' ? `<div class="card c-green"><h3>قبول الطلب</h3>
           ${test && !test.passed ? `<div class="hintbox" style="margin-top:6px;border-color:#e0b4b4">لم ينجح هذا المتقدم في اختبار القبول${test.v === -1 ? ' (لم يبدأه بعد)' : ''}. يمكنك قبوله مع ذلك إن رأيتِ.</div>` : ''}
-          <p class="hint" style="margin-top:4px">ينشئ حساب الطالب ويسنده للمعلم والفترة والخطة كما في «إضافة طالب». لا يُرسَل له شيء؛ يضع كلمة المرور بنفسه من صفحة «طلبي».</p>
+          <p class="hint" style="margin-top:4px">ينشئ حساب الطالب ويسنده للمعلم والفترة والخطة كما في «إضافة طالب». بعد القبول تختار كيف تبلغه: إشعار في حسابه، أو بالبريد، أو برسالة واتساب.</p>
           <div class="g2" style="margin-top:8px">
             <label class="f">الفترة <span class="hint">${x.room_id ? 'اختيار المتقدم محدد مسبقًا' : 'لم يختر المتقدم فترة بعد'}</span><select id="axRoom"><option value="">— بلا فترة —</option></select></label>
             <div class="f">المعلم <span class="hint">يتحدد تلقائيًا من الفترة</span><div id="axTeacher" style="padding:10px 12px;border:1px solid var(--line,#dde3e5);border-radius:10px;background:#f6f8f8;font-weight:700">—</div></div>
@@ -652,7 +652,15 @@
           ${line('تاريخ القبول', esc(A.greg(atMakkah(x.accepted_at))))}${line('يبدأ في الخطة', x.start_date ? esc(A.hijri(x.start_date) + ' · ' + A.greg(x.start_date)) : '—')}
           ${line('الفترة', esc(ctx.D.roomById?.[x.room_id]?.name || '—'))}
           ${line('كلمة المرور', x.account_new === false ? 'حساب سابق (كلمة مروره القديمة)' : x.password_set_at ? 'وضعها الطالب' : '<span class="pill warn">لم يضعها بعد</span>')}</div>
-          <a class="btn ghost sm" style="margin-top:8px" target="_blank" rel="noopener" href="https://wa.me/${encodeURIComponent(x.phone)}?text=${encodeURIComponent(acceptMsgOf(x, plan))}">إرسال رسالة القبول بالواتساب</a></div>` : ''}
+          <h3 style="margin-top:12px">إبلاغ الطالب بالقبول</h3>
+          <textarea id="axMsg" rows="6" style="margin-top:6px">${esc(acceptMsgOf(x, plan))}</textarea>
+          <div class="row" style="justify-content:flex-start;gap:14px;flex-wrap:wrap;margin-top:6px">
+            <label class="small"><input type="checkbox" id="axInbox" checked> إشعار في حسابه في المنصة (وعلى جواله إن فعّل الإشعارات)</label>
+            <label class="small"><input type="checkbox" id="axMail"${x.email ? ' checked' : ' disabled'}> بالبريد الإلكتروني${x.email ? ` (${esc(x.email)})` : ''}</label></div>
+          <div class="row" style="justify-content:flex-start;gap:6px;flex-wrap:wrap;margin-top:8px">
+            <button class="btn sm" type="button" id="axSend">إرسال الإشعار</button>
+            <button class="btn ghost sm" type="button" id="axWa">نسخ الرسالة وفتح واتساب</button></div>
+          <p class="hint" style="margin-top:4px">يمكنك تعديل الرسالة قبل الإرسال. الإشعار والبريد يُرسلان مرة واحدة لكل طالب مقبول، والواتساب ترسله أنت من المحادثة.</p></div>` : ''}
         <div class="card c-red"><h3>القرار</h3>
           ${x.status === 'rejected' || x.status === 'ineligible' || x.status === 'withdrawn'
             ? `<button class="btn ghost" type="button" id="axReopen" style="margin-top:8px">إعادة الطلب إلى «قيد المراجعة»</button>`
@@ -670,6 +678,22 @@
         const rj = $('#axReject', root); if (rj) rj.onclick = async () => {
           if (!await A.confirmBox(`رفض طلب ${x.name}؟ سيرى المتقدم في صفحة «طلبي» أن طلبه لم يُقبل.`, 'رفض')) return;
           save({ status: 'rejected', status_note: clean($('#axReason', root).value) || null }, 'رُفض الطلب');
+        };
+        const sd = $('#axSend', root); if (sd) sd.onclick = async () => {
+          const msg = $('#axMsg', root).value.trim(), inbox = $('#axInbox', root).checked, mail = $('#axMail', root).checked;
+          if (!msg) return toast('اكتب نص الرسالة', true);
+          if (!inbox && !mail) return toast('اختر طريقة الإرسال: في حسابه أو بالبريد', true);
+          const body = msg.replace(/^السلام عليكم[^\n]*\n/, '');
+          sd.disabled = true;
+          const { data, error } = await db.rpc('admission_notify', { p_app: x.id, p_inbox: inbox, p_email: mail, p_title: 'مبارك، قُبل طلبك في ' + plan, p_body: body, p_link: null });
+          sd.disabled = false;
+          if (error) return toast(arMsg(error), true);
+          toast(data?.sent ? (mail ? 'أُرسل الإشعار، ويصل البريد خلال دقائق' : 'أُرسل الإشعار') : 'سبق إرسال إشعار القبول لهذا الطالب بهذه الطريقة');
+        };
+        const wb = $('#axWa', root); if (wb) wb.onclick = async () => {
+          const msg = $('#axMsg', root).value.trim();
+          try { await navigator.clipboard.writeText(msg); toast('نُسخت الرسالة'); } catch (e) { /* النسخ غير متاح؛ تبقى الرسالة في المحادثة */ }
+          window.open('https://wa.me/' + encodeURIComponent(String(x.phone || '').replace(/[^\d]/g, '')) + '?text=' + encodeURIComponent(msg), '_blank', 'noopener');
         };
         const ro = $('#axReopen', root); if (ro) ro.onclick = () => save({ status: 'new', status_note: null }, 'أُعيد الطلب إلى قيد المراجعة');
         const acc = $('#axAccept', root);
@@ -691,7 +715,7 @@
             acc.disabled = true;
             const { data, error } = await db.rpc('admission_accept', { p_app: x.id, p_room: roomSel.value || null, p_teacher: teacherOfRoom(roomSel.value) || null, p_start: startIn.value || null });
             if (error) { acc.disabled = false; return toast(arMsg(error), true); }
-            toast(data.account_new ? 'قُبل الطالب. أرسل له رسالة القبول ليضع كلمة المرور' : 'قُبل الطالب على حسابه السابق');
+            toast(data.account_new ? 'قُبل الطالب. أبلغه بالقبول من الأسفل ليضع كلمة المرور' : 'قُبل الطالب على حسابه السابق. أبلغه بالقبول من الأسفل');
             A.closeDrawer();
             if (ctx.reload) await ctx.reload();
             await applications(el, ctx);
