@@ -237,7 +237,10 @@
       if (opts.after) opts.after(el);
     }
     draw();
-    return { redraw: draw, setRows(r) { opts.rows = r; draw(); }, getRows: () => st.last || opts.rows };
+    const api = { redraw: draw, setRows(r) { opts.rows = r; draw(); }, getRows: () => st.last || opts.rows,
+      showAll(on) { if (on) { st.keep = st.shown; st.shown = Infinity; } else if (st.keep) { st.shown = st.keep; st.keep = 0; } draw(); } };
+    el._dt = api;
+    return api;
   }
 
   // تصدير صفوف إلى ملف إكسل: cols = [[العنوان, دالة القيمة], ...]
