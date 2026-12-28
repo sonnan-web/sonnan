@@ -510,8 +510,13 @@
   const atMakkah = t => t ? new Date(t).toLocaleDateString('en-CA', { timeZone: 'Asia/Riyadh' }) : '';
 
   const acceptMsg = (x, plan) => `السلام عليكم ${x.name}\nمبارك، قُبل طلبك في ${plan}.\nافتح صفحة «طلبي» واكتب رقم طلبك ${x.code} ورقم جوالك${x.account_new === false ? '' : '، ثم أنشئ كلمة المرور وادخل المنصة'}:\n${location.href.replace(/admin\.html.*$/, 'request.html')}`;
-  const acceptMsgOf = (x, plan) => x.account_new !== false && !x.password_set_at ? acceptMsg(x, plan)
-    : `السلام عليكم ${x.name}\nمبارك، قُبل طلبك في ${plan}.\nادخل المنصة ببريدك ${x.email} و${x.account_new === false ? 'كلمة مرورك المعتادة' : 'كلمة المرور التي اخترتها عند التسجيل'}:\n${location.href.replace(/admin\.html.*$/, 'index.html')}`;
+  // hasPw: قبل القبول، هل كتب المتقدم كلمة المرور في نموذج التسجيل (تُستعمل عند إنشاء حسابه)
+  const acceptMsgOf = (x, plan, hasPw) => {
+    const old = x.account_new === false || (x.account_new == null && !!x.existing_user_id);
+    const ready = old || !!x.password_set_at || (x.status === 'new' && hasPw !== false);
+    return !ready ? acceptMsg(x, plan)
+      : `السلام عليكم ${x.name}\nمبارك، قُبل طلبك في ${plan}.\nادخل المنصة ببريدك ${x.email} و${old ? 'كلمة مرورك المعتادة' : 'كلمة المرور التي اخترتها عند التسجيل'}:\n${location.href.replace(/admin\.html.*$/, 'index.html')}`;
+  };
 
   async function applications(el, ctx) {
     el.innerHTML = secHead('طلبات التسجيل', 'المتقدمون من نموذج التسجيل العام (ليسوا طلابًا بعد)', 'blue') + '<div class="card"><p class="hint">جارٍ التحميل…</p></div>';
@@ -724,6 +729,8 @@
           const ckIn = $('#aqInbox', root), ckMail = $('#aqMail', root), ckWa = $('#aqWa', root), msgIn = $('#aqMsg', root), cf = $('#aqConfirm', root);
           ckIn.checked = pref.inbox ?? true; ckMail.checked = !ckMail.disabled && (pref.mail ?? false); ckWa.checked = !ckWa.disabled && (pref.wa ?? true);
           let edited = false; msgIn.addEventListener('input', () => { edited = true; });
+          // المعاينة الأولى تفترض أنه كتب كلمة المرور عند التسجيل؛ نتأكد ونصحّحها إن لم يكتبها
+          if (!x.existing_user_id) db.rpc('admission_has_pw', { p_app: x.id }).then(({ data }) => { if (data === false && !edited) msgIn.value = acceptMsgOf(x, plan, false); });
           const ways = () => [ckIn.checked && 'إشعار في حسابه', ckMail.checked && 'البريد', ckWa.checked && 'الواتساب'].filter(Boolean);
           acc.onclick = () => {
             const w = ways();
