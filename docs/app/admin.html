@@ -21,17 +21,17 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261228f">
+<link rel="stylesheet" href="app.css?v=20261228g">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="app.js?v=20261228f"></script>
-<link rel="stylesheet" href="intro.css?v=20261228f">
-<script src="intro.js?v=20261228f"></script>
-<script src="admissions.js?v=20261228f"></script>
-<script src="repprint.js?v=20261228f"></script>
-<script src="forum.js?v=20261228f"></script>
-<script src="accounts.js?v=20261228f"></script>
-<script src="audit.js?v=20261228f"></script>
+<script src="app.js?v=20261228g"></script>
+<link rel="stylesheet" href="intro.css?v=20261228g">
+<script src="intro.js?v=20261228g"></script>
+<script src="admissions.js?v=20261228g"></script>
+<script src="repprint.js?v=20261228g"></script>
+<script src="forum.js?v=20261228g"></script>
+<script src="accounts.js?v=20261228g"></script>
+<script src="audit.js?v=20261228g"></script>
 <style>
 .plan-frame{width:100%;min-height:80vh;border:0;border-radius:12px;background:transparent}
 .cols-chart{display:flex;gap:3px;height:150px;align-items:stretch;overflow-x:auto;padding-bottom:2px}
@@ -141,6 +141,17 @@ async function loadCore() {
   D.studentById = Object.fromEntries(D.students.map(s => [s.id, s]));
   D.pendingLeaves = leaves.count || 0; D.pendingRooms = rreq.count || 0; D.pendingApps = apps.count || 0;
   D.loaded = true;
+}
+// بعد تعديل في الفترات: يُعاد تحميل الفترات وإسنادها ومعلمي الطلاب فقط، لا بيانات المنصة كلها
+async function loadRooms() {
+  const [rooms, ra, studs] = await Promise.all([
+    db.from('audio_rooms').select('*').order('sort').then(r => { if (r.error) throw r.error; return r.data; }),
+    fetchAll(() => db.from('room_assignments').select('*').order('id')),
+    IS_STAFF ? fetchAll(() => db.rpc('staff_students')) : fetchAll(() => db.from('students').select('id, teacher_id').order('id'))]);
+  D.rooms = rooms; D.roomById = Object.fromEntries(rooms.map(r => [r.id, r])); D.ra = ra; D.roomOfStudent = {}; D.roomsOfTeacher = {};
+  ra.forEach(a => { if (a.assignee_type === 'student') D.roomOfStudent[a.assignee_id] = a.room_id; else (D.roomsOfTeacher[a.assignee_id] ||= []).push(a.room_id); });
+  const tOf = Object.fromEntries(studs.map(s => [s.id, s.teacher_id]));
+  D.students.forEach(s => { if (s.id in tOf) s.teacher_id = tOf[s.id]; s.teacher = D.teacherById[s.teacher_id]?.name || '—'; s.room = D.roomById[D.roomOfStudent[s.id]]?.name || '—'; });
 }
 async function loadRecs(force) {
   if (D.recs && !force) return D.recs;
@@ -1336,7 +1347,7 @@ SECTIONS.exams = el => {
   EX.tab = 'stages';
   if (EX.edit) { const sid = EX.edit, tab = EX.editTab || 'settings'; EX.edit = null;
     el.innerHTML = `${secHead('محرر الاختبار', 'الإعدادات والأسئلة والاستيراد من الإكسل والمعاينة', 'amber', `<button class="btn ghost sm" id="back">‹ كل الاختبارات</button>`)}
-      <iframe class="plan-frame" id="ef" src="exam.html?v=20261228f&embed=1&${String(sid).startsWith('adm:') ? (sid === 'adm:new' ? 'admission=1' : 'exam=' + encodeURIComponent(sid.slice(4))) : 'stage=' + encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
+      <iframe class="plan-frame" id="ef" src="exam.html?v=20261228g&embed=1&${String(sid).startsWith('adm:') ? (sid === 'adm:new' ? 'admission=1' : 'exam=' + encodeURIComponent(sid.slice(4))) : 'stage=' + encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#ef'), fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
     f.onload = () => { fit(); try { new ResizeObserver(fit).observe(f.contentDocument.body); } catch (e) {} };
@@ -2140,7 +2151,7 @@ SECTIONS.plans = async el => {
   const edit = SECTIONS.plans.edit, tab = SECTIONS.plans.tab; SECTIONS.plans.edit = null; SECTIONS.plans.tab = null;
   if (edit) {
     el.innerHTML = `${secHead(edit === 'new' ? 'خطة جديدة' : tab === 'assign' ? 'إضافة طلاب للخطة' : 'تعديل الخطة', 'التعديلات لا تؤثر على ما رُصد سابقًا', 'gold', `<button class="btn ghost sm" id="back">رجوع لقائمة الخطط</button>`)}
-      <iframe class="plan-frame" id="pf" src="plans.html?v=20261228f&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
+      <iframe class="plan-frame" id="pf" src="plans.html?v=20261228g&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#pf');
     const fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
@@ -2337,70 +2348,131 @@ function addAccount() { teacherForm(null); }
 
 // ============ الفترات والغرف الصوتية ============
 const roomPlans = r => (r.plan_ids || []).map(id => D.planById[id]?.name).filter(Boolean);
-SECTIONS.rooms = async el => {
-  const RO = D.rooms.slice().sort((a, b) => (a.sort ?? 1e9) - (b.sort ?? 1e9) || a.name.localeCompare(b.name, 'ar'));
-  const rows = RO.map((r, i) => { const used = D.ra.filter(a => a.room_id === r.id && a.assignee_type === 'student').length; return { r, ord: i + 1, name: r.name, plan: roomPlans(r).join('، ') || 'عامة (كل الخطط)', days: (r.days || []).join('، '), time: r.start_time ? `${r.start_time.slice(0, 5)} – ${(r.end_time || '').slice(0, 5)}` : '—', cap: r.capacity, used, free: r.capacity != null ? r.capacity - used : null, teachers: D.ra.filter(a => a.room_id === r.id && a.assignee_type === 'teacher').map(a => D.teacherById[a.assignee_id]?.name).filter(Boolean).join('، '), state: r.active ? 'مفعّلة' : 'معطلة' }; });
-  el.innerHTML = `${secHead('الفترات والغرف الصوتية', 'الأوقات بتوقيت مكة', 'teal', `<button class="btn gold sm" id="addR">+ إضافة فترة</button>`)}
-    <div class="hintbox" style="margin-bottom:10px">إسناد الطلاب للغرفة: اضغط «الطلاب» أمام الغرفة واختر الطلاب، أو من «تعديل» في ملف الطالب (خانة الفترة / الغرفة)، أو عند استيراد الطلاب. وإسناد المعلم من «إسناد غرفة» في قسم المعلمين.</div>
-    <div class="card c-teal" id="roCard"><div class="head"><h3>الفترات</h3></div><div id="roTbl"></div></div>
-    <div class="card c-amber" id="rqCard" style="margin-top:12px"></div>
-    <div class="card c-blue" id="rrCard" style="margin-top:12px"></div>`;
-  roomRequestsCard($('#rqCard'));
-  roomReminderCard($('#rrCard'));
-  dataTable($('#roTbl'), { rows, sortKey: 'ord', cols: [{ key: 'ord', label: 'الترتيب', num: true, html: r => `<span class="mvw"><button class="mvb" type="button" data-mv="${r.ord - 1}|-1"${r.ord === 1 ? ' disabled' : ''} aria-label="تحريك لأعلى" title="لأعلى">▲</button><b>${r.ord}</b><button class="mvb" type="button" data-mv="${r.ord - 1}|1"${r.ord === RO.length ? ' disabled' : ''} aria-label="تحريك لأسفل" title="لأسفل">▼</button></span>` }, { key: 'name', label: 'الفترة', html: r => `${esc(r.name)}${r.r.reminder_enabled ? ' <span title="إشعار تذكير الطلاب مفعّل">🔔</span>' : ''}${r.r.student_hidden ? ' <span class="pill" title="لا تظهر في اختيار الطالب أو طلب التغيير">مخفية عن الطلاب</span>' : ''}` }, { key: 'time', label: 'الوقت' }, { key: 'days', label: 'الأيام' }, { key: 'plan', label: 'الخطة', filter: true, html: r => (r.r.plan_ids || []).length ? esc(r.plan) : '<span class="muted">عامة (كل الخطط)</span>' }, { key: 'teachers', label: 'المعلم', filter: true, html: r => r.teachers ? esc(r.teachers) : (r.used && r.r.active ? '<span class="pill bad" title="طلاب هذه الجلسة بلا معلم">⚠ بلا معلم</span>' : '—') }, { key: 'used', label: 'الطلاب', num: true }, { key: 'cap', label: 'السعة', num: true }, { key: 'free', label: 'المتبقي', num: true, html: r => r.free == null ? '—' : `<b style="color:${r.free <= 0 ? 'var(--red)' : 'var(--green)'}">${r.free}</b>` }, { key: 'state', label: 'الحالة', filter: true },
-    { key: 'act', label: 'خيارات', html: r => `<span class="opts"><button class="btn gold sm" data-rs="${r.r.id}">الطلاب</button><button class="btn sm" data-re="${r.r.id}">تعديل</button></span>` }],
-    after: root => {
-      $$('[data-mv]', root).forEach(b => b.onclick = async () => {
-        const [i, d] = b.dataset.mv.split('|').map(Number), j = i + d; if (j < 0 || j >= RO.length) return;
-        const L = RO.slice(); [L[i], L[j]] = [L[j], L[i]]; $$('[data-mv]', root).forEach(x => x.disabled = true);
-        const ch = L.map((r, k) => ({ r, k: k + 1 })).filter(x => x.r.sort !== x.k);
-        const res = await Promise.all(ch.map(x => db.from('audio_rooms').update({ sort: x.k }).eq('id', x.r.id)));
-        const err = res.find(x => x.error); if (err) { toast(err.error.message, true); }
-        else ch.forEach(x => x.r.sort = x.k);
-        D.rooms.sort((a, b) => (a.sort ?? 1e9) - (b.sort ?? 1e9)); route();
-      });
-      $$('[data-rs]', root).forEach(b => b.onclick = () => roomStudents(D.roomById[b.dataset.rs])); $$('[data-re]', root).forEach(b => b.onclick = () => roomForm(D.roomById[b.dataset.re])); } });
-  cardFull($('#roCard'));
-  $('#addR').onclick = () => roomForm(null);
+// ثلاثة تبويبات: الفترات، طلبات الفترة، تذكير الطلاب. وكل بيانات الفترة في نافذتها (البيانات، الطلاب، التذكير)
+const RM = { tab: null, view: 'cards', q: '', plan: '', teacher: '', f: '' };
+window.addEventListener('hashchange', () => { if (location.hash !== '#rooms') Object.assign(RM, { tab: null, q: '', plan: '', teacher: '', f: '' }); });
+const rmN = (n, one, two, few, many) => n === 1 ? one : n === 2 ? two : `${n} ${n % 100 > 2 && n % 100 < 11 ? few : many}`;
+const rmSeats = n => n == null ? 'بلا حد' : n <= 0 ? 'ممتلئة' : 'بقي ' + rmN(n, 'مقعد', 'مقعدان', 'مقاعد', 'مقعدًا');
+const rmTime = r => {
+  if (!r?.start_time) return r?.name || '—';
+  const f = t => { const [h, m] = t.split(':'); return [`${+h % 12 || 12}:${m}`, +h < 12 ? 'ص' : 'م']; };
+  const a = f(r.start_time), b = r.end_time ? f(r.end_time) : null;
+  return !b ? a.join(' ') : a[1] === b[1] ? `${a[0]} – ${b[0]} ${b[1]}` : `${a.join(' ')} – ${b.join(' ')}`;
 };
-// طلبات الفترة: الطالب يختار فترته أو يطلب تغييرها، والمشرف يعتمد
-const RQ = { tab: 'pending' };
-async function roomRequestsCard(box) {
+const rmDays = ds => {
+  const ix = A.DAYS.map((d, i) => (ds || []).includes(d) ? i : -1).filter(i => i >= 0);
+  if (!ix.length) return 'بلا أيام'; if (ix.length === 7) return 'كل الأيام';
+  return ix.length > 2 && ix.at(-1) - ix[0] === ix.length - 1 ? `${A.DAYS[ix[0]]} – ${A.DAYS[ix.at(-1)]}` : ix.map(i => A.DAYS[i]).join('، ');
+};
+// اسم الفترة يُبنى من وقتها، ومعه تمييز اختياري: «9:00 إلى 10:00 مساءً – مجموعة أ». والاسم القديم المكتوب باليد يبقى تمييزًا
+const RM_NAME = /^\d{1,2}:\d{2} إلى \d{1,2}:\d{2} \S+(?: [–-] (.+))?$/;
+const rmTag = r => { const m = String(r?.name || '').trim().match(RM_NAME); return m ? (m[1] || '').trim() : String(r?.name || '').trim(); };
+const rmName = (s, e, tag) => {
+  const f = t => { const [h, m] = t.split(':'); return `${+h % 12 || 12}:${m}`; }, h = s ? +s.split(':')[0] : 0;
+  return [s && e ? `${f(s)} إلى ${f(e)} ${h < 11 ? 'صباحاً' : h < 15 ? 'ظهراً' : h < 17 ? 'عصراً' : 'مساءً'}` : '', tag].filter(Boolean).join(' – ');
+};
+const rmTeachers = id => D.ra.filter(a => a.room_id === id && a.assignee_type === 'teacher').map(a => D.teacherById[a.assignee_id]).filter(Boolean);
+const rmStuds = id => D.ra.filter(a => a.room_id === id && a.assignee_type === 'student').map(a => a.assignee_id);
+const rmLabel = r => { if (!r) return '—'; const tag = r.start_time ? rmTag(r) : '', t = rmTeachers(r.id).map(x => x.name).join('، '); return [rmTime(r), tag, t].filter(Boolean).join(' · '); };
+const rmRow = r => { const used = rmStuds(r.id).length, free = r.capacity == null ? null : r.capacity - used; return { r, used, free, time: rmTime(r), tag: r.start_time ? rmTag(r) : '', days: rmDays(r.days), ts: rmTeachers(r.id), plan: roomPlans(r).join('، ') || 'عامة (كل الخطط)' }; };
+const rmFill = o => o.r.capacity == null ? `<span class="rm-fill"><span>${rmN(o.used, 'طالب واحد', 'طالبان', 'طلاب', 'طالبًا')}</span><em>بلا حد</em></span>`
+  : `<span class="rm-fill${o.free <= 0 ? ' full' : o.used / o.r.capacity >= .9 ? ' near' : ''}"><u><i style="width:${Math.min(100, o.used / (o.r.capacity || 1) * 100)}%"></i></u><span>${o.used} من ${o.r.capacity}</span><em>${rmSeats(o.free)}</em></span>`;
+const rmPills = o => `${o.tag ? ` <span class="pill plain">${esc(o.tag)}</span>` : ''}${o.r.student_hidden ? ' <span class="pill warn" title="لا تظهر في اختيار الطالب أو طلب التغيير">مخفية عن الطلاب</span>' : ''}${o.r.active ? '' : ' <span class="pill bad">معطلة</span>'}`;
+const rmTeach = o => o.ts.length ? esc(o.ts.map(t => t.name).join('، ')) : `<span class="pill ${o.used && o.r.active ? 'bad' : 'plain'}">${o.used && o.r.active ? '⚠ ' : ''}بلا معلم</span>`;
+const rmSw = (attr, on, label) => `<label class="rm-sw"><input type="checkbox" ${attr}${on ? ' checked' : ''} aria-label="${esc(label)}"><i></i></label>`;
+const rmStat = (v, l, c = '', attr = '') => attr ? `<button type="button" class="rm-stat ${c}" ${attr}><b>${v}</b><span>${l}</span></button>` : `<div class="rm-stat ${c}"><b>${v}</b><span>${l}</span></div>`;
+// الفترات مجمّعة: كل خطة (أو مجموعة خطط) ثم الأقرب وقتًا
+const rmGroups = rows => {
+  const g = new Map();
+  rows.slice().sort((a, b) => String(a.r.start_time || '99').localeCompare(String(b.r.start_time || '99')) || (a.r.sort ?? 1e9) - (b.r.sort ?? 1e9)).forEach(o => { if (!g.has(o.plan)) g.set(o.plan, []); g.get(o.plan).push(o); });
+  const first = L => L[0].r.plan_ids?.length ? Math.min(...L.map(o => o.r.sort ?? 1e6)) : 1e9;
+  return [...g.entries()].sort((a, b) => first(a[1]) - first(b[1]));
+};
+const rmNoRoom = () => actives().filter(s => D.assignByStudent[s.id] && !D.roomOfStudent[s.id]);
+
+SECTIONS.rooms = async el => {
+  RM.tab ||= D.pendingRooms ? 'req' : 'per';
+  el.innerHTML = `${secHead('الفترات والغرف الصوتية', 'الأوقات بتوقيت مكة', 'teal')}
+    <div class="rm-tabs" role="tablist">${[['per', 'الفترات'], ['req', 'طلبات الفترة'], ['rem', 'تذكير الطلاب']].map(([k, l]) => `<button type="button" role="tab" data-rmt="${k}" aria-selected="${RM.tab === k}">${l}${k === 'req' ? `<i id="rmPend"${D.pendingRooms ? '' : ' hidden'}>${D.pendingRooms || 0}</i>` : ''}</button>`).join('')}</div><div id="rmBox"></div>`;
+  $$('[data-rmt]', el).forEach(b => b.onclick = () => { RM.tab = b.dataset.rmt; $$('[data-rmt]', el).forEach(x => x.setAttribute('aria-selected', x === b)); paint(); });
+  // كل تبويب في حاوية جديدة: من بدّل التبويب قبل اكتمال التحميل لا يُكتب فوقه
+  const paint = () => { const box = document.createElement('div'); box.innerHTML = '<div class="loading">جارٍ التحميل…</div>'; $('#rmBox', el).replaceChildren(box); return ({ per: roomPeriods, req: roomRequests, rem: roomReminders })[RM.tab](box); };
+  await paint();
+};
+
+// ===== تبويب الفترات =====
+function roomPeriods(box) {
+  const rows = D.rooms.map(rmRow), on = rows.filter(o => o.r.active), full = on.filter(o => o.free != null && o.free <= 0).length;
+  const teachers = [...new Map(rows.flatMap(o => o.ts).map(t => [t.id, t])).values()].sort((a, b) => a.name.localeCompare(b.name, 'ar'));
+  const plans = D.plans.filter(p => rows.some(o => (o.r.plan_ids || []).includes(p.id))), general = rows.some(o => !(o.r.plan_ids || []).length);
+  const noT = on.filter(o => o.used && !o.ts.length).length, off = rows.length - on.length;
+  if (RM.f === 'noT' && !noT || RM.f === 'off' && !off || RM.f === 'full' && !full) RM.f = '';
+  const st = (k, v, l, c) => rmStat(v, l, c, `data-rf="${k}" aria-pressed="${RM.f === k}"`);
+  box.innerHTML = `<div class="rm-stats">${rmStat(rows.length, 'فترة')}${st('free', on.reduce((n, o) => n + Math.max(0, o.free || 0), 0), 'مقعدًا متبقيًا', 'g')}${st('full', full, 'فترات ممتلئة', 'r')}
+      ${rmStat(rmNoRoom().length, 'طلاب بلا فترة', 'a', 'id="rmNo"')}${noT ? st('noT', noT, 'فترات بلا معلم', 'r') : ''}${off ? st('off', off, 'فترات معطلة') : ''}</div>
+    <div class="rm-bar"><input type="search" id="rmQ" placeholder="ابحث بالوقت أو المعلم" aria-label="بحث في الفترات" value="${esc(RM.q)}">
+      <select id="rmP" aria-label="الخطة"><option value="">كل الخطط</option>${plans.map(p => opt(p.id, p.name, RM.plan === p.id)).join('')}${general ? opt('-', 'عامة (كل الخطط)', RM.plan === '-') : ''}</select>
+      <select id="rmT" aria-label="المعلم"><option value="">كل المعلمين</option>${teachers.map(t => opt(t.id, t.name, RM.teacher === t.id)).join('')}</select>
+      <div class="rm-vw">${[['cards', 'بطاقات'], ['table', 'جدول']].map(([k, l]) => `<button type="button" data-rv="${k}" aria-pressed="${RM.view === k}">${l}</button>`).join('')}</div>
+      <button class="btn gold" id="addR" type="button">+ إضافة فترة</button></div><div id="rmList"></div>`;
+  const draw = () => {
+    const q = norm(RM.q);
+    const L = rows.filter(o => (!RM.plan || (RM.plan === '-' ? !(o.r.plan_ids || []).length : (o.r.plan_ids || []).includes(RM.plan))) && (!RM.teacher || o.ts.some(t => t.id === RM.teacher))
+      && (!RM.f || (RM.f === 'off' ? !o.r.active : o.r.active && (RM.f === 'full' ? o.free != null && o.free <= 0 : RM.f === 'free' ? o.free == null || o.free > 0 : o.used && !o.ts.length)))
+      && (!q || norm([o.time, o.r.name, o.plan, ...o.ts.map(t => t.name)].join(' ')).includes(q)));
+    $('#rmList', box).innerHTML = rmGroups(L).map(([name, G]) => { const cap = G.filter(o => o.r.active && o.free != null);
+      return `<section class="rm-grp"><h3>${esc(name)}<small>${rmN(G.length, 'فترة واحدة', 'فترتان', 'فترات', 'فترة')} · ${rmN(G.reduce((n, o) => n + o.used, 0), 'طالب واحد', 'طالبان', 'طلاب', 'طالبًا')}${cap.length ? ' · ' + rmSeats(cap.reduce((n, o) => n + Math.max(0, o.free), 0)) : ''}</small></h3>
+      ${RM.view === 'cards' ? `<div class="rm-cards">${G.map(o => `<button type="button" class="rm-card${o.r.active ? '' : ' off'}" data-ro="${o.r.id}"><span class="t"><b>${esc(o.time)}</b>${o.r.reminder_enabled ? '<span title="تذكير الطلاب مفعّل">🔔</span>' : ''}</span><span class="n">${rmTeach(o)}${rmPills(o)}</span><span class="d">${esc(o.days)}</span>${rmFill(o)}</button>`).join('')}</div>`
+        : `<div class="rm-list rm-tb"><table><thead><tr><th>الوقت</th><th>المعلم</th><th class="rm-hm">الأيام</th><th style="width:36%">الطلاب</th></tr></thead><tbody>${G.map(o => `<tr data-ro="${o.r.id}" tabindex="0"><td><b>${esc(o.time)}</b>${o.r.reminder_enabled ? ' 🔔' : ''}</td><td>${rmTeach(o)}${rmPills(o)}</td><td class="rm-hm">${esc(o.days)}</td><td>${rmFill(o)}</td></tr>`).join('')}</tbody></table></div>`}</section>`; }).join('')
+      || `<div class="empty">${rows.length ? 'لا توجد فترة بهذه التصفية.' : 'لا توجد فترات بعد. اضغط «+ إضافة فترة».'}</div>`;
+    $$('[data-ro]', box).forEach(b => { b.onclick = () => roomForm(D.roomById[b.dataset.ro]); if (b.tagName === 'TR') b.onkeydown = e => { if (e.key === 'Enter') b.onclick(); }; });
+  };
+  $('#rmQ', box).oninput = e => { RM.q = e.target.value; draw(); };
+  $('#rmP', box).onchange = e => { RM.plan = e.target.value; draw(); };
+  $('#rmT', box).onchange = e => { RM.teacher = e.target.value; draw(); };
+  $$('[data-rv]', box).forEach(b => b.onclick = () => { RM.view = b.dataset.rv; $$('[data-rv]', box).forEach(x => x.setAttribute('aria-pressed', x === b)); draw(); });
+  $$('[data-rf]', box).forEach(b => b.onclick = () => { RM.f = RM.f === b.dataset.rf ? '' : b.dataset.rf; $$('[data-rf]', box).forEach(x => x.setAttribute('aria-pressed', x.dataset.rf === RM.f)); draw(); });
+  $('#rmNo', box).onclick = () => $('[data-rmt=req]').click();
+  $('#addR', box).onclick = () => roomForm(null);
+  draw();
+}
+
+// ===== تبويب طلبات الفترة: الطالب يختار فترته أو يطلب تغييرها، والمشرف يعتمد =====
+async function roomRequests(box) {
   const { data, error } = await db.from('room_requests').select('*').order('created_at', { ascending: false }).limit(2000);
   if (error) { box.innerHTML = `<div class="error">${esc(error.message)}</div>`; return; }
-  const L = data || [], pend = L.filter(q => q.status === 'pending');
-  if (D.pendingRooms !== pend.length) { D.pendingRooms = pend.length; drawNav('rooms'); }
-  const used = id => D.ra.filter(a => a.room_id === id && a.assignee_type === 'student').length;
-  const leftOf = id => { const r = D.roomById[id]; return r?.capacity == null ? null : r.capacity - used(id) - pend.filter(q => q.to_room_id === id).length; };
-  const noRoom = actives().filter(s => D.assignByStudent[s.id] && !D.roomOfStudent[s.id]);
-  const noRoomNoReq = noRoom.filter(s => !pend.some(q => q.student_id === s.id));
-  const ST = { pending: ['معلّق', 'warn'], approved: ['معتمد', 'ok'], rejected: ['مرفوض', 'bad'], cancelled: ['ألغاه الطالب', 'plain'] };
-  const rows = L.filter(q => RQ.tab === 'pending' ? q.status === 'pending' : q.status !== 'pending').map(q => { const s = D.studentById[q.student_id] || {}; const lf = leftOf(q.to_room_id);
-    return { q, name: s.name || '—', type: q.from_room_id ? 'تغيير' : 'اختيار أول', from: D.roomById[q.from_room_id]?.name || (q.from_room_id ? '—' : 'بلا فترة'), to: D.roomById[q.to_room_id]?.name || '—', reason: q.reason || '', left: lf, at: q.created_at, st: ST[q.status]?.[0] || q.status, note: q.admin_note || '' }; });
-  box.innerHTML = `<div class="head"><h3>طلبات الفترة</h3><span class="hint">الطالب يختار فترته من صفحته أو يطلب تغييرها، وتتغير فترته ومعلمه عند الاعتماد، ويصله إشعار بالقرار.</span></div>
-    <div class="row" style="flex-wrap:wrap;gap:6px;margin-bottom:8px"><span class="opts"><button class="btn sm${RQ.tab === 'pending' ? ' gold' : ' ghost'}" data-rqt="pending">المعلّقة (${pend.length})</button><button class="btn sm${RQ.tab === 'done' ? ' gold' : ' ghost'}" data-rqt="done">السابقة (${L.length - pend.length})</button></span>
-      <span class="hint">طلاب لهم خطة بلا فترة: <b>${noRoom.length}</b>${noRoomNoReq.length !== noRoom.length ? ` (منهم ${noRoom.length - noRoomNoReq.length} أرسلوا طلبًا)` : ''}</span>
-      ${noRoomNoReq.length ? `<button class="btn ghost sm" id="rqRem">تذكير من لم يختر فترة (${noRoomNoReq.length})</button>` : ''}</div>
-    <div id="rqTbl"></div>`;
-  dataTable($('#rqTbl', box), { rows, sortKey: 'at', dir: -1, pageSize: 100, cols: [
-    { key: 'name', label: 'الطالب' }, { key: 'type', label: 'النوع', filter: true }, { key: 'from', label: 'من' }, { key: 'to', label: 'إلى', filter: true },
-    { key: 'reason', label: 'السبب' },
-    ...(RQ.tab === 'pending' ? [{ key: 'left', label: 'المقاعد المتبقية', num: true, html: r => r.left == null ? 'بلا حد' : `<span class="pill ${r.left < 0 ? 'bad' : r.left === 0 ? 'warn' : 'ok'}">${r.left}</span>` }] : [{ key: 'st', label: 'القرار', filter: true }, { key: 'note', label: 'ملاحظة' }]),
-    { key: 'at', label: 'التاريخ', html: r => A.greg(String(r.at).slice(0, 10)) },
-    ...(RQ.tab === 'pending' ? [{ key: 'act', label: '', html: r => `<span class="opts"><button class="btn ok sm" data-rqa="${r.q.id}">اعتماد</button><button class="btn danger sm" data-rqr="${r.q.id}">رفض</button></span>` }] : [])],
-    after: root => {
-      $$('[data-rqa]', root).forEach(b => b.onclick = () => decideRoomReq(b.dataset.rqa, true, box));
-      $$('[data-rqr]', root).forEach(b => b.onclick = () => decideRoomReq(b.dataset.rqr, false, box));
-    } });
-  $$('[data-rqt]', box).forEach(b => b.onclick = () => { RQ.tab = b.dataset.rqt; roomRequestsCard(box); });
+  const L = data || [], pend = L.filter(q => q.status === 'pending').reverse(), done = L.filter(q => q.status !== 'pending');
+  if (D.pendingRooms !== pend.length) { D.pendingRooms = pend.length; if (current === 'rooms') drawNav('rooms'); const p = $('#rmPend'); if (p) { p.textContent = pend.length; p.hidden = !pend.length; } }
+  const leftOf = id => { const r = D.roomById[id]; return r?.capacity == null ? null : r.capacity - rmStuds(id).length; };
+  const noRoom = rmNoRoom(), rest = noRoom.filter(s => !pend.some(q => q.student_id === s.id)).sort((a, b) => a.name.localeCompare(b.name, 'ar'));
+  const from = q => q.from_room_id ? rmLabel(D.roomById[q.from_room_id]) : 'بلا فترة';
+  const wait = id => pend.filter(q => q.to_room_id === id).length;
+  box.innerHTML = `<div class="rm-stats">${rmStat(pend.length, 'طلبات معلّقة', 'a')}${rmStat(done.length, 'طلبات سابقة', '', 'id="rqOld"')}${rmStat(noRoom.length, 'طلاب بلا فترة', noRoom.length ? 'r' : '')}${rmStat(noRoom.length - rest.length, 'منهم أرسل طلبًا')}</div>
+    <div class="rm-ttl"><h3>بانتظار قرارك</h3><button class="btn ghost sm" type="button" id="rqOld2">الطلبات السابقة (${done.length})</button></div>
+    <div class="rm-list">${pend.map(q => { const s = D.studentById[q.student_id] || {}, lf = leftOf(q.to_room_id), w = wait(q.to_room_id); return `<div class="rm-li"><div class="g"><b>${esc(s.name || '—')}</b> <span class="hint">${q.from_room_id ? 'تغيير فترة' : 'اختيار أول'} · ${A.greg(String(q.created_at).slice(0, 10))}</span>
+        <div class="rm-mv"><span>${esc(from(q))}</span><span aria-label="إلى">←</span><b>${esc(rmLabel(D.roomById[q.to_room_id]))}</b></div>${q.reason ? `<small>السبب: ${esc(q.reason)}</small>` : ''}</div>
+        <span class="pill ${lf == null || lf > 0 ? 'ok' : 'bad'}"${w > 1 ? ` title="على هذه الفترة ${w} طلبات معلّقة"` : ''}>${rmSeats(lf)}${w > 1 ? ` · ${rmN(w, 'طلب', 'طلبان', 'طلبات', 'طلبًا')}` : ''}</span>
+        <span class="opts"><button class="btn ok sm" type="button" data-rqa="${q.id}">اعتماد</button><button class="btn danger sm" type="button" data-rqr="${q.id}">رفض</button></span></div>`; }).join('') || '<div class="rm-li">لا طلبات معلّقة.</div>'}</div>
+    <div class="rm-ttl"><h3>طلاب بلا فترة ولم يطلبوا</h3>${rest.length ? `<button class="btn sm" type="button" id="rqRem">تذكير الجميع (${rest.length})</button>` : ''}</div>
+    <div class="rm-list">${rest.map(s => `<div class="rm-li"><div class="g"><b>${esc(s.name)}</b><small>${esc(D.planById[D.assignByStudent[s.id]?.plan_id]?.name || '—')}</small></div><button class="btn ghost sm" type="button" data-rqs="${s.id}">أسنده إلى فترة</button></div>`).join('') || '<div class="rm-li">كل الطلاب الذين لهم خطة لهم فترة أو أرسلوا طلبًا.</div>'}</div>`;
+  $$('[data-rqa]', box).forEach(b => b.onclick = () => decideRoomReq(b.dataset.rqa, true));
+  $$('[data-rqr]', box).forEach(b => b.onclick = () => decideRoomReq(b.dataset.rqr, false));
+  $$('[data-rqs]', box).forEach(b => b.onclick = () => roomMove(D.studentById[b.dataset.rqs]));
+  $('#rqOld', box).onclick = $('#rqOld2', box).onclick = () => {
+    const ST = { approved: ['معتمد', 'ok'], rejected: ['مرفوض', 'bad'], cancelled: ['ألغاه الطالب', 'plain'] };
+    const rows = done.map(q => ({ q, name: D.studentById[q.student_id]?.name || '—', from: from(q), to: rmLabel(D.roomById[q.to_room_id]), st: ST[q.status]?.[0] || q.status, at: q.created_at, note: q.admin_note || '', reason: q.reason || '' }));
+    drawer('طلبات الفترة السابقة', '<div id="rqTbl"></div>', root => dataTable($('#rqTbl', root), { rows, sortKey: 'at', dir: -1, pageSize: 100, cols: [
+      { key: 'name', label: 'الطالب' }, { key: 'st', label: 'القرار', filter: true, html: r => `<span class="pill ${ST[r.q.status]?.[1] || 'plain'}">${esc(r.st)}</span>` }, { key: 'from', label: 'من' }, { key: 'to', label: 'إلى' },
+      { key: 'reason', label: 'السبب' }, { key: 'note', label: 'ملاحظة' }, { key: 'at', label: 'التاريخ', html: r => A.greg(String(r.at).slice(0, 10)) }] }));
+  };
   const rem = $('#rqRem', box); if (rem) rem.onclick = async () => {
-    if (!await confirmBox(`إرسال إشعار لـ${noRoomNoReq.length} طالب لهم خطة ولم يختاروا فترة تسميع؟ يصلهم في المنصة وعلى الجوال.`, 'إرسال', false)) return;
+    if (!await confirmBox(`إرسال إشعار لـ${rest.length} طالب لهم خطة ولم يختاروا فترة تسميع؟ يصلهم في المنصة وعلى الجوال.`, 'إرسال', false)) return;
     rem.disabled = true;
-    try { await notify(noRoomNoReq.map(s => s.user_id).filter(Boolean), 'room_choose', 'اختر فترة التسميع', 'لم تُحدَّد لك فترة تسميع بعد. افتح صفحتك واختر الفترة المناسبة لك، ويعتمدها المشرف.', ['inbox', 'push'], 'roomchoose:' + A.todayMakkah(), { link: 'student.html#room' }); toast('أُرسل التذكير'); }
+    try { await notify(rest.map(s => s.user_id).filter(Boolean), 'room_choose', 'اختر فترة التسميع', 'لم تُحدَّد لك فترة تسميع بعد. افتح صفحتك واختر الفترة المناسبة لك، ويعتمدها المشرف.', ['inbox', 'push'], 'roomchoose:' + A.todayMakkah(), { link: 'student.html#room' }); toast('أُرسل التذكير'); }
     catch (e) { rem.disabled = false; toast(e.message, true); }
   };
 }
-function decideRoomReq(id, ok, box) {
+function decideRoomReq(id, ok) {
   drawer(ok ? 'اعتماد طلب الفترة' : 'رفض طلب الفترة', `<p class="hint">${ok ? 'تتغير فترة الطالب ومعلمه الآن، وتبقى رصوده السابقة كما هي، ويصله إشعار.' : 'يصل الطالب إشعار بالرفض مع ملاحظتك.'}</p>
     <label class="f" for="rqN">ملاحظة للطالب <span class="hint">${ok ? 'اختياري' : 'يُستحسن ذكر السبب'}</span><textarea id="rqN" rows="2"></textarea></label>
     <button class="btn ${ok ? 'ok' : 'danger'} block" id="rqGo">${ok ? 'اعتماد' : 'رفض'}</button>`, root => {
@@ -2410,46 +2482,89 @@ function decideRoomReq(id, ok, box) {
       if (error) { b.disabled = false; return toast(error.message, true); }
       db.functions.invoke('send-push', { body: {} }).catch(() => {});
       toast(ok ? 'اعتُمد الطلب' : 'رُفض الطلب'); closeDrawer();
-      if (ok) { D.loaded = false; route(); } else roomRequestsCard(box);
+      if (ok) await loadRooms(); route();
     };
   });
 }
-// إشعار تذكير الطلاب: نص الرسالة، وشرح، وسجل الاستخدام
-async function roomReminderCard(box) {
+// إسناد طالب واحد إلى فترة أو نقله منها. back: غرفة تُفتح نافذتها على طلابها بعد الحفظ
+function roomMove(s, back) {
+  const plan = D.assignByStudent[s.id]?.plan_id, cur = D.roomOfStudent[s.id];
+  const rows = D.rooms.filter(r => r.active && r.id !== cur).map(rmRow), fit = o => !(o.r.plan_ids || []).length || o.r.plan_ids.includes(plan);
+  let all = !rows.some(fit);
+  drawer((cur ? 'نقل الطالب: ' : 'إسناد إلى فترة: ') + s.name, `${cur ? `<p class="small">فترته الآن: <b>${esc(rmLabel(D.roomById[cur]))}</b></p>` : ''}
+    <p class="hint">يصل إشعار للطالب ولمعلم الفترة، ويصير معلم الفترة الجديدة معلمه. رصوده السابقة لا تتغير.</p>
+    ${all ? '' : `<label class="small"><input type="checkbox" id="rvAll"> عرض فترات كل الخطط، لا خطة الطالب فقط</label>`}<div id="rvList"></div>`, root => {
+    const draw = () => { $('#rvList', root).innerHTML = rmGroups(rows.filter(o => all || fit(o))).map(([n, G]) => `<section class="rm-grp"><h3>${esc(n)}</h3><div class="rm-list">${G.map(o => `<div class="rm-li"><div class="g"><b>${esc(o.time)}</b>${rmPills(o)}<small>${o.ts.length ? esc(o.ts.map(t => t.name).join('، ')) : 'بلا معلم'} · ${esc(o.days)}</small></div><span class="pill ${o.free == null || o.free > 0 ? 'ok' : 'bad'}">${rmSeats(o.free)}</span><button class="btn sm" type="button" data-rv1="${o.r.id}"${o.free != null && o.free <= 0 ? ' disabled' : ''}>اختيار</button></div>`).join('')}</div></section>`).join('') || '<div class="empty">لا توجد فترة أخرى.</div>';
+      $$('[data-rv1]', root).forEach(b => b.onclick = async () => { $$('[data-rv1]', root).forEach(x => x.disabled = true); if (!await rmApply(b.dataset.rv1, [s.id], [], cur ? 'نُقل الطالب' : 'أُسند الطالب', back)) draw(); }); };
+    const c = $('#rvAll', root); if (c) c.onchange = () => { all = c.checked; draw(); };
+    draw();
+  });
+}
+async function rmApply(room, add, rem, msg, back) {
+  const { error } = await db.rpc('move_students_room', { p_room: room, p_add: add, p_remove: rem });
+  if (error) { toast(error.message, true); return false; }
+  db.functions.invoke('send-push', { body: {} }).catch(() => {});
+  toast(msg); closeDrawer(); await loadRooms(); await route(); if (back && D.roomById[back]) roomForm(D.roomById[back], 'stu'); return true;
+}
+
+// ===== تبويب تذكير الطلاب: مفتاح لكل فترة، واستخدام المعلمين، ونص الإشعار في «إعدادات الإشعار» =====
+async function roomReminders(box) {
   const since = A.addDays(A.todayMakkah(), -30);
-  const [{ data: set }, { data: log }] = await Promise.all([
+  const [{ data: set, error: e1 }, { data: log, error: e2 }] = await Promise.all([
     db.from('room_reminder_settings').select('*').eq('id', 1).maybeSingle(),
     db.from('room_reminders').select('*').gte('day', since).order('sent_at', { ascending: false }).limit(1000)]);
+  if (e1 || e2) { box.innerHTML = `<div class="error">${esc((e1 || e2).message)}</div>`; return; }
   const S0 = set || { title: 'تذكير بجلسة التسميع', body: '' }, L = log || [];
-  const on = D.rooms.filter(r => r.reminder_enabled);
-  const tName = id => D.teacherById[id]?.name || 'المشرف', rName = id => D.roomById[id]?.name || '—', sName = id => D.students.find(x => x.id === id)?.name || '—';
+  const tName = id => id ? D.teacherById[id]?.name || '—' : 'المشرف';
   const per = {}; L.forEach(x => { const k = x.teacher_id || '-'; (per[k] ||= { n: 0, all: 0, one: 0, rec: 0, last: x.sent_at }); per[k].n++; x.student_id ? per[k].one++ : per[k].all++; per[k].rec += x.recipients; });
   const tm = t => new Date(t).toLocaleTimeString('ar', { timeZone: 'Asia/Riyadh', hour: '2-digit', minute: '2-digit' });
-  box.innerHTML = `<div class="head"><h3>🔔 إشعار تذكير الطلاب</h3><span class="pill ${on.length ? 'ok' : 'plain'}">مفعّل في ${on.length} من ${D.rooms.length} جلسة</span></div>
+  const opened = new Set(rmGroups(D.rooms.map(rmRow)).filter(([, G]) => G.some(o => o.r.reminder_enabled)).map(([n]) => n));
+  const draw = () => {
+    const rows = D.rooms.map(rmRow), on = rows.filter(o => o.r.reminder_enabled);
+    const silent = D.teachers.filter(t => !t.is_archived && !per[t.id] && on.some(o => o.ts.some(x => x.id === t.id)));
+    box.innerHTML = `<div class="rm-stats">${rmStat(`${on.length} من ${rows.length}`, 'فترات مفعّلة', 'g')}${rmStat(L.length, 'مرة إرسال في 30 يومًا')}${rmStat(L.reduce((n, x) => n + x.recipients, 0), 'إشعارًا أُرسل للطلاب')}${rmStat(silent.length, 'معلمون لم يستعملوه', silent.length ? 'a' : '')}</div>
+      <div class="rm-ttl"><h3>الفترات</h3><button class="btn ghost sm" type="button" id="rrSet">إعدادات الإشعار</button></div>
+      ${rmGroups(rows).map(([n, G]) => { const k = G.filter(o => o.r.reminder_enabled).length; return `<details class="rm-list rm-det" data-rg="${esc(n)}"${opened.has(n) ? ' open' : ''}><summary class="rm-li"><b class="g">${esc(n)}</b><span class="pill ${k ? 'ok' : 'plain'}">${k} من ${G.length}</span></summary>
+        ${G.map(o => `<div class="rm-li"><div class="g"><b>${esc(o.time)}</b>${rmPills(o)}<small>${o.ts.length ? esc(o.ts.map(t => t.name).join('، ')) : 'بلا معلم'}${o.r.reminder_enabled ? ` · يظهر الزر قبل البداية بـ ${o.r.reminder_before_min ?? 30} دقيقة · الجماعي ${rmN(o.r.reminder_daily_limit ?? 1, 'مرة', 'مرتان', 'مرات', 'مرة')} في اليوم` : ''}</small></div>${rmSw(`data-rr="${o.r.id}"`, o.r.reminder_enabled, 'تذكير الطلاب ' + o.time)}</div>`).join('')}</details>`; }).join('')}
+      <div class="rm-ttl"><h3>استخدام المعلمين، آخر 30 يومًا</h3>${L.length ? `<button class="btn ghost sm" type="button" id="rrLog">السجل التفصيلي (${L.length})</button>` : ''}</div>
+      ${Object.keys(per).length || silent.length ? `<div class="rm-list rm-tb"><table><thead><tr><th>المعلم</th><th>مرات الإرسال</th><th class="rm-hm">جماعي</th><th class="rm-hm">لطالب واحد</th><th>وصل إلى</th><th>آخر إرسال</th></tr></thead><tbody>${Object.entries(per).sort((a, b) => b[1].n - a[1].n).map(([k, v]) => `<tr><td><b>${esc(tName(k === '-' ? null : k))}</b></td><td>${v.n}</td><td class="rm-hm">${v.all}</td><td class="rm-hm">${v.one}</td><td>${v.rec}</td><td>${A.greg(v.last.slice(0, 10))} ${tm(v.last)}</td></tr>`).join('')}${silent.map(t => `<tr><td><b>${esc(t.name)}</b></td><td colspan="5"><span class="pill warn">لم يستعمله</span></td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">لم يُرسل أي تذكير بعد.</div>'}`;
+    $$('details[data-rg]', box).forEach(d => d.ontoggle = () => d.open ? opened.add(d.dataset.rg) : opened.delete(d.dataset.rg));
+    $$('[data-rr]', box).forEach(c => c.onchange = async () => {
+      const r = D.roomById[c.dataset.rr], v = c.checked; c.disabled = true;
+      const { data: up, error } = await db.from('audio_rooms').update({ reminder_enabled: v }).eq('id', r.id).select('id');
+      if (error || !up?.length) { c.checked = !v; c.disabled = false; return toast(error?.message || 'لم يُحفظ التغيير', true); }
+      r.reminder_enabled = v; toast(v ? 'فُعّل التذكير لهذه الفترة' : 'أُوقف التذكير لهذه الفترة'); draw();
+    });
+    $('#rrSet', box).onclick = () => rmReminderSettings(S0);
+    const lg = $('#rrLog', box); if (lg) lg.onclick = () => drawer('سجل تذكير الطلاب، آخر 30 يومًا', '<div id="rrTbl"></div>', root => dataTable($('#rrTbl', root), { sortKey: 'at', dir: -1, pageSize: 100,
+      rows: L.map(x => ({ x, at: x.sent_at, t: tName(x.teacher_id), room: rmTime(D.roomById[x.room_id]), kind: x.student_id ? 'لطالب واحد' : 'جماعي', who: x.student_id ? D.studentById[x.student_id]?.name || '—' : rmN(x.recipients, 'طالب واحد', 'طالبان', 'طلاب', 'طالبًا') })),
+      cols: [{ key: 'at', label: 'الوقت', html: r => `${A.greg(r.x.day)} ${tm(r.at)}` }, { key: 't', label: 'المعلم', filter: true }, { key: 'room', label: 'الفترة' }, { key: 'kind', label: 'النوع', filter: true }, { key: 'who', label: 'وصل إلى' }] }));
+  };
+  draw();
+}
+function rmReminderSettings(S0) {
+  drawer('إعدادات إشعار التذكير', `<p class="hint">نص واحد لكل الفترات. وعدد الدقائق وحد الإرسال اليومي في نافذة كل فترة، تبويب «التذكير».</p>
+    <label class="f" for="rrT">عنوان الإشعار<input id="rrT" type="text" value="${esc(S0.title)}"></label>
+    <label class="f" for="rrB">نص الإشعار <span class="hint">يمكنك استعمال: {الجلسة} اسم الجلسة · {من} وقت البداية · {إلى} وقت النهاية</span><textarea id="rrB" rows="4">${esc(S0.body)}</textarea></label>
+    <p class="hint" id="rrPrev"></p><button class="btn" id="rrSave" type="button">حفظ نص الإشعار</button>
     ${foldHelp('كيف يعمل إشعار تذكير الطلاب؟', [
       'يظهر للمعلم زر <b>«🔔 إشعار تذكير الطلاب»</b> بجانب «ادخل الغرفة» في صفحة «الغرف الصوتية».',
-      'يُفعَّل لكل جلسة على حدة من «تعديل» الجلسة ← قسم «إشعار تذكير الطلاب».',
+      'يُفعَّل لكل فترة على حدة بمفتاحها في تبويب «تذكير الطلاب»، أو من نافذة الفترة.',
       'يظهر الزر <b>في أيام الجلسة فقط</b>، من قبل بدايتها بعدد الدقائق الذي تحدده حتى نهايتها.',
       'يصل الإشعار <b>فقط للطلاب الذين لم يُرصدوا اليوم</b>: لا يصل لمن سمّع، ولا لمن رُصد غيابه أو استئذانه، ولا لمن عنده إجازة مقبولة اليوم. ويرى المعلم قبل الإرسال كم طالبًا سيصله.',
       '<b>الإشعار الجماعي</b> له حد يومي لكل جلسة (تحدده). بعد الإرسال يتحول الزر إلى «أُرسل ✓» مع الوقت.',
       '<b>الجرس الصغير 🔔 أمام اسم الطالب</b> يذكّر طالبًا واحدًا فقط، مرة واحدة في اليوم لكل طالب.',
       'يصل الإشعار إلى صندوق إشعارات الطالب في المنصة، وإلى جواله إن كان مفعّلًا للإشعارات. وعند الضغط عليه تُفتح غرفة الجلسة مباشرة.',
-      'المعلم لا يستطيع إرسال تذكير إلا لطلاب جلساته المسندة إليه، ولا يتجاوز الحد، لأن التحقق يتم في الخادم.'])}
-    <div class="g2" style="margin-top:10px"><label class="f" for="rrT">عنوان الإشعار<input id="rrT" type="text" value="${esc(S0.title)}"></label><div></div></div>
-    <label class="f" for="rrB">نص الإشعار <span class="hint">يمكنك استعمال: {الجلسة} اسم الجلسة · {من} وقت البداية · {إلى} وقت النهاية</span><textarea id="rrB" rows="3">${esc(S0.body)}</textarea></label>
-    <div class="row" style="justify-content:flex-start;gap:8px"><button class="btn sm" id="rrSave" type="button">حفظ نص الإشعار</button><span class="hint" id="rrPrev"></span></div>
-    <h4 style="margin:16px 0 6px">استخدام المعلمين — آخر 30 يومًا</h4>
-    ${Object.keys(per).length ? `<div class="tbl-wrap"><table><thead><tr><th>المعلم</th><th>مرات الإرسال</th><th>جماعي</th><th>لطالب واحد</th><th>عدد من وصلهم</th><th>آخر إرسال</th></tr></thead><tbody>${Object.entries(per).sort((a, b) => b[1].n - a[1].n).map(([k, v]) => `<tr><td><b>${esc(k === '-' ? 'المشرف' : tName(k))}</b></td><td>${v.n}</td><td>${v.all}</td><td>${v.one}</td><td>${v.rec}</td><td>${A.greg(v.last.slice(0, 10))} ${tm(v.last)}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">لم يُرسل أي تذكير بعد.</div>'}
-    ${(() => { const users = new Set(L.map(x => x.teacher_id)); const silent = D.teachers.filter(t => !t.is_archived && !users.has(t.id) && D.ra.some(a => a.assignee_type === 'teacher' && a.assignee_id === t.id && D.roomById[a.room_id]?.reminder_enabled)); return silent.length ? `<p class="hint" style="margin-top:6px">معلمون في جلسات مفعّل فيها التذكير ولم يستعملوه خلال 30 يومًا: ${silent.map(t => esc(t.name)).join('، ')}</p>` : ''; })()}
-    ${L.length ? `<details style="margin-top:10px"><summary><b>السجل التفصيلي (${L.length})</b></summary><div class="tbl-wrap" style="max-height:50vh;margin-top:6px"><table><thead><tr><th>اليوم</th><th>الوقت</th><th>المعلم</th><th>الجلسة</th><th>النوع</th><th>وصل إلى</th></tr></thead><tbody>${L.map(x => `<tr><td>${A.greg(x.day)}</td><td>${tm(x.sent_at)}</td><td>${esc(x.teacher_id ? tName(x.teacher_id) : 'المشرف')}</td><td>${esc(rName(x.room_id))}</td><td>${x.student_id ? 'لطالب: ' + esc(sName(x.student_id)) : 'جماعي'}</td><td>${x.recipients} طالب</td></tr>`).join('')}</tbody></table></div></details>` : ''}`;
-  const prev = () => { $('#rrPrev', box).textContent = 'مثال: ' + $('#rrB', box).value.replace('{الجلسة}', D.rooms[0]?.name || 'الفترة الأولى').replace('{من}', (D.rooms[0]?.start_time || '17:00').slice(0, 5)).replace('{إلى}', (D.rooms[0]?.end_time || '18:00').slice(0, 5)); };
-  $('#rrB', box).oninput = prev; prev();
-  $('#rrSave', box).onclick = async () => {
-    const title = $('#rrT', box).value.trim(), body = $('#rrB', box).value.trim();
-    if (!title || !body) return toast('اكتب العنوان والنص', true);
-    const { error } = await db.from('room_reminder_settings').upsert({ id: 1, title, body, updated_at: new Date().toISOString() });
-    if (error) return toast(error.message, true); toast('حُفظ نص الإشعار');
-  };
+      'المعلم لا يستطيع إرسال تذكير إلا لطلاب جلساته المسندة إليه، ولا يتجاوز الحد، لأن التحقق يتم في الخادم.'])}`, root => {
+    const prev = () => { const r = D.rooms[0]; $('#rrPrev', root).textContent = 'مثال: ' + $('#rrB', root).value.replace('{الجلسة}', r?.name || 'الفترة الأولى').replace('{من}', (r?.start_time || '17:00').slice(0, 5)).replace('{إلى}', (r?.end_time || '18:00').slice(0, 5)); };
+    $('#rrB', root).oninput = prev; prev();
+    $('#rrSave', root).onclick = async () => {
+      const title = $('#rrT', root).value.trim(), body = $('#rrB', root).value.trim();
+      if (!title || !body) return toast('اكتب العنوان والنص', true);
+      const { error } = await db.from('room_reminder_settings').upsert({ id: 1, title, body, updated_at: new Date().toISOString() });
+      if (error) return toast(error.message, true); Object.assign(S0, { title, body }); toast('حُفظ نص الإشعار'); closeDrawer();
+    };
+  });
 }
 // إسناد الطلاب للغرفة: نفس طريقة إسناد الخطة (بحث وتحديد متعدد، ومن في غرفة أخرى يظهر رماديًا)
 function roomStudents(room) {
@@ -2459,9 +2574,9 @@ function roomStudents(room) {
   let q = '';
   const RP = room.plan_ids || [], inPlan = x => !RP.length || RP.includes(D.assignByStudent[x.s.id]?.plan_id);
   let allS = !RP.length;
-  drawer('طلاب ' + room.name, `<div class="row"><span class="small">السعة: ${room.capacity ?? 'غير محددة'} · ${(room.start_time || '').slice(0, 5)}–${(room.end_time || '').slice(0, 5)}</span><span class="pill gold" id="rsCount"></span></div>
+  drawer('إضافة طلاب: ' + rmLabel(room), `<div class="row"><span class="small">السعة: ${room.capacity ?? 'غير محددة'} · ${(room.start_time || '').slice(0, 5)}–${(room.end_time || '').slice(0, 5)}</span><span class="pill gold" id="rsCount"></span></div>
     <input type="search" id="rsQ" placeholder="بحث بالاسم أو البريد…" autocomplete="off">
-    ${RP.length ? `<div class="row" style="justify-content:flex-start;gap:8px;flex-wrap:wrap"><span class="small">تظهر طلاب خطة: <b>${esc(roomPlans(room).join('، '))}</b></span><label class="small"><input type="checkbox" id="rsAll"> عرض كل الطلاب</label></div>` : '<p class="hint">هذه الفترة عامة لكل الخطط. لتظهر طلاب خطة معيّنة فقط، اختر الخطة من «تعديل» الفترة.</p>'}
+    ${RP.length ? `<div class="row" style="justify-content:flex-start;gap:8px;flex-wrap:wrap"><span class="small">تظهر طلاب خطة: <b>${esc(roomPlans(room).join('، '))}</b></span><label class="small"><input type="checkbox" id="rsAll"> عرض كل الطلاب</label></div>` : '<p class="hint">هذه الفترة عامة لكل الخطط. لتظهر طلاب خطة معيّنة فقط، اختر الخطة من «البيانات» في نافذة الفترة.</p>'}
     <p class="hint">الطالب الرمادي مسند لغرفة أخرى (يظهر اسمها). اختياره هنا ينقله لهذه الغرفة.</p>
     <div class="tbl-wrap" style="max-height:55vh"><table><thead><tr><th></th><th>الطالب</th><th>المعلم</th><th>غرفته الحالية</th></tr></thead><tbody id="rsBody"></tbody></table></div>
     <button class="btn" id="rsSave">حفظ</button>`, root => {
@@ -2479,35 +2594,74 @@ function roomStudents(room) {
       if (room.capacity && sel.size > room.capacity) return toast(`المحدد ${sel.size} أكثر من سعة الغرفة (${room.capacity})`, true);
       const add = [...sel].filter(i => !before.has(i)), rem = [...before].filter(i => !sel.has(i));
       if (add.length || rem.length) { const r = await db.rpc('move_students_room', { p_room: room.id, p_add: add, p_remove: rem }); if (r.error) return toast(r.error.message, true); }
-      toast(`حُفظ: أُضيف ${add.length} وأُزيل ${rem.length}`); closeDrawer(); await loadCore(); route();
+      if (add.length || rem.length) db.functions.invoke('send-push', { body: {} }).catch(() => {});
+      toast(`حُفظ: أُضيف ${add.length} وأُزيل ${rem.length}`); closeDrawer(); await loadRooms(); await route(); if (D.roomById[room.id]) roomForm(D.roomById[room.id], 'stu');
     };
   });
 }
-function roomForm(r) {
+// نافذة الفترة: بياناتها ومعلمها، وطلابها، وتذكيرهم. زر «حفظ» يحفظ البيانات والتذكير معًا
+function roomForm(r, tab = 'data') {
   const x = r || { name: '', meet_url: '', days: ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس'], start_time: '', end_time: '', capacity: 16, outside_behavior: 'disabled', active: true, sort: Math.max(0, ...D.rooms.map(r => r.sort || 0)) + 1 };
-  drawer(r ? 'تعديل الفترة' : 'فترة جديدة', `<div class="g2"><label class="f" for="rN">الاسم<input id="rN" type="text" value="${esc(x.name)}"></label><label class="f" for="rU">رابط الغرفة<input id="rU" type="url" dir="ltr" value="${esc(x.meet_url || '')}"></label>
-    <label class="f" for="rS">من (بتوقيت مكة)<input id="rS" type="time" value="${(x.start_time || '').slice(0, 5)}"></label><label class="f" for="rE">إلى<input id="rE" type="time" value="${(x.end_time || '').slice(0, 5)}"></label>
-    <label class="f" for="rC">السعة<input id="rC" type="number" min="1" value="${x.capacity ?? ''}"></label><label class="f" for="rB">زر الدخول خارج الوقت<select id="rB">${opt('disabled', 'يظهر معطلًا', x.outside_behavior === 'disabled')}${opt('hidden', 'لا يظهر', x.outside_behavior === 'hidden')}${opt('always_visible', 'يعمل دائمًا', x.outside_behavior === 'always_visible')}</select></label></div>
-    <div><b class="small">الخطط</b> <span class="hint">لأي خطة هذه الفترة؟ عند إسناد الطلاب تظهر طلاب هذه الخطط أولًا، ويظهر اسمها في جدول الفترات ويمكن الفرز به. اتركها بلا اختيار لتكون الفترة <b>عامة لكل الخطط</b> (مثلًا لغرفة اختبار أو قرآن). لا تؤثر على الرصد ولا الاختبارات ولا الانضباط.</span>
-      <div class="chips" style="margin-top:6px">${D.plans.filter(pl => pl.status !== 'archived' || (x.plan_ids || []).includes(pl.id)).map(pl => `<label><input type="checkbox" data-pl="${pl.id}"${(x.plan_ids || []).includes(pl.id) ? ' checked' : ''}>${esc(pl.name)}</label>`).join('')}</div></div>
-    <div><b class="small">الأيام</b><div class="chips" style="margin-top:6px">${A.DAYS.map(d => `<label><input type="checkbox" data-d="${d}"${(x.days || []).includes(d) ? ' checked' : ''}>${d}</label>`).join('')}</div></div>
-    <div class="chips"><label><input type="checkbox" id="rA"${x.active ? ' checked' : ''}>مفعّلة</label><label><input type="checkbox" id="rHid"${x.student_hidden ? ' checked' : ''}>إخفاء من اختيار الطالب</label></div>
-    <p class="hint" style="margin:-4px 0 0">«إخفاء من اختيار الطالب»: لا تظهر في قائمة اختيار الفترة أو تغييرها في صفحة الطالب، ويُسند المشرف الطلاب إليها بنفسه. لا يؤثر على استمارة التسجيل.</p>
-    <fieldset class="c-blue"><legend>🔔 إشعار تذكير الطلاب</legend>
-      <p class="hint" style="margin:0 0 8px;line-height:1.9">زر يظهر للمعلم بجانب «ادخل الغرفة»، يرسل لطلاب هذه الجلسة إشعارًا يذكّرهم بها، ويفتح لهم الغرفة عند الضغط عليه. يصل الإشعار <b>فقط لمن لم يُرصد اليوم</b>، فلا يصل لمن سمّع أو رُصد غيابه أو كان مستأذنًا أو في إجازة. وبجانب كل طالب لم يُرصد جرس 🔔 صغير لتذكيره وحده (مرة في اليوم لكل طالب). نص الرسالة وسجل الاستخدام في أعلى صفحة «الفترات والغرف الصوتية».</p>
-      <div class="chips"><label><input type="checkbox" id="rRe"${x.reminder_enabled ? ' checked' : ''}>تفعيل الزر لهذه الجلسة</label></div>
-      <div class="g2" style="margin-top:6px"><label class="f" for="rRb">يظهر الزر قبل بداية الجلسة بـ <span class="hint">دقائق؛ ويبقى حتى نهايتها، في أيام الجلسة فقط</span><input id="rRb" type="number" min="0" max="240" value="${x.reminder_before_min ?? 30}"></label>
-      <label class="f" for="rRl">عدد مرات الإشعار الجماعي في اليوم <span class="hint">للجلسة كلها، لكل المعلمين فيها معًا. ننصح بمرة واحدة حتى لا يُزعَج الطلاب</span><input id="rRl" type="number" min="1" max="5" value="${x.reminder_daily_limit ?? 1}"></label></div>
-    </fieldset>
-    <div class="row" style="justify-content:flex-start"><button class="btn" id="rGo">حفظ</button>${r ? '<button class="btn danger" id="rDel">حذف الفترة</button>' : ''}</div>`, root => {
+  const o = r ? rmRow(r) : null, ts = r ? rmTeachers(r.id) : [], tag0 = rmTag(x), t5 = v => (v || '').slice(0, 5);
+  const ids = r ? rmStuds(r.id) : [], studs = ids.map(i => D.studentById[i]).filter(Boolean).sort((a, b) => a.name.localeCompare(b.name, 'ar'));
+  const teachers = D.teachers.filter(t => !t.is_archived || ts.some(y => y.id === t.id)).sort((a, b) => a.name.localeCompare(b.name, 'ar'));
+  const swr = (id, t, s, on) => `<div class="rm-li"><div class="g"><b>${t}</b><small>${s}</small></div>${rmSw(`id="${id}"`, on, t)}</div>`;
+  const d = drawer(r ? rmTime(r) : 'فترة جديدة', `${r ? `<p class="small muted" style="margin:0">${[ts.map(t => esc(t.name)).join('، ') || 'بلا معلم', esc(o.tag), esc(o.plan)].filter(Boolean).join(' · ')}</p>
+    <div class="rm-tabs" role="tablist" style="margin:0">${[['data', 'البيانات'], ['stu', `الطلاب (${o.used})`], ['rem', 'التذكير']].map(([k, l]) => `<button type="button" role="tab" data-rt="${k}" aria-selected="${tab === k}">${l}</button>`).join('')}</div>` : ''}
+    <div data-rpn="data" class="rm-pane"${tab === 'data' ? '' : ' hidden'}>
+      <div class="rm-box"><div class="g2"><label class="f" for="rS">من (بتوقيت مكة)<input id="rS" type="time" value="${t5(x.start_time)}"></label><label class="f" for="rE">إلى<input id="rE" type="time" value="${t5(x.end_time)}"></label>
+        <label class="f" for="rC">السعة <span class="hint">فارغة = بلا حد</span><input id="rC" type="number" min="1" value="${x.capacity ?? ''}"></label><label class="f" for="rN">تمييز <span class="hint">اختياري، مثل: مجموعة أ</span><input id="rN" type="text" maxlength="60" value="${esc(tag0)}"></label></div>
+        <p class="hint">يظهر اسمها للطالب والمعلم: <b id="rNm"></b></p>
+        <div><b class="small">الأيام</b><div class="chips" style="margin-top:6px">${A.DAYS.map(d => `<label><input type="checkbox" data-d="${d}"${(x.days || []).includes(d) ? ' checked' : ''}>${d}</label>`).join('')}</div></div></div>
+      <div class="rm-box"><label class="f" for="rT">المعلم <span class="hint">يصير معلم كل طلاب الفترة</span><select id="rT">${ts.length > 1 ? opt('*', ts.map(t => t.name).join('، '), true) : ''}<option value="">بلا معلم</option>${teachers.map(t => opt(t.id, t.name, ts.length === 1 && ts[0].id === t.id)).join('')}</select></label>
+        <div><b class="small">الخطط</b> <span class="hint">اتركها بلا اختيار لتكون الفترة عامة لكل الخطط (مثلًا لغرفة اختبار أو قرآن).</span>
+          <div class="chips" style="margin-top:6px">${D.plans.filter(pl => pl.status !== 'archived' || (x.plan_ids || []).includes(pl.id)).map(pl => `<label><input type="checkbox" data-pl="${pl.id}"${(x.plan_ids || []).includes(pl.id) ? ' checked' : ''}>${esc(pl.name)}</label>`).join('')}</div></div>
+        <label class="f" for="rU">رابط الغرفة<input id="rU" type="url" dir="ltr" value="${esc(x.meet_url || '')}"></label>
+        <label class="f" for="rB">زر الدخول خارج الوقت<select id="rB">${opt('disabled', 'يظهر معطلًا', x.outside_behavior === 'disabled')}${opt('hidden', 'لا يظهر', x.outside_behavior === 'hidden')}${opt('always_visible', 'يعمل دائمًا', x.outside_behavior === 'always_visible')}</select></label></div>
+      <div class="rm-list">${swr('rA', 'الفترة مفعّلة', 'إن أوقفتها تصير معطلة، ويبقى طلابها ومعلمها مسندين إليها.', x.active)}${swr('rHid', 'إخفاء من اختيار الطالب', 'لا تظهر له عند اختيار الفترة أو تغييرها، وتُسند الطلاب إليها بنفسك. لا يؤثر على استمارة التسجيل.', x.student_hidden)}</div>
+    </div>
+    ${r ? `<div data-rpn="stu" class="rm-pane"${tab === 'stu' ? '' : ' hidden'}><div class="rm-box">${rmFill(o)}</div>
+      <div class="rm-bar" style="margin:0"><input type="search" id="rSq" placeholder="ابحث عن طالب" aria-label="ابحث عن طالب"><button class="btn gold" type="button" id="rSadd">+ إضافة طلاب</button></div>
+      <div class="rm-list">${studs.map(s => `<div class="rm-li" data-sn="${esc(norm(s.name))}"><div class="g"><b>${esc(s.name)}</b><small>${esc(D.planById[D.assignByStudent[s.id]?.plan_id]?.name || 'بلا خطة')}${s.is_archived ? ' · مؤرشف' : ''}</small></div><span class="opts"><button class="btn ghost sm" type="button" data-smv="${s.id}">نقل</button><button class="btn danger sm" type="button" data-srm="${s.id}">إخراج</button></span></div>`).join('') || '<div class="rm-li">لا طلاب في هذه الفترة بعد.</div>'}${ids.length > studs.length ? `<div class="rm-li"><small style="margin:0">و${rmN(ids.length - studs.length, 'طالب واحد', 'طالبان', 'طلاب', 'طالبًا')} خارج نطاق خططك.</small></div>` : ''}</div></div>` : ''}
+    <div data-rpn="rem" class="rm-pane"${r && tab !== 'rem' ? ' hidden' : ''}><div class="rm-list">${swr('rRe', '🔔 زر تذكير الطلاب للمعلم', 'يرسل إشعارًا لمن لم يُرصد اليوم من طلاب هذه الفترة.', x.reminder_enabled)}</div>
+      <div class="rm-box" id="rRx"${x.reminder_enabled ? '' : ' hidden'}><div class="g2"><label class="f" for="rRb">يظهر قبل البداية بـ (دقيقة)<input id="rRb" type="number" min="0" max="240" value="${x.reminder_before_min ?? 30}"></label>
+        <label class="f" for="rRl">مرات الإرسال الجماعي في اليوم<input id="rRl" type="number" min="1" max="5" value="${x.reminder_daily_limit ?? 1}"></label></div>
+        <p class="hint">ننصح بمرة واحدة في اليوم حتى لا يُزعَج الطلاب. نص الإشعار من تبويب «تذكير الطلاب»، زر «إعدادات الإشعار».</p></div></div>
+    <div class="rm-foot" id="rFoot"${tab === 'stu' ? ' hidden' : ''}><button class="btn" id="rGo" type="button">${r ? 'حفظ' : 'إضافة الفترة'}</button>${r ? '<button class="btn danger" id="rDel" type="button">حذف الفترة</button>' : ''}</div>`, root => {
+    const newName = () => { const s = $('#rS', root).value, e = $('#rE', root).value, tag = $('#rN', root).value.trim(); return r && s === t5(x.start_time) && e === t5(x.end_time) && tag === tag0 ? x.name : rmName(s, e, tag); };
+    const nm = () => { $('#rNm', root).textContent = newName() || 'حدّد الوقت أو اكتب تمييزًا'; }; ['#rS', '#rE', '#rN'].forEach(k => $(k, root).oninput = nm); nm();
+    $$('[data-rt]', root).forEach(b => b.onclick = () => { $$('[data-rt]', root).forEach(y => y.setAttribute('aria-selected', y === b)); $$('[data-rpn]', root).forEach(p => p.hidden = p.dataset.rpn !== b.dataset.rt); $('#rFoot', root).hidden = b.dataset.rt === 'stu'; });
+    $('#rRe', root).onchange = e => { $('#rRx', root).hidden = !e.target.checked; };
+    if (r) {
+      $('#rSq', root).oninput = e => { const v = norm(e.target.value); $$('[data-sn]', root).forEach(l => l.hidden = v && !l.dataset.sn.includes(v)); };
+      $('#rSadd', root).onclick = () => roomStudents(r);
+      $$('[data-smv]', root).forEach(b => b.onclick = () => roomMove(D.studentById[b.dataset.smv], r.id));
+      $$('[data-srm]', root).forEach(b => b.onclick = async () => { const s = D.studentById[b.dataset.srm];
+        if (!await confirmBox(`إخراج «${s.name}» من فترة ${rmTime(r)}؟ يصير بلا فترة، ويصل إشعار له ولمعلم الفترة.`, 'إخراج')) return roomForm(r, 'stu');
+        if (!await rmApply(r.id, [], [s.id], 'أُخرج الطالب من الفترة', r.id)) roomForm(r, 'stu'); });
+    }
     $('#rGo', root).onclick = async () => {
-      const row = { name: $('#rN', root).value.trim(), meet_url: A.meetHref($('#rU', root).value) || null, start_time: $('#rS', root).value || null, end_time: $('#rE', root).value || null, capacity: $('#rC', root).value ? +$('#rC', root).value : null, outside_behavior: $('#rB', root).value, student_hidden: $('#rHid', root).checked, days: $$('[data-d]:checked', root).map(c => c.dataset.d), active: $('#rA', root).checked, sort: x.sort, plan_ids: $$('[data-pl]:checked', root).map(c => c.dataset.pl), reminder_enabled: $('#rRe', root).checked, reminder_before_min: Math.max(0, +$('#rRb', root).value || 0), reminder_daily_limit: Math.max(1, +$('#rRl', root).value || 1) };
-      if (!row.name) return toast('اكتب اسم الفترة', true);
-      const { error } = r ? await db.from('audio_rooms').update(row).eq('id', r.id) : await db.from('audio_rooms').insert(row);
-      if (error) return toast(error.message, true); toast('حُفظت الفترة'); closeDrawer(); await loadCore(); route();
+      const b = $('#rGo', root); if (b.disabled) return;
+      const row = { name: newName(), meet_url: A.meetHref($('#rU', root).value) || null, start_time: $('#rS', root).value || null, end_time: $('#rE', root).value || null, capacity: $('#rC', root).value ? +$('#rC', root).value : null, outside_behavior: $('#rB', root).value, student_hidden: $('#rHid', root).checked, days: $$('[data-d]:checked', root).map(c => c.dataset.d), active: $('#rA', root).checked, sort: x.sort, plan_ids: $$('[data-pl]:checked', root).map(c => c.dataset.pl), reminder_enabled: $('#rRe', root).checked, reminder_before_min: Math.max(0, +$('#rRb', root).value || 0), reminder_daily_limit: Math.max(1, +$('#rRl', root).value || 1) };
+      if (!row.name) return toast('حدّد وقت الفترة أو اكتب تمييزًا لها', true);
+      if (!!row.start_time !== !!row.end_time) return toast('اكتب وقت البداية ووقت النهاية معًا', true);
+      b.disabled = true;
+      const stop = e => { b.disabled = false; toast(e.message || String(e), true); };
+      let id = r?.id;
+      if (r) { const { error } = await db.from('audio_rooms').update(row).eq('id', id); if (error) return stop(error); }
+      else { const { data, error } = await db.from('audio_rooms').insert(row).select('id').single(); if (error) return stop(error); id = data.id; }
+      // المعلم: يُضاف الجديد ثم يُزال السابق، فلا تبقى الفترة بلا معلم إن انقطع الاتصال بينهما
+      const tv = $('#rT', root).value; let te = null;
+      if (tv !== '*') {
+        if (tv && !ts.some(t => t.id === tv)) te = (await db.from('room_assignments').insert({ room_id: id, assignee_type: 'teacher', assignee_id: tv })).error;
+        const old = ts.filter(t => t.id !== tv).map(t => t.id);
+        if (!te && old.length) te = (await db.from('room_assignments').delete().eq('room_id', id).eq('assignee_type', 'teacher').in('assignee_id', old)).error;
+      }
+      toast(te ? 'حُفظت الفترة، وتعذّر تغيير المعلم: ' + te.message : r ? 'حُفظت الفترة' : 'أُضيفت الفترة', !!te); closeDrawer(); await loadRooms(); route();
     };
-    $('#rDel', root) && ($('#rDel', root).onclick = async () => { if (!await confirmBox('حذف الفترة «' + x.name + '»؟ يُلغى إسناد طلابها ومعلميها إليها.', 'حذف')) return; const { error } = await db.from('audio_rooms').delete().eq('id', r.id); if (error) return toast(error.message, true); toast('حُذفت'); await loadCore(); route(); });
+    $('#rDel', root) && ($('#rDel', root).onclick = async () => { if (!await confirmBox('حذف الفترة «' + x.name + '»؟ يُلغى إسناد طلابها ومعلميها إليها' + (o.used ? ` (${rmN(o.used, 'طالب واحد', 'طالبان', 'طلاب', 'طالبًا')} يصيرون بلا فترة)` : '') + '.', 'حذف')) return; const { error } = await db.from('audio_rooms').delete().eq('id', r.id); if (error) return toast(error.message, true); toast('حُذفت'); await loadRooms(); route(); });
   });
+  return d;
 }
 
 // ============ الإشعارات: إرسال مباشر أو مجدول، وأرشيف شامل مع التصدير، وقوالب يدوية وتلقائية، وربط البريد ============
