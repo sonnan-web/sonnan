@@ -86,3 +86,12 @@ body{background:var(--bg);font-size:15px;-webkit-tap-highlight-color:transparent
 .inst-bar .ib-t{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .inst-bar .ib-t b{color:var(--primary)}
 .inst-bar .ib-go{flex:none;font-weight:800;color:var(--primary);text-decoration:underline;font-size:13px}
+
+/* شريط مراحل التسجيل في شاشة الخطوة المطلوبة */
+.ap-card ol.prog{list-style:none;display:flex;padding:0;margin:0 0 4px;gap:0}
+.ap-card .prog li{flex:1;display:grid;justify-items:center;gap:5px;font-size:12.5px;font-weight:700;color:var(--muted);text-align:center;position:relative;line-height:1.4}
+.prog li:not(:first-child)::before{content:"";position:absolute;top:15px;inset-inline-start:calc(-50% + 18px);width:calc(100% - 36px);height:2px;background:var(--line)}
+.prog i{font-style:normal;width:32px;height:32px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;background:#fff;font-weight:800;box-sizing:border-box}
+.prog li.done i{background:var(--green);border-color:var(--green);color:#fff}.prog li:is(.done,.now)::before{background:var(--green)!important}
+.ap-card .prog li.now{color:var(--primary)}.prog li.now i{border-color:var(--gold);background:var(--gold);color:var(--primary)}
+.focus>h1{font-size:22px!important}

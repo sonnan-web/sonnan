@@ -22,11 +22,11 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261228l">
+<link rel="stylesheet" href="app.css?v=20261228m">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=20261228l"></script>
-<link rel="stylesheet" href="apply.css?v=20261228l">
-<script src="apply.js?v=20261228l"></script>
+<script src="app.js?v=20261228m"></script>
+<link rel="stylesheet" href="apply.css?v=20261228m">
+<script src="apply.js?v=20261228m"></script>
 </head>
 <body>
 <header class="ap-top"><a class="mark" href="welcome.html" aria-label="الصفحة الرئيسية">سنن</a><b>طلبي</b><a class="lnk" href="welcome.html#programs">البرامج</a></header>
@@ -113,7 +113,11 @@ async function takeExam(code) {
     done = true; clearInterval(timer);
     const { error: err } = await db.rpc('apply_exam_submit', { p_code: code, p_phone: s.phone, p_attempt: paper.attempt, p_answers: ans });
     if (err) { done = false; return A.toast('لم يُسلَّم: ' + P.arMsg(err), true); }
-    finish(); doneScreen(false);
+    finish();
+    // بعد التسليم تُفتح الخطوة التالية مباشرة (الفترة لمن اجتاز، أو الإعادة)، وإلا فشاشة الاستلام
+    const { data: nx } = await db.rpc('apply_track', { p_code: code, p_phone: s.phone }).then(x => x, () => ({}));
+    if (nx && stepOf(nx)) { flash = stepOf(nx) === 'rooms' ? 'مبارك، اجتزت اختبار القبول.' : 'استلمنا إجاباتك. ' + testLine(nx.test); later.delete(code); await render(); window.scrollTo(0, 0); return; }
+    doneScreen(false);
   };
   $('#exf').onsubmit = ev => { ev.preventDefault(); submit(false); };
   A.examMissClear($('#exf'));
@@ -122,6 +126,26 @@ async function takeExam(code) {
     const m = Math.floor(ms / 60000), sc = Math.floor(ms % 60000 / 1000); t.textContent = `${m}:${String(sc).padStart(2, '0')}`; t.classList.toggle('bad', ms < 5 * 60000); };
     tick(); timer = setInterval(tick, 1000); }
   window.scrollTo(0, 0);
+}
+
+// الخطوة المطلوبة من المتقدم الآن: تملأ الشاشة وحدها فور التسجيل، وكلما عاد إلى الصفحة قبل إتمامها
+const later = new Set(); let flash = '';
+const stepOf = r => r.status !== 'new' ? null : r.can_choose ? (r.room ? null : 'rooms') : r.test_type === 'questions' && r.test?.mode !== 'oral' && r.test?.can_start ? 'exam' : null;
+function focusView(r, step, many) {
+  const T = r.test || {}, oral = r.test_type === 'questions' && T.mode === 'oral', tested = r.test_type === 'questions' && !oral;
+  const names = oral ? ['التسجيل', 'اختيار الفترة', 'اختبار مع المعلم'] : tested ? ['التسجيل', 'اختبار القبول', 'اختيار الفترة'] : ['التسجيل', 'اختيار الفترة'];
+  const at = step === 'exam' ? 1 : tested ? 2 : 1, left = names.length - at;
+  const again = step === 'exam' && T.used;
+  const top = flash || (step === 'rooms' && tested ? 'مبارك، اجتزت اختبار القبول.' : again ? 'استلمنا إجاباتك في المحاولة السابقة.' : 'وصل طلبك بنجاح.');
+  return `<section class="ap-card head focus" data-code="${esc(r.code)}">
+    <ol class="prog" aria-label="مراحل التسجيل">${names.map((n, i) => `<li class="${i < at ? 'done' : i === at ? 'now' : ''}"${i === at ? ' aria-current="step"' : ''}><i>${i < at ? '✓' : i + 1}</i>${n}</li>`).join('')}</ol>
+    <div class="state-box ok">${top}</div>
+    <h1>${step === 'exam' ? (again ? 'أعد اختبار القبول' : 'الخطوة التالية: اختبار القبول') : 'الخطوة التالية: اختر فترة التسميع'}</h1>
+    <p><b>لم يكتمل تسجيلك بعد</b> في ${esc(r.title)}${left === 1 ? '، بقيت هذه الخطوة' : ''}. ${step === 'exam' ? 'تحل الاختبار الآن من هذه الصفحة.' : 'اضغط الفترة التي تناسبك من القائمة.'}</p>
+    ${step === 'exam' ? examCard(r, T) : '<div data-list></div>'}
+    <button class="btn ghost block" type="button" data-later="${esc(r.code)}">${step === 'exam' ? 'سأختبر لاحقًا' : 'سأختار لاحقًا'}</button>
+    <p class="hint" style="text-align:center">رقم طلبك <b dir="ltr">${esc(r.code)}</b>. تعود إلى هذه الخطوة في أي وقت من صفحة «طلبي»${many ? '، وفيها بقية طلباتك' : ''}.</p>
+  </section>`;
 }
 
 function view(r) {
@@ -138,7 +162,7 @@ function view(r) {
     st === 'accepted' || r.room ? 'done' : st === 'new' ? (TEST[r.test_type] && !r.can_choose ? '' : 'now') : 'stop']);
   steps.push(['قبول الطلب وبدء الدراسة', st === 'accepted' ? `تبدأ دراستك ${dateTxt(r.start_date)}.` : T ? 'تُقبل تلقائيًا بعد اجتيازك الاختبار، ثم تدخل المنصة ببريدك وكلمة المرور التي اخترتها عند التسجيل.' : 'بعد قبول طلبك تدخل المنصة ببريدك وكلمة المرور التي اخترتها عند التسجيل.',
     st === 'accepted' ? 'done' : st === 'new' && r.room && !oral ? 'now' : st === 'new' ? '' : 'stop']);
-  const box = st === 'new' ? `<div class="state-box wait">${oral ? (r.room ? 'اخترت فترتك. سيتواصل معك المعلم على جوالك لاختبار القبول، وتظهر نتيجة طلبك هنا بإذن الله.' : 'الخطوة التالية: اختر فترة التسميع المناسبة لك، ثم يتواصل معك المعلم لاختبار القبول.') : r.room ? 'اخترت فترتك. طلبك الآن بانتظار الاعتماد، وستظهر لك النتيجة هنا بإذن الله.' : r.can_choose ? 'الخطوة التالية: اختر فترة التسميع المناسبة لك.' : T && T.can_start ? 'الخطوة التالية: اختبار القبول الإلكتروني.' : T && T.submitted ? 'استلمنا إجاباتك. طلبك قيد المراجعة، وستظهر لك النتيجة هنا بإذن الله.' : T ? 'طلبك قيد المراجعة. ستظهر لك الخطوة التالية في هذه الصفحة بإذن الله.' : TEST[r.test_type] ? 'طلبك قيد المراجعة. سنتواصل معك لتحديد موعد اختبار القبول بإذن الله.' : 'طلبك قيد المراجعة. ستظهر لك الخطوة التالية في هذه الصفحة بإذن الله.'}</div>`
+  const box = st === 'new' ? `<div class="state-box wait">${oral ? (r.room ? 'اخترت فترتك. سيتواصل معك المعلم على جوالك لاختبار القبول، وتظهر نتيجة طلبك هنا بإذن الله.' : 'الخطوة التالية: اختر فترة التسميع المناسبة لك، ثم يتواصل معك المعلم لاختبار القبول.') : r.room ? 'اكتمل تسجيلك واخترت فترتك. طلبك الآن بانتظار الاعتماد، وستظهر لك النتيجة هنا بإذن الله.' : r.can_choose ? 'لم يكتمل تسجيلك بعد: بقي أن تختار فترة التسميع.' : T && T.can_start ? 'لم يكتمل تسجيلك بعد: بقي اختبار القبول.' : T && T.submitted ? 'استلمنا إجاباتك. طلبك قيد المراجعة، وستظهر لك النتيجة هنا بإذن الله.' : T ? 'طلبك قيد المراجعة. ستظهر لك الخطوة التالية في هذه الصفحة بإذن الله.' : TEST[r.test_type] ? 'طلبك قيد المراجعة. سنتواصل معك لتحديد موعد اختبار القبول بإذن الله.' : 'طلبك قيد المراجعة. ستظهر لك الخطوة التالية في هذه الصفحة بإذن الله.'}</div>`
     : st === 'accepted' ? `<div class="state-box ok">مبارك، قُبل طلبك${r.start_date ? `، وتبدأ دراستك ${dateTxt(r.start_date)}` : ''}.</div>`
     : st === 'ineligible' ? `<div class="state-box bad">نشكر اهتمامك، لكن طلبك لا يستوفي شروط البرنامج${r.note ? `: ${esc(r.note)}` : ''}.</div>`
     : st === 'withdrawn' ? `<div class="state-box bad">سُحب هذا الطلب.</div>`
@@ -154,14 +178,14 @@ function view(r) {
       <button class="btn gold block big" type="submit">حفظ كلمة المرور</button></form>`
     : `<div class="pw"><p>ادخل المنصة ببريدك <b dir="ltr">${esc(r.email)}</b> وكلمة المرور.</p><a class="btn gold block big" href="index.html">الدخول إلى المنصة</a></div>`;
   return `<section class="ap-card head" data-code="${esc(r.code)}">
-    ${isNew && qs.get('code') === r.code ? '<div class="state-box ok">وصل طلبك بنجاح. احتفظ برقم الطلب، وتتابع طلبك من أي جهاز برقم الطلب أو بريدك مع رقم جوالك.</div>' : ''}
+    ${isNew && qs.get('code') === r.code && !stepOf(r) && r.status !== 'ineligible' ? '<div class="state-box ok">وصل طلبك بنجاح. احتفظ برقم الطلب، وتتابع طلبك من أي جهاز برقم الطلب أو بريدك مع رقم جوالك.</div>' : ''}
     <h1>${esc(r.title)}</h1>
     <p>${esc(r.name)}</p>
+    ${box}${acc}${st === 'new' && T && T.can_start && !oral && !r.can_choose ? examCard(r, T) : ''}${choose}
     <div><div class="hint" style="margin-bottom:4px">رقم الطلب</div><div class="code">${esc(r.code)}</div></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost" type="button" data-copy="${esc(r.code)}">نسخ رقم الطلب</button>
       ${r.candidates_url ? `<a class="btn ok" href="${esc(r.candidates_url)}" target="_blank" rel="noopener">انضم لقروب المرشحين</a>` : ''}
       ${r.group_url ? `<a class="btn ok" href="${esc(r.group_url)}" target="_blank" rel="noopener">انضم لقروب البرنامج</a>` : ''}</div>
-    ${box}${acc}${st === 'new' && T && T.can_start ? examCard(r, T) : ''}${choose}
     <ol class="steps">${steps.map(([t, s, c]) => `<li class="${c}"><div><b>${esc(t)}</b><span>${s}</span></div></li>`).join('')}</ol>
     <button class="btn ghost sm" type="button" data-forget="${esc(r.code)}" style="justify-self:start">إزالة الطلب من هذا الجهاز</button>
   </section>`;
@@ -180,10 +204,12 @@ async function showRooms(code, host) {
       <b>${esc(r.name)}</b><span>${esc(roomTxt(r))}</span>${r.teacher ? `<span>المعلم: ${esc(r.teacher)}</span>` : ''}
       <em class="${full ? 'full' : r.left != null && r.left <= 3 ? 'few' : ''}">${full ? 'اكتملت' : r.left == null ? 'متاحة' : `متبقٍ ${r.left} ${r.left === 1 ? 'مقعد' : r.left === 2 ? 'مقعدان' : r.left <= 10 ? 'مقاعد' : 'مقعدًا'}`}</em></button>`; }).join('')}</div>`;
   host.querySelectorAll('[data-room]').forEach(b => b.onclick = async () => {
+    const rm = rooms.find(x => x.id === b.dataset.room);
+    if (!await A.confirmBox(`هل تختار هذه الفترة؟ ${rm.name} — ${roomTxt(rm)}`, 'نعم، أختارها', false)) return;
     host.querySelectorAll('[data-room]').forEach(x => x.disabled = true);
     const { error } = await db.rpc('apply_choose_room', { p_code: code, p_phone: s.phone, p_room: b.dataset.room });
     if (error) { A.toast(P.arMsg(error), true); return showRooms(code, host); }
-    A.toast('حُفظت فترتك'); render();
+    A.toast('حُفظت فترتك'); flash = ''; await render(); window.scrollTo(0, 0);
   });
 }
 
@@ -210,6 +236,15 @@ async function render() {
   const live = rows.filter(r => r.status === 'new' || r.status === 'accepted'), old = rows.filter(r => !live.includes(r));
   const ST = { new: ['قيد المراجعة', '#8a5a00', '#fff4d6'], accepted: ['مقبول', '#146c43', '#e3f5ea'], rejected: ['لم يُقبل', '#b42318', '#fde8e6'], ineligible: ['غير مستوفٍ', '#b42318', '#fde8e6'], withdrawn: ['مسحوب', '#555', '#eee'] };
   const pill = st => { const x = ST[st] || [st, '#555', '#eee']; return `<span style="display:inline-block;padding:2px 10px;border-radius:99px;font-size:12px;font-weight:800;color:${x[1]};background:${x[2]}">${x[0]}</span>`; };
+  const want = qs.get('code'), todo = live.filter(r => stepOf(r) && !later.has(r.code)), cur = todo.find(r => r.code === want) || todo[0];
+  if (cur) {
+    const step = stepOf(cur), inst = $('#install'); if (inst) inst.innerHTML = '';
+    $('#page').innerHTML = focusView(cur, step, rows.length > 1); flash = '';
+    $('#page [data-later]').onclick = () => { later.add(cur.code); render(); window.scrollTo(0, 0); };
+    if (step === 'exam') $('#page [data-exam]').onclick = () => takeExam(cur.code);
+    else await showRooms(cur.code, $('#page [data-list]'));
+    return;
+  }
   const nTxt = n => n === 2 ? 'طلبان' : n <= 10 ? n + ' طلبات' : n + ' طلبًا';
   const summary = rows.length > 1 ? `<section class="ap-card"><b>لك ${nTxt(rows.length)}</b>
     <div style="display:grid;gap:6px;margin-top:6px">${rows.map(r => `<a href="#ap-${esc(r.code)}" data-goto="${esc(r.code)}" style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;border:1px solid #dde3e5;border-radius:10px;color:inherit;text-decoration:none">
