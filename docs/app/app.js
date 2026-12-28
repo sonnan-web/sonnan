@@ -983,7 +983,8 @@
   //        teachers?:[{id,name}] (للمشرف: من رصد), canEdit(r), teacherName(id), onSaved(), layout:'wide'|'stack' }
   function recordWidget(container, ctx) {
     const S = { status: 'present', ded: {}, editing: null, makeup: null, draft: null, notes: null, hist: [], shown: 5, teacherId: ctx.teacherId || null };
-    const TODAY = todayMakkah();
+    // ctx.date: رصد عن يوم سابق (من المتابعة اليومية)؛ يعمل النموذج كأن ذلك اليوم هو اليوم
+    const TODAY = ctx.date && ctx.date < todayMakkah() ? ctx.date : todayMakkah();
     container.innerHTML = `<div class="rw ${ctx.layout === 'stack' ? 'rw-stack' : ''}"><div class="rw-form"></div><div class="rw-hist"></div></div>`;
     const fa = $('.rw-form', container), ha = $('.rw-hist', container);
     async function loadHist() {

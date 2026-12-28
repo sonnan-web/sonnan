@@ -21,17 +21,17 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261228d">
+<link rel="stylesheet" href="app.css?v=20261228e">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="app.js?v=20261228d"></script>
-<link rel="stylesheet" href="intro.css?v=20261228d">
-<script src="intro.js?v=20261228d"></script>
-<script src="admissions.js?v=20261228d"></script>
-<script src="repprint.js?v=20261228d"></script>
-<script src="forum.js?v=20261228d"></script>
-<script src="accounts.js?v=20261228d"></script>
-<script src="audit.js?v=20261228d"></script>
+<script src="app.js?v=20261228e"></script>
+<link rel="stylesheet" href="intro.css?v=20261228e">
+<script src="intro.js?v=20261228e"></script>
+<script src="admissions.js?v=20261228e"></script>
+<script src="repprint.js?v=20261228e"></script>
+<script src="forum.js?v=20261228e"></script>
+<script src="accounts.js?v=20261228e"></script>
+<script src="audit.js?v=20261228e"></script>
 <style>
 .plan-frame{width:100%;min-height:80vh;border:0;border-radius:12px;background:transparent}
 .cols-chart{display:flex;gap:3px;height:150px;align-items:stretch;overflow-x:auto;padding-bottom:2px}
@@ -520,7 +520,7 @@ async function followSection(el, kind) {
       ...tasks.map(t => ({ key: 't_' + t.key, label: t.name, html: x => x['t_' + t.key] ? esc(x['t_' + t.key]) : '<span class="muted">—</span>' })),
       { key: 'score', label: 'الدرجة', num: true, html: x => x.score == null ? '—' : fmtNum(x.score, 2) }, { key: 'notes', label: 'ملاحظات' },
       { key: 'act', label: '', html: x => `<button class="btn ${x.r ? 'ghost' : ''} sm" data-rec="${x.s.id}">${x.r ? 'عرض' : 'رصد'}</button>` }],
-      after: root => $$('[data-rec]', root).forEach(b => b.onclick = () => adminRecord(b.dataset.rec)) });
+      after: root => $$('[data-rec]', root).forEach(b => b.onclick = () => adminRecord(b.dataset.rec, null, rows.find(x => x.s.id === b.dataset.rec)?.r ? null : day)) });
     expCols = [['التاريخ', () => day], ['الطالب', x => x.name], ['البريد', x => x.email], ['المعلم', x => x.teacher], ['الفترة', x => x.room], ['يوم الخطة', x => x.pday], ['الحالة', x => x.state], ...taskExpCols(tasks, x => x.r?.vals), ['الدرجة', x => x.score], ['ملاحظات', x => x.notes]];
   }
 
@@ -615,15 +615,16 @@ async function followSection(el, kind) {
 // ============ سجل الرصد ============
 let PLANS_FULL = null;
 async function plansFull() { if (!PLANS_FULL) PLANS_FULL = await A.loadPlansFull(D.plans.map(p => p.id)); return PLANS_FULL; }
-async function adminRecord(stuId, editId) {
+async function adminRecord(stuId, editId, onDate) {
   const PL = await plansFull();
   const s = D.studentById[stuId]; if (!s) return;
   const a = s.assign;
-  drawer((editId ? 'تعديل رصد: ' : 'رصد: ') + s.name, '<div id="spAdm"></div><div id="rwAdm"></div>', root => {
+  const past = !editId && onDate && onDate < A.todayMakkah() ? onDate : null;
+  drawer((editId ? 'تعديل رصد: ' : 'رصد: ') + s.name, (past ? `<div class="hintbox" style="margin-bottom:10px;border-color:#e0b04a;background:#fff8e6;font-weight:700">الرصد عن يوم ${esc(A.dayName(past) + ' ' + A.greg(past))}، لا عن اليوم.</div>` : '') + '<div id="spAdm"></div><div id="rwAdm"></div>', root => {
     A.studentPanel($('#spAdm', root), s, a, a ? PL[a.plan_id] : null);
     A.recordWidget($('#rwAdm', root), { stu: s, assign: a, P: a ? PL[a.plan_id] : null, roomId: D.roomOfStudent[s.id] || null, roomName: s.room !== '—' ? s.room : '',
       teacherId: s.teacher_id || D.teachers.find(t => !t.is_archived)?.id, teachers: D.teachers.filter(t => !t.is_archived).map(t => ({ id: t.id, name: t.name })),
-      meId: me.id, canEdit: () => true, canDelete: true, teacherName: id => D.teacherById[id]?.name || '', layout: 'stack', editId,
+      meId: me.id, canEdit: () => true, canDelete: true, teacherName: id => D.teacherById[id]?.name || '', layout: 'stack', editId, date: past,
       onDelete: (r, done) => cancelRec(r.id, done), onSaved: async () => { await loadRecs(true); if (current === 'recs' || current === 'srecs') route(); } });
   });
 }
@@ -1335,7 +1336,7 @@ SECTIONS.exams = el => {
   EX.tab = 'stages';
   if (EX.edit) { const sid = EX.edit, tab = EX.editTab || 'settings'; EX.edit = null;
     el.innerHTML = `${secHead('محرر الاختبار', 'الإعدادات والأسئلة والاستيراد من الإكسل والمعاينة', 'amber', `<button class="btn ghost sm" id="back">‹ كل الاختبارات</button>`)}
-      <iframe class="plan-frame" id="ef" src="exam.html?v=20261228d&embed=1&${String(sid).startsWith('adm:') ? (sid === 'adm:new' ? 'admission=1' : 'exam=' + encodeURIComponent(sid.slice(4))) : 'stage=' + encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
+      <iframe class="plan-frame" id="ef" src="exam.html?v=20261228e&embed=1&${String(sid).startsWith('adm:') ? (sid === 'adm:new' ? 'admission=1' : 'exam=' + encodeURIComponent(sid.slice(4))) : 'stage=' + encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#ef'), fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
     f.onload = () => { fit(); try { new ResizeObserver(fit).observe(f.contentDocument.body); } catch (e) {} };
@@ -2139,7 +2140,7 @@ SECTIONS.plans = async el => {
   const edit = SECTIONS.plans.edit, tab = SECTIONS.plans.tab; SECTIONS.plans.edit = null; SECTIONS.plans.tab = null;
   if (edit) {
     el.innerHTML = `${secHead(edit === 'new' ? 'خطة جديدة' : tab === 'assign' ? 'إضافة طلاب للخطة' : 'تعديل الخطة', 'التعديلات لا تؤثر على ما رُصد سابقًا', 'gold', `<button class="btn ghost sm" id="back">رجوع لقائمة الخطط</button>`)}
-      <iframe class="plan-frame" id="pf" src="plans.html?v=20261228d&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
+      <iframe class="plan-frame" id="pf" src="plans.html?v=20261228e&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#pf');
     const fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
