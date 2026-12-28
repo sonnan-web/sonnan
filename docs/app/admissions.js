@@ -743,25 +743,28 @@
           const go = async () => {
             const inbox = ckIn.checked, mail = ckMail.checked, wa = ckWa.checked;
             try { localStorage.setItem(PREF, JSON.stringify({ inbox, mail, wa })); } catch (e) { /* التفضيل اختياري */ }
-            // نافذة الواتساب تُفتح الآن (مع الضغطة) حتى لا يمنعها المتصفح، ثم يوضع فيها الرابط بعد القبول
-            const waWin = wa ? window.open('', '_blank') : null;
+            // نافذة الواتساب تُفتح الآن (مع الضغطة) حتى لا يمنعها المتصفح، ثم يوضع فيها الرابط بعد القبول.
+            // صفحة انتظار من المنصة لا نافذة فارغة: مانعات الإعلانات تغلق الفارغة، والمشرف يظنها خطأ فيغلقها
+            const waWin = wa ? window.open('wa-wait.html', '_blank') : null;
             $('#aqYes', root).disabled = true; $('#aqNo', root).disabled = true;
             const { data, error } = await db.rpc('admission_accept', { p_app: x.id, p_room: roomSel.value || null, p_teacher: teacherOfRoom(roomSel.value) || null, p_start: startIn.value || null });
             if (error) { if (waWin) waWin.close(); cf.hidden = true; acc.hidden = false; return toast(arMsg(error), true); }
             const fresh = (await db.from('applications').select('*').eq('id', x.id).single()).data || { ...x, account_new: data.account_new };
             const msg = (edited ? msgIn.value : acceptMsgOf(fresh, plan)).trim();
             const res = [['ok', data.account_new ? 'قُبل الطالب وأُنشئ حسابه' : 'قُبل الطالب على حسابه السابق']];
+            const waUrl = 'https://wa.me/' + encodeURIComponent(String(x.phone || '').replace(/[^\d]/g, '')) + '?text=' + encodeURIComponent(msg);
+            let waOpened = false;
+            if (wa) {
+              navigator.clipboard?.writeText(msg).catch(() => { /* النسخ غير متاح؛ الرسالة مكتوبة في المحادثة */ });
+              if (waWin && !waWin.closed) { try { waWin.opener = null; } catch (e) { /* اختياري */ } waWin.location.href = waUrl; waOpened = true; }
+              else { const w2 = window.open(waUrl, '_blank'); if (w2) { try { w2.opener = null; } catch (e) { /* اختياري */ } waOpened = true; } }
+            }
             if (inbox || mail) {
               const { error: e2 } = await db.rpc('admission_notify', { p_app: x.id, p_inbox: inbox, p_email: mail, p_title: 'مبارك، قُبل طلبك في ' + plan, p_body: msg.replace(/^السلام عليكم[^\n]*\n/, ''), p_link: null });
               if (e2) res.push(['bad', 'تعذّر إرسال الإشعار: ' + arMsg(e2)]);
               else { if (inbox) res.push(['ok', 'أُرسل إشعار في حسابه']); if (mail) res.push(['ok', 'البريد في الطريق، يصل خلال دقائق']); }
             }
-            const waUrl = 'https://wa.me/' + encodeURIComponent(String(x.phone || '').replace(/[^\d]/g, '')) + '?text=' + encodeURIComponent(msg);
-            if (wa) {
-              try { await navigator.clipboard.writeText(msg); } catch (e) { /* النسخ غير متاح؛ الرسالة مكتوبة في المحادثة */ }
-              if (waWin && !waWin.closed) { waWin.opener = null; waWin.location.href = waUrl; res.push(['ok', 'نُسخت الرسالة وفُتحت محادثة الواتساب']); }
-              else res.push(['warn', 'لم تُفتح محادثة الواتساب، اضغط الزر بالأسفل']);
-            }
+            if (wa) res.push(['ok', waOpened ? 'فُتحت محادثة الواتساب والرسالة مكتوبة فيها' : 'تُفتح محادثة الواتساب في هذه الصفحة…']);
             if (!inbox && !mail && !wa) res.push(['warn', 'لم يُبلَّغ الطالب بعد']);
             const accCard = acc.closest('.card');
             roomSel.closest('.g2').hidden = true; accCard.querySelector('p.hint').hidden = true; accCard.querySelector('.hintbox')?.remove();
@@ -770,10 +773,12 @@
             $('#axReject', root)?.closest('.card')?.remove();
             const done = $('#aqDone', root); done.hidden = false;
             done.innerHTML = res.map(([k, t]) => `<div style="padding:4px 0;font-weight:700;color:${k === 'ok' ? '#1f7a4d' : k === 'bad' ? '#b42318' : '#9a6a00'}">${k === 'ok' ? '✔' : '!'} ${esc(t)}</div>`).join('')
-              + `<div class="row" style="justify-content:flex-start;gap:6px;margin-top:8px;flex-wrap:wrap">${x.phone ? '<button class="btn ghost sm" type="button" id="aqWaAgain">' + (wa ? 'إعادة فتح الواتساب' : 'نسخ الرسالة وفتح واتساب') + '</button>' : ''}<button class="btn ghost sm" type="button" id="aqClose">إغلاق</button></div>`;
+              + `<div class="row" style="justify-content:flex-start;gap:6px;margin-top:8px;flex-wrap:wrap">${x.phone && !waOpened ? '<button class="btn ghost sm" type="button" id="aqWaAgain">نسخ الرسالة وفتح واتساب</button>' : ''}<button class="btn ghost sm" type="button" id="aqClose">إغلاق</button></div>`;
             const again = $('#aqWaAgain', root); if (again) again.onclick = async () => { try { await navigator.clipboard.writeText(msg); toast('نُسخت الرسالة'); } catch (e) { /* اختياري */ } window.open(waUrl, '_blank', 'noopener'); };
             $('#aqClose', root).onclick = () => A.closeDrawer();
             toast('تم القبول');
+            // المتصفح يمنع النوافذ كلها: تُفتح المحادثة في الصفحة نفسها، وزر الرجوع يعيد المشرف إلى اللوحة
+            if (wa && !waOpened) { location.href = waUrl; return; }
             // تحديث القائمة خلف النافذة دون إغلاقها
             if (ctx.reload) await ctx.reload();
             await applications(el, ctx);
