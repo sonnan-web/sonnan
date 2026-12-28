@@ -60,7 +60,16 @@
         return Promise.resolve(new Response(JSON.stringify({ message: 'ليست لديك صلاحية التعديل', code: '42501' }), { status: 403, headers: { 'content-type': 'application/json' } }));
       }
     }
-    return fetchRaw(url, opts).then(staffDeny);
+    return fetchBusy(u, m, url, opts).then(staffDeny);
+  };
+  // قراءة انتهت مهلتها لأن الخادم مشغول: تُعاد مرة واحدة بعد ثوانٍ. الحفظ لا يُعاد تلقائيًا أبدًا
+  const RETRY_RPC = new Set(['plan_metrics', 'plan_metrics_split', 'plan_timeline_u', 'plan_timeline_j', 'track_stumbles_agg', 'day_states', 'day_states_j', 'plan_recitations_j', 'day_state_counts', 'honor_board', 'staff_people', 'staff_students', 'landing_public']);
+  const fetchBusy = async (u, m, url, opts) => {
+    const r = await fetchRaw(url, opts); if (r.status !== 500 || !u.includes('/rest/v1/')) return r;
+    const rpc = (u.match(/\/rest\/v1\/rpc\/([a-z_0-9]+)/) || [])[1]; if (rpc ? !RETRY_RPC.has(rpc) : m !== 'GET') return r;
+    try { if ((await r.clone().json())?.code !== '57014') return r; } catch (e) { return r; }
+    await new Promise(z => setTimeout(z, 2000 + Math.random() * 2000));
+    return fetchRaw(url, opts);
   };
   const fetchRaw = (url, opts) => fetch(url, opts).then(r => { if (r.status === 401 && guarded && String(url).includes('/rest/v1/')) sessionExpired(); return r; });
   const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
