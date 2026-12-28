@@ -1082,7 +1082,7 @@ input[type=datetime-local]{border:1px solid var(--line);background:#fff;border-r
         <div class="fs-card"><h4>حدود كتابة الطالب</h4>
           ${row('الإبطاء', 'أقل مدة بين رسالتين من نفس الطالب.', `<select id="fsSlow">${SLOW_OPTS.map(([v, l]) => `<option value="${v}" ${F.slow_seconds === v ? 'selected' : ''}>${l}</option>`).join('')}${slowKnown ? '' : `<option value="${F.slow_seconds}" selected>${F.slow_seconds} ثانية</option>`}<option value="c">مدة أخرى…</option></select>`)}
           <div id="fsSlowCL" hidden>${row('المدة بالدقائق', '', '<input type="number" id="fsSlowC" min="1" max="1440" inputmode="numeric">', 'sub')}</div>
-          ${row('الحد اليومي للرسائل', 'فارغ = بلا حد.', `<input type="number" id="fsDaily" min="1" max="500" value="${F.daily_limit ?? ''}" inputmode="numeric" placeholder="بلا حد">`)}
+          ${row('الحد اليومي لكل طالب', 'أكثر عدد رسائل يرسلها الطالب الواحد في اليوم داخل هذا الملتقى. اتركه فارغًا إن لم ترد حدًا.', `<input type="number" id="fsDaily" min="1" max="500" value="${F.daily_limit ?? ''}" inputmode="numeric" placeholder="بلا حد">`)}
           ${row('أقصى طول للرسالة', 'بالحروف، من 50 إلى 5000.', `<input type="number" id="fsLen" min="50" max="5000" value="${F.max_len}" inputmode="numeric">`)}
           ${row('يُسمح للطلاب بالروابط', 'الطلاب يكتبون نصًّا فقط: لا صور ولا ملفات ولا صوت.', sw('fsLinks', F.students_links))}
         </div>
