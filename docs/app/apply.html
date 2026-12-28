@@ -22,13 +22,13 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261228s">
+<link rel="stylesheet" href="app.css?v=20261228t">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=20261228s"></script>
-<link rel="stylesheet" href="apply.css?v=20261228s">
-<script src="apply.js?v=20261228s"></script>
-<link rel="stylesheet" href="intro.css?v=20261228s">
-<script src="intro.js?v=20261228s"></script>
+<script src="app.js?v=20261228t"></script>
+<link rel="stylesheet" href="apply.css?v=20261228t">
+<script src="apply.js?v=20261228t"></script>
+<link rel="stylesheet" href="intro.css?v=20261228t">
+<script src="intro.js?v=20261228t"></script>
 </head>
 <body>
 <header class="ap-top"><a class="mark" href="welcome.html" aria-label="الصفحة الرئيسية">سنن</a><b>التسجيل في برنامج</b><a class="lnk" href="request.html">طلبي</a></header>
@@ -79,7 +79,7 @@ $('#page').innerHTML = `
       <label class="f">كلمة المرور<input id="fPw" type="password" autocomplete="new-password" required maxlength="72"></label>
       <label class="f">أعد كتابتها<input id="fPw2" type="password" autocomplete="new-password" required maxlength="72"></label>
     </div>
-    <p class="hint" style="margin:-4px 0 0">4 أحرف على الأقل. <b>إن كان لك حساب سابق في المنصة فاكتب كلمة مرورك الحالية</b>، فتُعبَّأ بياناتك تلقائيًا.</p>
+    <p class="hint" style="margin:-4px 0 0">4 أحرف على الأقل. <b>إن كنت طالبًا سابقًا في المنصة فاكتب بريدك وكلمة مرورك السابقة</b>، فتُعبَّأ بياناتك تلقائيًا وتعود بحسابك نفسه.</p>
     </div>
     <p class="err" id="err1" role="alert" hidden></p>
     <button class="btn gold block big" id="next" type="button">متابعة</button>
@@ -129,11 +129,11 @@ if (+F.min_parts > 0) {
   inp.addEventListener('input', paint); paint();
 }
 // الخطوة الأولى: فحص البريد. جديد ← باقي النموذج؛ طالب سابق ← يدخل بكلمة مروره وتُعبأ بياناته؛ مشترك في خطة سارية ← تظهر خطته ولا يقدّم
-let MODE = null, SIGNED = false;
+let MODE = null, TICKET = null;
 const s1 = $('#s1'), lock1 = on => { document.querySelectorAll('#s1 input').forEach(i => i.readOnly = on); $('#next').hidden = on; $('#edit1').hidden = !on; };
 const fill = M => {
   const setv = (id, x) => { if (x != null && x !== '' && $('#' + id)) $('#' + id).value = x; };
-  setv('fName', M.name); setv('fBirth', M.birth_date); setv('fRes', M.residence); setv('fEdu', M.education); setv('fAr', M.arabic);
+  if (String(M.name || '').trim().split(/\s+/).length >= 3) setv('fName', M.name); setv('fBirth', M.birth_date); setv('fRes', M.residence); setv('fEdu', M.education); setv('fAr', M.arabic);
   if (M.quran_parts != null) $('#fParts').value = String(+M.quran_parts); $('#fParts').dispatchEvent(new Event('input'));
   if (M.gender) { const g = document.querySelector(`input[name=g][value="${M.gender}"]`); if (g) g.checked = true; }
   if (M.nationality) { $('#fNat').value = M.nationality; const b = document.querySelector('[data-pick-for=fNat]'); if (b) b.textContent = M.nationality; }
@@ -175,10 +175,19 @@ $('#next').onclick = async () => {
   }
   let M = null;
   if (C.state === 'returning') {
-    const { error: e2 } = await db.auth.signInWithPassword({ email, password: $('#fPw').value });
-    if (e2) { done(); return show('لهذا البريد حساب سابق في المنصة، وكلمة المرور غير صحيحة. اكتب كلمة مرور حسابك، وإن نسيتها تواصل مع إدارة البرنامج لتعيين كلمة جديدة.'); }
-    SIGNED = true;
-    M = (await db.rpc('apply_me')).data;
+    // يُتحقق من كلمة المرور دون دخول: حساب المنسحب والمفصول يبقى موقوفًا حتى يُقبل طلبه
+    const { data: K, error: e2 } = await db.rpc('account_check', { p_email: email, p_password: $('#fPw').value, p_plan: planId });
+    if (e2 || !K) { done(); return show(P.arMsg(e2)); }
+    if (K.state === 'many') { done(); return show('محاولات كثيرة خلال وقت قصير. انتظر عشر دقائق ثم أعد المحاولة.'); }
+    if (K.state === 'inactive') { done(); return show('حسابك السابق موقوف من إدارة المنصة. تواصل مع الإدارة لتفعيله قبل التسجيل.'); }
+    if (K.state === 'wait') {
+      done(); lock1(true);
+      $('#acct').innerHTML = `<div class="state-box wait" style="margin-top:8px"><b>يمكنك التسجيل من جديد ابتداءً من ${esc(dateTxt(K.from))}.</b>
+        <p style="margin-top:6px">انتهى اشتراكك السابق${K.plan ? ` في «${esc(K.plan)}»` : ''} ${K.status === 'dismissed' ? 'بالفصل' : 'بالانسحاب'} بتاريخ ${esc(dateTxt(K.ended_on))}. وللاستفسار تواصل مع إدارة البرنامج.</p></div>`;
+      $('#acct').hidden = false; return;
+    }
+    if (K.state !== 'ok') { done(); return show('لهذا البريد حساب سابق في المنصة، وكلمة المرور التي كتبتها ليست كلمة مروره. اكتب كلمة مرورك السابقة، وإن نسيتها فتواصل مع إدارة البرنامج لتعيين كلمة جديدة.'); }
+    TICKET = K.ticket; M = K.me;
     if (M) fill(M);
   }
   MODE = C.state; done(); lock1(true);
@@ -187,7 +196,7 @@ $('#next').onclick = async () => {
   $('#s2').hidden = false; $('#s2').scrollIntoView({ block: 'start', behavior: 'smooth' });
 };
 $('#edit1').onclick = async () => {
-  if (SIGNED) { await db.auth.signOut(); SIGNED = false; }
+  TICKET = null;
   MODE = null; lock1(false); $('#s2').hidden = true; $('#acct').hidden = true; $('#welcome').hidden = true;
 };
 $('#reIntro').onclick = () => { try { sessionStorage.removeItem(SEEN); } catch (x) {} location.reload(); };
@@ -215,11 +224,10 @@ $('#fm').onsubmit = async e => {
   const b = $('#send'); b.disabled = true; b.textContent = 'جارٍ الإرسال…';
   const { data, error } = await db.rpc('apply_submit', { p: {
     plan_id: planId, name: v('fName'), gender: g, birth_date: v('fBirth'), nationality: v('fNat'), residence: v('fRes'),
-    phone, email: App.cleanEmail(v('fEmail')), password: MODE === 'returning' ? '' : $('#fPw').value, education: v('fEdu'), arabic: v('fAr'), quran_parts: parts,
+    phone, email: App.cleanEmail(v('fEmail')), password: MODE === 'returning' ? '' : $('#fPw').value, ticket: TICKET, education: v('fEdu'), arabic: v('fAr'), quran_parts: parts,
     pledges: { terms: true, phone: true, daily: true } } });
   if (error || !data) { b.disabled = false; b.textContent = 'إرسال الطلب'; return show(P.arMsg(error)); }
   P.store.add({ code: data.code, phone, title: F.title });
-  if (SIGNED) { try { await db.auth.signOut(); } catch (x) {} }
   location.replace('request.html?code=' + encodeURIComponent(data.code) + '&new=1');
 };
 })();

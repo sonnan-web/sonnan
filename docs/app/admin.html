@@ -21,17 +21,17 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261228s">
+<link rel="stylesheet" href="app.css?v=20261228t">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="app.js?v=20261228s"></script>
-<link rel="stylesheet" href="intro.css?v=20261228s">
-<script src="intro.js?v=20261228s"></script>
-<script src="admissions.js?v=20261228s"></script>
-<script src="repprint.js?v=20261228s"></script>
-<script src="forum.js?v=20261228s"></script>
-<script src="accounts.js?v=20261228s"></script>
-<script src="audit.js?v=20261228s"></script>
+<script src="app.js?v=20261228t"></script>
+<link rel="stylesheet" href="intro.css?v=20261228t">
+<script src="intro.js?v=20261228t"></script>
+<script src="admissions.js?v=20261228t"></script>
+<script src="repprint.js?v=20261228t"></script>
+<script src="forum.js?v=20261228t"></script>
+<script src="accounts.js?v=20261228t"></script>
+<script src="audit.js?v=20261228t"></script>
 <style>
 .plan-frame{width:100%;min-height:80vh;border:0;border-radius:12px;background:transparent}
 .cols-chart{display:flex;gap:3px;height:150px;align-items:stretch;overflow-x:auto;padding-bottom:2px}
@@ -1370,7 +1370,7 @@ SECTIONS.exams = el => {
   EX.tab = 'stages';
   if (EX.edit) { const sid = EX.edit, tab = EX.editTab || 'settings'; EX.edit = null;
     el.innerHTML = `${secHead('محرر الاختبار', 'الإعدادات والأسئلة والاستيراد من الإكسل والمعاينة', 'amber', `<button class="btn ghost sm" id="back">‹ كل الاختبارات</button>`)}
-      <iframe class="plan-frame" id="ef" src="exam.html?v=20261228s&embed=1&${String(sid).startsWith('adm:') ? (sid === 'adm:new' ? 'admission=1' : 'exam=' + encodeURIComponent(sid.slice(4))) : 'stage=' + encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
+      <iframe class="plan-frame" id="ef" src="exam.html?v=20261228t&embed=1&${String(sid).startsWith('adm:') ? (sid === 'adm:new' ? 'admission=1' : 'exam=' + encodeURIComponent(sid.slice(4))) : 'stage=' + encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#ef'), fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
     f.onload = () => { fit(); try { new ResizeObserver(fit).observe(f.contentDocument.body); } catch (e) {} };
@@ -1683,14 +1683,19 @@ const lastActionOf = sid => { const cs = ACX.fa.filter(f => f.student_id === sid
 const JOIN_URL = 'https://sonnan.vercel.app/app/welcome.html';
 const CLOSE_TITLE = { 'مفصول': 'قرار فصل من البرنامج', 'منسحب': 'تسجيل انسحابك من البرنامج', 'متوقف': 'إيقاف مؤقت في البرنامج' };
 // v: قيم متغيرات رسالة الإجراء، stum: هل على الطالب تعثر في المدة، tpl: قالب الخطة لرسالة المتابعة المعتادة
-function closeMsg(cr, v, stum, date, tpl) {
+// planId: لمعرفة موعد السماح بالتسجيل من جديد (من إعداد التسجيل)
+let REAPPLY = null; window.addEventListener('sonnan-admission-saved', () => { REAPPLY = null; });
+const loadReapply = async () => { if (!REAPPLY) { const { data } = await db.from('plan_admission').select('plan_id, dismissed_wait_days, withdrawn_wait_days'); if (data) REAPPLY = Object.fromEntries(data.map(x => [x.plan_id, x])); } };
+function closeMsg(cr, v, stum, date, tpl, planId) {
+  const w = REAPPLY?.[planId], days = w ? (cr === 'مفصول' ? w.dismissed_wait_days : w.withdrawn_wait_days) : 0, from = days ? A.addDays(date, days) : null;
+  const again = `فأهلًا وسهلًا بك، ويمكنك التسجيل من جديد ${from && from > TODAY ? `من تاريخ ${A.greg(from)}م ` : ''}ببريدك وكلمة مرورك نفسها عبر رابط المنصة:`;
   const hi = `السلام عليكم ورحمة الله وبركاته ${v['الاسم']}،`, on = A.greg(date) + 'م', prog = v['البرنامج'] ? 'برنامج ' + v['البرنامج'] : 'البرنامج', end = 'إدارة ' + prog;
   const M = {
     'مفصول': [`نفيدك بأنه تقرر فصلك من ${prog} بتاريخ ${on}، لعدم التزامك بمتطلبات البرنامج.`, stum ? `وقد سُجّل عليك: ${v['التعثر']} ${v['الفترة']}.` : null,
       'البرنامج قائم على الجدية والانضباط، ولا يمكن أن يستمر فيه من لا يلتزم بخطته.', 'وبموجب هذا القرار تتوقف خطتك ودخولك إلى المنصة.', '',
-      'ومع ذلك فالباب لم يُغلق: إذا تحسنت أوضاعك وكنت مستعدًا للالتزام، فأهلًا وسهلًا بك، ويمكنك التسجيل من جديد عبر رابط المنصة:', JOIN_URL, '', 'نسأل الله لك التوفيق والسداد.'],
+      'ومع ذلك فالباب لم يُغلق: إذا تحسنت أوضاعك وكنت مستعدًا للالتزام، ' + again, JOIN_URL, '', 'نسأل الله لك التوفيق والسداد.'],
     'منسحب': [`نفيدك بأنه سُجّل انسحابك من ${prog} بتاريخ ${on}.`, 'وبذلك تتوقف خطتك ودخولك إلى المنصة، وتبقى سجلاتك محفوظة لدينا.', '',
-      'نشكر لك ما بذلته من وقت وجهد، وإذا تيسرت ظروفك ورغبت في العودة، فأهلًا وسهلًا بك، ويمكنك التسجيل من جديد عبر رابط المنصة:', JOIN_URL, '', 'نسأل الله لك التوفيق والسداد.'],
+      'نشكر لك ما بذلته من وقت وجهد، وإذا تيسرت ظروفك ورغبت في العودة، ' + again, JOIN_URL, '', 'نسأل الله لك التوفيق والسداد.'],
     'متوقف': [`نفيدك بأنه أُوقفت خطتك مؤقتًا في ${prog} بتاريخ ${on}.`, 'لا يُحسب عليك خلال التوقف تعثر ولا واجبات، ويبقى حسابك وسجلاتك كما هي.', '',
       'وحين تكون مستعدًا للعودة فتواصل معنا لنعيدك إلى خطتك، وأهلًا وسهلًا بك.', 'نسأل الله أن ييسر أمرك.'],
     'لم يتم التجاوب': ['تواصلنا معك بشأن انتظامك في البرنامج، ولم يصلنا منك رد.', stum ? `والمسجّل عليك: ${v['التعثر']} ${v['الفترة']}.` : null, 'نؤكد عليك أهمية الالتزام بخطتك والرد على رسائل الإدارة، فاستمرار الانقطاع يترتب عليه ما ينص عليه نظام الانضباط.', 'نسأل الله أن يعينك ويبارك في وقتك.'],
@@ -1720,6 +1725,7 @@ function bindTell(root, s, textOf, reasonOf) {
       ms.includes('إشعار في المنصة') ? (gone ? 'الإشعار: يتوقف دخوله للمنصة، فلا يصله إلا إن كان مفعّلًا إشعارات الجوال، والأضمن واتساب أو البريد.' : 'الإشعار يصل في صندوق المنصة وعلى جواله إن فعّل الإشعارات.') : ''].filter(Boolean).join(' '); };
   T.addEventListener('input', () => { edited = !!T.value.trim(); });
   $$('[data-tl]', root).forEach(x => x.onchange = sync);
+  if (!REAPPLY) loadReapply().then(() => { if (root.contains(T)) sync(); }, () => {});
   return { sync, methods, text: () => methods().length ? T.value.trim() : '', check: () => methods().length && !T.value.trim() ? (sends() ? 'اكتب الرسالة التي تصل للطالب' : 'اكتب خلاصة التواصل') : '',
     preset(ms, txt) { ms.forEach(m => { const x = $(`[data-tl="${m}"]`, root); if (x && !x.disabled) x.checked = true; }); if (txt) { T.value = txt; edited = true; } sync(); },
     // الإرسال بعد حفظ الإجراء: يعيد نص الخطأ إن تعذّر
@@ -1781,7 +1787,7 @@ async function actionPopup(s, ctx) {
     const keys = () => $$('[data-trk]:checked', root).map(x => x.dataset.trk);
     $('#apR', root).oninput = () => edited = true;
     $$('[data-trk]', root).forEach(x => x.onchange = () => { if (!edited) $('#apR', root).value = reasonOf(keys()); });
-    const tell = bindTell(root, s, () => closeMsg(rs, actMsgVals(s, P, dues, keys(), from, to), !!stumbleSentence(dues, keys()), $('#apC', root).value || TODAY, P?.discipline_rules?.msg_template), () => rs);
+    const tell = bindTell(root, s, () => closeMsg(rs, actMsgVals(s, P, dues, keys(), from, to), !!stumbleSentence(dues, keys()), $('#apC', root).value || TODAY, P?.discipline_rules?.msg_template, P?.id), () => rs);
     let mPicked = false, told = false;
     const XH = { 'متوقف': 'يتوقف الطالب مؤقتًا من هذا التاريخ: لا يُحسب عليه تعثر ولا واجبات، ويبقى حسابه ومقعده في فترته وسجلاته. وحين يعود تعيده للانتظام من ملفه.', 'منسحب': 'تُنهى خطته ويُحفظ ملخصها، ويُزال من الغرف، ويُمنع دخوله، وتبقى سجلاته.', 'مفصول': 'تُنهى خطته ويُحفظ ملخصها، ويُزال من الغرف، ويُمنع دخوله، وتبقى سجلاته.' };
     // الخانات حسب السبب: رد الطالب نصه، و«أخرى» نصها، ومتوقف ومنسحب ومفصول سبب القرار
@@ -2177,7 +2183,7 @@ async function caseDrawer(c, step) {
     });
     // إغلاق الحالة: اختيار النتيجة ثم خاناتها ثم التأكيد
     let out = null;
-    const tell = DN && $('#tlW', root) ? bindTell(root, s, () => closeMsg(out, actMsgVals(s, DN.P, DN.dues, dk, DN.from, DN.to), !!dk.length, $('#coD', root).value || TODAY, DN.P?.discipline_rules?.msg_template), () => out) : null;
+    const tell = DN && $('#tlW', root) ? bindTell(root, s, () => closeMsg(out, actMsgVals(s, DN.P, DN.dues, dk, DN.from, DN.to), !!dk.length, $('#coD', root).value || TODAY, DN.P?.discipline_rules?.msg_template, DN.P?.id), () => out) : null;
     if (tell) $('#coD', root).addEventListener('change', tell.sync);
     $$('[data-co]', root).forEach(b => b.onclick = () => {
       out = b.dataset.co; $$('[data-co]', root).forEach(x => x.setAttribute('aria-pressed', x === b));
@@ -2245,7 +2251,7 @@ SECTIONS.plans = async el => {
   const edit = SECTIONS.plans.edit, tab = SECTIONS.plans.tab; SECTIONS.plans.edit = null; SECTIONS.plans.tab = null;
   if (edit) {
     el.innerHTML = `${secHead(edit === 'new' ? 'خطة جديدة' : tab === 'assign' ? 'إضافة طلاب للخطة' : 'تعديل الخطة', 'التعديلات لا تؤثر على ما رُصد سابقًا', 'gold', `<button class="btn ghost sm" id="back">رجوع لقائمة الخطط</button>`)}
-      <iframe class="plan-frame" id="pf" src="plans.html?v=20261228s&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
+      <iframe class="plan-frame" id="pf" src="plans.html?v=20261228t&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#pf');
     const fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };

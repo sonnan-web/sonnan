@@ -341,6 +341,12 @@
               <label class="f">أقل حفظ من القرآن <span class="hint">بالأجزاء، 0 = لا يُشترط</span><input type="number" id="apMinParts" min="0" max="30" step="0.5" value="${v.min_parts ?? 0}"></label>
             </div><p class="hint" style="margin-top:6px">من لا يستوفي الشرط يُحفظ طلبه بحالة «غير مستوفٍ» (للإحصاء)، وتظهر له رسالة لطيفة بالسبب.</p>
               <label class="f" style="margin-top:8px">رابط قروب المرشحين <span class="hint">اختياري؛ يظهر للمتقدم المستوفي بعد إرسال طلبه</span><input type="url" id="apCand" dir="ltr" value="${esc(v.candidates_url || '')}" placeholder="https://chat.whatsapp.com/..."></label></div>
+            <div class="card c-violet" style="margin-top:10px"><h3>عودة الطالب السابق</h3>
+              <p class="hint" style="margin-top:4px">المنسحب والمفصول يسجلان بأنفسهما من صفحة التسجيل ببريدهما وكلمة مرورهما السابقة. يبقى دخولهما موقوفًا حتى يُقبل الطلب، ثم يعود الحساب نفسه بخطة جديدة وتبقى سجلاته السابقة.</p>
+              ${[['Wd', 'المنسحب', v.withdrawn_wait_days ?? 0, v.withdrawn_auto ?? true, 'الانسحاب'], ['Ds', 'المفصول', v.dismissed_wait_days ?? 30, v.dismissed_auto ?? false, 'الفصل']].map(([k, l, w, au, ev]) => `<div class="g2" style="margin-top:8px">
+                <label class="f">${l}: يسجل بعد <span class="hint">بالأيام من تاريخ ${ev}، 0 = فورًا</span><input type="number" id="ap${k}Wait" min="0" max="730" value="${w}"></label>
+                <label class="f">${l}: القبول <span class="hint">بعد إرسال طلبه</span><select id="ap${k}Auto"><option value="1"${au ? ' selected' : ''}>مثل أي طالب جديد</option><option value="0"${au ? '' : ' selected'}>بموافقة المشرف دائمًا</option></select></label></div>`).join('')}
+              <p class="hint" style="margin-top:6px">«مثل أي طالب جديد»: يُقبل تلقائيًا إن اجتاز اختبار القبول واختار فترته، وإن لم يكن في البرنامج اختبار فقبوله بموافقة المشرف كغيره.</p></div>
             <div class="card c-green" style="margin-top:10px"><h3>فترات التسميع المتاحة للمتقدمين</h3>
               <p class="hint" style="margin-top:4px">اختر الفترات التي تظهر للمتقدم ليختار منها. إن لم تختر شيئًا تظهر كل الفترات النشطة. المقاعد المتبقية تُحسب من سعة الفترة.</p>
               <div id="apRooms">${roomsHtml()}</div>
@@ -482,6 +488,8 @@
           const minParts = +$('#apMinParts', root).value || 0, cand = clean($('#apCand', root).value);
           if (!(minParts >= 0 && minParts <= 30)) bad('conds', 'أقل حفظ بين 0 و30 جزءًا');
           if (cand && !/^https?:\/\//i.test(cand)) bad('conds', 'رابط القروب يبدأ بـ https://');
+          const wdW = Math.round(+$('#apWdWait', root).value), dsW = Math.round(+$('#apDsWait', root).value);
+          if (![wdW, dsW].every(n => n >= 0 && n <= 730)) bad('conds', 'مدة عودة الطالب السابق بين 0 و730 يومًا');
           const intro = INTRO.map(x => ({ icon: x.icon ?? '⭐', title: clean(x.title), body: clean(x.body), image: clean(x.image) })).filter(x => x.title || x.body)
             .map(x => { if (!x.image) delete x.image; return x; });
           if (intro.some(x => x.image && !/^https:\/\//i.test(x.image))) bad('intro', 'رابط الصورة يبدأ بـ https://');
@@ -493,10 +501,11 @@
             title: clean($('#apTitle', root).value) || null, summary: clean($('#apSum', root).value) || null, test_type: tt,
             start_after_days: start, sort: v.sort ?? 0, updated_at: new Date().toISOString(), updated_by: ctx.me.id,
             gender_rule: $('#apGender', root).value, min_parts: minParts, candidates_url: cand || null,
+            withdrawn_wait_days: wdW, dismissed_wait_days: dsW, withdrawn_auto: $('#apWdAuto', root).value === '1', dismissed_auto: $('#apDsAuto', root).value === '1',
             room_ids: roomSel(), intro, faq, intro_opts: optsNow() };
           const { data: saved, error } = await db.from('plan_admission').upsert(rec).select().single(); if (error) throw new Error(arMsg(error));
           dirty = false; window.removeEventListener('beforeunload', onUnload); if (window.adminLeaveGuard === leave) window.adminLeaveGuard = null;
-          byPlan[p.id] = saved; toast('حُفظ إعداد التسجيل');
+          byPlan[p.id] = saved; window.dispatchEvent(new Event('sonnan-admission-saved')); toast('حُفظ إعداد التسجيل');
           const r = rows.find(x => x.p.id === p.id); if (r) r.a = saved;
           editPlan({ p, a: saved }, tab);
         } catch (e) { toast(arMsg(e), true); b.disabled = false; }
@@ -507,6 +516,8 @@
   // ===== طلبات التسجيل =====
   const APP_ST = { new: ['قيد المراجعة', 'info'], ineligible: ['غير مستوفٍ', 'plain'], rejected: ['مرفوض', 'bad'], withdrawn: ['منسحب', 'plain'], accepted: ['مقبول', 'ok'] };
   const ageOf = d => { if (!d) return null; const t = A.todayMakkah(); let a = +t.slice(0, 4) - +d.slice(0, 4); if (t.slice(5) < d.slice(5)) a--; return a; };
+  const PRIOR = { dismissed: ['مفصول سابقًا', 'bad'], withdrawn: ['منسحب سابقًا', 'warn'] };
+  const priorPill = x => x.prior ? ` <span class="pill ${(PRIOR[x.prior.status] || [, 'plain'])[1]}" title="${esc([x.prior.plan, x.prior.ended_on && A.greg(x.prior.ended_on), x.prior.reason].filter(Boolean).join(' · '))}">${(PRIOR[x.prior.status] || ['طالب سابق'])[0]}</span>` : '';
   const atMakkah = t => t ? new Date(t).toLocaleDateString('en-CA', { timeZone: 'Asia/Riyadh' }) : '';
 
   const acceptMsg = (x, plan) => `السلام عليكم ${x.name}\nمبارك، قُبل طلبك في ${plan}.\nافتح صفحة «طلبي» واكتب رقم طلبك ${x.code} ورقم جوالك${x.account_new === false ? '' : '، ثم أنشئ كلمة المرور وادخل المنصة'}:\n${location.href.replace(/admin\.html.*$/, 'request.html')}`;
@@ -557,14 +568,15 @@
       ['رقم الطلب', r => r.x.code], ['الاسم', r => r.x.name], ['الخطة', r => r.plan], ['الحالة', r => r.st], ['السبب', r => r.x.status_note],
       ['الجوال', r => r.x.phone], ['البريد الإلكتروني', r => r.x.email], ['الجنس', r => r.x.gender], ['تاريخ الميلاد', r => r.x.birth_date], ['العمر', r => r.age],
       ['الجنسية', r => r.x.nationality], ['مكان الإقامة', r => r.x.residence], ['التعليم', r => r.x.education], ['حفظ القرآن', r => r.x.quran_parts], ['العربية', r => r.x.arabic],
-      ['اختبار القبول', r => r.test?.t || ''], ['الفترة', r => ctx.D.roomById?.[r.x.room_id]?.name], ['تاريخ الطلب', r => r.day], ['تاريخ البدء', r => r.x.start_date], ['ملاحظة المشرف', r => r.x.admin_note], ['حساب موجود', r => r.x.existing_user_id ? 'نعم' : '']], rows);
+      ['اختبار القبول', r => r.test?.t || ''], ['الفترة', r => ctx.D.roomById?.[r.x.room_id]?.name], ['تاريخ الطلب', r => r.day], ['تاريخ البدء', r => r.x.start_date], ['ملاحظة المشرف', r => r.x.admin_note], ['حساب موجود', r => r.x.existing_user_id ? 'نعم' : ''],
+      ['اشتراك سابق', r => r.x.prior ? [(PRIOR[r.x.prior.status] || ['طالب سابق'])[0], r.x.prior.plan, r.x.prior.ended_on, r.x.prior.reason].filter(Boolean).join(' · ') : '']], rows);
 
     A.dataTable($('#apxTbl', el), {
       rows, sortKey: 'created', dir: -1,
       onRow: r => openApp(r),
       cols: [
         { key: 'code', label: 'رقم الطلب', val: r => r.x.code, html: r => `<span dir="ltr" style="font-family:ui-monospace,monospace;font-weight:700">${esc(r.x.code)}</span>` },
-        { key: 'name', label: 'الاسم', val: r => r.x.name, html: r => `<b>${esc(r.x.name)}</b>${r.x.existing_user_id ? ' <span class="pill warn" title="البريد مسجّل لحساب في المنصة">له حساب سابق</span>' : ''}` },
+        { key: 'name', label: 'الاسم', val: r => r.x.name, html: r => `<b>${esc(r.x.name)}</b>${priorPill(r.x) || (r.x.existing_user_id ? ' <span class="pill warn" title="البريد مسجّل لحساب في المنصة">له حساب سابق</span>' : '')}` },
         { key: 'plan', label: 'الخطة', filter: true, val: r => r.plan },
         { key: 'st', label: 'الحالة', filter: true, val: r => r.st, html: r => `<span class="pill ${(APP_ST[r.x.status] || [, 'plain'])[1]}">${esc(r.st)}</span>` },
         { key: 'gender', label: 'الجنس', filter: true, val: r => r.x.gender },
@@ -625,12 +637,13 @@
             <span>${t.status === 'graded' ? `<b>${+t.score}٪</b> <span class="pill ${t.passed ? 'ok' : 'bad'}">${t.passed ? 'ناجح' : 'راسب'}</span>` : `<span class="pill warn">${ATT_T[t.status] || t.status}</span>`}
             ${t.status === 'submitted' && x.status === 'new' ? ` <button class="btn sm gold" type="button" data-axgrade="${t.id}">تصحيح</button>` : t.status !== 'in_progress' ? ` <button class="btn ghost sm" type="button" data-axatt="${t.id}">عرض الإجابات</button>` : ''}</span></div>`).join('')}</div>`
             : `<p class="hint" style="margin-top:6px">${oralOf(x) ? (x.room_id ? 'اختار المتقدم فترته، وينتظر أن يختبره المعلم من صفحته.' : 'الاختبار عند المعلم: يختار المتقدم فترته أولًا من صفحة «طلبي»، ثم يختبره المعلم.') : 'لم يبدأ المتقدم الاختبار بعد. يظهر له في صفحة «طلبي» فور تسجيله.'}</p>`}
-          ${x.auto_note && x.status === 'new' ? `<div class="error" style="margin-top:8px">${esc(x.auto_note)}. عالجه ثم اقبل الطلب يدويًا.</div>` : ''}</div>` : '';
+          ${x.auto_note && x.status === 'new' ? `<div class="error" style="margin-top:8px">${esc(x.auto_note)}${x.prior && /^نجح/.test(x.auto_note) ? '.' : '. عالجه ثم اقبل الطلب يدويًا.'}</div>` : ''}</div>` : '';
       const wa = 'https://wa.me/' + encodeURIComponent(x.phone);
       const line = (l, v) => `<div class="row" style="justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--soft-line)"><span class="hint" style="font-size:12.5px">${l}</span><b style="text-align:left">${v}</b></div>`;
       A.drawer('طلب ' + x.code, `
         <div class="card"><div class="head"><h3>${esc(x.name)}</h3><span id="axSt" class="pill ${(APP_ST[x.status] || [, 'plain'])[1]}">${esc(st)}</span></div>
           ${x.status_note ? `<div class="hintbox">${esc(x.status_note)}</div>` : ''}
+          ${x.prior ? `<div class="${x.prior.status === 'dismissed' ? 'error' : 'hintbox'}" style="margin-top:6px"><b>${(PRIOR[x.prior.status] || ['طالب سابق'])[0]}</b>${x.prior.plan ? ` من «${esc(x.prior.plan)}»` : ''}${x.prior.ended_on ? ` بتاريخ ${esc(A.greg(x.prior.ended_on))}` : ''}${x.prior.reason ? `<br>السبب: ${esc(x.prior.reason)}` : ''}</div>` : ''}
           ${x.existing_user_id && x.status === 'new' ? (() => { const es = (ctx.D.students || []).find(v => v.user_id === x.existing_user_id);
             if (!es) return '<div class="hintbox" style="margin-top:6px">هذا البريد مسجّل لحساب موجود في المنصة. عند القبول يُستعمل حسابه نفسه وتبقى كلمة مروره القديمة.</div>';
             if (es.assign) return `<div class="error" style="margin-top:6px">هذا البريد للطالب «${esc(es.name)}» المسجّل حاليًا في خطة «${esc(es.plan)}». لا يُقبل الطلب حتى تُنهي خطته من ملفه.</div>`;

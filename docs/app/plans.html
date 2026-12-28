@@ -226,7 +226,13 @@ function renderLogin(msg) {
   $('#loginForm').addEventListener('submit', async e => {
     e.preventDefault();
     const { error } = await db.auth.signInWithPassword({ email: $('#le').value.trim(), password: $('#lp').value });
-    if (error) return renderLogin('البريد أو كلمة المرور غير صحيحة.');
+    if (error) {
+      const st = +error.status || 0;
+      if (st === 429) return renderLogin('محاولات كثيرة خلال وقت قصير. انتظر عشر دقائق ثم أعد المحاولة.');
+      if (st >= 500) return renderLogin('الخادم مشغول الآن. انتظر لحظات ثم أعد المحاولة.');
+      if (!st) return renderLogin('تعذّر الاتصال بالمنصة. تأكد من الإنترنت ثم أعد المحاولة.');
+      return renderLogin(error.code === 'user_banned' ? 'تعذّر الدخول بهذا الحساب. ادخل من صفحة الدخول الرئيسية لمعرفة السبب.' : 'البريد أو كلمة المرور غير صحيحة.');
+    }
     boot();
   });
 }

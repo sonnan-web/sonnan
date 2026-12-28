@@ -21,9 +21,9 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261228s">
+<link rel="stylesheet" href="app.css?v=20261228t">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=20261228s"></script>
+<script src="app.js?v=20261228t"></script>
 <style>
 .pwbox{position:relative;display:block}.pwbox input{padding-left:44px}
 .pweye{position:absolute;left:6px;top:50%;transform:translateY(-50%);width:34px;height:34px;border:0;background:transparent;color:#5b6b6d;cursor:pointer;display:grid;place-items:center;border-radius:8px}
@@ -78,7 +78,11 @@ body{min-height:100vh;display:flex;flex-direction:column;background:linear-gradi
     if (!email || !pw) return showErr('اكتب البريد الإلكتروني وكلمة المرور.');
     const b = $('#go'); b.disabled = true; b.textContent = 'جارٍ الدخول…';
     const { data, error } = await db.auth.signInWithPassword({ email, password: pw });
-    if (error) { b.disabled = false; b.textContent = 'دخول'; return showErr('البريد الإلكتروني أو كلمة المرور غير صحيحة.'); }
+    if (error) {
+      const y = await App.loginWhy(db, error, email, pw); b.disabled = false; b.textContent = 'دخول'; showErr(y.text);
+      if (y.register) { const l = document.createElement('a'); l.className = 'btn block'; l.href = 'welcome.html#programs'; l.textContent = 'التسجيل من جديد'; l.style.marginTop = '10px'; $('#err').append(l); }
+      return;
+    }
     const { data: me } = await db.from('users').select('id, name, email, role').eq('id', data.user.id).maybeSingle();
     if (!me) { await db.auth.signOut(); b.disabled = false; b.textContent = 'دخول'; return showErr('حسابك غير مسجّل في المنصة. تواصل مع المشرف.'); }
     if (me.role !== 'student') await db.rpc('log_activity', { p_kind: 'login' }).then(() => {}, () => {});

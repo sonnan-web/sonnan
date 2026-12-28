@@ -1544,7 +1544,27 @@
     document.body.appendChild(dl);
   });
 
-  window.App = { SUPABASE_URL, SUPABASE_KEY, setBrand, paintBrand, brandUrl: () => brandUrl, setBrandNames, brandNames: () => ({ ...brandNames }), exportXlsx, recordWidget, loadPlansFull, setupPWA, installSheet, pushSheet, enableFlow, enableBanner, enablePush, pushState, isIOS, isAndroid, isMobile, isStandalone, donut, tally, PALETTE, topIcons, refreshBell, openInbox, profileSection, ICON, db, $, $$, esc, norm, fmtNum, todayMakkah, nowMakkahHM, meetHref, dowMakkah, addDays, daysBetween, hijri, greg, dayName, DAYS, workdaysBetween,
+  // سبب تعذّر الدخول الحقيقي: لا تُكشف حالة الحساب إلا لمن كتب كلمة مروره الصحيحة
+  async function loginWhy(client, error, email, pw) {
+    const st = +error?.status || 0, NET = 'تعذّر الاتصال بالمنصة. تأكد من الإنترنت ثم أعد المحاولة.', MANY = 'محاولات كثيرة خلال وقت قصير. انتظر عشر دقائق ثم أعد المحاولة.', BUSY = 'الخادم مشغول الآن. انتظر لحظات ثم أعد المحاولة.';
+    const net = e => /fetch|network|load failed/i.test(e?.message || '');
+    if (st === 429) return { text: MANY };
+    if (st >= 500) return { text: BUSY };
+    if (!st || net(error)) return { text: NET };
+    let r; try { r = await client.rpc('account_check', { p_email: email, p_password: pw }); } catch (e) { return { text: NET }; }
+    if (r.error || !r.data) return { text: net(r.error) ? NET : BUSY };
+    const d = r.data, day = x => `${hijri(x)} (${greg(x)})`;
+    if (d.state === 'many') return { text: MANY };
+    if (d.state === 'inactive') return { text: 'حسابك موقوف أو انتهت مدته. تواصل مع إدارة المنصة لتفعيله.' };
+    if (d.state === 'ok') return { text: 'بياناتك صحيحة لكن تعذّر الدخول الآن. أعد المحاولة بعد لحظات، فإن تكرر فتواصل مع الإدارة.' };
+    if (d.state === 'ended') {
+      const how = { dismissed: 'بالفصل', withdrawn: 'بالانسحاب' }[d.status] || '';
+      return { text: `حسابك موقوف لانتهاء اشتراكك${d.plan ? ` في «${d.plan}»` : ''}${how ? ' ' + how : ''}${d.ended_on ? ` بتاريخ ${day(d.ended_on)}` : ''}. ${d.from ? `يمكنك التسجيل من جديد ابتداءً من ${day(d.from)}، أو التواصل مع الإدارة.` : 'يمكنك التسجيل من جديد ببريدك وكلمة مرورك نفسها، أو التواصل مع الإدارة.'}`, register: !d.from };
+    }
+    return { text: 'البريد الإلكتروني أو كلمة المرور غير صحيحة. راجعهما، وإن نسيت كلمة المرور فتواصل مع الإدارة لتعيين كلمة جديدة.' };
+  }
+
+  window.App = { loginWhy, SUPABASE_URL, SUPABASE_KEY, setBrand, paintBrand, brandUrl: () => brandUrl, setBrandNames, brandNames: () => ({ ...brandNames }), exportXlsx, recordWidget, loadPlansFull, setupPWA, installSheet, pushSheet, enableFlow, enableBanner, enablePush, pushState, isIOS, isAndroid, isMobile, isStandalone, donut, tally, PALETTE, topIcons, refreshBell, openInbox, profileSection, ICON, db, $, $$, esc, norm, fmtNum, todayMakkah, nowMakkahHM, meetHref, dowMakkah, addDays, daysBetween, hijri, greg, dayName, DAYS, workdaysBetween,
     STATUS, statusPill, recStatus, STU_STATUS, toast, setReadOnly, staffGate, cleanEmail, fetchAll, requireRole, guardSession, sessionExpired, passMe, homeOf, logout, dataTable, resetTables, keepPlace, fullscreenBtn, drawer, closeDrawer, confirmBox, examIntro, examGuard, rpcBeacon, logView, examBar, examSubmitCheck, examMissClear, pwaSheet: sheet, closePwaSheet: closeSheet,
     linkify, markStepper, wireSteppers, unionCount, planDayFor, loadTimeline, timelineRows, tlAt, tView, sepMode, measureSide, dueRange, capDue, holdOn, stageBounds, stageStatus, stagePanelHtml, daysAr, duePhrase, levelColor, levelPill, preTaskFor, preRange, preNote, oralExam, formName, studentPanel, finishDate, finishText, stumbleInfo, discRules, periodFor, periodName, ladder, ladderExample, discStatus, leaveInfo, ordinal, ACT_MSG_VARS, ACT_MSG_DEFAULT, fillActMsg, trackVisit, startTracking, autoFresh, zoneCountry, devicePlatform, BASIS, isRecitationDay, TASKS, taskName, unitOf, mainTask, groupTasks, fmtTaskVal, taskAmount, taskDetails, normWeights, taskWeight, gradeWeight, isViewOnly, gradedTasks, commitParties, commitTasks, dayDegrees, execTasks, dayExec, sessionScore, svg };
 })();
