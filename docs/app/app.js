@@ -999,7 +999,8 @@
       S.pre = null;
       const a = ctx.assign;
       // صفحة فُتحت في يوم سابق: مسار الطالب لا يعرف اليوم، فيُعاد تحميله له وحده قبل تحديد مطلوب اليوم
-      if (a && !a.tlMap?.[TODAY]) { try { await loadTimeline([a], ctx.stu.id); } catch (e) {} }
+      // وعند كل فتح للطالب: مساره وتوقفاته من قاعدة البيانات، فأي تعديل من المشرف يظهر للمعلم فورًا
+      if (a) { try { const [, hq] = await Promise.all([loadTimeline([a], ctx.stu.id), db.from('stage_holds').select('*').eq('student_id', ctx.stu.id)]); if (hq.data) a.holds = hq.data; } catch (e) {} }
       S.wait = null;
       const hw = !a?.tl?.some(r => r.dt === TODAY && r.kind === 'pretask') ? holdOn(a, TODAY) : null;
       if (hw && !hw.hold_to) {
@@ -1206,7 +1207,7 @@
       if (st === 'catchup' && !Object.keys(vals).length) return toast('اكتب ما استدركه الطالب', true);
       if (st !== 'excused' && !Object.keys(vals).some(k => vals[k] != null && vals[k] !== false)) return toast('لم تكتب شيئًا مما سمّعه. إذا لم يحضر فلا ترصد له شيئًا، ويُحسب متعثرًا تلقائيًا.', true);
       const row = {
-        student_id: ctx.stu.id, teacher_id: S.teacherId, plan_id: P.id, plan_day_id: day?.id || null,
+        student_id: ctx.stu.id, teacher_id: S.teacherId, plan_id: P.id, plan_day_id: (ed && ed.plan_day_id) || day?.id || null, // تصحيح الرصد يبقى على يومه الأصلي في الخطة
         rec_date: ed ? ed.rec_date : TODAY, status: st === 'catchup' ? 'makeup' : st, makes_up_date: st === 'makeup' ? S.makeup : null,
         vals: ['present', 'makeup', 'catchup'].includes(st) ? vals : {}, deductions: withScore ? S.ded : {},
         score: withScore ? score : null, errors_total: withScore ? (S.ded.tasks ? Object.values(S.ded.tasks).flatMap(o => Object.values(o)) : Object.values(S.ded)).reduce((x, y) => x + (+y || 0), 0) : null,
