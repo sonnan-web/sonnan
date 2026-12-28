@@ -37,7 +37,7 @@
   function guardSession() { guarded = true; }
   // وضع المشاهدة (أعضاء الإدارة): يمنع أي كتابة من المتصفح عدا دوال القراءة المسموحة. الحماية الحقيقية في الخادم (السياسات)، وهذا لرسالة واضحة فقط
   let readOnly = null, staffMode = false;
-  const READ_RPC = ['plan_metrics', 'plan_timeline_u', 'plan_timeline_j', 'track_stumbles_agg', 'day_states', 'day_states_j', 'day_state_counts', 'honor_board', 'user_last_sign_in', 'exam_paper', 'log_activity', 'log_visit', 'log_visit_diag', 'my_access', 'staff_people', 'staff_students', 'admission_rooms_of', 'plan_duties', 'room_seats_left', 'landing_public', 'email_status', 'rule_matches', 'update_my_name', 'set_my_password', 'forum_list', 'forum_member_list', 'forum_report_list', 'forum_mark_read', 'forum_unread_total'];
+  const READ_RPC = ['plan_metrics', 'plan_timeline_u', 'plan_timeline_j', 'track_stumbles_agg', 'day_states', 'day_states_j', 'plan_recitations_j', 'day_state_counts', 'honor_board', 'user_last_sign_in', 'exam_paper', 'log_activity', 'log_visit', 'log_visit_diag', 'my_access', 'staff_people', 'staff_students', 'admission_rooms_of', 'plan_duties', 'room_seats_left', 'landing_public', 'email_status', 'rule_matches', 'update_my_name', 'set_my_password', 'forum_list', 'forum_member_list', 'forum_report_list', 'forum_mark_read', 'forum_unread_total'];
   const setReadOnly = on => { staffMode = true; readOnly = on ? new Set(READ_RPC) : null; };
   // عضو الإدارة: رفض الخادم (السياسات أو «للمشرف فقط») يُعرض برسالة عربية واضحة
   const STAFF_DENY = 'ليست لديك صلاحية لهذا الإجراء';
