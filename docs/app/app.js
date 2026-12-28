@@ -1000,7 +1000,10 @@
       const a = ctx.assign;
       // صفحة فُتحت في يوم سابق: مسار الطالب لا يعرف اليوم، فيُعاد تحميله له وحده قبل تحديد مطلوب اليوم
       // وعند كل فتح للطالب: مساره وتوقفاته من قاعدة البيانات، فأي تعديل من المشرف يظهر للمعلم فورًا
-      if (a) { try { const [, hq] = await Promise.all([loadTimeline([a], ctx.stu.id), db.from('stage_holds').select('*').eq('student_id', ctx.stu.id)]); if (hq.data) a.holds = hq.data; } catch (e) {} }
+      if (a) { try { const [, hq] = await Promise.all([loadTimeline([a], ctx.stu.id), db.from('stage_holds').select('*').eq('student_id', ctx.stu.id)]); if (hq.data) a.holds = hq.data;
+        // متوقف للاختبار: يُراجع سبب توقفه الآن قبل أن يُمنع رصده
+        if (holdOn(a, TODAY) && !holdOn(a, TODAY).hold_to) { await db.rpc('sync_stage_holds', { p_student: ctx.stu.id });
+          const [, h2] = await Promise.all([loadTimeline([a], ctx.stu.id), db.from('stage_holds').select('*').eq('student_id', ctx.stu.id)]); if (h2.data) a.holds = h2.data; } } catch (e) {} }
       S.wait = null;
       const hw = !a?.tl?.some(r => r.dt === TODAY && r.kind === 'pretask') ? holdOn(a, TODAY) : null;
       if (hw && !hw.hold_to) {
