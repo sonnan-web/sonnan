@@ -209,10 +209,44 @@
     location.replace('index.html?out=1');
   }
 
+  // يحفظ ما اختاره المستخدم في كل جدول (الفرز والبحث والتصفية وعدد الصفوف) ما دام في القسم نفسه، فلا يضيع عند إعادة رسم الصفحة بعد أي إجراء
+  const DT_KEEP = new Map();
+  const resetTables = () => DT_KEEP.clear();
+  let lastPress = null;
+  ['click', 'change'].forEach(t => document.addEventListener(t, e => { lastPress = e.target; }, true));
+  // يحفظ موضع التمرير وملء الشاشة قبل إعادة الرسم، ويعيد دالة تسترجعهما بعدها.
+  // تغيير الفلتر أو فتح شاشة أخرى ليس إجراءً على صف، فلا يُسترجع التمرير بعده
+  function keepPlace(old) {
+    const sig = h => [...$$('.sec-h > b, .acbar-t', h).map(x => x.textContent), ...$$('[id$="Tbl"]', h).map(x => x.id)].join('|');
+    const wraps = h => $$('[id$="Tbl"]', h).map(x => [x.id, $('.tbl-wrap', x)]).filter(x => x[1]);
+    const nav = !!lastPress && old.contains(lastPress) && !lastPress.closest('tbody');
+    const s = sig(old), y = window.scrollY, inner = wraps(old).map(([id, w]) => [id, w.scrollTop, w.scrollLeft]);
+    const full = $('.is-full', old), fy = full ? full.scrollTop : 0;
+    if (full) document.body.style.overflow = '';
+    const back = h => {
+      const card = full && full.id ? $$('[id]', h).find(x => x.id === full.id) : null;
+      if (card && !card.classList.contains('is-full')) $('.full-btn', card)?.click();
+      if (nav || !s || s !== sig(h)) return false;
+      window.scrollTo({ top: y, behavior: 'instant' }); if (card) card.scrollTop = fy;
+      const now = Object.fromEntries(wraps(h));
+      inner.forEach(([id, t, l]) => { if (now[id]) { now[id].scrollTop = t; now[id].scrollLeft = l; } });
+      return true;
+    };
+    back.nav = nav; return back;
+  }
+
   // جدول قابل للفرز والبحث والتصفية
   // cols: [{key, label, num?, html?(row), val?(row), filter?:true}]
   function dataTable(el, opts) {
     const st = { sortKey: opts.sortKey || null, dir: opts.dir || 1, q: '', filters: {}, shown: opts.pageSize || 100 };
+    // جداول النوافذ الجانبية تبدأ جديدة كل مرة
+    const keepId = el.id && !el.closest('.drawer') ? el.id : null, was = keepId && DT_KEEP.get(keepId);
+    if (was) {
+      if (was.sortKey && opts.cols.some(c => c.key === was.sortKey)) { st.sortKey = was.sortKey; st.dir = was.dir; }
+      if (was.shown > st.shown) st.shown = was.shown;
+      if (!opts.noTools) { st.q = was.q || ''; Object.entries(was.filters || {}).forEach(([k, v]) => { if (v !== '' && opts.cols.some(c => c.key === k && c.filter)) st.filters[k] = v; }); }
+    }
+    const keep = o => { if (keepId) DT_KEEP.set(keepId, { ...DT_KEEP.get(keepId), ...o }); };
     const valOf = (c, r) => c.val ? c.val(r) : r[c.key];
     function draw() {
       let rows = opts.rows.slice();
@@ -223,16 +257,16 @@
       const filterCols = opts.cols.filter(c => c.filter);
       el.innerHTML = `<div class="tbl-tools"${opts.noTools ? ' hidden' : ''}>
           <input type="search" placeholder="بحث…" value="${esc(st.q)}" data-q aria-label="بحث">
-          ${filterCols.map(c => { const vals = [...new Set(opts.rows.map(r => valOf(c, r)).filter(v => v != null && v !== ''))].sort((a, b) => String(a).localeCompare(String(b), 'ar')); return `<select data-f="${c.key}" aria-label="${esc(c.label)}"><option value="">${esc(c.label)}: الكل</option>${vals.map(v => `<option value="${esc(v)}"${st.filters[c.key] === String(v) ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select>`; }).join('')}
+          ${filterCols.map(c => { const cur = st.filters[c.key], all = opts.rows.map(r => valOf(c, r)); if (cur && !all.some(v => String(v ?? '') === cur)) all.push(cur); const vals = [...new Set(all.filter(v => v != null && v !== ''))].sort((a, b) => String(a).localeCompare(String(b), 'ar')); return `<select data-f="${c.key}" aria-label="${esc(c.label)}"><option value="">${esc(c.label)}: الكل</option>${vals.map(v => `<option value="${esc(v)}"${st.filters[c.key] === String(v) ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select>`; }).join('')}
           ${opts.tools || ''}
         </div>
         <div class="tbl-wrap"><table><thead>${opts.cols.some(c => c.group) ? `<tr class="grp-row">${opts.cols.reduce((a, c) => { const g = c.group || ''; if (a.length && a[a.length - 1].g === g) a[a.length - 1].n++; else a.push({ g, n: 1 }); return a; }, []).map(x => `<th colspan="${x.n}" class="${x.g ? 'tgrp' : ''}">${esc(x.g)}</th>`).join('')}</tr>` : ''}<tr>${opts.cols.map(c => `<th class="sortable${c.num ? ' num' : ''}" data-s="${c.key}">${esc(c.label)}${st.sortKey === c.key ? `<span class="arr">${st.dir > 0 ? '▲' : '▼'}</span>` : ''}</th>`).join('')}</tr></thead>
         <tbody>${rows.slice(0, st.shown).map((r, i) => `<tr${opts.onRow ? ' class="click"' : ''} data-i="${opts.rows.indexOf(r)}">${opts.cols.map(c => `<td class="${c.num ? 'num' : ''}">${c.html ? c.html(r) : esc(valOf(c, r) ?? '—')}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${opts.cols.length}" class="muted" style="text-align:center;padding:18px">لا توجد نتائج</td></tr>`}</tbody></table></div>
         <div class="tbl-foot"><span>${rows.length} من ${opts.rows.length}</span>${rows.length > st.shown ? `<button class="btn ghost sm" data-more>عرض المزيد</button>` : ''}</div>`;
-      $('[data-q]', el).addEventListener('input', e => { st.q = e.target.value; const pos = e.target.selectionStart; draw(); const i = $('[data-q]', el); i.focus(); i.setSelectionRange(pos, pos); });
-      $$('[data-f]', el).forEach(s => s.onchange = () => { st.filters[s.dataset.f] = s.value; draw(); });
-      $$('th[data-s]', el).forEach(th => th.onclick = () => { const k = th.dataset.s; if (st.sortKey === k) st.dir *= -1; else { st.sortKey = k; st.dir = opts.cols.find(c => c.key === k).num ? -1 : 1; } draw(); });
-      const m = $('[data-more]', el); if (m) m.onclick = () => { st.shown += opts.pageSize || 100; draw(); };
+      $('[data-q]', el).addEventListener('input', e => { st.q = e.target.value; keep({ q: st.q }); const pos = e.target.selectionStart; draw(); const i = $('[data-q]', el); i.focus(); i.setSelectionRange(pos, pos); });
+      $$('[data-f]', el).forEach(s => s.onchange = () => { st.filters[s.dataset.f] = s.value; keep({ filters: { ...st.filters } }); draw(); });
+      $$('th[data-s]', el).forEach(th => th.onclick = () => { const k = th.dataset.s; if (st.sortKey === k) st.dir *= -1; else { st.sortKey = k; st.dir = opts.cols.find(c => c.key === k).num ? -1 : 1; } keep({ sortKey: st.sortKey, dir: st.dir }); draw(); });
+      const m = $('[data-more]', el); if (m) m.onclick = () => { st.shown += opts.pageSize || 100; keep({ shown: st.shown }); draw(); };
       if (opts.onRow) $$('tbody tr[data-i]', el).forEach(tr => tr.addEventListener('click', e => { if (e.target.closest('button,a,input,select')) return; opts.onRow(opts.rows[+tr.dataset.i]); }));
       if (opts.after) opts.after(el);
     }
@@ -1502,6 +1536,6 @@
   });
 
   window.App = { SUPABASE_URL, SUPABASE_KEY, setBrand, paintBrand, brandUrl: () => brandUrl, setBrandNames, brandNames: () => ({ ...brandNames }), exportXlsx, recordWidget, loadPlansFull, setupPWA, installSheet, pushSheet, enableFlow, enableBanner, enablePush, pushState, isIOS, isAndroid, isMobile, isStandalone, donut, tally, PALETTE, topIcons, refreshBell, openInbox, profileSection, ICON, db, $, $$, esc, norm, fmtNum, todayMakkah, nowMakkahHM, meetHref, dowMakkah, addDays, daysBetween, hijri, greg, dayName, DAYS, workdaysBetween,
-    STATUS, statusPill, recStatus, STU_STATUS, toast, setReadOnly, staffGate, cleanEmail, fetchAll, requireRole, guardSession, sessionExpired, passMe, homeOf, logout, dataTable, fullscreenBtn, drawer, closeDrawer, confirmBox, examIntro, examGuard, rpcBeacon, logView, examBar, examSubmitCheck, examMissClear, pwaSheet: sheet, closePwaSheet: closeSheet,
+    STATUS, statusPill, recStatus, STU_STATUS, toast, setReadOnly, staffGate, cleanEmail, fetchAll, requireRole, guardSession, sessionExpired, passMe, homeOf, logout, dataTable, resetTables, keepPlace, fullscreenBtn, drawer, closeDrawer, confirmBox, examIntro, examGuard, rpcBeacon, logView, examBar, examSubmitCheck, examMissClear, pwaSheet: sheet, closePwaSheet: closeSheet,
     linkify, markStepper, wireSteppers, unionCount, planDayFor, loadTimeline, timelineRows, tlAt, tView, sepMode, measureSide, dueRange, capDue, holdOn, stageBounds, stageStatus, stagePanelHtml, daysAr, duePhrase, levelColor, levelPill, preTaskFor, preRange, preNote, oralExam, formName, studentPanel, finishDate, finishText, stumbleInfo, discRules, periodFor, periodName, ladder, ladderExample, discStatus, leaveInfo, ordinal, ACT_MSG_VARS, ACT_MSG_DEFAULT, fillActMsg, trackVisit, startTracking, autoFresh, zoneCountry, devicePlatform, BASIS, isRecitationDay, TASKS, taskName, unitOf, mainTask, groupTasks, fmtTaskVal, taskAmount, taskDetails, normWeights, taskWeight, gradeWeight, isViewOnly, gradedTasks, commitParties, commitTasks, dayDegrees, execTasks, dayExec, sessionScore, svg };
 })();

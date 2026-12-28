@@ -21,17 +21,17 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261228p">
+<link rel="stylesheet" href="app.css?v=20261228q">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="app.js?v=20261228p"></script>
-<link rel="stylesheet" href="intro.css?v=20261228p">
-<script src="intro.js?v=20261228p"></script>
-<script src="admissions.js?v=20261228p"></script>
-<script src="repprint.js?v=20261228p"></script>
-<script src="forum.js?v=20261228p"></script>
-<script src="accounts.js?v=20261228p"></script>
-<script src="audit.js?v=20261228p"></script>
+<script src="app.js?v=20261228q"></script>
+<link rel="stylesheet" href="intro.css?v=20261228q">
+<script src="intro.js?v=20261228q"></script>
+<script src="admissions.js?v=20261228q"></script>
+<script src="repprint.js?v=20261228q"></script>
+<script src="forum.js?v=20261228q"></script>
+<script src="accounts.js?v=20261228q"></script>
+<script src="audit.js?v=20261228q"></script>
 <style>
 .plan-frame{width:100%;min-height:80vh;border:0;border-radius:12px;background:transparent}
 .cols-chart{display:flex;gap:3px;height:150px;align-items:stretch;overflow-x:auto;padding-bottom:2px}
@@ -190,7 +190,7 @@ const lastRecOf = s => (D.recsByStudent[s.id] || [])[0]?.rec_date || null;
 
 // ============ التوجيه ============
 const SECTIONS = {};
-let current = null, routeSeq = 0;
+let current = null, routeSeq = 0, place = null;
 async function route() {
   // محرر مفتوح فيه تغييرات غير محفوظة (مثل «إعداد التسجيل») يسأل قبل مغادرة القسم
   if (window.adminLeaveGuard) { const g = window.adminLeaveGuard; if (!(await g())) { if (current && location.hash.slice(1) !== current) history.replaceState(null, '', '#' + current); return; } }
@@ -199,6 +199,8 @@ async function route() {
   const sec0 = SECTIONS[key] ? key : 'home';
   const sec = canSee(sec0) ? sec0 : (SHOWN[0]?.[1][0]?.[0] || 'profile');
   if (sec !== key) history.replaceState(null, '', '#' + sec);
+  const again = current === sec;
+  if (!again) { place = null; A.resetTables(); }
   current = sec;
   // عضو الإدارة: التعديل مسموح في القسم الذي له «تعديل» فقط (والملف الشخصي دائمًا)
   if (IS_STAFF) { const ed = sec === 'profile' || ACC.perms?.[sec] === 'edit'; A.setReadOnly(!ed); const m = $('#staffMode'); if (m) m.textContent = sec === 'profile' ? 'ملفي' : ed ? 'مشاهدة وتعديل' : 'مشاهدة فقط'; }
@@ -214,10 +216,17 @@ async function route() {
   // كل قسم يُرسم في حاوية جديدة؛ إذا انتقل المستخدم لقسم آخر قبل اكتمال التحميل تُهمل الحاوية القديمة
   const host = document.createElement('div');
   host.innerHTML = '<div class="loading">جارٍ التحميل…</div>';
-  $('#main').replaceChildren(host);
+  // تحديث القسم نفسه بعد إجراء: يبقى المستخدم في موضعه وبترتيبه (والتحديث المتتالي يحتفظ بأول موضع)
+  const main = $('#main'), old = main.firstElementChild;
+  if (again && old?._ready) place = A.keepPlace(old);
+  if (place && !place.nav) main.style.minHeight = main.offsetHeight + 'px';
+  main.replaceChildren(host);
   try { await SECTIONS[sec](host); }
   catch (e) { if (my === routeSeq && host.isConnected) { console.error(e); host.innerHTML = `<div class="error">تعذّر تحميل القسم: ${esc(e.message || e)}</div>`; } }
-  if (my === routeSeq) window.scrollTo(0, 0);
+  if (my !== routeSeq) return;
+  host._ready = true;
+  if (!(place && place(host))) window.scrollTo(0, 0);
+  place = null; main.style.minHeight = '';
 }
 window.addEventListener('hashchange', route);
 // المشرف: تحديث الكود فقط (لا نعيد الصفحة لقِدم البيانات حتى لا تضيع الفلاتر)
@@ -1361,7 +1370,7 @@ SECTIONS.exams = el => {
   EX.tab = 'stages';
   if (EX.edit) { const sid = EX.edit, tab = EX.editTab || 'settings'; EX.edit = null;
     el.innerHTML = `${secHead('محرر الاختبار', 'الإعدادات والأسئلة والاستيراد من الإكسل والمعاينة', 'amber', `<button class="btn ghost sm" id="back">‹ كل الاختبارات</button>`)}
-      <iframe class="plan-frame" id="ef" src="exam.html?v=20261228p&embed=1&${String(sid).startsWith('adm:') ? (sid === 'adm:new' ? 'admission=1' : 'exam=' + encodeURIComponent(sid.slice(4))) : 'stage=' + encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
+      <iframe class="plan-frame" id="ef" src="exam.html?v=20261228q&embed=1&${String(sid).startsWith('adm:') ? (sid === 'adm:new' ? 'admission=1' : 'exam=' + encodeURIComponent(sid.slice(4))) : 'stage=' + encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#ef'), fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
     f.onload = () => { fit(); try { new ResizeObserver(fit).observe(f.contentDocument.body); } catch (e) {} };
@@ -2165,7 +2174,7 @@ SECTIONS.plans = async el => {
   const edit = SECTIONS.plans.edit, tab = SECTIONS.plans.tab; SECTIONS.plans.edit = null; SECTIONS.plans.tab = null;
   if (edit) {
     el.innerHTML = `${secHead(edit === 'new' ? 'خطة جديدة' : tab === 'assign' ? 'إضافة طلاب للخطة' : 'تعديل الخطة', 'التعديلات لا تؤثر على ما رُصد سابقًا', 'gold', `<button class="btn ghost sm" id="back">رجوع لقائمة الخطط</button>`)}
-      <iframe class="plan-frame" id="pf" src="plans.html?v=20261228p&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
+      <iframe class="plan-frame" id="pf" src="plans.html?v=20261228q&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#pf');
     const fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };

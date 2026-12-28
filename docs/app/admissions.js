@@ -519,6 +519,7 @@
   };
 
   async function applications(el, ctx) {
+    const place = $('#apxTbl', el) ? A.keepPlace(el) : null; if (place) el.style.minHeight = el.offsetHeight + 'px';
     el.innerHTML = secHead('طلبات التسجيل', 'المتقدمون من نموذج التسجيل العام (ليسوا طلابًا بعد)', 'blue') + '<div class="card"><p class="hint">جارٍ التحميل…</p></div>';
     const [{ data: apps, error }, { data: adm }, { data: atts }, { data: admEx }] = await Promise.all([
       db.from('applications').select('*').order('created_at', { ascending: false }).limit(5000),
@@ -536,7 +537,7 @@
       if (pend && x.status === 'new') return { t: 'بانتظار تصحيحك', c: 'warn', v: -0.4, pend: true };
       if (!best) return { t: cur ? (oralOf(x) ? 'يختبره المعلم الآن' : 'جارٍ الآن') : 'بانتظار التصحيح', c: 'warn', v: -0.5 };
       return { t: `${+best.score}٪ · ${best.passed ? 'ناجح' : 'راسب'}${L.length > 1 ? ` (${L.length} محاولات)` : ''}`, c: best.passed ? 'ok' : 'bad', v: +best.score, passed: best.passed }; };
-    if (error) { el.innerHTML = secHead('طلبات التسجيل', '', 'blue') + `<div class="error">${esc(arMsg(error))}</div>`; return; }
+    if (error) { el.style.minHeight = ''; el.innerHTML = secHead('طلبات التسجيل', '', 'blue') + `<div class="error">${esc(arMsg(error))}</div>`; return; }
     const admByPlan0 = Object.fromEntries((adm || []).map(a => [a.plan_id, a]));
     const titleOf = Object.fromEntries((ctx.D.plans || []).map(p => [p.id, p.name]));
     (adm || []).forEach(a => { if (a.title) titleOf[a.plan_id] = a.title; });
@@ -575,6 +576,7 @@
         { key: 'created', label: 'تاريخ الطلب', num: true, val: r => r.x.created_at, html: r => `<span class="hint">${esc(A.greg(r.day))}</span>` }
       ]
     });
+    if (place) { place(el); el.style.minHeight = ''; }
 
     // إجابات المتقدم: كل سؤال وإجابته والإجابة الصحيحة ودرجته (ورقة المشرف من exam_paper)
     async function showAnswers(attId, x) {
