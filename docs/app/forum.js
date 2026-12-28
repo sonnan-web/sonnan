@@ -8,7 +8,27 @@
   const A = window.App, { db, $, $$, esc, toast, drawer, closeDrawer, confirmBox } = A;
   const TZ = 'Asia/Riyadh';
   const PAGE = 50, POLL_MS = 15000, STATE_MS = 60000, TYPING_MS = 4500;
-  const REACTS = ['👍', '❤️', '🤲'];
+  const REACTS = ['👍', '❤️', '🤲', '😂', '😮', '😢'];
+  // لوحة الرموز: مجموعات مختارة، وتُضاف إليها «الأخيرة» من هذا الجهاز
+  const EMO = [
+    ['😊', 'وجوه', '😀 😃 😄 😁 😆 😅 😂 🤣 🙂 😉 😊 😇 🥰 😍 🤩 ☺️ 🥲 😋 😎 🤓 🧐 🤔 🤗 🤭 🤫 🫡 😌 😴 😪 😐 😶 😬 🙄 😏 😮 😯 😲 😳 🥺 😢 😭 😓 😥 😔 😞 😟 😕 🙁 ☹️ 😩 😫 😖 😤 😠 😡 🤯 😱 😰 😨 🤕 🤒 🤧 😷 🥳'],
+    ['👍', 'أيدٍ', '👍 👎 👌 ✌️ 👏 🙌 🤝 🤲 👋 🤚 🖐️ ✋ ☝️ 👆 👇 👉 👈 ✊ 👊 💪 ✍️ 🫶 👀 👂 🧠 👤 👥 🧕 👳 👨‍🏫 👨‍🎓'],
+    ['🕌', 'عبادة وعلم', '🕌 🕋 🤲 📿 🌙 ☪️ 📖 📚 📕 📗 📘 📙 📓 📔 📒 📝 ✏️ 🖊️ 🖋️ 📌 📍 📎 🔖 🎓 🏫 🎤 🎧 🔊 💡 🔍 🗂️ 📋 📅 🗓️ ⏰ ⏳ ⌛ 🕐 📊 📈 🎯'],
+    ['❤️', 'قلوب وتهنئة', '❤️ 🧡 💛 💚 💙 💜 🤍 🤎 🖤 💖 💝 💐 🌹 🌷 🌸 🌺 🌻 🌼 🎉 🎊 🎁 🎈 🏆 🥇 🥈 🥉 🏅 🎖️ 👑 ⭐ 🌟 ✨ 💫 🔥 💯'],
+    ['🌿', 'طبيعة وطعام', '🌿 🍃 🌱 🌳 🌴 🌵 🍀 🍂 ☀️ 🌤️ ⛅ ☁️ 🌧️ ⛈️ 🌈 ❄️ 💧 🌊 🌅 🌄 ⛰️ 🏜️ 🌍 🕊️ 🐪 🐎 🦅 🦋 🐝 🍎 🍊 🍇 🍉 🍓 🍯 🌾 🥛 ☕ 🍵 🍞'],
+    ['✅', 'علامات', '✅ ☑️ ✔️ ❌ ❎ ⛔ 🚫 ⚠️ ❗ ❕ ❓ ❔ ‼️ ➕ ➖ ➡️ ⬅️ ⬆️ ⬇️ ↩️ 🔄 🔴 🟠 🟡 🟢 🔵 🟣 ⚫ ⚪ 🔔 🔕 📢 📣 💬 🔒 🔓 🔑 🔗 📱 💻 📞 ✉️ 🚗 ✈️ 🏠']];
+  const EMO_KEY = 'fm-emo';
+  const emoRecent = () => { try { const a = JSON.parse(localStorage.getItem(EMO_KEY) || '[]'), ok = new Set(EMO.flatMap(g => g[2].split(' '))); return Array.isArray(a) ? a.filter(x => ok.has(x)).slice(0, 24) : []; } catch (e) { return []; } };
+  const emoUse = e => { try { localStorage.setItem(EMO_KEY, JSON.stringify([e, ...emoRecent().filter(x => x !== e)].slice(0, 24))); } catch (x) {} };
+  function emoPanel(onPick) {
+    const el = document.createElement('div'); el.className = 'fm-emo';
+    const rec = emoRecent(), groups = rec.length ? [['🕘', 'الأخيرة', rec.join(' ')], ...EMO] : EMO;
+    el.innerHTML = `<div class="tabs" role="tablist">${groups.map((g, i) => `<button type="button" role="tab" data-g="${i}" aria-selected="${!i}" title="${g[1]}" aria-label="${g[1]}">${g[0]}</button>`).join('')}</div><div class="grid"></div>`;
+    const show = i => { $('.grid', el).innerHTML = groups[i][2].split(' ').map(e => `<button type="button" data-e="${e}" aria-label="${e}">${e}</button>`).join(''); $('.grid', el).scrollTop = 0; $$('[data-g]', el).forEach(b => b.setAttribute('aria-selected', +b.dataset.g === i)); };
+    el.onmousedown = e => e.preventDefault(); // يبقى المؤشر في مكانه داخل مربع الكتابة
+    el.onclick = e => { e.stopPropagation(); const g = e.target.closest('[data-g]'), b = e.target.closest('[data-e]'); if (g) show(+g.dataset.g); else if (b) { emoUse(b.dataset.e); onPick(b.dataset.e); } };
+    show(0); return el;
+  }
   const MODE_TXT = { open: 'مفتوح', announce: 'إعلانات فقط', closed: 'مغلق' };
   const SLOW_OPTS = [[0, 'بلا حد'], [30, 'كل 30 ثانية'], [60, 'كل دقيقة'], [120, 'كل دقيقتين'], [300, 'كل 5 دقائق'], [600, 'كل 10 دقائق'], [1800, 'كل 30 دقيقة'], [3600, 'كل ساعة']];
   const HIDE_OPTS = [['', 'لا تختفي'], [7, 'بعد 7 أيام'], [14, 'بعد 14 يومًا'], [30, 'بعد 30 يومًا'], [60, 'بعد 60 يومًا'], [90, 'بعد 90 يومًا']];
@@ -20,7 +40,25 @@
   const timeOf = ts => new Date(ts).toLocaleTimeString('ar-SA-u-nu-latn', { timeZone: TZ, hour: 'numeric', minute: '2-digit' });
   const whenTxt = ts => { const d = dayOf(ts); return (d === A.todayMakkah() ? 'اليوم' : A.dayName ? A.dayName(d) + ' ' + A.greg(d) : A.greg(d)) + ' ' + timeOf(ts); };
   const untilTxt = ts => ts ? A.hijri(dayOf(ts)) + ' ' + timeOf(ts) + ' بتوقيت مكة' : '';
-  const bodyHtml = t => A.linkify(t).replace(/(^|[\s>])(www\.[^\s<]+[^\s<.,،؛:!?)])/g, (m, p, u) => `${p}<a href="https://${u}" target="_blank" rel="noopener" style="word-break:break-all">${u}</a>`);
+  const linkHtml = t => A.linkify(t).replace(/(^|[\s>])(www\.[^\s<]+[^\s<.,،؛:!?)])/g, (m, p, u) => `${p}<a href="https://${u}" target="_blank" rel="noopener" style="word-break:break-all">${u}</a>`);
+  // تنسيق النص كما في واتساب: *عريض* و_مائل_ و~مشطوب~ و`ثابت`، و«- » لقائمة، و«> » لاقتباس. تعمل ملاصقة للحرف العربي (و*المراجعة*)
+  const FMT = [['\\*', 'b'], ['_', 'i'], ['~', 's']].map(([m, t]) => [new RegExp(`(^|[^A-Za-z0-9${m}])${m}([^\\s${m}](?:[^${m}]*[^\\s${m}])?)${m}(?![A-Za-z0-9${m}])`, 'g'), t]);
+  const inlineFmt = h => FMT.reduce((x, [re, t]) => x.replace(re, `$1<${t}>$2</${t}>`), h);
+  const plain = t => FMT.reduce((x, [re]) => x.replace(re, '$1$2'), String(t || '')).replace(/```([\s\S]+?)```/g, '$1').replace(/`([^`\n]+)`/g, '$1').replace(/^> /gm, '');
+  function bodyHtml(t) {
+    const keep = [], stash = x => { keep.push(x); return '\uE000' + (keep.length - 1) + '\uE001'; };
+    let h = linkHtml(String(t || '').replace(/[\uE000\uE001]/g, '')).replace(/<a [^>]*>[\s\S]*?<\/a>/g, stash);
+    h = h.replace(/```([\s\S]+?)```/g, (m, x) => stash(`<code>${x}</code>`)).replace(/`([^`<]+)`/g, (m, x) => stash(`<code>${x}</code>`));
+    let out = '', prevBlock = true;
+    h.split('<br>').forEach(l => {
+      const q = /^&gt; ?(.+)$/.exec(l), li = !q && /^\s*[-•*] (.+)$/.exec(l), block = !!(q || li);
+      out += (block || prevBlock ? '' : '<br>') + (q ? `<div class="fm-bq">${inlineFmt(q[1])}</div>` : li ? `<div class="fm-li">${inlineFmt(li[1])}</div>` : inlineFmt(l)); prevBlock = block;
+    });
+    for (let k = 0; k < 3 && /\uE000/.test(out); k++) out = out.replace(/\uE000(\d+)\uE001/g, (m, n) => keep[+n] || '');
+    return out;
+  }
+  const hasFmt = t => /<(b|i|s|code|div)[ >]/.test(bodyHtml(t));
+  const onlyEmoji = t => { const x = String(t || '').trim(); return x.length <= 24 && /^(?:\p{Extended_Pictographic}[\uFE0F\u{1F3FB}-\u{1F3FF}]*(?:\u200D\p{Extended_Pictographic}\uFE0F?)*\s*){1,3}$/u.test(x); };
   const err = e => toast((e && (e.message || e.error_description)) || 'تعذّر تنفيذ الطلب', true);
   const rpc = async (fn, args) => { const { data, error } = await db.rpc(fn, args); if (error) throw error; return data; };
   const fromLocal = v => v ? new Date(v + ':00+03:00').toISOString() : null;
@@ -78,6 +116,27 @@
 .fm-t{color:var(--muted);font-size:11px;margin-inline-start:auto}
 .fm-b{font-size:14px;line-height:1.9;word-wrap:break-word;overflow-wrap:anywhere;margin-top:2px}
 .fm-at{color:#2a56a8;font-weight:700}
+.fm-b b{font-weight:800}.fm-b i,.fm-pv i{font-style:italic}.fm-b code,.fm-pv code{font-family:ui-monospace,Consolas,monospace;font-size:.92em;background:rgba(0,0,0,.06);border-radius:5px;padding:1px 5px}
+.fm-li{padding-inline-start:16px;position:relative}.fm-li:before{content:"•";position:absolute;inset-inline-start:3px;font-weight:800}
+.fm-bq{border-inline-start:3px solid #b9c6c8;padding-inline-start:8px;color:#4d5f62;margin:2px 0}
+.fm-b.big{font-size:34px;line-height:1.35}
+.fm-emo{background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,.14);width:min(340px,calc(100vw - 24px));overflow:hidden}
+.fm-comp>.fm-emo{position:absolute;bottom:calc(100% + 4px);inset-inline-start:10px;z-index:7}
+.fm-emo .tabs{display:flex;border-bottom:1px solid var(--line);background:#fafcfc}
+.fm-emo .tabs button{flex:1;border:0;background:none;padding:7px 0;font-size:18px;cursor:pointer;opacity:.55;border-bottom:2px solid transparent}
+.fm-emo .tabs button[aria-selected="true"]{opacity:1;border-bottom-color:var(--primary)}
+.fm-emo .grid{display:grid;grid-template-columns:repeat(8,1fr);max-height:216px;overflow:auto;padding:6px;overscroll-behavior:contain;align-content:start}
+.fm-emo .grid button{border:0;background:none;font-size:23px;line-height:36px;height:38px;padding:0;border-radius:8px;cursor:pointer}
+.fm-emo .grid button:hover{background:#eef5f3}
+.fm-pick{display:inline-flex;gap:4px;flex-wrap:wrap}.fm-pick-all{flex-basis:100%;margin-top:4px}
+.fm-tools{display:flex;gap:2px;align-items:center;margin-bottom:5px}
+.fm-tools button{border:0;background:none;min-width:34px;height:32px;border-radius:8px;font:inherit;font-size:15px;color:#46585b;cursor:pointer;padding:0 8px;line-height:1}
+.fm-tools button:hover,.fm-tools button.on{background:#eaf2f1;color:var(--primary)}
+.fm-tools .sep{width:1px;height:18px;background:var(--line);margin:0 4px}
+.fm-pv{font-size:13.5px;line-height:1.8;background:#f5faf8;border:1px dashed #b9d5cc;border-radius:10px;padding:5px 10px;margin-bottom:6px;max-height:130px;overflow:auto;overflow-wrap:anywhere}
+.fm-pv>small{color:var(--muted);display:block;font-size:11px}
+.fm-ment .hd{font-size:11.5px;color:var(--muted);padding:6px 12px;background:#fafcfc;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:1}
+.fm-ment .allb b{color:#2a56a8}
 .fm-q{border-inline-start:3px solid #0f7a5c;background:rgba(15,122,92,.06);border-radius:6px;padding:3px 8px;margin:3px 0;font-size:12.5px;line-height:1.7;cursor:pointer;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .fm-q b{color:#0f7a5c;display:block;font-size:12px}
 .fm-del{font-size:12.5px;color:var(--muted);font-style:italic}
@@ -238,7 +297,8 @@ input[type=datetime-local]{border:1px solid var(--line);background:#fff;border-r
     const hiddenForStudents = p => F.hide_after_days && !p.pinned && (Date.now() - new Date(p.created_at)) > F.hide_after_days * 864e5;
     function textHtml(p) {
       let h = bodyHtml(p.body);
-      (p.mentions || []).forEach(id => { const n = peopleById[id]?.name || (id === me.id ? me.name : null); if (!n) return; const t = '@' + esc(n); h = h.split(t).join(`<span class="fm-at">${t}</span>`); });
+      if (p.meta?.all) h = h.split('@الكل').join('<span class="fm-at">@الكل</span>');
+      (p.meta?.all ? [] : p.mentions || []).forEach(id => { const n = peopleById[id]?.name || (id === me.id ? me.name : null); if (!n) return; const t = '@' + esc(n); h = h.split(t).join(`<span class="fm-at">${t}</span>`); });
       return h;
     }
     function attHtml(p) {
@@ -276,18 +336,18 @@ input[type=datetime-local]{border:1px solid var(--line);background:#fff;border-r
       const mine = p.author_id === me.id, del = !!p.deleted_at, k = del ? 'msg' : p.kind;
       const badge = p.author_kind === 'mod' ? '<span class="fm-badge mod">مشرف</span>' : p.author_kind === 'teacher' ? '<span class="fm-badge teacher">معلم</span>' : '';
       const reacts = p.reacts || {};
-      const chips = del ? '' : REACTS.map(e => { const arr = reacts[e] || []; const on = arr.includes(me.id); return arr.length ? `<button class="fm-rc${on ? ' on' : ''}" type="button" data-r="${e}" aria-pressed="${on}">${e} ${arr.length}</button>` : ''; }).join('');
+      const chips = del ? '' : [...new Set([...REACTS, ...Object.keys(reacts).sort()])].map(e => { const arr = reacts[e] || []; const on = arr.includes(me.id); return arr.length ? `<button class="fm-rc${on ? ' on' : ''}" type="button" data-r="${esc(e)}" aria-pressed="${on}">${esc(e)} ${arr.length}</button>` : ''; }).join('');
       const canAct = !del && !isViewer;
       const cls = ['fm-msg', mine ? 'mine' : '', 'k-' + p.author_kind, k !== 'msg' ? 'wide' : '', { announce: 'ann', congrats: 'cg', meeting: 'mt', poll: 'pl' }[k] || '',
         !mine && (p.mentions || []).includes(me.id) ? 'ment' : '', isStaff && hiddenForStudents(p) ? 'old' : ''].join(' ');
       const tag = { announce: '📢 إعلان', congrats: `🎉 تهنئة${p.meta?.to_name ? ' إلى ' + esc(p.meta.to_name) : ''}`, meeting: '📅 اجتماع', poll: '📊 استبيان' }[k];
       const parent = p.reply_to && posts.get(p.reply_to);
-      const q = p.reply_snip ? `<div class="fm-q" data-jump="${p.reply_to || ''}"><b>${esc(p.reply_snip.a)}</b>${parent && parent.deleted_at ? '<i>رسالة محذوفة</i>' : esc(p.reply_snip.b || '')}</div>` : '';
+      const q = p.reply_snip ? `<div class="fm-q" data-jump="${p.reply_to || ''}"><b>${esc(p.reply_snip.a)}</b>${parent && parent.deleted_at ? '<i>رسالة محذوفة</i>' : esc(plain(p.reply_snip.b))}</div>` : '';
       let main;
       if (del) main = `<div class="fm-del">${p.deleted_by && p.deleted_by === p.author_id ? 'حذف صاحبها هذه الرسالة' : 'حُذفت هذه الرسالة بواسطة المشرف'}${isStaff ? ' · <button class="pillbtn" type="button" data-a="orig">عرض النص</button>' : ''}</div>`;
       else if (k === 'meeting') main = meetingHtml(p) + attHtml(p);
       else if (k === 'poll') main = pollHtml(p);
-      else main = (p.body ? `<div class="fm-b">${textHtml(p)}</div>` : '') + attHtml(p);
+      else main = (p.body ? `<div class="fm-b${onlyEmoji(p.body) ? ' big' : ''}">${textHtml(p)}</div>` : '') + attHtml(p);
       return `<div class="${cls}" data-id="${p.id}">
         ${tag ? `<div class="fm-tag">${tag}${p.pinned ? ' · 📌 مثبت' : ''}</div>` : ''}
         <div class="fm-h"><b>${esc(p.author_name)}</b>${badge}${p.pinned && !tag ? '<span title="مثبتة">📌</span>' : ''}<span class="fm-t" title="${esc(whenTxt(p.created_at))}">${timeOf(p.created_at)}${p.edited_at && !del ? ' · عُدّلت' : ''}</span></div>
@@ -350,7 +410,7 @@ input[type=datetime-local]{border:1px solid var(--line);background:#fff;border-r
       const all = [...new Map([...PINS, ...posts.values()].map(p => [p.id, posts.get(p.id) || p])).values()].filter(p => p.pinned && !p.deleted_at).sort((a, b) => a.created_at < b.created_at ? 1 : -1);
       const box = $('#fmPins', host); box.hidden = !all.length;
       if (!all.length) return;
-      const label = p => p.kind === 'meeting' ? '📅 ' + (p.meta?.title || '') : p.kind === 'poll' ? '📊 ' + (p.meta?.q || '') : p.body || '📎 مرفق';
+      const label = p => p.kind === 'meeting' ? '📅 ' + (p.meta?.title || '') : p.kind === 'poll' ? '📊 ' + (p.meta?.q || '') : plain(p.body) || '📎 مرفق';
       $('#fmPinsSum', host).textContent = `📌 ${all.length === 1 ? '' : all.length + ' مثبتة: '}${label(all[0])}`;
       $('#fmPinsList', host).innerHTML = all.map(p => `<div class="fm-pin" data-pid="${p.id}"><b class="small">${esc(p.author_name)}</b> · <span class="small muted">${esc(whenTxt(p.created_at))}</span><div>${esc(label(p)).slice(0, 300)}</div></div>`).join('');
       $$('.fm-pin', host).forEach(el => el.onclick = () => { $('#fmPins', host).open = false; jumpTo(el.dataset.pid); });
@@ -471,10 +531,11 @@ input[type=datetime-local]{border:1px solid var(--line);background:#fff;border-r
       const jump = e.target.closest('[data-jump]'); if (jump) { jumpTo(jump.dataset.jump); return; }
       const opt = e.target.closest('[data-opt]'); if (opt) { vote(p, +opt.dataset.opt); return; }
       const rc = e.target.closest('[data-r]');
-      if (rc) { if (isViewer) return; $('.fm-pick', msg)?.remove(); react(p, rc.dataset.r); return; }
+      if (rc) { if (isViewer) return; $$('.fm-pick,.fm-pick-all', msg).forEach(x => x.remove()); react(p, rc.dataset.r); return; }
       const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return;
       if (a === 'img') { const u = e.target.src; if (u) drawer(e.target.alt || 'صورة', `<img src="${esc(u)}" alt="" style="width:100%;border-radius:8px"><a class="btn ghost sm" href="${esc(u)}" target="_blank" rel="noopener" download style="margin-top:8px">فتح بالحجم الكامل / تنزيل</a>`); return; }
-      if (a === 'react') { const old = $('.fm-pick', msg); if (old) { old.remove(); return; } msg.querySelector('.fm-meta').insertAdjacentHTML('beforeend', `<span class="fm-pick">${REACTS.map(x => `<button class="fm-rc" type="button" data-r="${x}">${x}</button>`).join('')}</span>`); return; }
+      if (a === 'react') { const old = $$('.fm-pick,.fm-pick-all', msg); if (old.length) { old.forEach(x => x.remove()); return; } msg.querySelector('.fm-meta').insertAdjacentHTML('beforeend', `<span class="fm-pick">${REACTS.map(x => `<button class="fm-rc" type="button" data-r="${x}">${x}</button>`).join('')}<button class="fm-rc" type="button" data-a="reactall" aria-label="رموز أخرى" title="رموز أخرى">＋</button></span>`); return; }
+      if (a === 'reactall') { if ($('.fm-pick-all', msg)) return; const w = document.createElement('div'); w.className = 'fm-pick-all'; w.append(emoPanel(x => { $$('.fm-pick,.fm-pick-all', msg).forEach(y => y.remove()); react(p, x); })); msg.querySelector('.fm-meta').append(w); w.scrollIntoView({ block: 'nearest' }); return; }
       if (a === 'reply') { setReply(p); return; }
       if (a === 'voters') { const R = pollRes.get(p.id); drawer('المصوّتون', (R.voters || []).map(v => `<div class="fm-mem"><b>${esc(v.n)}</b><span class="small muted">${(v.c || []).map(i => esc(p.meta.options[i] || '')).join('، ')}</span></div>`).join('') || '<div class="empty">لا أصوات</div>'); return; }
       if (a === 'more') {
@@ -619,7 +680,7 @@ input[type=datetime-local]{border:1px solid var(--line);background:#fff;border-r
     function renderRbar() {
       const box = $('#fmRbar', host); if (!box) return;
       if (!reply) { box.innerHTML = ''; return; }
-      const t = reply.body || reply.meta?.title || reply.meta?.q || ((reply.attachments || []).length ? '📎 مرفق' : '');
+      const t = plain(reply.body) || reply.meta?.title || reply.meta?.q || ((reply.attachments || []).length ? '📎 مرفق' : '');
       box.innerHTML = `<div class="fm-rbar"><div><b>↩ رد على ${esc(reply.author_name)}</b> · ${esc(t.slice(0, 120))}</div><button type="button" id="fmRx" aria-label="إلغاء الرد">✕</button></div>`;
       $('#fmRx', box).onclick = () => { reply = null; renderRbar(); };
     }
@@ -658,8 +719,9 @@ input[type=datetime-local]{border:1px solid var(--line);background:#fff;border-r
       let atts = [];
       try {
         if (files.length) { if (btn) btn.textContent = 'جارٍ الرفع…'; atts = await upload(files); }
+        const all = !!caps().all && body.includes('@الكل');
         const ments = [...selMent].filter(([id, n]) => body.includes('@' + n)).map(([id]) => id);
-        const id = await rpc('forum_send', { p_forum: F.id, p: { body, kind: extra?.kind || (annOn ? 'announce' : 'msg'), reply_to: reply?.id || null, mentions: ments, attachments: atts, meta: extra?.meta || {}, pin: !!extra?.pin } });
+        const id = await rpc('forum_send', { p_forum: F.id, p: { body, kind: extra?.kind || (annOn ? 'announce' : 'msg'), reply_to: reply?.id || null, mentions: ments, all, attachments: atts, meta: extra?.meta || {}, pin: !!extra?.pin } });
         if (!extra && ta) { ta.value = ''; ta.style.height = ''; }
         pending = []; reply = null; selMent.clear(); annOn = false;
         if (!posts.has(id)) { const { data } = await q().eq('id', id).maybeSingle(); if (data) posts.set(id, data); }
@@ -754,21 +816,52 @@ input[type=datetime-local]{border:1px solid var(--line);background:#fff;border-r
     // الإشارة بـ@
     function mentionBox(ta) {
       const c = $('#fmComp', host); $('.fm-ment', c)?.remove();
-      const pos = ta.selectionStart, before = ta.value.slice(0, pos), m = /(^|\s)@([^\s@]{0,25})$/.exec(before);
+      const pos = ta.selectionStart, before = ta.value.slice(0, pos), m = /(^|[\s*_~])@([^@\n]{0,40})$/.exec(before);
       if (!m) return;
-      const v = norm(m[2]);
-      const hits = people.filter(p => p.user_id !== me.id && (!v || norm(p.name).includes(v))).slice(0, 8);
-      if (!hits.length) return;
-      c.insertAdjacentHTML('beforeend', `<div class="fm-ment" role="listbox">${hits.map((p, i) => `<button type="button" role="option" aria-selected="${i === 0}" data-u="${p.user_id}">${esc(p.name)}${p.kind === 'mod' ? ' <span class="fm-badge mod">مشرف</span>' : p.kind === 'teacher' ? ' <span class="fm-badge teacher">معلم</span>' : ''}</button>`).join('')}</div>`);
-      $$('.fm-ment [data-u]', c).forEach(b => b.onmousedown = e => { e.preventDefault(); pick(b.dataset.u); });
+      // بعد اختيار الاسم ومسافة: انتهت الإشارة
+      if (['الكل', ...selMent.values()].some(n => m[2].startsWith(n + ' '))) return;
+      const v = norm(m[2].trim()), canAll = !!caps().all;
+      const hits = people.filter(p => p.user_id !== me.id && (!v || norm(p.name).includes(v)));
+      if (v) hits.sort((a, b) => norm(b.name).startsWith(v) - norm(a.name).startsWith(v));
+      const allRow = canAll && (!v || norm('الكل').startsWith(v));
+      if (!hits.length && !allRow) return;
+      const rows = [...(allRow ? [`<button type="button" role="option" class="allb" data-u="all"><b>@الكل</b> <span class="small muted">إشارة إلى كل الأعضاء (${people.filter(p => p.user_id !== me.id).length})</span></button>`] : []),
+        ...hits.map(p => `<button type="button" role="option" data-u="${p.user_id}">${esc(p.name)}${p.kind === 'mod' ? ' <span class="fm-badge mod">مشرف</span>' : p.kind === 'teacher' ? ' <span class="fm-badge teacher">معلم</span>' : ''}</button>`)];
+      c.insertAdjacentHTML('beforeend', `<div class="fm-ment" role="listbox"><div class="hd">${v ? 'النتائج: ' + hits.length : 'الأعضاء: ' + hits.length + ' · اكتب الاسم للبحث'}</div>${rows.join('')}</div>`);
+      $$('.fm-ment [data-u]', c).forEach((b, i) => { b.setAttribute('aria-selected', !i); b.onmousedown = e => e.preventDefault(); b.onclick = () => pick(b.dataset.u); });
       function pick(uid) {
-        const p = peopleById[uid]; if (!p) return;
+        const nm = uid === 'all' ? 'الكل' : peopleById[uid]?.name; if (!nm) return;
         const start = pos - m[2].length - 1;
-        ta.value = ta.value.slice(0, start) + '@' + p.name + ' ' + ta.value.slice(pos);
-        const np = start + p.name.length + 2; ta.setSelectionRange(np, np); selMent.set(uid, p.name);
+        ta.value = ta.value.slice(0, start) + '@' + nm + ' ' + ta.value.slice(pos);
+        const np = start + nm.length + 2; ta.setSelectionRange(np, np); if (uid !== 'all') selMent.set(uid, nm);
         $('.fm-ment', c)?.remove(); ta.focus(); ta.dispatchEvent(new Event('input'));
       }
       ta._pick = pick;
+    }
+    // تنسيق المحدد: يُحاط بالعلامة (سطرًا سطرًا)، وإن كان محاطًا بها تُزال
+    function insertAt(ta, text, a, b, selA, selB) {
+      if (ta.maxLength > 0 && ta.value.length - (b - a) + text.length > ta.maxLength) { toast('وصلت حد طول الرسالة', true); return; }
+      ta.setRangeText(text, a, b, 'end'); ta.setSelectionRange(selA ?? a + text.length, selB ?? selA ?? a + text.length);
+      if (!A.isMobile) ta.focus(); ta.dispatchEvent(new Event('input'));
+    }
+    function format(ta, k) {
+      let a = ta.selectionStart, b = ta.selectionEnd; const v = ta.value;
+      if (k === 'li' || k === 'bq') {
+        const mk = k === 'li' ? '- ' : '> '; a = v.lastIndexOf('\n', a - 1) + 1; const e = v.indexOf('\n', b); b = e < 0 ? v.length : e;
+        const ls = v.slice(a, b).split('\n'), on = ls.every(l => l.startsWith(mk)), t = ls.map(l => on ? l.slice(2) : mk + l.replace(/^(- |> )/, '')).join('\n');
+        insertAt(ta, t, a, b); ta.focus(); return;
+      }
+      const mk = { b: '*', i: '_', s: '~' }[k];
+      if (a === b) { insertAt(ta, mk + mk, a, b, a + 1); ta.focus(); return; }
+      if (v[a - 1] === mk && v[b] === mk) { insertAt(ta, v.slice(a, b), a - 1, b + 1, a - 1, b - 1); ta.focus(); return; }
+      const t = v.slice(a, b).split('\n').map(l => { const m = /^(\s*(?:- |> )?)([\s\S]*?)(\s*)$/.exec(l); if (!m[2]) return l; const on = m[2].length > 2 && m[2].startsWith(mk) && m[2].endsWith(mk); return m[1] + (on ? m[2].slice(1, -1) : mk + m[2] + mk) + m[3]; }).join('\n');
+      insertAt(ta, t, a, b, a, a + t.length); ta.focus();
+    }
+    function emojiBox(ta) {
+      const c = $('#fmComp', host), old = $('.fm-emo', c), bt = $('#fmEmo', c); if (old) { old.remove(); bt.classList.remove('on'); return; }
+      $('.fm-menu', c)?.remove(); $('.fm-ment', c)?.remove(); if (A.isMobile) ta.blur();
+      c.append(emoPanel(e => insertAt(ta, e, ta.selectionStart, ta.selectionEnd))); bt.classList.add('on');
+      setTimeout(() => document.addEventListener('click', function off(e) { if (!c.contains(bt) || (!e.target.closest('.fm-comp .fm-emo') && !e.target.closest('#fmEmo') && !e.target.closest('#fmText'))) { $('.fm-emo', c)?.remove(); bt.classList.remove('on'); document.removeEventListener('click', off); } }), 0);
     }
     function composer(keepText) {
       const c = $('#fmComp', host);
@@ -786,7 +879,10 @@ input[type=datetime-local]{border:1px solid var(--line);background:#fff;border-r
         return;
       }
       const max = isMod ? 5000 : F.max_len;
-      c.innerHTML = `<div id="fmRbar"></div><div id="fmPend"></div>
+      c.innerHTML = `<div id="fmRbar"></div><div id="fmPend"></div><div class="fm-pv" id="fmPv" hidden></div>
+        <div class="fm-tools" role="toolbar" aria-label="رموز وتنسيق"><button type="button" id="fmEmo" title="رموز" aria-label="رموز تعبيرية">😊</button><span class="sep"></span>
+          <button type="button" data-f="b" title="عريض (Ctrl+B)" aria-label="عريض"><b>ع</b></button><button type="button" data-f="i" title="مائل (Ctrl+I)" aria-label="مائل"><i>م</i></button><button type="button" data-f="s" title="مشطوب" aria-label="مشطوب"><s>ش</s></button>
+          <button type="button" data-f="li" title="قائمة نقطية" aria-label="قائمة نقطية">•≡</button><button type="button" data-f="bq" title="اقتباس" aria-label="اقتباس">❝</button></div>
         <div class="row1">
           ${cp.cards ? `<button class="fm-icb" type="button" id="fmCard" aria-label="إعلان أو اجتماع أو استبيان أو تهنئة" title="إعلان، اجتماع، استبيان، تهنئة">＋</button>` : ''}
           ${cp.attach ? `<button class="fm-icb" type="button" id="fmClip" aria-label="إرفاق ملف" title="صورة، فيديو، صوت، ملف">📎</button><input type="file" id="fmFile" multiple accept="${ACCEPT}" hidden>
@@ -796,9 +892,12 @@ input[type=datetime-local]{border:1px solid var(--line);background:#fff;border-r
         <div class="note">${annOn ? '<span class="pill info">📢 سيُنشر كإعلان</span>' : ''}<span id="fmCount"></span><span id="fmWait"></span>${!cp.links ? '<span>الروابط غير مسموحة</span>' : ''}${!isViewer && !A.isMobile ? '<span>@ للإشارة إلى أحد الأعضاء</span>' : ''}</div>`;
       const ta = $('#fmText', c), sendB = $('#fmSend', c);
       if (keepText) ta.value = old;
-      const grow = () => { ta.style.height = 'auto'; ta.style.height = Math.min(160, ta.scrollHeight + 2) + 'px'; const n = ta.value.length; $('#fmCount', c).textContent = n > max * 0.8 ? n + ' / ' + max : ''; };
+      const grow = () => { ta.style.height = 'auto'; ta.style.height = Math.min(160, ta.scrollHeight + 2) + 'px'; const n = ta.value.length; $('#fmCount', c).textContent = n > max * 0.8 ? n + ' / ' + max : ''; const pv = $('#fmPv', c), on = hasFmt(ta.value); pv.hidden = !on; pv.innerHTML = on ? '<small>هكذا ستظهر:</small>' + bodyHtml(ta.value.trim()) : ''; };
       ta.oninput = () => { grow(); mentionBox(ta); if (ta.value) sendTyping(); };
+      $$('[data-f]', c).forEach(b => { b.onmousedown = e => e.preventDefault(); b.onclick = () => format(ta, b.dataset.f); });
+      $('#fmEmo', c).onmousedown = e => e.preventDefault(); $('#fmEmo', c).onclick = () => emojiBox(ta);
       ta.onkeydown = e => {
+        if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && ['KeyB', 'KeyI'].includes(e.code)) { e.preventDefault(); format(ta, e.code === 'KeyB' ? 'b' : 'i'); return; }
         const mb = $('.fm-ment', c);
         if (mb && ['ArrowDown', 'ArrowUp', 'Enter', 'Tab', 'Escape'].includes(e.key)) {
           const items = $$('[data-u]', mb), i = items.findIndex(x => x.getAttribute('aria-selected') === 'true');
@@ -968,6 +1067,7 @@ input[type=datetime-local]{border:1px solid var(--line);background:#fff;border-r
           <div id="fsTchBox" ${F.teachers_in ? '' : 'hidden'}>
             ${row('يخضع لوضع الملتقى والإبطاء والحد اليومي', 'مثل الطالب. إن ألغيته يكتب المعلم في كل الأوضاع.', sw('fsTchObey', F.teachers_obey_mode !== false), 'sub')}
             ${row('ينشر إعلانات واجتماعات واستبيانات وتهنئة', '', sw('fsTchCards', F.teachers_cards), 'sub')}
+            ${row('يشير إلى الكل (@الكل)', 'المشرف يستطيع دائمًا، والطالب لا يستطيع.', sw('fsTchAll', !!F.caps?.teachers_all), 'sub')}
             ${row('يرسل مرفقات', 'صور، فيديو، صوت، ملفات.', sw('fsTchAtt', F.teachers_attach), 'sub')}
             ${row('يرسل روابط', '', sw('fsTchL', F.teachers_links), 'sub')}
           </div></div>
@@ -1087,7 +1187,7 @@ input[type=datetime-local]{border:1px solid var(--line);background:#fff;border-r
         const mode = $('[name=fsMode]:checked', r)?.value || 'open';
         const body = { id: F.id || null, name: $('#fsName', r).value, description: $('#fsDesc', r).value, rules: $('#fsRules', r).value, active: $('#fsActive', r).checked,
           plan_ids: pids, teachers_in: $('#fsTch', r).checked, teachers_links: $('#fsTchL', r).checked, teachers_obey_mode: $('#fsTchObey', r).checked,
-          teachers_cards: $('#fsTchCards', r).checked, teachers_attach: $('#fsTchAtt', r).checked, max_file_mb: +$('#fsMb', r).value || 10, mode,
+          teachers_cards: $('#fsTchCards', r).checked, teachers_attach: $('#fsTchAtt', r).checked, teachers_all: $('#fsTchAll', r).checked, max_file_mb: +$('#fsMb', r).value || 10, mode,
           closed_until: mode === 'closed' ? fromLocal($('#fsUntil', r).value) : null, slow_seconds: slow,
           daily_limit: $('#fsDaily', r).value ? +$('#fsDaily', r).value : null, max_len: +$('#fsLen', r).value || 1000, students_links: $('#fsLinks', r).checked,
           hide_after_days: hide, banned_words: $('#fsWords', r).value.split(/\n|،|,/).map(s => s.trim()).filter(Boolean) };
