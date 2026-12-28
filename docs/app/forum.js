@@ -130,8 +130,13 @@
 .fm-block{font-size:13px;color:var(--muted);text-align:center;padding:6px}
 .fm-rules{background:#fffaf0;border:1px solid #f0dfb8;border-radius:12px;padding:10px 12px;font-size:13.5px;line-height:1.9}
 .fm-cards{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(280px,1fr))}
-.fm-card{border:1px solid var(--line);border-radius:14px;background:#fff;padding:12px 14px;display:grid;gap:6px}
-.fm-card h3{margin:0;font-size:15px;color:var(--primary);display:flex;gap:8px;align-items:center}
+.fm-cards{grid-template-columns:repeat(auto-fill,minmax(300px,1fr))!important;gap:14px!important}
+.fm-card{border:1px solid var(--line);border-radius:16px;background:#fff;padding:0 0 12px;display:grid;gap:8px;overflow:hidden;box-shadow:0 2px 10px rgba(15,47,51,.05);transition:box-shadow .2s,transform .2s}
+.fm-card:hover{box-shadow:0 8px 24px rgba(15,47,51,.12);transform:translateY(-1px)}
+.fm-card>*{margin-inline:14px}
+.fm-card h3{margin:0;padding:14px;margin-inline:0;font-size:15.5px;color:#fff;display:flex;gap:8px;align-items:center;background:linear-gradient(120deg,var(--primary),var(--secondary))}
+.fm-card h3:before{content:"💬";font-size:18px}
+.fm-card .row:last-child{border-top:1px dashed var(--line);padding-top:10px;margin-top:2px}
 .fm-card .nb{background:var(--red);color:#fff;border-radius:10px;font-size:11px;font-weight:800;padding:0 6px;line-height:18px}
 .fm-card .m{font-size:12px;color:var(--muted);line-height:1.8}
 .fm-form .fs{border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;gap:9px}
@@ -603,7 +608,9 @@ input[type=datetime-local]{border:1px solid var(--line);background:#fff;border-r
         draw3();
       });
     }
-    if (opts.canManage) $('#fmSettings', host).onclick = () => settings(F, { plans: opts.plans, onSaved: async () => { await refreshState(true); opts.onChanged && opts.onChanged(); } });
+    if (opts.canManage) $('#fmSettings', host).onclick = () => settings(F, { plans: opts.plans,
+      onSaved: async () => { await refreshState(true); pollRes.clear(); await loadInitial(); opts.onChanged && opts.onChanged(); },
+      onDeleted: () => { stop(); opts.onChanged && opts.onChanged(); if (opts.onBack) opts.onBack(); else if (opts.onGone) opts.onGone(); } });
 
     // ---------- مربع الكتابة ----------
     function setReply(p) {
@@ -826,68 +833,262 @@ input[type=datetime-local]{border:1px solid var(--line);background:#fff;border-r
   }
 
   // ================= إعدادات الملتقى =================
-  function settings(F, { plans = [], onSaved } = {}) {
-    css();
+  // تبويبات: عام، الأعضاء، الكتابة، المرفقات والرسائل، الإدارة (تصدير، تصفير، حذف)
+  function fsCss() {
+    if ($('#fsCss')) return;
+    const s = document.createElement('style'); s.id = 'fsCss';
+    s.textContent = `
+.drawer.fs-wide{width:min(760px,100%)}
+.fs{display:grid;gap:12px}
+.fs-hero{border-radius:16px;padding:16px 18px;color:#fff;background:linear-gradient(120deg,var(--primary),var(--secondary));position:relative;overflow:hidden}
+.fs-hero:after{content:"";position:absolute;inset-inline-end:-40px;top:-40px;width:160px;height:160px;border-radius:50%;background:rgba(255,255,255,.07)}
+.fs-hero h3{margin:0;font-size:19px;color:#fff;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.fs-hero p{margin:4px 0 0;font-size:12.5px;opacity:.85;line-height:1.8}
+.fs-hero .tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.fs-hero .tags span{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.22);border-radius:20px;padding:2px 10px;font-size:11.5px}
+.fs-hero .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin-top:12px}
+.fs-hero .stats div{background:rgba(0,0,0,.14);border-radius:12px;padding:8px 10px}
+.fs-hero .stats b{display:block;font-size:17px}
+.fs-hero .stats small{font-size:11px;opacity:.85}
+.fs-tabs{display:flex;gap:4px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:4px;overflow-x:auto;position:sticky;top:54px;z-index:3;scrollbar-width:none}
+.fs-tabs button{flex:1 0 auto;border:0;background:none;padding:8px 12px;border-radius:10px;font:inherit;font-size:13px;font-weight:700;color:var(--muted);cursor:pointer;white-space:nowrap}
+.fs-tabs button[aria-selected="true"]{background:var(--primary);color:#fff}
+.fs-tabs button.danger[aria-selected="true"]{background:#b42318}
+.fs-pane{display:grid;gap:12px}
+.fs-pane[hidden]{display:none}
+.fs-card{background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.fs-card>h4{margin:0;padding:11px 14px;font-size:13.5px;color:var(--primary);border-bottom:1px solid var(--line);background:#fafcfc;display:flex;gap:8px;align-items:center}
+.fs-card>.in{padding:12px 14px;display:grid;gap:10px}
+.fs-row{display:flex;gap:14px;align-items:center;justify-content:space-between;padding:10px 14px;border-top:1px solid #eef2f2}
+.fs-card>h4+.fs-row{border-top:0}
+.fs-row>div{min-width:0}
+.fs-row b{font-size:13.5px;display:block}
+.fs-row small{font-size:12px;color:var(--muted);line-height:1.7;display:block;margin-top:2px}
+.fs-row select,.fs-row input[type=number]{width:auto;min-width:120px;max-width:200px}
+.fs-row.sub{padding-inline-start:30px;background:#fcfdfd}
+.fs-sw{position:relative;flex:none;width:46px;height:26px;cursor:pointer}
+.fs-sw input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.fs-sw i{position:absolute;inset:0;border-radius:20px;background:#cfd8d8;transition:.2s}
+.fs-sw i:after{content:"";position:absolute;top:3px;inset-inline-start:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:.2s}
+.fs-sw input:checked+i{background:var(--teal,#0f7a5c)}
+.fs-sw input:checked+i:after{inset-inline-start:23px}
+.fs-sw input:focus-visible+i{outline:2px solid var(--gold);outline-offset:2px}
+.fs-modes{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.fs-modes label{border:1.5px solid var(--line);border-radius:12px;padding:10px;cursor:pointer;display:grid;gap:3px;background:#fff;text-align:center}
+.fs-modes label b{font-size:13.5px}
+.fs-modes label small{font-size:11.5px;color:var(--muted);line-height:1.6}
+.fs-modes label span{font-size:20px}
+.fs-modes input{position:absolute;opacity:0;pointer-events:none}
+.fs-modes label:has(input:checked){border-color:var(--primary);background:#eef6f4;box-shadow:0 0 0 2px rgba(15,47,51,.08)}
+.fs-plans{display:grid;gap:2px;max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:4px}
+.fs-plans label{display:flex;gap:8px;align-items:center;padding:7px 8px;border-radius:8px;font-size:13px;cursor:pointer}
+.fs-plans label:hover{background:#f3f7f7}
+.fs-plans label:has(input:checked){background:#eef6f4;font-weight:700}
+.fs-foot{position:sticky;bottom:0;background:linear-gradient(transparent,var(--bg) 30%);padding:14px 0 4px;display:flex;gap:8px;z-index:3}
+.fs-foot .btn{flex:1}
+.fs-act{display:flex;gap:14px;align-items:flex-start;padding:14px}
+.fs-act .ic{flex:none;width:42px;height:42px;border-radius:12px;display:grid;place-items:center;font-size:20px;background:#eef6f4}
+.fs-act.red .ic{background:#fdecec}
+.fs-act>div{flex:1;min-width:0;display:grid;gap:6px}
+.fs-act b{font-size:14px}
+.fs-act p{margin:0;font-size:12.5px;color:var(--muted);line-height:1.8}
+.fs-card.red{border-color:#f1c4c4}
+.fs-card.red>h4{background:#fff6f6;color:#b42318;border-color:#f1c4c4}
+.fs-confirm{display:grid;gap:8px;background:#fff6f6;border:1px dashed #e9a3a3;border-radius:12px;padding:10px 12px}
+.fs-confirm[hidden]{display:none}
+.fs-confirm code{background:#fff;border:1px solid #f1c4c4;border-radius:6px;padding:1px 6px;font-family:inherit;font-weight:800}
+.fs-prog{font-size:12.5px;color:var(--muted)}
+@media (max-width:600px){.fs-modes{grid-template-columns:1fr}.fs-row{flex-wrap:wrap}.fs-row select,.fs-row input[type=number]{max-width:100%;width:100%}}
+`;
+    document.head.appendChild(s);
+  }
+  const sw = (id, on) => `<label class="fs-sw"><input type="checkbox" id="${id}" ${on ? 'checked' : ''}><i></i></label>`;
+  const row = (title, desc, ctl, cls = '') => `<div class="fs-row ${cls}"><div><b>${title}</b>${desc ? `<small>${desc}</small>` : ''}</div>${ctl}</div>`;
+
+  // الملفات تُحذف من التخزين أولًا (لا يمكن حذفها من قاعدة البيانات مباشرة)
+  async function removeFiles(fid, onProg) {
+    const files = await rpc('forum_files', { p_forum: fid }) || [];
+    for (let i = 0; i < files.length; i += 100) {
+      const { error } = await db.storage.from('forum').remove(files.slice(i, i + 100).map(f => f.path));
+      if (error) throw new Error('تعذّر حذف المرفقات: ' + error.message);
+      onProg && onProg(Math.min(files.length, i + 100), files.length);
+    }
+    return files.length;
+  }
+  async function exportForum(F, onProg) {
+    if (!window.XLSX) throw new Error('أداة الإكسل لم تُحمَّل بعد، أعد المحاولة');
+    const all = [];
+    for (let from = 0; ; from += 1000) {
+      const { data, error } = await db.rpc('forum_export', { p_forum: F.id }).range(from, from + 999);
+      if (error) throw error;
+      all.push(...(data || [])); onProg && onProg(all.length);
+      if (!data || data.length < 1000) break;
+    }
+    if (!all.length) throw new Error('لا توجد رسائل لتصديرها');
+    const dt = ts => new Date(ts).toLocaleString('en-CA', { timeZone: TZ, hour12: false }).replace(',', '');
+    A.exportXlsx(`${F.name} - محادثة الملتقى - ${A.todayMakkah()}`, 'المحادثة', [
+      ['التاريخ والوقت (مكة)', r => dt(r.at)], ['الكاتب', r => r.author], ['الصفة', r => r.author_kind], ['النوع', r => r.kind],
+      ['النص', r => r.body], ['الحالة', r => r.state], ['ردًّا على', r => r.reply_to], ['المرفقات', r => r.attachments],
+      ['التفاعلات', r => r.reactions], ['مثبتة', r => r.pinned ? 'نعم' : ''], ['تفاصيل', r => r.details]], all);
+    return all.length;
+  }
+
+  function settings(F, { plans = [], onSaved, onDeleted } = {}) {
+    css(); fsCss();
     F = F || { name: 'الملتقى', plan_ids: null, active: true, mode: 'open', slow_seconds: 0, max_len: 1000, banned_words: [], teachers_in: false, teachers_links: false, students_links: false, hide_after_days: null, daily_limit: null, teachers_obey_mode: true, teachers_cards: false, teachers_attach: false, max_file_mb: 10 };
     const isNew = !F.id, allPlans = !F.plan_ids;
     const slowKnown = SLOW_OPTS.some(([v]) => v === F.slow_seconds), hideKnown = HIDE_OPTS.some(([v]) => String(v) === String(F.hide_after_days ?? ''));
-    drawer(isNew ? 'ملتقى جديد' : 'إعدادات الملتقى', `<div class="stack fm-form">
-      <div class="fs"><b>الهوية</b>
-        <label class="f">الاسم<input type="text" id="fsName" value="${esc(F.name)}" maxlength="80"></label>
-        <label class="f">وصف قصير (اختياري)<input type="text" id="fsDesc" value="${esc(F.description || '')}" maxlength="200"></label>
-        <label class="f">قواعد الملتقى (يوافق عليها الطالب قبل أول رسالة، ويُطلب منه ذلك من جديد إن عدّلتها)<textarea id="fsRules" rows="4" maxlength="3000">${esc(F.rules || '')}</textarea></label>
-        <label class="ck"><input type="checkbox" id="fsActive" ${F.active ? 'checked' : ''}> الملتقى فعّال (إن أوقفته يختفي عن الطلاب والمعلمين)</label>
+    const usable = plans.filter(p => p.status !== 'archived' || (F.plan_ids || []).includes(p.id));
+    const TABS = [['gen', 'عام'], ['who', 'الأعضاء'], ['write', 'الكتابة'], ['files', 'المرفقات والرسائل'], ...(isNew ? [] : [['admin', 'الإدارة']])];
+    const d = drawer(isNew ? 'ملتقى جديد' : 'إعدادات الملتقى', `<div class="fs">
+      <div class="fs-hero"><h3 id="fsHName">${esc(F.name)}</h3><p id="fsHDesc">${esc(F.description || (isNew ? 'مساحة نقاش لطلاب خطة أو أكثر' : ''))}</p>
+        <div class="tags" id="fsTags"></div>${isNew ? '' : '<div class="stats" id="fsStats"><div><b>…</b><small>رسالة</small></div><div><b>…</b><small>مرفق</small></div><div><b>…</b><small>حجم المرفقات</small></div></div>'}</div>
+      <div class="fs-tabs" role="tablist">${TABS.map(([k, l], i) => `<button type="button" role="tab" data-tab="${k}" aria-selected="${i === 0}" class="${k === 'admin' ? 'danger' : ''}">${l}</button>`).join('')}</div>
+
+      <div class="fs-pane" data-pane="gen">
+        <div class="fs-card"><h4>الهوية</h4><div class="in">
+          <label class="f">اسم الملتقى<input type="text" id="fsName" value="${esc(F.name)}" maxlength="80"></label>
+          <label class="f">وصف قصير <span class="hint">اختياري، يظهر تحت الاسم</span><input type="text" id="fsDesc" value="${esc(F.description || '')}" maxlength="200"></label>
+        </div></div>
+        <div class="fs-card"><h4>القواعد</h4><div class="in">
+          <textarea id="fsRules" rows="5" maxlength="3000" placeholder="مثال: الالتزام بالأدب، عدم نشر الروابط، الكتابة فيما يخص البرنامج فقط">${esc(F.rules || '')}</textarea>
+          <small class="hint">يوافق عليها الطالب قبل أول رسالة، ويُطلب منه ذلك من جديد إن عدّلتها.</small></div></div>
+        <div class="fs-card">${row('الملتقى فعّال', 'إن أوقفته يختفي عن الطلاب والمعلمين، ويبقى عندك.', sw('fsActive', F.active))}</div>
       </div>
-      <div class="fs"><b>من يدخله</b>
-        <p class="small muted" style="margin:0">كل طالب منتظم خطته الحالية من الخطط المختارة وقد بدأت. من ينسحب أو يُفصل أو يتوقف أو ينتقل لخطة أخرى يختفي عنه الملتقى فورًا.</p>
-        <label class="ck"><input type="checkbox" id="fsAll" ${allPlans ? 'checked' : ''}> كل الخطط</label>
-        <div class="plans" id="fsPlans" ${allPlans ? 'hidden' : ''}>${plans.map(p => `<label class="ck"><input type="checkbox" value="${p.id}" ${F.plan_ids && F.plan_ids.includes(p.id) ? 'checked' : ''}> ${esc(p.name)}${p.status && p.status !== 'active' ? ' <span class="small muted">(' + esc(p.status === 'archived' ? 'مؤرشفة' : p.status) + ')</span>' : ''}</label>`).join('')}</div>
+
+      <div class="fs-pane" data-pane="who" hidden>
+        <div class="fs-card"><h4>الطلاب</h4>
+          ${row('كل الخطط', 'كل طالب منتظم بدأت خطته. من ينسحب أو يُفصل أو يتوقف أو ينتقل لخطة أخرى يختفي عنه الملتقى فورًا.', sw('fsAll', allPlans))}
+          <div class="in" id="fsPlansBox" ${allPlans ? 'hidden' : ''}>
+            <input type="search" id="fsPq" placeholder="بحث في الخطط">
+            <div class="fs-plans" id="fsPlans">${usable.map(p => `<label data-n="${esc(norm(p.name))}"><input type="checkbox" value="${p.id}" ${F.plan_ids && F.plan_ids.includes(p.id) ? 'checked' : ''}> ${esc(p.name)}${p.status === 'archived' ? ' <span class="small muted">(مؤرشفة)</span>' : ''}</label>`).join('') || '<div class="empty">لا خطط</div>'}</div>
+            <small class="hint" id="fsPn"></small></div></div>
+        <div class="fs-card"><h4>المعلمون</h4>
+          ${row('يدخل المعلمون', 'معلمو طلاب هذه الخطط، وتظهر بجانب أسمائهم شارة «معلم».', sw('fsTch', F.teachers_in))}
+          <div id="fsTchBox" ${F.teachers_in ? '' : 'hidden'}>
+            ${row('يخضع لوضع الملتقى والإبطاء والحد اليومي', 'مثل الطالب. إن ألغيته يكتب المعلم في كل الأوضاع.', sw('fsTchObey', F.teachers_obey_mode !== false), 'sub')}
+            ${row('ينشر إعلانات واجتماعات واستبيانات وتهنئة', '', sw('fsTchCards', F.teachers_cards), 'sub')}
+            ${row('يرسل مرفقات', 'صور، فيديو، صوت، ملفات.', sw('fsTchAtt', F.teachers_attach), 'sub')}
+            ${row('يرسل روابط', '', sw('fsTchL', F.teachers_links), 'sub')}
+          </div></div>
       </div>
-      <div class="fs"><b>المعلمون</b>
-        <label class="ck"><input type="checkbox" id="fsTch" ${F.teachers_in ? 'checked' : ''}> يدخل الملتقى معلمو طلاب هذه الخطط (بشارة «معلم»)</label>
-        <div id="fsTchBox" class="stack" style="gap:6px;padding-inline-start:22px" ${F.teachers_in ? '' : 'hidden'}>
-          <label class="ck"><input type="checkbox" id="fsTchObey" ${F.teachers_obey_mode !== false ? 'checked' : ''}> يخضع لوضع الملتقى والإبطاء والحد اليومي مثل الطالب (إن ألغيته يكتب في كل الأوضاع)</label>
-          <label class="ck"><input type="checkbox" id="fsTchCards" ${F.teachers_cards ? 'checked' : ''}> ينشر إعلانات واجتماعات واستبيانات وتهنئة</label>
-          <label class="ck"><input type="checkbox" id="fsTchAtt" ${F.teachers_attach ? 'checked' : ''}> يرسل مرفقات (صور، فيديو، صوت، ملفات)</label>
-          <label class="ck"><input type="checkbox" id="fsTchL" ${F.teachers_links ? 'checked' : ''}> يرسل روابط</label>
+
+      <div class="fs-pane" data-pane="write" hidden>
+        <div class="fs-card"><h4>وضع الملتقى</h4><div class="in">
+          <div class="fs-modes">${[['open', '💬', 'مفتوح', 'الجميع يكتب'], ['announce', '📢', 'إعلانات فقط', 'المشرفون فقط يكتبون'], ['closed', '🔒', 'مغلق', 'لا يكتب الطلاب']].map(([k, ic, l, s]) =>
+            `<label><input type="radio" name="fsMode" value="${k}" ${F.mode === k ? 'checked' : ''}><span>${ic}</span><b>${l}</b><small>${s}</small></label>`).join('')}</div>
+          <label class="f" id="fsUntilL" ${F.mode === 'closed' ? '' : 'hidden'}>مغلق حتى <span class="hint">بتوقيت مكة؛ فارغ = حتى تفتحه بنفسك</span><input type="datetime-local" id="fsUntil" value="${toLocal(F.closed_until)}"></label>
+        </div></div>
+        <div class="fs-card"><h4>حدود كتابة الطالب</h4>
+          ${row('الإبطاء', 'أقل مدة بين رسالتين من نفس الطالب.', `<select id="fsSlow">${SLOW_OPTS.map(([v, l]) => `<option value="${v}" ${F.slow_seconds === v ? 'selected' : ''}>${l}</option>`).join('')}${slowKnown ? '' : `<option value="${F.slow_seconds}" selected>${F.slow_seconds} ثانية</option>`}<option value="c">مدة أخرى…</option></select>`)}
+          <div id="fsSlowCL" hidden>${row('المدة بالدقائق', '', '<input type="number" id="fsSlowC" min="1" max="1440" inputmode="numeric">', 'sub')}</div>
+          ${row('الحد اليومي للرسائل', 'فارغ = بلا حد.', `<input type="number" id="fsDaily" min="1" max="500" value="${F.daily_limit ?? ''}" inputmode="numeric" placeholder="بلا حد">`)}
+          ${row('أقصى طول للرسالة', 'بالحروف، من 50 إلى 5000.', `<input type="number" id="fsLen" min="50" max="5000" value="${F.max_len}" inputmode="numeric">`)}
+          ${row('يُسمح للطلاب بالروابط', 'الطلاب يكتبون نصًّا فقط: لا صور ولا ملفات ولا صوت.', sw('fsLinks', F.students_links))}
+        </div>
+        <div class="fs-card"><h4>كلمات ممنوعة</h4><div class="in">
+          <textarea id="fsWords" rows="3" placeholder="كل كلمة في سطر">${esc((F.banned_words || []).join('\n'))}</textarea>
+          <small class="hint">تُرفض رسالة الطالب أو المعلم التي فيها إحداها.</small></div></div>
+      </div>
+
+      <div class="fs-pane" data-pane="files" hidden>
+        <div class="fs-card"><h4>المرفقات</h4>
+          ${row('أقصى حجم للملف الواحد', 'بالميجابايت، حتى 50.', `<input type="number" id="fsMb" min="1" max="50" value="${F.max_file_mb || 10}" inputmode="numeric">`)}
+          <div class="in"><small class="hint" id="fsUsed">جارٍ حساب المساحة…</small></div></div>
+        <div class="fs-card"><h4>الرسائل القديمة</h4>
+          ${row('تختفي عن الطلاب والمعلمين', 'وتبقى عندك في الملتقى. الرسائل المثبتة لا تختفي.', `<select id="fsHide">${HIDE_OPTS.map(([v, l]) => `<option value="${v}" ${String(F.hide_after_days ?? '') === String(v) ? 'selected' : ''}>${l}</option>`).join('')}${hideKnown ? '' : `<option value="${F.hide_after_days}" selected>بعد ${F.hide_after_days} يومًا</option>`}<option value="c">مدة أخرى…</option></select>`)}
+          <div id="fsHideCL" hidden>${row('عدد الأيام', '', '<input type="number" id="fsHideC" min="1" max="3650" inputmode="numeric">', 'sub')}</div>
         </div>
       </div>
-      <div class="fs"><b>كتابة الطلاب</b>
-        <label class="f">الوضع<select id="fsMode">${Object.entries(MODE_TXT).map(([k, l]) => `<option value="${k}" ${F.mode === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
-        <label class="f" id="fsUntilL" ${F.mode === 'closed' ? '' : 'hidden'}>مغلق حتى (بتوقيت مكة، اتركه فارغًا ليبقى مغلقًا حتى تفتحه)<input type="datetime-local" id="fsUntil" value="${toLocal(F.closed_until)}"></label>
-        <label class="f">الإبطاء: أقل مدة بين رسالتين من نفس الطالب<select id="fsSlow">${SLOW_OPTS.map(([v, l]) => `<option value="${v}" ${F.slow_seconds === v ? 'selected' : ''}>${l}</option>`).join('')}${slowKnown ? '' : `<option value="${F.slow_seconds}" selected>${F.slow_seconds} ثانية</option>`}<option value="c">مدة أخرى…</option></select></label>
-        <label class="f" id="fsSlowCL" hidden>المدة بالدقائق<input type="number" id="fsSlowC" min="1" max="1440" inputmode="numeric"></label>
-        <label class="f">الحد اليومي لرسائل الطالب (فارغ = بلا حد)<input type="number" id="fsDaily" min="1" max="500" value="${F.daily_limit ?? ''}" inputmode="numeric"></label>
-        <label class="f">أقصى طول للرسالة (حرف)<input type="number" id="fsLen" min="50" max="5000" value="${F.max_len}" inputmode="numeric"></label>
-        <label class="ck"><input type="checkbox" id="fsLinks" ${F.students_links ? 'checked' : ''}> يُسمح للطلاب بالروابط</label>
-        <p class="small muted" style="margin:0">الطلاب يكتبون نصًّا فقط: لا صور ولا ملفات ولا صوت.</p>
-        <label class="f">كلمات ممنوعة (كل كلمة في سطر؛ تُرفض الرسالة التي فيها إحداها)<textarea id="fsWords" rows="3">${esc((F.banned_words || []).join('\n'))}</textarea></label>
-      </div>
-      <div class="fs"><b>المرفقات والرسائل القديمة</b>
-        <label class="f">أقصى حجم للملف الواحد (ميجابايت، حتى 50)<input type="number" id="fsMb" min="1" max="50" value="${F.max_file_mb || 10}" inputmode="numeric"></label>
-        <p class="small muted" style="margin:0" id="fsUsed"></p>
-        <label class="f">تختفي الرسائل عن الطلاب والمعلمين (وتبقى عندك في الملتقى)<select id="fsHide">${HIDE_OPTS.map(([v, l]) => `<option value="${v}" ${String(F.hide_after_days ?? '') === String(v) ? 'selected' : ''}>${l}</option>`).join('')}${hideKnown ? '' : `<option value="${F.hide_after_days}" selected>بعد ${F.hide_after_days} يومًا</option>`}<option value="c">مدة أخرى…</option></select></label>
-        <label class="f" id="fsHideCL" hidden>عدد الأيام<input type="number" id="fsHideC" min="1" max="3650" inputmode="numeric"></label>
-        <p class="small muted" style="margin:0">الرسائل المثبتة لا تختفي.</p>
-      </div>
-      <button class="btn" id="fsSave">${isNew ? 'إنشاء الملتقى' : 'حفظ'}</button>
+
+      ${isNew ? '' : `<div class="fs-pane" data-pane="admin" hidden>
+        <div class="fs-card"><h4>النسخ والتصدير</h4>
+          <div class="fs-act"><div class="ic">📥</div><div><b>تصدير المحادثة إلى Excel</b>
+            <p>كل الرسائل بتاريخها وكاتبها وصفته، ومعها نص الرسائل المحذوفة، والردود، وأسماء المرفقات، ونتائج الاستبيانات. المرفقات نفسها لا تُصدَّر.</p>
+            <div><button class="btn sm" type="button" id="fsExp">تصدير الآن</button> <span class="fs-prog" id="fsExpP"></span></div></div></div></div>
+        <div class="fs-card red"><h4>منطقة الخطر</h4>
+          <div class="fs-act red"><div class="ic">🧹</div><div><b>تصفير المحادثة</b>
+            <p>يحذف كل الرسائل والمرفقات والتصويت والبلاغات من قاعدة البيانات والتخزين، ويبقى الملتقى بإعداداته وأعضائه والكتم. صدّر المحادثة قبل ذلك إن أردت الاحتفاظ بها.</p>
+            <div><button class="btn danger sm" type="button" data-z="clear">تصفير المحادثة…</button></div>
+            <div class="fs-confirm" id="fsZclear" hidden></div></div></div>
+          <div class="fs-act red" style="border-top:1px solid #f6dede"><div class="ic">🗑️</div><div><b>حذف الملتقى نهائيًا</b>
+            <p>يحذف الملتقى وكل ما فيه، ويختفي عن الجميع. لا يمكن التراجع عن ذلك.</p>
+            <div><button class="btn danger sm" type="button" data-z="drop">حذف الملتقى…</button></div>
+            <div class="fs-confirm" id="fsZdrop" hidden></div></div></div>
+        </div>
+      </div>`}
+
+      <div class="fs-foot"><button class="btn" type="button" id="fsSave">${isNew ? 'إنشاء الملتقى' : 'حفظ الإعدادات'}</button><button class="btn ghost" type="button" id="fsCancel" style="flex:0 0 auto">إلغاء</button></div>
     </div>`, r => {
-      db.rpc('forum_storage_used').then(({ data }) => { if (data) $('#fsUsed', r).textContent = `المستخدم من التخزين: مرفقات الملتقيات ${sizeTxt(data.forum || 0)}، وكل المنصة ${sizeTxt(data.all || 0)} من 1024 م.ب في الباقة المجانية.`; });
-      $('#fsAll', r).onchange = e => { $('#fsPlans', r).hidden = e.target.checked; };
-      $('#fsTch', r).onchange = e => { $('#fsTchBox', r).hidden = !e.target.checked; };
-      $('#fsMode', r).onchange = e => { $('#fsUntilL', r).hidden = e.target.value !== 'closed'; };
+      const tags = () => {
+        const n = $$('#fsPlans input:checked', r).length;
+        $('#fsTags', r).innerHTML = [$('#fsActive', r).checked ? 'فعّال' : 'موقوف', MODE_TXT[$('[name=fsMode]:checked', r)?.value || 'open'],
+          $('#fsAll', r).checked ? 'كل الخطط' : n + (n === 1 ? ' خطة' : ' خطط'), $('#fsTch', r).checked ? 'مع المعلمين' : 'الطلاب فقط'].map(t => `<span>${esc(t)}</span>`).join('');
+        const pn = $('#fsPn', r); if (pn) pn.textContent = n ? `اخترت ${n} من ${usable.length}` : 'لم تختر خطة بعد';
+      };
+      tags();
+      $$('[data-tab]', r).forEach(b => b.onclick = () => { $$('[data-tab]', r).forEach(x => x.setAttribute('aria-selected', x === b)); $$('[data-pane]', r).forEach(p => p.hidden = p.dataset.pane !== b.dataset.tab); });
+      $('#fsName', r).oninput = e => { $('#fsHName', r).textContent = e.target.value || 'الملتقى'; };
+      $('#fsDesc', r).oninput = e => { $('#fsHDesc', r).textContent = e.target.value; };
+      $('#fsAll', r).onchange = e => { $('#fsPlansBox', r).hidden = e.target.checked; tags(); };
+      $('#fsPlans', r).onchange = tags; $('#fsActive', r).onchange = tags;
+      $('#fsPq', r).oninput = e => { const v = norm(e.target.value); $$('#fsPlans label', r).forEach(l => l.hidden = v && !l.dataset.n.includes(v)); };
+      $('#fsTch', r).onchange = e => { $('#fsTchBox', r).hidden = !e.target.checked; tags(); };
+      $$('[name=fsMode]', r).forEach(x => x.onchange = () => { $('#fsUntilL', r).hidden = x.value !== 'closed' || !x.checked; tags(); });
       $('#fsSlow', r).onchange = e => { $('#fsSlowCL', r).hidden = e.target.value !== 'c'; };
       $('#fsHide', r).onchange = e => { $('#fsHideCL', r).hidden = e.target.value !== 'c'; };
+      $('#fsCancel', r).onclick = closeDrawer;
+      db.rpc('forum_storage_used').then(({ data }) => { if (data) $('#fsUsed', r).textContent = `المستخدم من التخزين: مرفقات كل الملتقيات ${sizeTxt(data.forum || 0)}، وكل المنصة ${sizeTxt(data.all || 0)} من 1024 م.ب في الباقة المجانية.`; });
+      if (!isNew) {
+        Promise.all([db.from('forum_posts').select('id', { count: 'exact', head: true }).eq('forum_id', F.id), db.rpc('forum_files', { p_forum: F.id })]).then(([p, f]) => {
+          const files = f.data || [], st = $('#fsStats', r); if (!st) return;
+          st.innerHTML = `<div><b>${p.count ?? '—'}</b><small>رسالة</small></div><div><b>${files.length}</b><small>مرفق</small></div><div><b>${sizeTxt(files.reduce((s, x) => s + (+x.size || 0), 0))}</b><small>حجم المرفقات</small></div>`;
+        });
+        $('#fsExp', r).onclick = async () => {
+          const b = $('#fsExp', r), pr = $('#fsExpP', r); b.disabled = true;
+          try { const n = await exportForum(F, k => { pr.textContent = `جارٍ التجهيز… ${k} رسالة`; }); pr.textContent = `صُدّرت ${n} رسالة`; }
+          catch (x) { err(x); pr.textContent = ''; } finally { b.disabled = false; }
+        };
+        $$('[data-z]', r).forEach(b => b.onclick = () => {
+          const z = b.dataset.z, box = $('#fsZ' + z, r); if (!box.hidden) { box.hidden = true; return; }
+          box.hidden = false;
+          box.innerHTML = `<div style="font-size:13px;line-height:1.8">للتأكيد اكتب اسم الملتقى: <code>${esc(F.name)}</code></div>
+            <input type="text" data-cf autocomplete="off" placeholder="${esc(F.name)}">
+            <div class="row" style="justify-content:flex-start;gap:6px;flex-wrap:wrap"><button class="btn danger sm" type="button" data-go disabled>${z === 'clear' ? 'تصفير المحادثة نهائيًا' : 'حذف الملتقى نهائيًا'}</button>
+            <button class="btn ghost sm" type="button" data-exp>تصدير أولًا</button><span class="fs-prog" data-pr></span></div>`;
+          const inp = $('[data-cf]', box), go = $('[data-go]', box), pr = $('[data-pr]', box);
+          inp.oninput = () => { go.disabled = inp.value.trim() !== String(F.name).trim(); };
+          inp.focus();
+          $('[data-exp]', box).onclick = async () => { try { const n = await exportForum(F); pr.textContent = `صُدّرت ${n} رسالة`; } catch (x) { err(x); } };
+          go.onclick = async () => {
+            go.disabled = true; inp.disabled = true;
+            try {
+              pr.textContent = 'جارٍ حذف المرفقات…';
+              const nf = await removeFiles(F.id, (k, n) => { pr.textContent = `جارٍ حذف المرفقات… ${k} من ${n}`; });
+              pr.textContent = 'جارٍ حذف الرسائل…';
+              if (z === 'clear') {
+                const n = await rpc('forum_clear', { p_forum: F.id, p_confirm: inp.value });
+                closeDrawer(); toast(`صُفّرت المحادثة: حُذفت ${n} رسالة و${nf} مرفق`); onSaved && onSaved(F.id);
+              } else {
+                await rpc('forum_drop', { p_forum: F.id, p_confirm: inp.value });
+                closeDrawer(); toast('حُذف الملتقى نهائيًا'); (onDeleted || onSaved) && (onDeleted || onSaved)(null);
+              }
+            } catch (x) { err(x); pr.textContent = ''; go.disabled = false; inp.disabled = false; }
+          };
+        });
+      }
       $('#fsSave', r).onclick = async () => {
         const slow = $('#fsSlow', r).value === 'c' ? Math.round(+$('#fsSlowC', r).value * 60) : +$('#fsSlow', r).value;
         const hide = $('#fsHide', r).value === 'c' ? +$('#fsHideC', r).value || null : $('#fsHide', r).value ? +$('#fsHide', r).value : null;
         if ($('#fsSlow', r).value === 'c' && !(slow > 0)) { toast('اكتب مدة الإبطاء بالدقائق', true); return; }
         const pids = $('#fsAll', r).checked ? null : $$('#fsPlans input:checked', r).map(x => x.value);
-        if (pids && !pids.length) { toast('اختر خطة واحدة على الأقل، أو «كل الخطط»', true); return; }
+        if (pids && !pids.length) { toast('اختر خطة واحدة على الأقل، أو «كل الخطط»', true); $('[data-tab=who]', r).click(); return; }
+        if (!$('#fsName', r).value.trim()) { toast('اكتب اسم الملتقى', true); $('[data-tab=gen]', r).click(); return; }
+        const mode = $('[name=fsMode]:checked', r)?.value || 'open';
         const body = { id: F.id || null, name: $('#fsName', r).value, description: $('#fsDesc', r).value, rules: $('#fsRules', r).value, active: $('#fsActive', r).checked,
           plan_ids: pids, teachers_in: $('#fsTch', r).checked, teachers_links: $('#fsTchL', r).checked, teachers_obey_mode: $('#fsTchObey', r).checked,
-          teachers_cards: $('#fsTchCards', r).checked, teachers_attach: $('#fsTchAtt', r).checked, max_file_mb: +$('#fsMb', r).value || 10, mode: $('#fsMode', r).value,
-          closed_until: $('#fsMode', r).value === 'closed' ? fromLocal($('#fsUntil', r).value) : null, slow_seconds: slow,
+          teachers_cards: $('#fsTchCards', r).checked, teachers_attach: $('#fsTchAtt', r).checked, max_file_mb: +$('#fsMb', r).value || 10, mode,
+          closed_until: mode === 'closed' ? fromLocal($('#fsUntil', r).value) : null, slow_seconds: slow,
           daily_limit: $('#fsDaily', r).value ? +$('#fsDaily', r).value : null, max_len: +$('#fsLen', r).value || 1000, students_links: $('#fsLinks', r).checked,
           hide_after_days: hide, banned_words: $('#fsWords', r).value.split(/\n|،|,/).map(s => s.trim()).filter(Boolean) };
         const btn = $('#fsSave', r); btn.disabled = true;
@@ -895,6 +1096,7 @@ input[type=datetime-local]{border:1px solid var(--line);background:#fff;border-r
         catch (x) { err(x); btn.disabled = false; }
       };
     });
+    d.classList.add('fs-wide');
   }
 
   // ================= قائمة الملتقيات =================
