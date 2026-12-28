@@ -37,7 +37,7 @@
   function guardSession() { guarded = true; }
   // وضع المشاهدة (أعضاء الإدارة): يمنع أي كتابة من المتصفح عدا دوال القراءة المسموحة. الحماية الحقيقية في الخادم (السياسات)، وهذا لرسالة واضحة فقط
   let readOnly = null, staffMode = false;
-  const READ_RPC = ['plan_metrics', 'plan_timeline_u', 'track_stumbles_agg', 'day_states', 'day_state_counts', 'honor_board', 'user_last_sign_in', 'exam_paper', 'log_activity', 'log_visit', 'log_visit_diag', 'my_access', 'staff_people', 'staff_students', 'admission_rooms_of', 'plan_duties', 'room_seats_left', 'landing_public', 'email_status', 'rule_matches', 'update_my_name', 'set_my_password', 'forum_list', 'forum_member_list', 'forum_report_list', 'forum_mark_read', 'forum_unread_total'];
+  const READ_RPC = ['plan_metrics', 'plan_timeline_u', 'plan_timeline_j', 'track_stumbles_agg', 'day_states', 'day_states_j', 'day_state_counts', 'honor_board', 'user_last_sign_in', 'exam_paper', 'log_activity', 'log_visit', 'log_visit_diag', 'my_access', 'staff_people', 'staff_students', 'admission_rooms_of', 'plan_duties', 'room_seats_left', 'landing_public', 'email_status', 'rule_matches', 'update_my_name', 'set_my_password', 'forum_list', 'forum_member_list', 'forum_report_list', 'forum_mark_read', 'forum_unread_total'];
   const setReadOnly = on => { staffMode = true; readOnly = on ? new Set(READ_RPC) : null; };
   // عضو الإدارة: رفض الخادم (السياسات أو «للمشرف فقط») يُعرض برسالة عربية واضحة
   const STAFF_DENY = 'ليست لديك صلاحية لهذا الإجراء';
@@ -378,8 +378,13 @@
   // يوم الخطة الحالي للطالب
   // أيام التوقف للاختبار (assign.holds) لا تُقدّم الخطة
   // مسار الطالب حسب التنفيذ الفعلي (plan_timeline): صف لكل يوم عمل فيه يوم الخطة الذي كان عليه، وكم تقدّم، وما بلغه في المهمة الأساسية
-  // صفوف المسار: لطالب واحد صفحة واحدة، ولكل الطلاب عدة صفحات معًا
-  const timelineRows = studentId => fetchAll(() => db.rpc('plan_timeline_u', { p_student: studentId || null, p_plan: null }).order('student_id').order('dt'), 1000, studentId ? 1 : 2);
+  // صفوف المسار: لطالب واحد صفًا صفًا، ولكل الطلاب في رد واحد (كل صفحة كانت تعيد الحساب كاملًا في الخادم)
+  const TL_COLS = ['student_id', 'plan_id', 'dt', 'day_n', 'adv', 'cov0', 'cov1', 'kind', 'stumble', 'has_main', 't_day_n', 't_adv', 't_cov0', 't_cov1'];
+  const timelineRows = async studentId => {
+    if (studentId) return fetchAll(() => db.rpc('plan_timeline_u', { p_student: studentId, p_plan: null }).order('student_id').order('dt'));
+    const { data, error } = await db.rpc('plan_timeline_j', { p_student: null, p_plan: null }); if (error) throw error;
+    return (data || []).map(r => Object.fromEntries(TL_COLS.map((k, i) => [k, r[i]])));
+  };
   // rowsP: وعد صفوف بدأ تحميلها مسبقًا (حتى تُحمَّل بالتوازي مع بقية البيانات)
   async function loadTimeline(assigns, studentId, rowsP) {
     const list = (assigns || []).filter(Boolean); if (!list.length) { if (rowsP) rowsP.catch(() => {}); return; }

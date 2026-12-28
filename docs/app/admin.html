@@ -21,17 +21,17 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261228g">
+<link rel="stylesheet" href="app.css?v=20261228h">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="app.js?v=20261228g"></script>
-<link rel="stylesheet" href="intro.css?v=20261228g">
-<script src="intro.js?v=20261228g"></script>
-<script src="admissions.js?v=20261228g"></script>
-<script src="repprint.js?v=20261228g"></script>
-<script src="forum.js?v=20261228g"></script>
-<script src="accounts.js?v=20261228g"></script>
-<script src="audit.js?v=20261228g"></script>
+<script src="app.js?v=20261228h"></script>
+<link rel="stylesheet" href="intro.css?v=20261228h">
+<script src="intro.js?v=20261228h"></script>
+<script src="admissions.js?v=20261228h"></script>
+<script src="repprint.js?v=20261228h"></script>
+<script src="forum.js?v=20261228h"></script>
+<script src="accounts.js?v=20261228h"></script>
+<script src="audit.js?v=20261228h"></script>
 <style>
 .plan-frame{width:100%;min-height:80vh;border:0;border-radius:12px;background:transparent}
 .cols-chart{display:flex;gap:3px;height:150px;align-items:stretch;overflow-x:auto;padding-bottom:2px}
@@ -814,8 +814,12 @@ async function loadDayCounts(from, to) {
 const dcOf = (DC, sid) => { const x = DC[sid] || {}; return { done: x.done || 0, stumble: x.stumble || 0, leave: x.leave || 0, madeup: x.madeup || 0, vacation: x.vacation || 0 }; };
 async function loadDayStates(force) {
   if (D.ds && !force && Date.now() - D.dsAt < 60000) return D.ds;
-  const rows = await fetchAll(() => db.rpc('day_states', { p_student: null, p_plan: null }).order('student_id').order('dt'));
-  const m = {}; rows.forEach(r => ((m[r.student_id] ||= {})[r.dt] = r.state)); D.ds = m; D.dsAt = Date.now(); return m;
+  if (D.dsP && !force) return D.dsP; // طلب جارٍ: يُنتظر نفسه
+  const p = D.dsP = (async () => {
+    const { data, error } = await db.rpc('day_states_j', { p_student: null, p_plan: null }); if (error) throw error;
+    D.ds = data || {}; D.dsAt = Date.now(); return D.ds;
+  })().finally(() => { if (D.dsP === p) D.dsP = null; });
+  return p;
 }
 const pctColor = v => v >= 90 ? 'var(--green)' : v >= 70 ? 'var(--teal)' : v >= 50 ? '#9A6A08' : 'var(--red)';
 // التنفيذ: مهام الطالب التي علّم عليها ÷ مهامه المطلوبة في أيام الخطة المنقضية
@@ -1347,7 +1351,7 @@ SECTIONS.exams = el => {
   EX.tab = 'stages';
   if (EX.edit) { const sid = EX.edit, tab = EX.editTab || 'settings'; EX.edit = null;
     el.innerHTML = `${secHead('محرر الاختبار', 'الإعدادات والأسئلة والاستيراد من الإكسل والمعاينة', 'amber', `<button class="btn ghost sm" id="back">‹ كل الاختبارات</button>`)}
-      <iframe class="plan-frame" id="ef" src="exam.html?v=20261228g&embed=1&${String(sid).startsWith('adm:') ? (sid === 'adm:new' ? 'admission=1' : 'exam=' + encodeURIComponent(sid.slice(4))) : 'stage=' + encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
+      <iframe class="plan-frame" id="ef" src="exam.html?v=20261228h&embed=1&${String(sid).startsWith('adm:') ? (sid === 'adm:new' ? 'admission=1' : 'exam=' + encodeURIComponent(sid.slice(4))) : 'stage=' + encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#ef'), fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
     f.onload = () => { fit(); try { new ResizeObserver(fit).observe(f.contentDocument.body); } catch (e) {} };
@@ -2151,7 +2155,7 @@ SECTIONS.plans = async el => {
   const edit = SECTIONS.plans.edit, tab = SECTIONS.plans.tab; SECTIONS.plans.edit = null; SECTIONS.plans.tab = null;
   if (edit) {
     el.innerHTML = `${secHead(edit === 'new' ? 'خطة جديدة' : tab === 'assign' ? 'إضافة طلاب للخطة' : 'تعديل الخطة', 'التعديلات لا تؤثر على ما رُصد سابقًا', 'gold', `<button class="btn ghost sm" id="back">رجوع لقائمة الخطط</button>`)}
-      <iframe class="plan-frame" id="pf" src="plans.html?v=20261228g&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
+      <iframe class="plan-frame" id="pf" src="plans.html?v=20261228h&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#pf');
     const fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
