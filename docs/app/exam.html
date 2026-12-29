@@ -255,7 +255,7 @@ async function openAdmission(id) {
 async function openStage(id) {
   S.stage = S.stages.find(s => s.id === id); if (!S.stage) return toast('المرحلة غير موجودة', true);
   const e = S.exams[id];
-  S.ex = e ? { ...e, deadline: e.deadline ? JSON.parse(JSON.stringify(e.deadline)) : null } : blankExam(S.stage); S.dlEdit = null; S.qs = []; S.removed = []; S.form = 1; S.imp = null; S.dirty = !e;
+  S.ex = e ? { ...e, deadline: e.deadline ? JSON.parse(JSON.stringify(e.deadline)) : null } : blankExam(S.stage); S.dlEdit = null; S.dlBy = null; S.qs = []; S.removed = []; S.form = 1; S.imp = null; S.dirty = !e;
   if (e) { const { data } = await db.from('exam_questions').select('*').eq('exam_id', e.id).order('seq'); S.qs = (data || []).map(fromRow); }
   render();
 }
@@ -312,7 +312,10 @@ function tabSettings() {
     <fieldset class="c-gold"><legend>الحالة</legend><div class="choices"><label><input type="checkbox" data-e="active"${e.active ? ' checked' : ''}> الاختبار مفعّل</label></div><p class="hint">الاختبار غير المفعّل لا يظهر للطالب ولا للمعلم.</p></fieldset>
   </div>`;
   $$('[data-e]').forEach(el => el.addEventListener(el.type === 'checkbox' ? 'change' : 'input', () => { const k = el.dataset.e; S.ex[k] = el.type === 'checkbox' ? el.checked : el.type === 'number' ? (el.value === '' ? null : +el.value) : el.value; markDirty(); }));
-  $$('input[type=radio]').forEach(el => el.onchange = () => { S.ex[el.name] = el.value; markDirty(); tabSettings(); });
+  $$('input[type=radio]').forEach(el => el.onchange = () => { const was = S.ex.mode; S.ex[el.name] = el.value; markDirty();
+    // تغيّر النوع: تتبدل تنبيهات المهلة إلى ما يناسبه، والرجوع إلى النوع السابق قبل الحفظ يعيدها كما كانت
+    if (el.name === 'mode' && !S.adm && S.ex.deadline && isOral(was) !== isOral(S.ex.mode)) { const d = S.ex.deadline, k = isOral(S.ex.mode); (S.dlBy ||= {})[!k] = d.alerts; d.alerts = S.dlBy[k] || dlAdapt(d.alerts, k); S.dlEdit = null; if (d.on) toast('تبدّلت تنبيهات المهلة لتناسب نوع الاختبار. راجعها قبل الحفظ'); }
+    tabSettings(); });
   if (!S.adm) drawDl();
 }
 
@@ -321,18 +324,27 @@ const DLW = { s: 'الطالب', t: 'المعلم', a: 'المشرف' }, DLC = {
 const DLV = ['الاسم', 'الاختبار', 'الموعد', 'المتبقي', 'المعلم', 'الخطة'];
 const dN = n => n === 1 ? 'يوم' : n === 2 ? 'يومين' : n < 11 ? n + ' أيام' : n + ' يومًا';
 const DLMAX = 365;
-function dlDefault() {
-  const oral = oralEx(), a = (w, n, who, tx, on = true) => ({ id: uid().slice(0, 8), w, n, who: [who], ch: ['inbox', 'push'], tx, on });
-  return { on: false, days: 5, hour: 9, list: true, stumble: false, alerts: oral ? [
+// التنبيهات الجاهزة حسب نوع الاختبار: ما كان عند المعلم يصل المعلم أيضًا
+function dlAlerts(oral) {
+  const a = (w, n, who, tx) => ({ id: uid().slice(0, 8), w, n, who: [who], ch: ['inbox', 'push'], tx, on: true });
+  return [...(oral ? [
     a('open', 0, 's', 'السلام عليكم {الاسم}، {الاختبار} متاح لك الآن عند معلمك {المعلم}، وآخر يوم له {الموعد}. تواصل معه لتحديد الوقت.'),
     a('open', 0, 't', 'الطالب {الاسم} جاهز لـ{الاختبار}، وينتظر أن تختبره. آخر يوم له {الموعد}.'),
-    a('after', 2, 's', 'السلام عليكم {الاسم}، نذكّرك بـ{الاختبار} عند معلمك. {المتبقي}.'),
-    a('after', 2, 't', 'تذكير: الطالب {الاسم} ما زال ينتظر {الاختبار} عندك. {المتبقي}.'),
-    a('late', 1, 'a', 'انتهت مهلة {الاختبار} للطالب {الاسم} ولم يختبر. معلمه: {المعلم}.')] : [
+    a('before', 0, 's', 'السلام عليكم {الاسم}، نذكّرك بـ{الاختبار} عند معلمك {المعلم}. {المتبقي}، فتواصل معه لتحديد الوقت.'),
+    a('before', 0, 't', 'تذكير: الطالب {الاسم} ما زال ينتظر {الاختبار} عندك. {المتبقي}.')] : [
     a('open', 0, 's', 'السلام عليكم {الاسم}، {الاختبار} مفتوح لك الآن في صفحتك، وآخر يوم له {الموعد}. وفقك الله.'),
-    a('after', 2, 's', 'السلام عليكم {الاسم}، نذكّرك بـ{الاختبار}. {المتبقي}.'),
-    a('late', 1, 'a', 'انتهت مهلة {الاختبار} للطالب {الاسم} ولم يختبر. معلمه: {المعلم}.')] };
+    a('before', 0, 's', 'السلام عليكم {الاسم}، نذكّرك بـ{الاختبار}. {المتبقي}.')]),
+    a('late', 1, 'a', 'انتهت مهلة {الاختبار} للطالب {الاسم} ولم يختبر. معلمه: {المعلم}.')];
 }
+const dlDefault = () => ({ on: false, days: 5, hour: 9, list: true, stumble: false, alerts: dlAlerts(oralEx()) });
+// نقل التنبيهات إلى نوع آخر: نصوص النوع الجديد، مع طرق إرسال الطالب نفسها وتنبيهات المشرف بعد المهلة كما هي
+function dlAdapt(alerts, oral) {
+  const sup = alerts.filter(a => a.w === 'late' && a.who.length === 1 && a.who[0] === 'a');
+  const L = dlAlerts(oral).filter(a => a.w !== 'late' || !sup.length);
+  L.forEach(a => { const o = a.who[0] === 's' && alerts.find(x => x.who.includes('s') && x.w !== 'late' && (x.w === 'open') === (a.w === 'open')); if (o && o.ch.length) a.ch = [...o.ch]; });
+  return [...L, ...sup.map(a => ({ ...a, who: [...a.who], ch: [...a.ch] }))];
+}
+const isOral = m => m !== 'online';
 // اسم اليوم في المهلة كما يعدّه المشرف: يوم الفتح هو اليوم الأول
 const DLO = ['الأول', 'الثاني', 'الثالث', 'الرابع', 'الخامس', 'السادس', 'السابع', 'الثامن', 'التاسع', 'العاشر'], dlOrd = i => 'اليوم ' + (DLO[i] || i + 1);
 const dlWhen = (a, d = S.ex.deadline) => { const o = dlOrd(dlDay(a, d)), last = dlDay(a, d) === d.days - 1;
@@ -405,14 +417,15 @@ function drawDl() {
     $$('[data-av]', c).forEach(b => b.onclick = () => { if (!t.dataset.f) t.setSelectionRange(t.value.length, t.value.length); t.setRangeText(b.dataset.av, t.selectionStart, t.selectionEnd, 'end'); t.focus(); a.tx = t.value; markDirty(); pv(); }); });
   $('#dlCopy').onclick = () => { const cp = $('#dlCp'); if (cp.innerHTML) { cp.innerHTML = ''; return; }
     const groups = S.plans.map(p => [p, S.stages.filter(s => s.plan_id === p.id && s.id !== S.stage.id && S.exams[s.id])]).filter(g => g[1].length);
-    cp.innerHTML = `<div class="dla"><p class="small">اختر الاختبارات. تحل هذه المهلة محل مهلتها الحالية، وتستطيع تعديل كل اختبار بعدها وحده.</p>${groups.map(([p, L]) => `<div><div class="dlr"><b>${esc(p.name)}</b><button class="btn ghost sm" type="button" data-cpa="${p.id}">تحديد الكل</button></div><div class="choices" style="margin-top:5px">${L.map(s => { const x = S.exams[s.id]; return ck(`data-cp="${s.id}" data-p="${p.id}"`, false, `${esc(s.name)} <span class="hint">${x.mode === 'online' ? 'إلكتروني' : 'عند المعلم'}${x.deadline?.on ? ' · له مهلة ' + dN(x.deadline.days) : ''}</span>`); }).join('')}</div></div>`).join('') || '<p class="hint">لا توجد اختبارات أخرى.</p>'}
-      <div class="dlr"><button class="btn" type="button" id="cpGo">نسخ المهلة الآن</button><span class="hint">يُحفظ النسخ مباشرة. راجع نصوص التنبيهات إذا نسخت من اختبار شفهي إلى إلكتروني أو العكس.</span></div></div>`;
+    cp.innerHTML = `<div class="dla"><p class="small">اختر الاختبارات. تحل هذه المهلة محل مهلتها الحالية، وتستطيع تعديل كل اختبار بعدها وحده. النوع نفسه تنتقل إليه تنبيهاتك كما هي، والنوع الآخر توضع له التنبيهات الجاهزة المناسبة له.</p>${groups.map(([p, L]) => `<div><div class="dlr"><b>${esc(p.name)}</b><button class="btn ghost sm" type="button" data-cpa="${p.id}">تحديد الكل</button></div><div class="choices" style="margin-top:5px">${L.map(s => { const x = S.exams[s.id]; return ck(`data-cp="${s.id}" data-p="${p.id}"`, false, `${esc(s.name)} <span class="hint">${x.mode === 'online' ? 'إلكتروني' : 'عند المعلم'}${x.deadline?.on ? ' · له مهلة ' + dN(x.deadline.days) : ''}</span>`); }).join('')}</div></div>`).join('') || '<p class="hint">لا توجد اختبارات أخرى.</p>'}
+      <div class="dlr"><button class="btn" type="button" id="cpGo">نسخ المهلة الآن</button><span class="hint">يُحفظ النسخ مباشرة.</span></div></div>`;
     $$('[data-cpa]', cp).forEach(b => b.onclick = () => { const L = $$(`[data-p="${b.dataset.cpa}"]`, cp), all = L.every(i => i.checked); L.forEach(i => i.checked = !all); });
     $('#cpGo').onclick = async () => { const ids = $$('[data-cp]:checked', cp).map(i => i.dataset.cp), bad = d.alerts.find(a => a.on && dlProblem(a));
       if (!ids.length) return toast('اختر اختبارًا واحدًا على الأقل', true); if (bad) return toast(`تنبيه «${dlWhen(bad)}»: ${dlProblem(bad)}`, true);
       if (!confirm(`نسخ المهلة إلى ${ids.length === 1 ? 'اختبار واحد' : ids.length === 2 ? 'اختبارين' : ids.length + (ids.length < 11 ? ' اختبارات' : ' اختبارًا')}؟ تعمل فيها من اليوم.`)) return;
       const go = $('#cpGo'); go.disabled = true; let n = 0, err = null;
-      for (const sid of ids) { const { data, error } = await db.from('exams').update({ deadline: d }).eq('id', S.exams[sid].id).select('deadline'); if (error || !data?.length) { err = error?.message || 'لم يُحفظ'; continue; } S.exams[sid] = { ...S.exams[sid], deadline: data[0].deadline }; n++; }
+      for (const sid of ids) { const oral = isOral(S.exams[sid].mode), dd = oral === oralEx() ? d : { ...d, alerts: dlAdapt(d.alerts, oral) };
+        const { data, error } = await db.from('exams').update({ deadline: dd }).eq('id', S.exams[sid].id).select('deadline'); if (error || !data?.length) { err = error?.message || 'لم يُحفظ'; continue; } S.exams[sid] = { ...S.exams[sid], deadline: data[0].deadline }; n++; }
       toast(err ? `نُسخت إلى ${n} من ${ids.length}: ${err}` : S.dirty ? 'نُسخت المهلة. لا تنسَ حفظ هذا الاختبار أيضًا.' : 'نُسخت المهلة', !!err); cp.innerHTML = ''; }; };
 }
 
