@@ -1234,7 +1234,7 @@
         ${!reviewOnly && (R.deductions || []).length ? (perTask
           ? `<div class="card" style="--a:var(--violet);margin-top:12px;padding:8px 12px"><div class="row"><b>درجة الجلسة</b><span class="score">${fmtNum(score, 2)} <span class="hint">من ${R.max}</span></span></div>${graded.length > 1 ? `<div class="hint">متوسط درجات المهام المقيّمة حسب أوزانها.</div>` : ''}</div>`
           : `${dedBox(null, 'الأخطاء')}<div class="row" style="margin-top:6px"><span>الدرجة</span><span class="score">${fmtNum(score, 2)} <span class="hint">من ${R.max}</span></span></div>`) : ''}`
-        : `<div class="hintbox" style="margin-top:10px">${st === 'excused' ? 'يُسجَّل الطالب مستأذنًا لهذا اليوم، ولا يُحسب غيابًا.' : 'يُسجَّل الطالب غائبًا لهذا اليوم، ويدخل في حساب التنبيهات والإنذارات.'}</div>`}
+        : `<div class="hintbox" style="margin-top:10px">${st === 'excused' ? 'يُسجَّل الطالب مستأذنًا لهذا اليوم، ولا يُحسب غيابًا.' : 'يُسجَّل الطالب غائبًا لهذا اليوم، ويُحسب عليه تعثرًا في نظام انضباط خطته.'}</div>`}
         <label class="f" for="rwNotes" style="margin-top:10px">ملاحظات على الطالب <span class="hint">اختياري</span><textarea id="rwNotes">${esc(S.notes ?? ed?.notes ?? '')}</textarea></label>
         ${ed ? `<label class="f" for="rwReason" style="margin-top:8px">سبب التعديل<input id="rwReason" type="text"></label>` : ''}
         <button class="btn block" id="rwSave" type="button" style="margin-top:12px">${ed ? 'حفظ التعديل' : 'رصد الجلسة'}</button>

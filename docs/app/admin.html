@@ -21,17 +21,17 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261229k">
+<link rel="stylesheet" href="app.css?v=20261229l">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="app.js?v=20261229k"></script>
-<link rel="stylesheet" href="intro.css?v=20261229k">
-<script src="intro.js?v=20261229k"></script>
-<script src="admissions.js?v=20261229k"></script>
-<script src="repprint.js?v=20261229k"></script>
-<script src="forum.js?v=20261229k"></script>
-<script src="accounts.js?v=20261229k"></script>
-<script src="audit.js?v=20261229k"></script>
+<script src="app.js?v=20261229l"></script>
+<link rel="stylesheet" href="intro.css?v=20261229l">
+<script src="intro.js?v=20261229l"></script>
+<script src="admissions.js?v=20261229l"></script>
+<script src="repprint.js?v=20261229l"></script>
+<script src="forum.js?v=20261229l"></script>
+<script src="accounts.js?v=20261229l"></script>
+<script src="audit.js?v=20261229l"></script>
 <style>
 .plan-frame{width:100%;min-height:80vh;border:0;border-radius:12px;background:transparent}
 .cols-chart{display:flex;gap:3px;height:150px;align-items:stretch;overflow-x:auto;padding-bottom:2px}
@@ -296,7 +296,7 @@ const planOpts = sel => D.plans.filter(p => p.status !== 'archived').map(p => op
 const HOME = { day: 'y', tday: 'y', open: '', sort: 'sev', dir: -1 };
 SECTIONS.home = async el => {
   // كل ما تحتاجه الرئيسية بالتوازي
-  const [, { data: warns }, MX, TR, , openCases] = await Promise.all([loadRecs(), db.from('discipline_events').select('id, kind').eq('status', 'active').gte('event_date', A.addDays(TODAY, -30)), loadMetrics(), loadTracks(), plansFull(),
+  const [, MX, TR, , openCases] = await Promise.all([loadRecs(), loadMetrics(), loadTracks(), plansFull(),
     fetchAll(() => db.from('follow_up_actions').select('id, student_id, status, case_date').is('closed_at', null).order('case_date').order('id'))]);
   const act = actives();
   const stale = act.filter(s => s.assign).map(s => ({ s, l: lastRecOf(s), sb: discOf(s, TR, MX[s.id]) })).filter(x => x.sb?.inWin).sort((a, b) => b.sb.sev - a.sb.sev || b.sb.inWin - a.sb.inWin);
@@ -339,8 +339,7 @@ SECTIONS.home = async el => {
       ['got', 'mic', 'رُصد ' + dl, fmtNum(X.got.size), act.length ? Math.round(X.got.size / act.length * 100) + '٪ من المنتظمين' : '', 'green'],
       ['miss', 'alert', 'لم يُرصدوا ' + dl, isDay ? fmtNum(X.miss.length) : '—', isDay ? 'من ' + fmtNum(X.due.length) + ' عليهم تسميع' : dl + ' ليس يوم تسميع', 'amber'],
       ['leaves', 'leave', 'استئذانات بانتظار القرار', fmtNum(D.pendingLeaves), 'اضغط لفتح الإجازات', 'violet'],
-      ['cases', 'bell', 'حالات مفتوحة في الإجراءات', fmtNum((openCases || []).length), lateCases.length ? fmtNum(lateCases.length) + ' منها مضى عليها 3 أيام فأكثر' : 'لا حالات متأخرة', 'orange'],
-      ['warns', 'report', 'تنبيهات وإنذارات', fmtNum((warns || []).length), 'الصادرة في آخر 30 يومًا', 'red']];
+      ['cases', 'bell', 'حالات مفتوحة في الإجراءات', fmtNum((openCases || []).length), lateCases.length ? fmtNum(lateCases.length) + ' منها مضى عليها 3 أيام فأكثر' : 'لا حالات متأخرة', 'orange']];
     const list = HOME.open === 'got' ? [...X.got].map(id => D.students.find(s => s.id === id)).filter(Boolean) : HOME.open === 'miss' ? X.miss : null;
     box.innerHTML = `<div class="head"><h3>نظرة سريعة</h3><span class="hm-seg">${seg(HOME.day, 'data-hd')}</span><span class="hint">${A.greg(X.d)} · ${A.dayName(X.d)}</span></div>
       <div class="hm-tiles">${T.map(([k, ic, l, v, sm, c]) => `<button type="button" class="hm-t${HOME.open === k ? ' on' : ''}" data-ht="${k}" style="--c:var(--${c})">${svg(ic)}<strong>${l}</strong><b>${v}</b><small>${esc(sm)}</small></button>`).join('')}</div>
@@ -349,7 +348,7 @@ SECTIONS.home = async el => {
     $$('[data-hd]', box).forEach(b => b.onclick = () => { HOME.day = b.dataset.hd; drawTop(); });
     $$('[data-ht]', box).forEach(b => b.onclick = () => { const k = b.dataset.ht;
       if (k === 'got' || k === 'miss') { HOME.open = HOME.open === k ? '' : k; drawTop(); }
-      else location.hash = { reg: 'students', leaves: 'leaves', cases: 'actions', warns: 'actions' }[k]; });
+      else location.hash = { reg: 'students', leaves: 'leaves', cases: 'actions' }[k]; });
     $$('[data-stu]', box).forEach(tr => tr.onclick = () => studentFile(tr.dataset.stu)); };
   // جدول المتعثرين: يترتب بالضغط على رأس العمود
   const drawStale = () => { const box = $('#hmStale', el); if (!box) return;
@@ -368,20 +367,17 @@ SECTIONS.home = async el => {
       <div class="tbl-wrap"><table><thead><tr><th>الخطة</th>${NS.map(n => `<th>${nm(n)}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr><td><b>${esc(r.p.name)}</b></td>${NS.map((n, i) => r.days.length < n ? '<td class="hint">لم تمضِ بعد</td>' : `<td><button type="button" class="btn ghost sm" data-hn="${n}" data-hp="${r.p.id}"${r.c[i] ? '' : ' disabled'}>${fmtNum(r.c[i])}</button><div class="hint" style="white-space:normal;min-width:86px">${md(r.days.slice(-n))}</div></td>`).join('')}</tr>`).join('') || '<tr><td colspan="4" class="muted">لا توجد خطة فيها طلاب</td></tr>'}</tbody></table></div>
       <p class="hint" style="margin:8px 0 0">الأيام هنا هي الأيام الفعلية في جدول كل خطة: لا تُعد أيام راحتها ولا الإجازات، واليوم لا يُحسب لأنه لم ينتهِ. ومن تعثر 7 أيام يُعد أيضًا مع 4 أيام ومع يومين.</p>`;
     $$('[data-hn]', box).forEach(b => b.onclick = () => { acQuick(b.dataset.hn); AC.ha = false; AC.plan = b.dataset.hp || ''; AC.all = !b.dataset.hp; AC.tab = b.dataset.hp ? 'days' : 'stuck'; location.hash = 'actions'; }); };
-  // بطاقة الإجراءات: الحالات المفتوحة بحالتها، والمتأخرة، والمتعثرون بلا إجراء، ومستحقو المستويات
+  // بطاقة الإجراءات: المتعثرون بلا حالة مفتوحة، والمستحق في كل خطة (الحالات المفتوحة في «نظرة سريعة»)
   const drawAct = () => { const box = $('#hmAct', el); if (!box) return; const oc = openCases || [];
-    const byStatus = {}; oc.forEach(f => byStatus[f.status || 'مفتوحة'] = (byStatus[f.status || 'مفتوحة'] || 0) + 1);
-    const noCase = stale.filter(x => !caseIds.has(x.s.id)), due = {}, base = l => String(l).replace(/\s+(رقم\s+\d+|أول|ثانٍ|ثاني|ثالث|رابع|خامس|سادس|سابع|ثامن|تاسع|عاشر)$/, '');
-    // كل طالب مرة واحدة بأعلى مستوى مستحق له، والمستوى باسمه دون رقم تكراره
-    stale.forEach(x => { const ps = x.sb.pending || []; if (!ps.length) return; const top = ps.reduce((m, p) => p.level > m.level ? p : m, ps[0]); const k = base(top.label); (due[k] ||= { n: 0, lv: top.level }).n++; });
-    const dueN = stale.filter(x => (x.sb.pending || []).length).length;
+    const noCase = stale.filter(x => !caseIds.has(x.s.id)), dueN = stale.filter(x => (x.sb.pending || []).length).length;
+    // كل خطة وحدها بأسماء مستوياتها من «نظام الانضباط»، فلا يُجمع مستوى خطة مع خطة أخرى. وكل طالب مرة واحدة في المسار بأعلى مستوى مستحق له
+    const plans = D.plans.filter(p => act.some(s => s.assign?.plan_id === p.id)).map(p => { const TT = A.discRules(p).tracks.filter(t => t.levels.length), L = stale.filter(x => x.s.assign?.plan_id === p.id);
+      return { p, conf: TT.length, rows: TT.map(t => { const c = t.levels.map(() => 0); L.forEach(x => { const lv = Math.max(-1, ...(x.sb.pending || []).filter(q => (q.track || 'recitation') === t.key).map(q => q.level)); if (lv >= 0 && lv < c.length) c[lv]++; }); return { t, c }; }) }; });
     box.innerHTML = `<div class="minis">
-        ${mini('حالات مفتوحة', fmtNum(oc.length), 'orange', Object.entries(byStatus).map(([k, n]) => k + ' ' + fmtNum(n)).join(' · ') || 'لا يوجد')}
-        ${mini('حالات متأخرة', fmtNum(lateCases.length), 'red', 'مفتوحة منذ 3 أيام فأكثر')}
-        ${mini('متعثرون بلا إجراء', fmtNum(noCase.length), 'amber', 'من ' + fmtNum(stale.length) + ' متعثرًا هذه المدة')}
-        ${mini('مستحقو مستوى لم يصدر', fmtNum(dueN), 'violet', 'بانتظار «إصدار» من الإجراءات')}</div>
-      ${Object.keys(due).length ? `<div class="small" style="margin-top:10px;display:flex;flex-wrap:wrap;gap:6px;align-items:center"><b>المستحق:</b>${Object.entries(due).sort((a, b) => b[1].lv - a[1].lv).map(([l, x]) => `<span class="pill ${x.lv >= 2 ? 'bad' : 'warn'}">${esc(l)}: ${fmtNum(x.n)}</span>`).join('')}</div>` : ''}
-      <p class="note">اضغط «فتح الإجراءات» لمتابعة الحالات وإصدار المستحق.</p>`; };
+        ${mini('متعثرون بلا حالة مفتوحة', fmtNum(noCase.length), 'amber', 'من ' + fmtNum(stale.length) + ' متعثرًا هذه المدة')}
+        ${mini('عليهم مستوى لم يُتخذ إجراؤه', fmtNum(dueN), 'violet', 'حسب نظام خطة كل طالب')}</div>
+      <div class="tbl-wrap" style="margin-top:10px"><table><thead><tr><th>الخطة</th><th>المستحق الآن، بمستويات الخطة نفسها</th></tr></thead><tbody>${plans.map(({ p, conf, rows }) => `<tr><td style="white-space:normal"><b>${esc(p.name)}</b></td><td style="white-space:normal">${!conf ? '<span class="hint">لا مستويات في نظام هذه الخطة</span>'
+        : rows.map(({ t, c }) => `<div style="display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin:2px 0">${rows.length > 1 ? `<span class="hint">${esc(t.label)}</span>` : ''}${c.map((n, i) => n ? A.levelPill(i, c.length, esc(t.levels[i].name) + ' ' + fmtNum(n)) : '').join('') || '<span class="hint">لا مستحق الآن</span>'}</div>`).join('')}</td></tr>`).join('') || '<tr><td colspan="2" class="muted">لا توجد خطة فيها طلاب</td></tr>'}</tbody></table></div>`; };
   // نشاط المعلمين: أمس أو اليوم
   const drawTeach = () => { const box = $('#hmTeach', el); if (!box) return; $('#hmTSeg', el).innerHTML = seg(HOME.tday, 'data-td');
     const d = dayOf(HOME.tday), rs = D.recs.filter(r => r.rec_date === d);
@@ -1210,7 +1206,6 @@ async function studentActs(box, s) {
       ${closed ? `<div class="small" style="margin-top:8px;color:var(--slate)"><b>الإغلاق:</b> ${A.greg(riyDate(f.closed_at))}${closeTxt ? ' · ' + esc(closeTxt) : ''}</div>` : ''}</div>`; }).join('');
   $$('[data-case]', box).forEach(b => b.onclick = () => caseDrawer({ f: fa.find(f => f.id === b.dataset.case), s }));
 }
-const KIND = { alert: 'تنبيه', warning: 'إنذار', dismissal: 'إحالة للفصل' };
 const leavePill = st => `<span class="pill ${{ pending: 'warn', approved: 'ok', rejected: 'bad', cancelled: 'plain' }[st]}">${{ pending: 'بانتظار القرار', approved: 'مقبول', rejected: 'مرفوض', cancelled: 'ملغى' }[st]}</span>`;
 
 function genPw() { const a = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s = ''; const r = crypto.getRandomValues(new Uint32Array(10)); r.forEach(x => s += a[x % a.length]); return s; }
@@ -1385,7 +1380,7 @@ SECTIONS.exams = el => {
   EX.tab = 'stages';
   if (EX.edit) { const sid = EX.edit, tab = EX.editTab || 'settings'; EX.edit = null;
     el.innerHTML = `${secHead('محرر الاختبار', 'الإعدادات والأسئلة والاستيراد من الإكسل والمعاينة', 'amber', `<button class="btn ghost sm" id="back">‹ كل الاختبارات</button>`)}
-      <iframe class="plan-frame" id="ef" src="exam.html?v=20261229k&embed=1&${String(sid).startsWith('adm:') ? (sid === 'adm:new' ? 'admission=1' : 'exam=' + encodeURIComponent(sid.slice(4))) : 'stage=' + encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
+      <iframe class="plan-frame" id="ef" src="exam.html?v=20261229l&embed=1&${String(sid).startsWith('adm:') ? (sid === 'adm:new' ? 'admission=1' : 'exam=' + encodeURIComponent(sid.slice(4))) : 'stage=' + encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#ef'), fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
     f.onload = () => { fit(); try { new ResizeObserver(fit).observe(f.contentDocument.body); } catch (e) {} };
@@ -2095,7 +2090,7 @@ SECTIONS.actions = async el => {
         <button class="btn gold sm" id="fBulk" type="button" disabled>اتخاذ إجراء</button>
         <button class="btn ghost sm" id="fSelAll" type="button">تحديد المعروضين</button><button class="btn ghost sm" id="fSelNone" type="button" hidden>إلغاء التحديد</button></div>
       <div id="acTbl"></div>
-      ${help('شرح الأعمدة', ['أعمدة المستويات (تنبيهات، إنذارات…): كم بلغ الطالب من كل مستوى في الأيام المختارة، ولونها يشتد كلما كان المستوى أشد.', '«الاستئذان»: أيام استئذان المعلم من حد الخطة، ويحمرّ إذا تجاوز.', '«آخر إجراء»: تاريخ آخر إجراء له وحالته.', 'اضغط على عنوان أي عمود للترتيب، وعلى اسم الطالب لملفه.'])}</div>`;
+      ${help('شرح الأعمدة', ['أعمدة المستويات (بأسمائها في نظام الخطة): كم بلغ الطالب من كل مستوى في الأيام المختارة، ولونها يشتد كلما كان المستوى أشد.', '«الاستئذان»: أيام استئذان المعلم من حد الخطة، ويحمرّ إذا تجاوز.', '«آخر إجراء»: تاريخ آخر إجراء له وحالته.', 'اضغط على عنوان أي عمود للترتيب، وعلى اسم الطالب لملفه.'])}</div>`;
   $('#acBack').onclick = () => { AC.plan = ''; AC.tab = 'stuck'; route(); };
   wireTabs(box);
   $('#pPrev') && ($('#pPrev').onclick = () => { AC.off--; AC.from = AC.to = ''; route(); });
@@ -2504,7 +2499,7 @@ SECTIONS.plans = async el => {
   const edit = SECTIONS.plans.edit, tab = SECTIONS.plans.tab; SECTIONS.plans.edit = null; SECTIONS.plans.tab = null;
   if (edit) {
     el.innerHTML = `${secHead(edit === 'new' ? 'خطة جديدة' : tab === 'assign' ? 'إضافة طلاب للخطة' : 'تعديل الخطة', 'التعديلات لا تؤثر على ما رُصد سابقًا', 'gold', `<button class="btn ghost sm" id="back">رجوع لقائمة الخطط</button>`)}
-      <iframe class="plan-frame" id="pf" src="plans.html?v=20261229k&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
+      <iframe class="plan-frame" id="pf" src="plans.html?v=20261229l&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#pf');
     const fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
@@ -2537,7 +2532,7 @@ SECTIONS.plans = async el => {
     const pass = [...new Set(r.ex.map(e => +e.pass_score))], tries = [...new Set(r.ex.map(e => e.max_attempts))];
     const trk = t => `<div style="margin-top:4px"><div class="small muted" style="margin-bottom:3px">${t.key === 'recitation' ? 'التسميع (على المعلم)' : 'التنفيذ (على الطالب)'}</div>${t.levels.length
       ? `<ol class="dlv">${t.levels.map((L, i, a) => `<li>${A.levelPill(i, a.length, esc(L.name))}<span>${i === 0 ? `كل <b>${dayN(L.every)}</b> تعثر` : `كل <b>${L.every}</b> من «${esc(a[i - 1].name)}»`}</span></li>`).join('')}</ol>`
-      : '<span class="small muted">بلا مستويات (لا يُحسب تنبيه ولا إنذار)</span>'}</div>`;
+      : '<span class="small muted">بلا مستويات (لا يُحسب عليه شيء في نظام الانضباط)</span>'}</div>`;
     return `<div class="dcard"><div class="dc-h"><div style="flex-direction:row;align-items:center;gap:10px">${p.logo_url ? `<img src="${esc(p.logo_url)}" alt="" style="width:40px;height:40px;border-radius:9px;background:#fff;object-fit:contain;padding:2px">` : ''}
         <div style="display:flex;flex-direction:column;gap:2px"><b>${esc(p.name)}</b><span>${esc(p.book_name || 'بلا كتاب')}</span></div></div><span class="pill ${st[1]}">${st[0]}</span></div>
       <div class="dc-b">
@@ -3043,7 +3038,7 @@ function roomForm(r, tab = 'data') {
 
 // ============ الإشعارات: إرسال مباشر أو مجدول، وأرشيف شامل مع التصدير، وقوالب يدوية وتلقائية، وربط البريد ============
 const NT = { tab: 'send', tpl: '', from: '', to: '' };
-const NKIND = { manual: 'رسالة', reminder: 'تذكير بالجلسة', auto: 'قالب تلقائي', leave_decided: 'قرار إجازة', discipline_alert: 'تنبيه', discipline_warning: 'إنذار', discipline_dismissal: 'إحالة للفصل', discipline: 'انضباط', exam: 'اختبار', follow_up: 'إجراء مشرف' };
+const NKIND = { manual: 'رسالة', reminder: 'تذكير بالجلسة', auto: 'قالب تلقائي', leave_decided: 'قرار إجازة', discipline_alert: 'انضباط', discipline_warning: 'انضباط', discipline_dismissal: 'انضباط', discipline: 'انضباط', exam: 'اختبار', follow_up: 'إجراء مشرف' };
 const NCH = { inbox: 'داخل المنصة', push: 'إشعار الجوال', email: 'البريد', whatsapp: 'واتساب' };
 const NST = { sent: ['وصل', 'ok'], queued: ['في الطريق', 'warn'], sending: ['يُرسل الآن', 'warn'], scheduled: ['مجدول', 'info'], failed: ['فشل', 'bad'], skipped: ['لا يوجد جهاز مفعّل', 'plain'], cancelled: ['أُلغي', 'plain'] };
 const TRIG = { manual: 'يدوي: تختاره عند الإرسال', stumbles: 'تلقائي: عند عدد أيام تعثر في المدة', stage_done: 'تلقائي: عند ختم مرحلة', achievement: 'تلقائي: عند بلوغ نسبة من الخطة', plan_done: 'تلقائي: عند ختم الخطة', inactive: 'تلقائي: عند الانقطاع عن التسميع' };
@@ -3070,7 +3065,7 @@ ntSection('ntmail', 'البريد الإلكتروني', 'إعدادات إرس�
 async function ntSend(box) {
   const [{ data: tpls }, es, MX, TR] = await Promise.all([db.from('notification_templates').select('*').order('name'), db.rpc('email_status'), loadMetrics(), loadTracks()]);
   const emailOn = !!es.data?.linked, act = actives();
-  const AUD = [['all', 'كل الطلاب المنتظمين'], ['plan', 'طلاب خطة'], ['teacher', 'طلاب معلم'], ['room', 'طلاب فترة'], ['pick', 'طلاب أختارهم بالاسم'], ['due', 'المستحق عليهم تنبيه أو إنذار الآن'], ['stumbling', 'المتعثرون هذه المدة'], ['inactive', 'المنقطعون عن التسميع'], ['teachers', 'كل المعلمين'], ['oneTeacher', 'معلم واحد']];
+  const AUD = [['all', 'كل الطلاب المنتظمين'], ['plan', 'طلاب خطة'], ['teacher', 'طلاب معلم'], ['room', 'طلاب فترة'], ['pick', 'طلاب أختارهم بالاسم'], ['due', 'من بلغوا مستوى في نظام انضباط خطتهم'], ['stumbling', 'المتعثرون هذه المدة'], ['inactive', 'المنقطعون عن التسميع'], ['teachers', 'كل المعلمين'], ['oneTeacher', 'معلم واحد']];
   box.innerHTML = `<div class="grid"><div class="card c-blue span7"><div class="head"><h3>رسالة جديدة</h3></div>
     <label class="f" for="nTpl">من قالب <span class="hint">اختياري؛ يملأ العنوان والنص والرابط</span><select id="nTpl"><option value="">بدون قالب</option>${(tpls || []).map(t => opt(t.id, t.name + (t.trigger !== 'manual' ? ' (تلقائي)' : ''), t.id === NT.tpl)).join('')}</select></label>
     <label class="f" for="nAud" style="margin-top:8px">المستلمون<select id="nAud">${AUD.map(([k, l]) => opt(k, l)).join('')}</select></label>
