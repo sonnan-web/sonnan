@@ -21,17 +21,17 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261229g">
+<link rel="stylesheet" href="app.css?v=20261229h">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="app.js?v=20261229g"></script>
-<link rel="stylesheet" href="intro.css?v=20261229g">
-<script src="intro.js?v=20261229g"></script>
-<script src="admissions.js?v=20261229g"></script>
-<script src="repprint.js?v=20261229g"></script>
-<script src="forum.js?v=20261229g"></script>
-<script src="accounts.js?v=20261229g"></script>
-<script src="audit.js?v=20261229g"></script>
+<script src="app.js?v=20261229h"></script>
+<link rel="stylesheet" href="intro.css?v=20261229h">
+<script src="intro.js?v=20261229h"></script>
+<script src="admissions.js?v=20261229h"></script>
+<script src="repprint.js?v=20261229h"></script>
+<script src="forum.js?v=20261229h"></script>
+<script src="accounts.js?v=20261229h"></script>
+<script src="audit.js?v=20261229h"></script>
 <style>
 .plan-frame{width:100%;min-height:80vh;border:0;border-radius:12px;background:transparent}
 .cols-chart{display:flex;gap:3px;height:150px;align-items:stretch;overflow-x:auto;padding-bottom:2px}
@@ -415,7 +415,7 @@ function examStateRows(X) {
   return { rows, referred, noExam };
 }
 async function homeExams(box) {
-  const X = await examData(); if (!box.isConnected) return;
+  const [X, DL] = await Promise.all([examData(), dlLoad()]); if (!box.isConnected) return;
   const { rows } = examStateRows(X);
   // موعد فتح الاختبار الإلكتروني لكل طالب ينتظره
   await Promise.all(rows.filter(o => o.k === 'online').map(async o => { const { data } = await db.rpc('exam_open_date', { p_student: o.s.id, p_exam: o.e.id }); o.open = data || null; }));
@@ -434,9 +434,9 @@ async function homeExams(box) {
     <div class="card c-amber" style="margin-bottom:10px"><div class="head"><h3>الطلاب الذين عندهم اختبار</h3><span class="pill warn">${fmtNum(rows.length)}</span><a href="#examScores" class="small">درجات الاختبارات</a></div>
       <div class="hx-tiles">${K.map(([k, l, d, c]) => `<button type="button" class="hx-t${HX.f === k ? ' on' : ''}" data-hx="${k}" style="--c:var(--${c})" title="اضغط لعرض أسماء طلابها أو إخفائها"><b>${fmtNum(n(k))}</b><strong>${l}</strong><span>${d}</span></button>`).join('')}</div>
       ${!HX.f ? '' : shown.length ? `<div class="tbl-wrap" style="max-height:360px"><table><thead><tr><th>الطالب</th><th>المعلم</th><th>الخطة</th><th>الاختبار</th><th>الحالة</th><th>التفاصيل</th><th>منذ</th></tr></thead><tbody>
-        ${shown.map(o => { const k = K.find(x => x[0] === o.k), dd = days(o.since); return `<tr class="click" data-stu="${o.s.id}"><td>${esc(o.s.name)}</td><td>${esc(o.s.teacher)}</td><td>${esc(o.plan)}</td><td>${esc(o.e?.title || o.st?.name || '—')}</td><td><span class="pill ${k[4]}">${k[1]}</span></td><td>${esc(o.det)}</td><td class="num"${o.k !== 'pre' && dd >= 3 ? ' style="color:var(--red);font-weight:700"' : ''}>${dd == null ? '—' : dd === 0 ? 'اليوم' : fmtNum(dd) + ' يوم'}</td></tr>`; }).join('')}</tbody></table></div>`
+        ${shown.map(o => { const k = K.find(x => x[0] === o.k), dd = days(o.since); return `<tr class="click" data-stu="${o.s.id}"><td>${esc(o.s.name)}</td><td>${esc(o.s.teacher)}</td><td>${esc(o.plan)}</td><td>${esc(o.e?.title || o.st?.name || '—')}</td><td><span class="pill ${k[4]}">${k[1]}</span></td><td>${esc(o.det)}</td><td class="num"${(o.k === 'grade' ? dd >= EXL : o.k !== 'pre' && dlLate(dlOf(DL, o), dd)) ? ' style="color:var(--red);font-weight:700"' : ''}>${dd == null ? '—' : dd === 0 ? 'اليوم' : fmtNum(dd) + ' يوم'}</td></tr>`; }).join('')}</tbody></table></div>`
         : `<div class="empty">${rows.length ? 'لا يوجد طلاب في هذه الحالة.' : 'لا يوجد طلاب عندهم اختبار الآن.'}</div>`}
-      <p class="note">${HX.f ? 'اضغط على المربع نفسه مرة أخرى لإخفاء الأسماء، وعلى الطالب لفتح ملفه. «منذ» بالأحمر: ينتظر 3 أيام فأكثر.' : 'اضغط على مربع لعرض أسماء طلابه.'}</p></div>`;
+      <p class="note">${HX.f ? 'اضغط على المربع نفسه مرة أخرى لإخفاء الأسماء، وعلى الطالب لفتح ملفه. «منذ» بالأحمر: تجاوز مهلة اختباره، أو ينتظر 3 أيام فأكثر لمن لا مهلة له.' : 'اضغط على مربع لعرض أسماء طلابه.'}</p></div>`;
   $$('[data-hx]', box).forEach(b => b.onclick = () => { HX.f = HX.f === b.dataset.hx ? '' : b.dataset.hx; draw(); });
   $$('[data-stu]', box).forEach(tr => tr.onclick = () => studentFile(tr.dataset.stu)); };
   draw();
@@ -1375,31 +1375,96 @@ SECTIONS.exams = el => {
   EX.tab = 'stages';
   if (EX.edit) { const sid = EX.edit, tab = EX.editTab || 'settings'; EX.edit = null;
     el.innerHTML = `${secHead('محرر الاختبار', 'الإعدادات والأسئلة والاستيراد من الإكسل والمعاينة', 'amber', `<button class="btn ghost sm" id="back">‹ كل الاختبارات</button>`)}
-      <iframe class="plan-frame" id="ef" src="exam.html?v=20261229g&embed=1&${String(sid).startsWith('adm:') ? (sid === 'adm:new' ? 'admission=1' : 'exam=' + encodeURIComponent(sid.slice(4))) : 'stage=' + encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
+      <iframe class="plan-frame" id="ef" src="exam.html?v=20261229h&embed=1&${String(sid).startsWith('adm:') ? (sid === 'adm:new' ? 'admission=1' : 'exam=' + encodeURIComponent(sid.slice(4))) : 'stage=' + encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#ef'), fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
     f.onload = () => { fit(); try { new ResizeObserver(fit).observe(f.contentDocument.body); } catch (e) {} };
     return; }
   return examPage(el);
 };
+// ============ مهلة الاختبار: حالة كل طالب والتحكم فيها ============
+const dlLoad = async (stu = null) => { const { data, error } = await db.rpc('exam_deadline_states', { p_student: stu }); if (error) console.error(error); return Object.fromEntries((data || []).map(x => [x.student_id + '|' + x.stage_id, x])); };
+const dlOf = (DL, o) => DL?.[o.s.id + '|' + o.st?.id] || null;
+const dlDays = n => n === 1 ? 'يوم واحد' : n === 2 ? 'يومان' : n < 11 ? n + ' أيام' : n + ' يومًا', dlDaysJ = n => n === 1 ? 'يوم' : n === 2 ? 'يومين' : n < 11 ? n + ' أيام' : n + ' يومًا';
+// متأخر: تجاوز مهلته، ومن لا مهلة لاختباره يُعد متأخرًا بعد EXL أيام
+const dlLate = (x, days) => x && ['in', 'late', 'cancel', 'wait'].includes(x.state) ? x.state === 'late' : days >= EXL;
+const dlPill = x => !x || x.state === 'off' || x.state === 'grade' || x.state === 'ref' ? ['بلا مهلة', 'plain'] : x.state === 'cancel' ? ['ملغاة له', 'plain'] : x.state === 'wait' ? ['تبدأ ' + A.greg(x.start_on), 'plain'] : x.state === 'late' ? ['تجاوزها بـ' + dlDaysJ(x.late_days), 'bad'] : x.left_days === 1 ? ['اليوم آخر يوم', 'warn'] : ['باقٍ ' + dlDays(x.left_days), x.left_days === 2 ? 'warn' : 'ok'];
+const DLWHO = { s: 'الطالب', t: 'المعلم', a: 'المشرف' };
+const dlLogTxt = l => { const d = l.detail || {}, who = (d.who || []).map(w => DLWHO[w]).join(' و'), by = l.by_name ? ` · ${l.by_name}` : '';
+  const t = l.kind === 'auto' ? `تنبيه تلقائي إلى ${who}` : l.kind === 'send' ? `أُرسل تنبيه إلى ${who}: «${d.tx || ''}»` : l.kind === 'mute' ? (d.on ? 'أُوقفت التنبيهات عنه' : 'أُعيدت التنبيهات له') : l.kind === 'cancel' ? (d.on ? 'أُلغيت المهلة له' : 'أُعيدت المهلة له')
+    : !d.n ? `ثُبّت آخر يوم على ${A.greg(d.last)}` : `${d.n > 0 ? 'زيدت' : 'أُنقصت'} مهلته ${dlDaysJ(Math.abs(d.n))}، وآخرها ${A.greg(d.last)}`;
+  return `${A.greg(new Date(new Date(l.at).getTime() + 108e5).toISOString().slice(0, 10))} · ${t}${by}`; };
+const dlItems = L => L.map(o => ({ s: o.s.id, t: o.st.id }));
+async function dlSet(L, action, value) {
+  const { data, error } = await db.rpc('exam_deadline_set', { p_items: dlItems(L), p_action: action, p_value: String(value) });
+  if (error) { toast(error.message, true); return null; }
+  if (!data?.ok) { toast('لا مهلة عاملة لمن اخترتهم. شغّلها من إعدادات الاختبار', true); return null; }
+  return data;
+}
+// نافذة مهلة طالب: after تُستدعى بعد كل تغيير لتحديث الجدول خلفها
+async function dlDrawer(o, DL, after) {
+  const x = dlOf(DL, o), live = x && ['in', 'late', 'wait'].includes(x.state), canc = x?.state === 'cancel';
+  const { data: lg } = await db.from('exam_deadline_log').select('*').eq('student_id', o.s.id).eq('stage_id', o.st.id).order('at', { ascending: false }).limit(40);
+  const [pt, pc] = dlPill(x);
+  drawer('مهلة الاختبار: ' + o.s.name, `<div class="stack">
+    <div class="rm-box"><div class="row" style="justify-content:flex-start;gap:8px;flex-wrap:wrap"><span class="pill ${pc}">${pt}</span><b>${esc(o.e?.title || o.st?.name || '')}</b></div>
+      ${live ? `<span class="hint">أول يوم ${A.greg(x.start_on)} · آخر يوم <b>${A.greg(x.last_on)}</b>${x.ext ? ` · ${x.ext > 0 ? 'زيد له ' : 'أُنقص عنه '}${dlDaysJ(Math.abs(x.ext))}` : ''}</span>` : ''}</div>
+    ${live ? `<div class="rm-box"><h3>زيادة الأيام أو إنقاصها</h3><div class="row" style="justify-content:flex-start;gap:6px;flex-wrap:wrap">${[[-1, '− يوم'], [1, '+ يوم'], [3, '+ 3 أيام'], [7, '+ أسبوع']].map(([n, l]) => `<button class="btn${n < 0 ? ' ghost' : ''}" type="button" data-dx="${n}">${l}</button>`).join('')}</div>
+      <label class="row" style="justify-content:flex-start;gap:8px;flex-wrap:wrap">أو اجعل آخر يوم <input type="date" id="dlDt" value="${x.last_on}" min="${x.start_on}" style="width:auto"><button class="btn ghost sm" type="button" id="dlDtGo">تطبيق</button></label></div>` : ''}
+    ${live || canc ? `<div class="rm-list">${canc ? '' : `<div class="rm-li"><div class="g"><b>التنبيهات التلقائية</b><small>أوقفها عنه وحده، وتبقى مهلته تُحسب</small></div>${rmSw('id="dlMu"', !x.mute, 'التنبيهات التلقائية')}</div>`}<div class="rm-li"><div class="g"><b>المهلة تسري عليه</b><small>أغلقها لمن له عذر: لا مهلة ولا تنبيهات ولا احتساب تأخر</small></div>${rmSw('id="dlCa"', !canc, 'المهلة تسري عليه')}</div></div>`
+      : `<div class="hintbox">${x?.state === 'ref' ? 'استنفد محاولاته، فهو محال إليك ولا مهلة عليه.' : x?.state === 'grade' ? 'سلّم اختباره وينتظر التصحيح، فلا مهلة عليه.' : 'لا مهلة لهذا الاختبار. شغّلها من «نماذج الاختبارات» ← إعدادات الاختبار ← «مهلة الاختبار».'}</div>`}
+    <button class="btn gold block" type="button" id="dlSn">أرسل له تنبيهًا الآن</button>
+    <div class="rm-box"><h3>السجل</h3>${(lg || []).map(l => `<div class="small" style="border-top:1px solid var(--soft-line);padding-top:6px">${esc(dlLogTxt(l))}</div>`).join('') || '<span class="hint">لا شيء بعد.</span>'}</div></div>`, root => {
+    const act = async (a, v, msg) => { $$('button,input', root).forEach(b => b.disabled = true); const r = await dlSet([o], a, v); if (r) toast(msg); const nd = await dlLoad(); after(nd); dlDrawer(o, nd, after); };
+    $$('[data-dx]', root).forEach(b => b.onclick = () => act('ext', b.dataset.dx, +b.dataset.dx > 0 ? 'زيدت المهلة' : 'أُنقصت المهلة'));
+    if (live) $('#dlDtGo', root).onclick = () => { const v = $('#dlDt', root).value; if (!v) return toast('اختر التاريخ', true); act('until', v, 'حُدّد آخر يوم'); };
+    if ($('#dlMu', root)) $('#dlMu', root).onchange = e => act('mute', !e.target.checked, e.target.checked ? 'عادت التنبيهات' : 'أُوقفت التنبيهات عنه');
+    if ($('#dlCa', root)) $('#dlCa', root).onchange = e => act('cancel', !e.target.checked, e.target.checked ? 'عادت المهلة' : 'أُلغيت المهلة له');
+    $('#dlSn', root).onclick = () => dlSend([o], DL, after); });
+}
+const DLTPL = { rem: ['تذكير بالاختبار', 'السلام عليكم {الاسم}، نذكّرك بـ{الاختبار}. {المتبقي}.'], late: ['تأخر عن الاختبار', 'السلام عليكم {الاسم}، تأخرت عن {الاختبار}. بادر به، وإن كان لديك عذر فأخبرنا.'], tch: ['إلى المعلم: اختبر الطالب', 'الطالب {الاسم} ينتظر {الاختبار} عندك. نرجو تحديد موعد له.'], free: ['أكتبه بنفسي', ''] };
+function dlSend(L, DL, after) {
+  const o = L[0], x = dlOf(DL, o), oral = o.e?.mode === 'oral';
+  const left = !x || !['in', 'late'].includes(x.state) ? 'الاختبار مفتوح الآن' : x.state === 'late' ? 'مضى على نهاية المهلة ' + dlDays(x.late_days) : x.left_days === 1 ? 'اليوم آخر يوم في المهلة' : 'باقٍ على نهاية المهلة ' + dlDays(x.left_days);
+  const fill = (t, stu) => t.replaceAll('{الاسم}', stu ? o.s.name.split(' ')[0] : o.s.name).replaceAll('{الاختبار}', o.e?.title || 'الاختبار').replaceAll('{الموعد}', x && ['in', 'late', 'wait'].includes(x.state) ? A.greg(x.last_on).replace(/ \d{4}$/, '') : 'غير محدد').replaceAll('{المتبقي}', left).replaceAll('{المعلم}', o.s.teacher || '').replaceAll('{الخطة}', o.plan || '');
+  drawer('إرسال تنبيه الآن', `<div class="stack"><div class="rm-box"><p>بخصوص: <b>${L.map(r => esc(r.s.name)).join('، ')}</b></p>
+      <label class="f">النص<select id="dsT">${Object.entries(DLTPL).filter(([k]) => k !== 'tch' || oral).map(([k, v]) => opt(k, v[0])).join('')}</select></label><textarea id="dsX" rows="4" aria-label="نص الرسالة">${DLTPL.rem[1]}</textarea>
+      <div class="hint">الكلمات بين القوسين {} تتبدل ببيانات كل طالب: الاسم، الاختبار، الموعد، المتبقي، المعلم، الخطة.</div>
+      <b>لمن؟</b><div class="chips"><label><input type="checkbox" data-dw="s" checked> الطالب</label><label><input type="checkbox" data-dw="t"> معلمه</label></div>
+      <b>كيف؟</b><div class="chips"><label><input type="checkbox" data-dc="inbox" checked> داخل المنصة</label><label><input type="checkbox" data-dc="push" checked> إشعار الجوال</label><label><input type="checkbox" data-dc="email"> الإيميل</label></div></div>
+    <div class="rm-box"><h3>كما تصل بخصوص ${esc(o.s.name)}</h3><div class="hintbox" id="dsP"></div></div>
+    <button class="btn" type="button" id="dsGo">إرسال${L.length > 1 ? ` (${fmtNum(L.length)})` : ''}</button>${L.length === 1 && o.s.phone ? '<button class="btn wa" type="button" id="dsW">فتح واتساب الطالب بالرسالة</button>' : ''}</div>`, root => {
+    const who = () => $$('[data-dw]:checked', root).map(i => i.dataset.dw), up = () => $('#dsP', root).textContent = fill($('#dsX', root).value, who().includes('s')) || 'اكتب نص الرسالة'; up();
+    $('#dsX', root).oninput = up; $$('[data-dw]', root).forEach(i => i.onchange = up);
+    $('#dsT', root).onchange = e => { const k = e.target.value; $('#dsX', root).value = DLTPL[k][1]; if (k !== 'free') { $('[data-dw="s"]', root).checked = k !== 'tch'; $('[data-dw="t"]', root).checked = k === 'tch'; } up(); };
+    $('#dsGo', root).onclick = async () => { const w = who(), ch = $$('[data-dc]:checked', root).map(i => i.dataset.dc), tx = $('#dsX', root).value.trim();
+      if (!tx) return toast('اكتب نص الرسالة', true); if (!w.length) return toast('اختر المستلم', true); if (!ch.length) return toast('اختر طريقة الإرسال', true);
+      const b = $('#dsGo', root); b.disabled = true; const { data, error } = await db.rpc('exam_deadline_send', { p_items: dlItems(L), p_text: tx, p_who: w, p_ch: ch });
+      if (error) { b.disabled = false; return toast(error.message, true); } if (ch.includes('push')) db.functions.invoke('send-push', { body: {} }).catch(() => {});
+      toast(data ? `أُرسل إلى ${data === 1 ? 'شخص واحد' : data === 2 ? 'شخصين' : data < 11 ? data + ' أشخاص' : data + ' شخصًا'}` : 'لم يُرسل لأحد: لا مستلم له حساب', !data); closeDrawer(); after(null); };
+    if ($('#dsW', root)) $('#dsW', root).onclick = () => { const u = waLink(o.s.phone, fill($('#dsX', root).value, true)); u ? window.open(u, '_blank', 'noopener') : toast('رقم الجوال غير صالح', true); }; });
+}
+
 // ============ درجات الاختبارات: ثلاثة تبويبات (الآن، قبل الاختبار، النتائج السابقة)، وكل مربع يعرض أسماءه ============
-const EXL = 3; // من مضى على إتاحة اختباره هذا العدد من الأيام فأكثر يُعد متأخرًا (نفس الأحمر في الرئيسية)
+const EXL = 3; // لمن لا مهلة لاختباره: من مضى على إتاحته هذا العدد من الأيام فأكثر يُعد متأخرًا (نفس الأحمر في الرئيسية)
 const exGo = (tab, f = '', plan = '') => { EX.rt = tab; EX.rf = f; EX.rp = plan; location.hash = 'examScores'; };
 // مربع رقم في صفحات النماذج يفتح أسماءه في «درجات الاختبارات»
 const miniGo = (label, val, color, small, go) => canSee('examScores') ? mini(label, val, color, small).replace('<div class="mini"', `<button type="button" class="mini mgo" data-exgo="${go}" title="اضغط لعرض الأسماء"`).replace(/<\/div>$/, '</button>') : mini(label, val, color, small);
 const wireExGo = (root, plan) => $$('[data-exgo]', root).forEach(b => b.onclick = () => exGo(...b.dataset.exgo.split('|'), plan));
 SECTIONS.examScores = async el => {
   await db.rpc('sync_stage_holds', { p_student: null });
-  const [holdsNow, , X] = await Promise.all([fetchAll(() => db.from('stage_holds').select('*').order('id')), plansFull(), examData()]);
+  const [holdsNow, , X, DL0] = await Promise.all([fetchAll(() => db.from('stage_holds').select('*').order('id')), plansFull(), examData(), dlLoad()]);
+  let DL = DL0;
   D.holds = holdsNow; Object.values(D.assignByStudent || {}).forEach(a => a.holds = holdsNow.filter(h => h.student_id === a.student_id));
   const usable = D.plans.filter(p => p.status !== 'archived'), stById = Object.fromEntries(X.stages.map(x => [x.id, x])), exById = Object.fromEntries(X.exams.map(e => [e.id, e]));
   const { rows, referred, noExam } = examStateRows(X);
   referred.forEach(o => o.k = 'ref'); noExam.forEach(o => o.k = 'none');
   const planOf = e => stById[e?.stage_id]?.plan_id;
-  const mk = o => { const days = o.since ? Math.max(0, A.daysBetween(o.since, TODAY)) : 0, waitStu = o.k === 'online' || o.k === 'oral';
-    return { ...o, id: o.s.id, name: o.s.name, teacher: o.s.teacher || '—', planId: o.st?.plan_id, stage: o.st?.name || '—', days, late: waitStu && days >= EXL, st2: waitStu && o.cur ? 'doing' : o.k,
+  const mk = o => { const days = o.since ? Math.max(0, A.daysBetween(o.since, TODAY)) : 0, x = dlOf(DL, o), waitStu = o.k === 'online' || o.k === 'oral';
+    return { ...o, id: o.s.id, name: o.s.name, teacher: o.s.teacher || '—', planId: o.st?.plan_id, stage: o.st?.name || '—', days, dl: x, dlTx: dlPill(x)[0], dlSort: x?.state === 'late' ? -x.late_days : x?.state === 'in' ? x.left_days : 9999, late: waitStu && !o.retry && dlLate(x, days), st2: waitStu && o.cur ? 'doing' : o.k,
       det: o.retry ? 'يعيد في ' + A.greg(o.retry) + ' · ' + o.det : o.k === 'ref' ? `استنفد ${fmtNum(o.mine.length)} من ${fmtNum(o.e.max_attempts)}` : o.k === 'none' ? 'أنشئ اختبارًا للمرحلة من «نماذج الاختبارات»' : o.det }; };
-  const all = [...rows, ...referred, ...noExam].map(mk), nowAll = all.filter(o => o.k !== 'pre'), preAll = all.filter(o => o.k === 'pre');
+  let nowAll, preAll; const build = () => { const all = [...rows, ...referred, ...noExam].map(mk); nowAll = all.filter(o => o.k !== 'pre'); preAll = all.filter(o => o.k === 'pre'); }; build();
+  const refresh = nd => { if (nd) { DL = nd; build(); } if (el.isConnected) paint(); }, sel = new Set(), keyOf = o => o.id + '|' + o.st?.id;
   const shownAtt = new Set(nowAll.flatMap(o => o.mine.filter(a => a.status !== 'graded').map(a => a.id)));
   const resAll = X.attempts.filter(a => exById[a.exam_id]?.stage_id && !shownAtt.has(a.id)).map(a => { const e = exById[a.exam_id], s = D.studentById[a.student_id] || {}, pid = planOf(e);
     return { a, e, id: a.student_id, planId: pid, plan: D.planById?.[pid]?.name || '—', name: s.name || '—', teacher: s.teacher || '—', exam: e.title, no: a.attempt_no, date: (a.submitted_at || a.started_at || '').slice(0, 10), score: a.score == null ? null : +a.score,
@@ -1422,22 +1487,38 @@ SECTIONS.examScores = async el => {
     const open = r => D.studentById[r.id] && studentFile(r.id);
     if (EX.rt === 'now') {
       const cnt = k => now.filter(o => o.st2 === k).length, late = now.filter(o => o.late).length;
-      const T = { '': ['كل من عندهم اختبار الآن', 'أنهوا مرحلتهم، وخطتهم متوقفة حتى يجتازوا اختبارها'], late: ['المتأخرون عن الاختبار', `مضى على إتاحة اختبارهم ${EXL} أيام فأكثر ولم يُنهوه`], online: ['الاختبار عند الطالب', 'اختبار إلكتروني يبدؤه الطالب من صفحته، ولم يبدأه بعد'], oral: ['الاختبار عند المعلم', 'اختبار شفهي ينتظر أن يجريه المعلم'],
+      const T = { '': ['كل من عندهم اختبار الآن', 'أنهوا مرحلتهم، وخطتهم متوقفة حتى يجتازوا اختبارها'], late: ['المتأخرون عن الاختبار', `تجاوزوا مهلة اختبارهم، أو مضى ${EXL} أيام فأكثر لمن لا مهلة لاختباره`], online: ['الاختبار عند الطالب', 'اختبار إلكتروني يبدؤه الطالب من صفحته، ولم يبدأه بعد'], oral: ['الاختبار عند المعلم', 'اختبار شفهي ينتظر أن يجريه المعلم'],
         doing: ['بدؤوا ولم يُكملوا', 'اختبار مفتوح لم تُعتمد نتيجته بعد'], grade: ['بانتظار التصحيح', 'سلّموا الاختبار وينتظرون الدرجة'], ref: ['محالون إليك', 'استنفدوا محاولاتهم: امنحهم محاولة أو ارصد نتيجة'], none: ['مراحل بلا اختبار', 'الطالب متوقف ولا يوجد اختبار لمرحلته'] };
       if (!T[EX.rf || '']) EX.rf = '';
       const L = now.filter(o => !EX.rf || (EX.rf === 'late' ? o.late : o.st2 === EX.rf));
-      box.innerHTML = `<div class="rm-stats" style="grid-template-columns:repeat(auto-fit,minmax(118px,1fr))">${tile('', now.length, 'الكل')}${tile('late', late, `متأخرون (${EXL} أيام فأكثر)`, late ? 'r' : '')}${tile('online', cnt('online'), 'عند الطالب')}${tile('oral', cnt('oral'), 'عند المعلم')}${tile('doing', cnt('doing'), 'بدأ ولم يُكمل', cnt('doing') ? 'a' : '')}${tile('grade', cnt('grade'), 'بانتظار التصحيح', cnt('grade') ? 'a' : '')}${tile('ref', cnt('ref'), 'محالون إليك', cnt('ref') ? 'r' : '')}${cnt('none') ? tile('none', cnt('none'), 'مرحلة بلا اختبار', 'r') : ''}</div>
-        <div class="card c-amber">${head(...T[EX.rf || ''], L.length)}<div id="xNow"></div></div>`;
+      box.innerHTML = `<div class="rm-stats" style="grid-template-columns:repeat(auto-fit,minmax(118px,1fr))">${tile('', now.length, 'الكل')}${tile('late', late, 'متأخرون', late ? 'r' : '')}${tile('online', cnt('online'), 'عند الطالب')}${tile('oral', cnt('oral'), 'عند المعلم')}${tile('doing', cnt('doing'), 'بدأ ولم يُكمل', cnt('doing') ? 'a' : '')}${tile('grade', cnt('grade'), 'بانتظار التصحيح', cnt('grade') ? 'a' : '')}${tile('ref', cnt('ref'), 'محالون إليك', cnt('ref') ? 'r' : '')}${cnt('none') ? tile('none', cnt('none'), 'مرحلة بلا اختبار', 'r') : ''}</div>
+        <div class="card c-amber">${head(...T[EX.rf || ''], L.length)}<div class="row" id="xBar" style="justify-content:flex-start;gap:6px;flex-wrap:wrap;margin-bottom:8px"></div><div id="xNow"></div></div>`;
+      [...sel].forEach(k => { if (!L.some(o => keyOf(o) === k)) sel.delete(k); });
+      const can = L.filter(o => o.e), bar = () => { const P = can.filter(o => sel.has(keyOf(o))), n = P.length, b = $('#xBar', box); if (!can.length) return b.innerHTML = '';
+        b.innerHTML = `<button class="btn ghost sm" type="button" data-xb="all">${n === can.length ? 'إلغاء التحديد' : 'تحديد الكل'}</button>${n ? `<b class="small">${n === 1 ? 'طالب واحد' : n === 2 ? 'طالبان' : n < 11 ? n + ' طلاب' : n + ' طالبًا'}:</b><button class="btn gold sm" type="button" data-xb="send">أرسل تنبيهًا</button><label class="small" style="display:inline-flex;gap:5px;align-items:center">أيام <input type="number" id="xbN" value="3" min="-30" max="90" style="width:62px"></label><button class="btn sm" type="button" data-xb="ext">زد المهلة</button><button class="btn ghost sm" type="button" data-xb="mute">أوقف التنبيهات</button><button class="btn ghost sm" type="button" data-xb="un">أعد التنبيهات</button>` : '<span class="hint">حدّد أكثر من طالب لترسل لهم أو تمدد مهلتهم مرة واحدة.</span>'}`;
+        $$('[data-xb]', b).forEach(q => q.onclick = async () => { const k = q.dataset.xb;
+          if (k === 'all') { const off = n === can.length; can.forEach(o => off ? sel.delete(keyOf(o)) : sel.add(keyOf(o))); $$('[data-xs]', box).forEach(i => i.checked = sel.has(i.dataset.xs)); return bar(); }
+          if (k === 'send') return dlSend(P, DL, nd => { sel.clear(); refresh(nd); });
+          const v = k === 'ext' ? Math.round(+$('#xbN', b).value || 0) : k === 'mute'; if (k === 'ext' && !v) return toast('اكتب عدد الأيام', true);
+          $$('button', b).forEach(z => z.disabled = true); const r = await dlSet(P, k === 'ext' ? 'ext' : 'mute', v); if (!r) return bar();
+          toast(`${k === 'ext' ? (v > 0 ? 'زيدت مهلة ' : 'أُنقصت مهلة ') : k === 'mute' ? 'أُوقفت تنبيهات ' : 'عادت تنبيهات '}${fmtNum(r.ok)}${r.skip ? `، و${fmtNum(r.skip)} لا مهلة عاملة لهم` : ''}`); sel.clear(); refresh(await dlLoad()); }); };
+      bar();
       dataTable($('#xNow', box), { rows: L, sortKey: 'days', dir: -1, pageSize: 100, onRow: open, cols: [
+        { key: 'sel', label: '', val: () => '', html: r => r.e ? `<input type="checkbox" class="selbox" data-xs="${keyOf(r)}"${sel.has(keyOf(r)) ? ' checked' : ''} aria-label="تحديد ${esc(r.name)}">` : '' },
         stuCol, { key: 'st2', label: 'الحالة', val: r => S2[r.st2][0], html: r => `<span class="pill ${S2[r.st2][1]}">${S2[r.st2][0]}</span>` },
         { key: 'days', label: 'ينتظر منذ', num: true, html: r => r.retry ? '—' : `<span${r.late ? ' style="color:var(--red);font-weight:800"' : ''}>${dayTxt(r.days)}</span>` },
+        { key: 'dlSort', label: 'المهلة', num: true, html: r => `<span class="pill ${dlPill(r.dl)[1]}">${r.dlTx}</span>${r.dl?.mute ? '<div class="hint">تنبيهاته موقوفة</div>' : ''}` },
         { key: 'act', label: '', val: () => '', html: r => { const b = [];
           if (r.k === 'oral' || r.k === 'ref') b.push(`<button class="btn sm" type="button" data-xoral="${r.id}|${r.e.id}">${r.cur ? 'أكمل الاختبار' : r.e.mode === 'oral' && r.k !== 'ref' && X.qCount[r.e.id] ? 'اختبار الطالب' : 'رصد نتيجة'}</button>`);
           if (r.k === 'ref') b.push(`<button class="btn sm gold" type="button" data-xgrant="${r.id}|${r.e.id}">منح محاولة</button>`);
           const g = r.k === 'grade' && r.mine.find(a => a.status === 'submitted'); if (g) b.push(`<button class="btn sm" type="button" data-xgrade="${g.id}">تصحيح</button>`);
-          return b.length ? `<span class="opts">${b.join('')}</span>` : ''; } },
+          if (r.e && r.k !== 'grade') b.push(`<button class="btn ghost sm" type="button" data-xdl="${keyOf(r)}">المهلة</button><button class="btn ghost sm" type="button" data-xsn="${keyOf(r)}">أرسل تنبيهًا</button>`);
+          return b.length ? `<span class="opts" style="display:inline-flex;gap:5px;flex-wrap:wrap">${b.join('')}</span>` : ''; } },
         { key: 'det', label: 'التفاصيل' }, { key: 'teacher', label: 'المعلم', filter: true }, { key: 'plan', label: 'الخطة' }, { key: 'stage', label: 'المرحلة', filter: true }],
         after: root => {
+          const byKey = k => L.find(o => keyOf(o) === k);
+          $$('[data-xs]', root).forEach(i => i.onchange = () => { i.checked ? sel.add(i.dataset.xs) : sel.delete(i.dataset.xs); bar(); });
+          $$('[data-xdl]', root).forEach(b => b.onclick = () => dlDrawer(byKey(b.dataset.xdl), DL, refresh)); $$('[data-xsn]', root).forEach(b => b.onclick = () => dlSend([byKey(b.dataset.xsn)], DL, refresh));
           $$('[data-xoral]', root).forEach(b => b.onclick = () => { const [sid, eid] = b.dataset.xoral.split('|'), r = L.find(o => o.id === sid && o.e?.id === eid); r.k !== 'ref' && (r.cur || X.qCount[eid]) ? A.oralExam(D.studentById[sid], exById[eid], () => route()) : oralForm(D.studentById[sid], exById[eid]); });
           $$('[data-xgrade]', root).forEach(b => b.onclick = () => gradeForm(b.dataset.xgrade));
           $$('[data-xgrant]', root).forEach(b => b.onclick = async () => { const [sid, eid] = b.dataset.xgrant.split('|'); if (!await confirmBox('منح الطالب محاولة جديدة؟ تُحذف آخر محاولة غير مجتازة له، ويبقى أثرها في التصدير السابق فقط.', 'منح')) return;
@@ -1513,14 +1594,14 @@ function examStages(box, P, stages, X) {
         <div class="sc-h"><span class="tnum">${i + 1}</span><div><b>${esc(st.name)}</b><span>${bad ? 'لم أجد يومًا في الخطة يبلغ فيه عمود النهاية هذه القيمة. راجعها من «خطط البرامج» ← «٤. الاختبارات».' : `تنتهي عند ${esc(ec ? colName(ec) : '—')} = ${st.end_value ?? '—'} · اليوم ${b.end_day} · ${timing(st)}`}</span></div>
           <div class="sc-p">${onPre ? `<span class="pill">${onPre} في مهمة ما قبل الاختبار</span>` : ''}${onHold ? `<span class="pill warn">${onHold} بانتظار الاختبار</span>` : ''}${passed ? `<span class="pill ok">${passed} اجتاز</span>` : ''}</div></div>
         <div class="sc-b">${e ? `<div class="sc-e"><b>${esc(e.title)}</b>${e.active ? '' : ' <span class="pill bad">غير مفعّل</span>'}
-            ${!X.qCount[e.id] ? '<div class="chipsm"><span class="pill warn">⚠ لم يُجهّز بعد: لا توجد أسئلة</span></div>' : ''}<div class="chipsm"${X.qCount[e.id] ? '' : ' hidden'}>${[e.mode === 'oral' ? 'عند المعلم' : 'عند الطالب', e.dist === 'forms' ? 'نماذج متعددة' : 'بنك أسئلة', `${X.qCount[e.id] || 0} سؤال${e.question_count && e.dist !== 'forms' ? ' (يُسحب ' + e.question_count + ')' : ''}`, `النجاح ${+e.pass_score}٪`, `${e.max_attempts} ${e.max_attempts > 2 ? 'محاولات' : 'محاولة'}`, ...(e.mode === 'online' ? [e.duration_min ? e.duration_min + ' دقيقة' : 'بلا وقت'] : [])].map(x => `<span>${x}</span>`).join('')}</div></div>
+            ${!X.qCount[e.id] ? '<div class="chipsm"><span class="pill warn">⚠ لم يُجهّز بعد: لا توجد أسئلة</span></div>' : ''}<div class="chipsm"${X.qCount[e.id] ? '' : ' hidden'}>${[e.mode === 'oral' ? 'عند المعلم' : 'عند الطالب', e.dist === 'forms' ? 'نماذج متعددة' : 'بنك أسئلة', `${X.qCount[e.id] || 0} سؤال${e.question_count && e.dist !== 'forms' ? ' (يُسحب ' + e.question_count + ')' : ''}`, `النجاح ${+e.pass_score}٪`, `${e.max_attempts} ${e.max_attempts > 2 ? 'محاولات' : 'محاولة'}`, ...(e.mode === 'online' ? [e.duration_min ? e.duration_min + ' دقيقة' : 'بلا وقت'] : []), ...(e.deadline?.on ? ['مهلة ' + dlDaysJ(+e.deadline.days)] : [])].map(x => `<span>${x}</span>`).join('')}</div></div>
             <div class="sc-a"><button class="btn sm" type="button" data-exset="${st.id}">الإعدادات</button><button class="btn sm gold" type="button" data-exq="${e.id}">الأسئلة (${X.qCount[e.id] || 0})</button></div>`
           : `<div class="sc-e"><span class="muted">لا يوجد اختبار لهذه المرحلة بعد.</span></div><div class="sc-a"><button class="btn sm gold" type="button" data-exset="${st.id}">+ إنشاء الاختبار</button></div>`}</div>
       </div>`; }).join('') || '<div class="empty">لا توجد مراحل لهذه الخطة بعد. أضفها من «خطط البرامج» ← «٤. الاختبارات».</div>'}</div>`;
   box.insertAdjacentHTML('beforeend', foldHelp('كيف تعمل الاختبارات؟', ['المراحل تُضاف وتُعدَّل من «خطط البرامج» ← تعديل الخطة ← «٤. الاختبارات»، وهنا اختبار كل مرحلة وأسئلته.',
     'تنتهي المرحلة عندما يبلغ الطالب بتنفيذه الفعلي (ما رُصد له في المهمة الأساسية) القيمة المحددة في عمود النهاية، لا بالتقويم.',
     'بعد نهايتها: إما يتوقف حتى يختبر، أو ينفّذ مهمة محددة عددًا من أيام الخطة ثم يختبر، أو يستمر دون توقف، حسب إعداد المرحلة في الخطة.',
-    'أيام انتظار الاختبار لا تُحسب تعثرًا ولا تقدّمًا في الخطة، وأيام المهمة المحددة تُحسب حضورًا وتعثرًا.',
+    'أيام انتظار الاختبار لا تُحسب تعثرًا ولا تقدّمًا في الخطة (إلا أيام التأخر بعد المهلة إذا شغّلت احتسابها في إعدادات الاختبار)، وأيام المهمة المحددة تُحسب حضورًا وتعثرًا.',
     '«عند الطالب»: يختبر وحده من صفحته، ويُصحَّح تلقائيًا إلا الأسئلة المقالية. «عند المعلم»: يظهر للمعلم بأسئلته وإجاباتها، ويرصد صح أو خطأ لكل سؤال.',
     '«بنك أسئلة»: يأخذ كل طالب عددًا من الأسئلة عشوائيًا. «نماذج متعددة»: يأخذ كل طالب نموذجًا بتوزيع متوازن، وإذا أعاد يأخذ نموذجًا لم يختبره.',
     'إذا لم يجتز الطالب بعد آخر محاولة، يُحال للمشرف في «درجات الاختبارات»، ويستطيع منحه محاولة جديدة.']));
@@ -1801,7 +1882,7 @@ async function actionPopup(s, ctx) {
     const parts = dues.filter(d => keys.includes(d.key)).map(d => {
       const fresh = lastD ? d.dates.filter(x => x > lastD).length : null;
       return `تعثر ${daysTxt(d.n)} في ${d.label}${fresh != null && fresh < d.n ? (fresh ? ` (منها ${daysTxt(fresh)} بعد آخر إجراء ${A.greg(lastD)})` : ` (لا جديد بعد آخر إجراء ${A.greg(lastD)})`) : ''}${d.pend ? ` · المستحق: ${d.pend.label}` : ''}`; });
-    return (parts.join('، ') || 'لا تعثر في الأيام المختارة') + ` · ${rng}${lv?.over ? ` · تجاوز حد الاستئذان بـ${lv.over}` : ''}`;
+    return ([...parts, ...(ctx?.xl?.[s.id] ? [`تجاوز مهلة الاختبار بـ${dlDaysJ(ctx.xl[s.id].late_days)}`] : [])].join('، ') || 'لا تعثر في الأيام المختارة') + ` · ${rng}${lv?.over ? ` · تجاوز حد الاستئذان بـ${lv.over}` : ''}`;
   };
   const defKeys = dues.filter(d => d.n).map(d => d.key); if (!defKeys.length && dues[0]) defKeys.push(dues[0].key);
   drawer('اتخاذ إجراء: ' + s.name, `<div class="stack">
@@ -1888,22 +1969,25 @@ async function actionPopup(s, ctx) {
 }
 // ============ إجراءات المشرف ============
 // المتعثرون (يكتشفهم النظام)، وحالات المتابعة بسجل تواصل لكل حالة، وسجل كل الإشعارات والرسائل
-const AC = { tab: 'stuck', plan: '', off: 0, from: '', to: '', q: '', teacher: '', lvl: null, lv: '', stF: '', status: '', lq: '', sel: new Set() };
+const AC = { tab: 'stuck', plan: '', off: 0, from: '', to: '', q: '', teacher: '', lvl: null, lv: '', xl: false, stF: '', status: '', lq: '', sel: new Set() };
 const CASE_ST = { 'بانتظار رد الطالب': 'info', 'إبلاغ دون انتظار رد': 'plain', 'رد الطالب': 'ok', 'لم يتم التجاوب': 'bad', 'متوقف': 'warn', 'منسحب': 'plain', 'مفصول': 'bad', 'أخرى': 'plain' };
 const OPEN_ST = ['مفتوحة', 'بانتظار رد الطالب'];
 const METHODS = ['واتساب', 'إشعار في المنصة', 'بريد إلكتروني', 'اتصال', 'لقاء'];
 const waLink = (phone, text) => { const d = String(phone || '').replace(/\D/g, '').replace(/^00/, ''); return d ? `https://wa.me/${d}?text=${encodeURIComponent(text)}` : null; };
 const msgTpl = (s, reason) => `السلام عليكم ورحمة الله ${s.name.split(' ')[0]}،\nلاحظنا ${reason || 'تأخرًا في برنامجك'}. نسأل الله أن يعينك ويبارك في وقتك.\nما الذي يعيقك؟ نحن هنا لمساعدتك حتى تواصل بإذن الله.\nإدارة برنامج ${s.plan !== '—' ? s.plan : 'السنة'}`;
 async function actionsData() {
-  const [fa, fc, pc, tr, pe] = await Promise.all([
+  const [fa, fc, pc, tr, pe, dl] = await Promise.all([
     fetchAll(() => db.from('follow_up_actions').select('*').order('case_date', { ascending: false }).order('id')),
     fetchAll(() => db.from('follow_up_contacts').select('*').order('created_at', { ascending: false }).order('id')),
     loadMetrics(true), loadTracks(true),
-    fetchAll(() => db.from('plan_assignments').select('student_id, plan_id, ended_at').not('ended_at', 'is', null).order('ended_at').order('id'))
+    fetchAll(() => db.from('plan_assignments').select('student_id, plan_id, ended_at').not('ended_at', 'is', null).order('ended_at').order('id')),
+    dlLoad()
   ]);
+  // من تجاوز مهلة اختباره، وإعداد الاختبار يُظهره هنا
+  const xl = {}; Object.values(dl).forEach(x => { if (x.state === 'late' && x.in_list) xl[x.student_id] = x; });
   // آخر خطة كان فيها الطالب (لمن انسحب أو فُصل): كي تبقى إجراءاته في سجل خطته
   const lastPlan = {}; (pe || []).forEach(a => { lastPlan[a.student_id] = a.plan_id; });
-  return { fa, fc, pc, tr, lastPlan };
+  return { fa, fc, pc, tr, lastPlan, xl };
 }
 
 const help = (title, lines) => `<details class="hlp"><summary>${title}</summary><ul>${lines.map(l => `<li>${l}</li>`).join('')}</ul></details>`;
@@ -1936,15 +2020,16 @@ SECTIONS.actions = async el => {
   if (!P) {
     box.innerHTML = `<div class="pcards">${plans.map(p => {
       const R = A.discRules(p), per = A.periodFor(R, refStartOf(p), TODAY, 0), studs = actives().filter(s => s.assign?.plan_id === p.id);
-      const ids = new Set(studs.map(s => s.id)), cases = X.fa.filter(f => ids.has(f.student_id) && !f.closed_at), over = studs.filter(s => A.leaveInfo(s.assign, p, per).over).length;
+      const ids = new Set(studs.map(s => s.id)), cases = X.fa.filter(f => ids.has(f.student_id) && !f.closed_at), over = studs.filter(s => A.leaveInfo(s.assign, p, per).over).length, xlN = studs.filter(s => X.xl[s.id]).length;
       return `<div class="pcard"><div class="pc-h"><b>${esc(p.name)}</b><span>مدة العدّ: ${esc(A.periodName(R))} · ${esc(per.label)}</span></div>
         <div class="pc-t">${R.tracks.filter(t => t.levels.length).map(t => { const c = topCounts(t, studs.map(s => dueFor(s, p, TR, per.from, per.to, t.key)));
           return `<div class="pc-row"><b>${esc(t.label)}</b><div class="lvchips">${t.levels.map((L, i) => `<button type="button" class="lvchip click" data-pl="${p.id}" data-lvl="${t.key}|${i}" style="${chipStyle(i, t.levels.length)}" title="اضغط لعرض الطلاب">${esc(L.name)} <b>${fmtNum(c[i])}</b></button>`).join('')}</div></div>`; }).join('') || '<p class="hint" style="padding:6px 14px">لم تُحدَّد ضوابط هذه الخطة بعد.</p>'}</div>
         <div class="pc-n two"><div><b style="color:var(--orange)">${fmtNum(cases.length)}</b><span>حالات مفتوحة</span></div>
           <button type="button" class="pc-b" data-pl="${p.id}" data-over="1" title="اضغط لعرض الطلاب"><b style="color:var(--violet)">${fmtNum(over)}</b><span>تجاوزوا حد الاستئذان</span></button></div>
+        ${xlN ? `<div class="pc-n"><button type="button" class="pc-b" data-pl="${p.id}" data-xl="1" title="اضغط لعرض الطلاب" style="width:100%"><b style="color:var(--red)">${fmtNum(xlN)}</b><span>تجاوزوا مهلة الاختبار</span></button></div>` : ''}
         <button class="btn gold block" type="button" data-pl="${p.id}">عرض الطلاب واتخاذ الإجراء ←</button></div>`; }).join('') || '<div class="empty">لا توجد خطط فيها طلاب.</div>'}</div>
       ${help('ماذا تعني هذه البطاقات؟', ['لكل مسار في الخطة (التسميع، التنفيذ) المستويات التي وضعتها في «نظام الانضباط»، وبجانب كل مستوى عدد من بلغه كأعلى مستوى له في مدة العدّ الحالية.', '«حالات مفتوحة»: متابعات لم تُغلق بعد؛ تُفتح مع الطالب وتبقى مفتوحة وهو يرد، حتى تغلقها بإجراء إغلاق.', '«تجاوزوا حد الاستئذان»: من زاد استئذانه على الحد المحدد في الخطة.'])}`;
-    $$('[data-pl]', box).forEach(c => c.onclick = () => { AC.plan = c.dataset.pl; AC.off = 0; AC.from = AC.to = ''; AC.lvl = c.dataset.lvl ? [c.dataset.lvl.split('|')[0], +c.dataset.lvl.split('|')[1]] : null; AC.lv = c.dataset.over ? 'over' : ''; AC.stF = ''; route(); });
+    $$('[data-pl]', box).forEach(c => c.onclick = () => { AC.plan = c.dataset.pl; AC.off = 0; AC.from = AC.to = ''; AC.lvl = c.dataset.lvl ? [c.dataset.lvl.split('|')[0], +c.dataset.lvl.split('|')[1]] : null; AC.lv = c.dataset.over ? 'over' : ''; AC.xl = !!c.dataset.xl; AC.stF = ''; route(); });
     return;
   }
   // ===== داخل الخطة =====
@@ -1966,6 +2051,7 @@ SECTIONS.actions = async el => {
     o.la = lastActionOf(s.id); o.laD = o.la ? (o.la.contact_date || o.la.created_at || '').slice(0, 10) : ''; o.nAct = actCountOf(s.id);
     return o;
   });
+  const xlN = rows.filter(r => X.xl[r.s.id]).length; if (!xlN) AC.xl = false;
   box.innerHTML = `<div class="acbar">
       <button class="btn back-btn" id="acBack" type="button">→ كل الخطط</button><div class="acbar-t"><b>${esc(P.name)}</b><span>مدة العدّ: ${esc(A.periodName(R))}</span></div>
       <div class="seg">${[['stuck', 'الطلاب والإجراء'], ['log', 'سجل الإجراءات']].map(([k, l]) => `<button type="button" data-at="${k}" aria-pressed="${AC.tab === k}">${l}</button>`).join('')}</div>
@@ -1974,6 +2060,7 @@ SECTIONS.actions = async el => {
     <div class="card" style="--a:var(--orange);margin-bottom:10px">
       ${TT.map(t => { const c = topCounts(t, rows.map(r => r['d_' + t.key])); return `<div class="pc-row"><b>${esc(t.label)}</b><div class="lvchips">${t.levels.map((L, i) => `<button type="button" class="lvchip click${AC.lvl && AC.lvl[0] === t.key && AC.lvl[1] === i ? ' on' : ''}" data-lv="${t.key}|${i}" style="${chipStyle(i, t.levels.length)}" title="اضغط لعرض الطلاب">${esc(L.name)} <b>${fmtNum(c[i])}</b></button>`).join('')}</div></div>`; }).join('') || '<p class="hint">لم تُحدَّد ضوابط هذه الخطة بعد.</p>'}
       <div class="pc-row"><b>الاستئذان</b><div class="lvchips"><button type="button" class="lvchip click${AC.lv === 'over' ? ' on' : ''}" data-over="1" style="color:#4B3F8F;background:color-mix(in srgb,var(--violet) 10%,#fff);border-color:color-mix(in srgb,var(--violet) 40%,#fff)" title="اضغط لعرض الطلاب">تجاوز حد الاستئذان <b>${fmtNum(rows.filter(r => r.lv.over > 0).length)}</b></button></div></div>
+      ${xlN ? `<div class="pc-row"><b>الاختبار</b><div class="lvchips"><button type="button" class="lvchip click${AC.xl ? ' on' : ''}" id="acXl" style="color:#8F2530;background:color-mix(in srgb,var(--red) 9%,#fff);border-color:color-mix(in srgb,var(--red) 35%,#fff)" title="اضغط لعرض الطلاب">تجاوز مهلة الاختبار <b>${fmtNum(xlN)}</b></button></div></div>` : ''}
       ${(() => { const keys = CLOSE_REASONS.filter(k => stM[k]);
         return `<div class="pc-row"><b>أُغلق الإجراء في الأيام المختارة</b><div class="lvchips">${keys.map(k => `<button type="button" class="stchip click${AC.stF === k ? ' on' : ''}" data-st="${esc(k)}" title="اضغط لعرض الطلاب">${esc(k)} <b>${fmtNum(stM[k] || 0)}</b></button>`).join('')}</div></div>`; })()}
       ${help('كيف تقرأ هذه المربعات؟', ['كل مربع مستوى من «نظام الانضباط» لهذه الخطة، وفيه عدد الطلاب الذين بلغوه كأعلى مستوى لهم في الأيام المختارة.', 'اضغط على مربع لعرض الطلاب الذين بلغوه فقط، واضغط عليه ثانية لإلغاء التصفية.', 'مسار التسميع على المعلم، ومسار التنفيذ على الطالب، ولا يظهر إلا ما في خطة الطلاب.', '«تجاوز حد الاستئذان» و«الإجراءات في الأيام المختارة» أزرار أيضًا: تعرض الطلاب الذين تجاوزوا الحد، أو الذين سُجّل لهم إجراء بهذه الحالة في الأيام المختارة.', 'الحالة تُفتح مع الطالب وتبقى مفتوحة وهو يرد، حتى تغلقها بـ«أُغلق الإجراء» أو بقرار على الطالب.'])}</div>
@@ -1994,8 +2081,9 @@ SECTIONS.actions = async el => {
   $('#pT').onchange = e => { AC.to = e.target.value; if (AC.from && AC.from > AC.to) AC.from = AC.to; route(); };
   $('#pAll') && ($('#pAll').onclick = () => { AC.from = AC.to = ''; route(); });
   const filtered = () => rows.filter(r => (!AC.q || (r.name + ' ' + r.teacher).includes(AC.q)) && (!AC.teacher || r.teacher === AC.teacher)
-    && (!AC.lvl || r['top_' + AC.lvl[0]] === AC.lvl[1]) && (!AC.stF || r.sts.has(AC.stF)) && (!AC.lv || (AC.lv === 'over' ? r.lv.over > 0 : !r.lv.over)));
-  const ctx = { P, from, to, TR };
+    && (!AC.lvl || r['top_' + AC.lvl[0]] === AC.lvl[1]) && (!AC.stF || r.sts.has(AC.stF)) && (!AC.xl || X.xl[r.s.id]) && (!AC.lv || (AC.lv === 'over' ? r.lv.over > 0 : !r.lv.over)));
+  const ctx = { P, from, to, TR, xl: X.xl };
+  if ($('#acXl')) $('#acXl').onclick = () => { AC.xl = !AC.xl; AC.keep = true; route(true); };
   const lvCell = (t, i) => r => { const v = r[`L_${t.key}_${i}`]; if (!v) return '<span class="muted">0</span>'; const L = A.levelColor(i, t.levels.length); return `<b class="lvc" style="color:${L.fg};background:${L.bg};border-color:${L.bd}">${v}</b>`; };
   const trackCols = TT.flatMap(t => { const n = t.levels.length, last = n > 1 ? t.levels[n - 1] : null;
     // أيام التعثر في المدة وتواريخها، ومتى يُستحق المستوى التالي
@@ -2006,7 +2094,7 @@ SECTIONS.actions = async el => {
       ...(last ? [{ key: `L_${t.key}_${n - 1}`, group: t.label, label: last.name, val: r => r[`L_${t.key}_${n - 1}`] ? 'مستحق' : 'غير مستحق', html: r => r[`L_${t.key}_${n - 1}`] ? A.levelPill(n - 1, n, (/^مستحق/.test(last.name) ? '' : 'مستحق: ') + esc(last.name)) : '<span class="muted small">غير مستحق</span>' }] : [])]; });
   const draw = () => dataTable($('#acTbl'), { noTools: true, rows: filtered(), sortKey: 'name', dir: 1, pageSize: 300, onRow: r => studentFile(r.s.id), cols: [
     { key: 'sel', label: '', html: r => `<input type="checkbox" class="selbox" data-sel="${r.s.id}"${AC.sel.has(r.s.id) ? ' checked' : ''} aria-label="تحديد ${esc(r.name)}">` },
-    { key: 'name', label: 'الطالب' }, { key: 'teacher', label: 'المعلم' }, ...trackCols,
+    { key: 'name', label: 'الطالب', html: r => esc(r.name) + (X.xl[r.s.id] ? `<div class="hint" style="color:var(--red)">تجاوز مهلة الاختبار بـ${dlDaysJ(X.xl[r.s.id].late_days)}</div>` : '') }, { key: 'teacher', label: 'المعلم' }, ...trackCols,
     { key: 'lvU', label: 'الاستئذان', num: true, html: r => r.lv.max == null ? fmtNum(r.lv.used) : `<span class="pill ${r.lv.over ? 'bad' : r.lv.used >= r.lv.max ? 'warn' : 'ok'}">${r.lv.used} من ${r.lv.max}${r.lv.over ? ' · تجاوز ' + r.lv.over : ''}</span>` },
     { key: 'laD', label: 'آخر إجراء', html: r => r.la ? `${A.greg(r.laD)}<div class="hint">${esc(stTxt(r.la))}</div>` : '<span class="muted">—</span>' },
     { key: 'nAct', label: 'عدد الإجراءات', num: true, html: r => r.nAct ? `<b>${fmtNum(r.nAct)}</b>` : '<span class="muted">0</span>' },
@@ -2044,7 +2132,7 @@ async function bulkAction(list, ctx) {
   const reasonOf = (s, keys) => { const lastA = lastActionOf(s.id), lastD = lastA ? (lastA.contact_date || lastA.created_at || '').slice(0, 10) : null, lv = s.assign ? A.leaveInfo(s.assign, P, { from, to }) : null;
     const parts = dues(s).filter(d => keys.includes(d.key) && d.n).map(d => { const fresh = lastD ? d.dates.filter(x => x > lastD).length : null;
       return `تعثر ${daysTxt(d.n)} في ${d.label}${fresh != null && fresh < d.n ? (fresh ? ` (منها ${daysTxt(fresh)} بعد آخر إجراء ${A.greg(lastD)})` : ` (لا جديد بعد آخر إجراء ${A.greg(lastD)})`) : ''}${d.pend ? ` · المستحق: ${d.pend.label}` : ''}`; });
-    return (parts.join('، ') || 'لا تعثر في الأيام المختارة') + ` · ${rng}${lv?.over ? ` · تجاوز حد الاستئذان بـ${lv.over}` : ''}`; };
+    return ([...parts, ...(ctx?.xl?.[s.id] ? [`تجاوز مهلة الاختبار بـ${dlDaysJ(ctx.xl[s.id].late_days)}`] : [])].join('، ') || 'لا تعثر في الأيام المختارة') + ` · ${rng}${lv?.over ? ` · تجاوز حد الاستئذان بـ${lv.over}` : ''}`; };
   drawer('اتخاذ إجراء لـ ' + stuTxt(list.length), `<div class="stack">
     <div class="card" style="padding:8px 12px"><b>${stuTxt(list.length)} محددون</b><div class="hint" style="max-height:90px;overflow:auto">${list.map(s => esc(s.name)).join('، ')}</div>
       <div class="hint">يُسجَّل لكل طالب إجراء مستقل في «سجل الإجراءات».</div></div>
@@ -2295,7 +2383,7 @@ SECTIONS.plans = async el => {
   const edit = SECTIONS.plans.edit, tab = SECTIONS.plans.tab; SECTIONS.plans.edit = null; SECTIONS.plans.tab = null;
   if (edit) {
     el.innerHTML = `${secHead(edit === 'new' ? 'خطة جديدة' : tab === 'assign' ? 'إضافة طلاب للخطة' : 'تعديل الخطة', 'التعديلات لا تؤثر على ما رُصد سابقًا', 'gold', `<button class="btn ghost sm" id="back">رجوع لقائمة الخطط</button>`)}
-      <iframe class="plan-frame" id="pf" src="plans.html?v=20261229g&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
+      <iframe class="plan-frame" id="pf" src="plans.html?v=20261229h&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#pf');
     const fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };

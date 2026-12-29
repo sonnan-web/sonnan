@@ -37,7 +37,7 @@
   function guardSession() { guarded = true; }
   // وضع المشاهدة (أعضاء الإدارة): يمنع أي كتابة من المتصفح عدا دوال القراءة المسموحة. الحماية الحقيقية في الخادم (السياسات)، وهذا لرسالة واضحة فقط
   let readOnly = null, staffMode = false;
-  const READ_RPC = ['plan_metrics', 'plan_timeline_u', 'plan_timeline_j', 'track_stumbles_agg', 'day_states', 'day_states_j', 'plan_recitations_j', 'day_state_counts', 'honor_board', 'user_last_sign_in', 'exam_paper', 'log_activity', 'log_visit', 'log_visit_diag', 'my_access', 'staff_people', 'staff_students', 'admission_rooms_of', 'plan_duties', 'room_seats_left', 'landing_public', 'email_status', 'rule_matches', 'update_my_name', 'set_my_password', 'forum_list', 'forum_member_list', 'forum_report_list', 'forum_mark_read', 'forum_unread_total'];
+  const READ_RPC = ['plan_metrics', 'plan_timeline_u', 'plan_timeline_j', 'track_stumbles_agg', 'day_states', 'day_states_j', 'plan_recitations_j', 'day_state_counts', 'honor_board', 'user_last_sign_in', 'exam_paper', 'log_activity', 'log_visit', 'log_visit_diag', 'my_access', 'staff_people', 'staff_students', 'admission_rooms_of', 'plan_duties', 'room_seats_left', 'landing_public', 'email_status', 'rule_matches', 'exam_deadline_states', 'exam_open_date', 'sync_stage_holds', 'update_my_name', 'set_my_password', 'forum_list', 'forum_member_list', 'forum_report_list', 'forum_mark_read', 'forum_unread_total'];
   const setReadOnly = on => { staffMode = true; readOnly = on ? new Set(READ_RPC) : null; };
   // عضو الإدارة: رفض الخادم (السياسات أو «للمشرف فقط») يُعرض برسالة عربية واضحة
   const STAFF_DENY = 'ليست لديك صلاحية لهذا الإجراء';
@@ -1075,7 +1075,8 @@
           db.from('exam_attempts').select('exam_id, status, score, passed, started_at, submitted_at').eq('student_id', ctx.stu.id).order('started_at', { ascending: false })]);
         const e = (ex || [])[0] || null, mine = e ? (at || []).filter(x => x.exam_id === e.id) : [];
         let open = null; if (e && e.mode !== 'oral') { const { data: od } = await db.rpc('exam_open_date', { p_student: ctx.stu.id, p_exam: e.id }); open = od || null; }
-        S.wait = { hold: hw, st: stg, e, mine, open };
+        const { data: dls } = e ? await db.rpc('exam_deadline_states', { p_student: ctx.stu.id }) : { data: null };
+        S.wait = { hold: hw, st: stg, e, mine, open, dl: (dls || []).find(x => x.stage_id === hw.stage_id) || null };
       }
       if (a?.tl?.some(r => r.dt === TODAY && r.kind === 'pretask')) { const { data: sts } = await db.from('plan_stages').select('*').eq('plan_id', a.plan_id); S.pre = preTaskFor(a, sts || [], TODAY); }
     }
@@ -1100,6 +1101,10 @@
       drawForm(); fa.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
     // بطاقة أيام انتظار اختبار المرحلة: لا تسميع ولا تعثر حتى يجتاز
+    // مهلة الاختبار كما تظهر للمعلم والمشرف في بطاقة الانتظار
+    const dlLine = x => !x || !['in', 'late'].includes(x.state) ? '' : x.state === 'in'
+      ? `<p class="small">آخر يوم في مهلة الاختبار: <b>${dayName(x.last_on)} ${greg(x.last_on)}</b>${x.left_days === 1 ? ' (اليوم)' : ''}.</p>`
+      : `<p class="small" style="color:var(--red)"><b>انتهت مهلة الاختبار ${dayName(x.last_on)} ${greg(x.last_on)}</b>، وما زال الاختبار متاحًا.</p>`;
     function waitCard(dayN) {
       const { stu, P } = ctx, W = S.wait, e = W.e, st = W.st || {};
       const done = W.mine.filter(x => x.status === 'graded').length, sub = W.mine.some(x => x.status === 'submitted');
@@ -1127,9 +1132,9 @@
           <div style="text-align:left"><span class="pill gold">اليوم ${dayN} من الخطة</span></div></div>
         <div class="notice" style="margin-top:10px;line-height:1.9">
           <b>${pd ? `انتهت أيام ${pd > 1 ? 'ما قبل الاختبار (' + pd + ' أيام)' : 'ما قبل الاختبار'}، والطالب` : 'الطالب'} ينتظر ${esc(e?.title || 'اختبار «' + (st.name || 'المرحلة') + '»')}</b>
-          ${who}
+          ${who}${dlLine(W.dl)}
           ${e ? `<p class="small">المحاولات: ${W.mine.length} من ${e.max_attempts || 1}${done ? '' : ''} · درجة الاجتياز ${e.pass_score ?? '—'}٪</p>` : ''}
-          <p class="small">لا يُرصد له تسميع حتى يجتاز الاختبار، ولا يُحسب عليه تعثر في هذه الأيام.</p>
+          <p class="small">لا يُرصد له تسميع حتى يجتاز الاختبار، ${W.dl?.stumble && ['in', 'late', 'wait'].includes(W.dl.state) ? 'وتُحسب عليه أيام التأخر بعد المهلة تعثرًا' : 'ولا يُحسب عليه تعثر في هذه الأيام'}.</p>
         </div>${act}</div>`;
     }
     function drawForm() {
