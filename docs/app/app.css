@@ -467,3 +467,4 @@ button.rm-stat:hover{border-color:var(--teal)}button.rm-stat[aria-pressed=true]{
 .dys{display:flex;gap:4px;flex-wrap:wrap;max-width:330px}.dy{border-radius:8px;padding:2px 8px;font-size:11.5px;font-weight:700;background:#FBE9EA;color:#8F2530;white-space:nowrap}
 .pc-yd{border:0;background:#FBF1F0;border-radius:10px;margin:6px 14px 10px;padding:7px 12px;display:flex;justify-content:space-between;align-items:center;font-weight:800;font-size:12.5px;cursor:pointer}.pc-yd:hover{background:#F8E6E4}.pc-yd b{font-size:19px;color:var(--red)}
 .pcard>.btn.block,.pc>.btn.block{width:calc(100% - 28px)}
+.pcard .pc-n.three{grid-template-columns:repeat(3,1fr)}
