@@ -21,17 +21,17 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261229c">
+<link rel="stylesheet" href="app.css?v=20261229d">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="app.js?v=20261229c"></script>
-<link rel="stylesheet" href="intro.css?v=20261229c">
-<script src="intro.js?v=20261229c"></script>
-<script src="admissions.js?v=20261229c"></script>
-<script src="repprint.js?v=20261229c"></script>
-<script src="forum.js?v=20261229c"></script>
-<script src="accounts.js?v=20261229c"></script>
-<script src="audit.js?v=20261229c"></script>
+<script src="app.js?v=20261229d"></script>
+<link rel="stylesheet" href="intro.css?v=20261229d">
+<script src="intro.js?v=20261229d"></script>
+<script src="admissions.js?v=20261229d"></script>
+<script src="repprint.js?v=20261229d"></script>
+<script src="forum.js?v=20261229d"></script>
+<script src="accounts.js?v=20261229d"></script>
+<script src="audit.js?v=20261229d"></script>
 <style>
 .plan-frame{width:100%;min-height:80vh;border:0;border-radius:12px;background:transparent}
 .cols-chart{display:flex;gap:3px;height:150px;align-items:stretch;overflow-x:auto;padding-bottom:2px}
@@ -1370,7 +1370,7 @@ SECTIONS.exams = el => {
   EX.tab = 'stages';
   if (EX.edit) { const sid = EX.edit, tab = EX.editTab || 'settings'; EX.edit = null;
     el.innerHTML = `${secHead('محرر الاختبار', 'الإعدادات والأسئلة والاستيراد من الإكسل والمعاينة', 'amber', `<button class="btn ghost sm" id="back">‹ كل الاختبارات</button>`)}
-      <iframe class="plan-frame" id="ef" src="exam.html?v=20261229c&embed=1&${String(sid).startsWith('adm:') ? (sid === 'adm:new' ? 'admission=1' : 'exam=' + encodeURIComponent(sid.slice(4))) : 'stage=' + encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
+      <iframe class="plan-frame" id="ef" src="exam.html?v=20261229d&embed=1&${String(sid).startsWith('adm:') ? (sid === 'adm:new' ? 'admission=1' : 'exam=' + encodeURIComponent(sid.slice(4))) : 'stage=' + encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#ef'), fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
     f.onload = () => { fit(); try { new ResizeObserver(fit).observe(f.contentDocument.body); } catch (e) {} };
@@ -2251,7 +2251,7 @@ SECTIONS.plans = async el => {
   const edit = SECTIONS.plans.edit, tab = SECTIONS.plans.tab; SECTIONS.plans.edit = null; SECTIONS.plans.tab = null;
   if (edit) {
     el.innerHTML = `${secHead(edit === 'new' ? 'خطة جديدة' : tab === 'assign' ? 'إضافة طلاب للخطة' : 'تعديل الخطة', 'التعديلات لا تؤثر على ما رُصد سابقًا', 'gold', `<button class="btn ghost sm" id="back">رجوع لقائمة الخطط</button>`)}
-      <iframe class="plan-frame" id="pf" src="plans.html?v=20261229c&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
+      <iframe class="plan-frame" id="pf" src="plans.html?v=20261229d&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#pf');
     const fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
@@ -2625,7 +2625,7 @@ async function roomReminders(box) {
     box.innerHTML = `<div class="rm-stats">${rmStat(`${on.length} من ${rows.length}`, 'فترات مفعّلة', 'g')}${rmStat(L.length, 'مرة إرسال في 30 يومًا')}${rmStat(L.reduce((n, x) => n + x.recipients, 0), 'إشعارًا أُرسل للطلاب')}${rmStat(silent.length, 'معلمون لم يستعملوه', silent.length ? 'a' : '')}</div>
       <div class="rm-ttl"><h3>الفترات</h3><button class="btn ghost sm" type="button" id="rrSet">إعدادات الإشعار</button></div>
       ${rmGroups(rows).map(([n, G]) => { const k = G.filter(o => o.r.reminder_enabled).length; return `<details class="rm-list rm-det" data-rg="${esc(n)}"${opened.has(n) ? ' open' : ''}><summary class="rm-li"><b class="g">${esc(n)}</b><span class="pill ${k ? 'ok' : 'plain'}">${k} من ${G.length}</span></summary>
-        ${G.map(o => `<div class="rm-li"><div class="g"><b>${esc(o.time)}</b>${rmPills(o)}<small>${o.ts.length ? esc(o.ts.map(t => t.name).join('، ')) : 'بلا معلم'}${o.r.reminder_enabled ? ` · يظهر الزر قبل البداية بـ ${o.r.reminder_before_min ?? 30} دقيقة · الجماعي ${rmN(o.r.reminder_daily_limit ?? 1, 'مرة', 'مرتان', 'مرات', 'مرة')} في اليوم` : ''}</small></div>${rmSw(`data-rr="${o.r.id}"`, o.r.reminder_enabled, 'تذكير الطلاب ' + o.time)}</div>`).join('')}</details>`; }).join('')}
+        ${G.map(o => `<div class="rm-li"><div class="g"><b>${esc(o.time)}</b>${rmPills(o)}<small>${o.ts.length ? esc(o.ts.map(t => t.name).join('، ')) : 'بلا معلم'}${o.r.reminder_enabled ? ` · الجماعي ${rmN(o.r.reminder_daily_limit ?? 1, 'مرة', 'مرتان', 'مرات', 'مرة')} في اليوم` : ''}</small></div>${o.r.reminder_enabled ? `<label class="small" style="display:inline-flex;align-items:center;gap:6px;white-space:nowrap">يظهر قبل البداية بـ<input type="number" min="0" max="240" step="5" inputmode="numeric" data-rmin="${o.r.id}" value="${o.r.reminder_before_min ?? 30}" style="width:68px;text-align:center" aria-label="دقائق ظهور زر التذكير قبل بداية ${esc(o.time)}">دقيقة</label>` : ''}${rmSw(`data-rr="${o.r.id}"`, o.r.reminder_enabled, 'تذكير الطلاب ' + o.time)}</div>`).join('')}</details>`; }).join('')}
       <div class="rm-ttl"><h3>استخدام المعلمين، آخر 30 يومًا</h3>${L.length ? `<button class="btn ghost sm" type="button" id="rrLog">السجل التفصيلي (${L.length})</button>` : ''}</div>
       ${Object.keys(per).length || silent.length ? `<div class="rm-list rm-tb"><table><thead><tr><th>المعلم</th><th>مرات الإرسال</th><th class="rm-hm">جماعي</th><th class="rm-hm">لطالب واحد</th><th>وصل إلى</th><th>آخر إرسال</th></tr></thead><tbody>${Object.entries(per).sort((a, b) => b[1].n - a[1].n).map(([k, v]) => `<tr><td><b>${esc(tName(k === '-' ? null : k))}</b></td><td>${v.n}</td><td class="rm-hm">${v.all}</td><td class="rm-hm">${v.one}</td><td>${v.rec}</td><td>${A.greg(v.last.slice(0, 10))} ${tm(v.last)}</td></tr>`).join('')}${silent.map(t => `<tr><td><b>${esc(t.name)}</b></td><td colspan="5"><span class="pill warn">لم يستعمله</span></td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">لم يُرسل أي تذكير بعد.</div>'}`;
     $$('details[data-rg]', box).forEach(d => d.ontoggle = () => d.open ? opened.add(d.dataset.rg) : opened.delete(d.dataset.rg));
@@ -2635,15 +2635,31 @@ async function roomReminders(box) {
       if (error || !up?.length) { c.checked = !v; c.disabled = false; return toast(error?.message || 'لم يُحفظ التغيير', true); }
       r.reminder_enabled = v; toast(v ? 'فُعّل التذكير لهذه الفترة' : 'أُوقف التذكير لهذه الفترة'); draw();
     });
-    $('#rrSet', box).onclick = () => rmReminderSettings(S0);
+    // الدقائق تُحفظ فور تغييرها
+    $$('[data-rmin]', box).forEach(c => c.onchange = async () => {
+      const r = D.roomById[c.dataset.rmin], old = r.reminder_before_min ?? 30, v = rmMin(c.value);
+      if (v == null) { c.value = old; return toast('اكتب عدد الدقائق من 0 إلى 240', true); }
+      c.disabled = true; const { data: up, error } = await db.from('audio_rooms').update({ reminder_before_min: v }).eq('id', r.id).select('id'); c.disabled = false;
+      if (error || !up?.length) { c.value = old; return toast(error?.message || 'لم يُحفظ التغيير', true); }
+      r.reminder_before_min = v; c.value = v; toast(v ? `حُفظ: يظهر الزر قبل البداية بـ ${v} دقيقة` : 'حُفظ: يظهر الزر مع بداية الجلسة');
+    });
+    $('#rrSet', box).onclick = () => rmReminderSettings(S0, draw);
     const lg = $('#rrLog', box); if (lg) lg.onclick = () => drawer('سجل تذكير الطلاب، آخر 30 يومًا', '<div id="rrTbl"></div>', root => dataTable($('#rrTbl', root), { sortKey: 'at', dir: -1, pageSize: 100,
       rows: L.map(x => ({ x, at: x.sent_at, t: tName(x.teacher_id), room: rmTime(D.roomById[x.room_id]), kind: x.student_id ? 'لطالب واحد' : 'جماعي', who: x.student_id ? D.studentById[x.student_id]?.name || '—' : rmN(x.recipients, 'طالب واحد', 'طالبان', 'طلاب', 'طالبًا') })),
       cols: [{ key: 'at', label: 'الوقت', html: r => `${A.greg(r.x.day)} ${tm(r.at)}` }, { key: 't', label: 'المعلم', filter: true }, { key: 'room', label: 'الفترة' }, { key: 'kind', label: 'النوع', filter: true }, { key: 'who', label: 'وصل إلى' }] }));
   };
   draw();
 }
-function rmReminderSettings(S0) {
-  drawer('إعدادات إشعار التذكير', `<p class="hint">نص واحد لكل الفترات. وعدد الدقائق وحد الإرسال اليومي في نافذة كل فترة، تبويب «التذكير».</p>
+// دقائق ظهور زر التذكير: عدد صحيح من 0 إلى 240، وإلا null
+const rmMin = v => { const n = String(v).trim() === '' ? NaN : Number(v); return Number.isInteger(n) && n >= 0 && n <= 240 ? n : null; };
+function rmReminderSettings(S0, redraw) {
+  const cnt = {}; D.rooms.forEach(r => { const k = r.reminder_before_min ?? 30; cnt[k] = (cnt[k] || 0) + 1; });
+  const common = Object.entries(cnt).sort((a, b) => b[1] - a[1])[0]?.[0] ?? 30;
+  drawer('إعدادات إشعار التذكير', `<div class="rm-box"><b>متى يظهر زر التذكير للمعلم؟</b>
+      <label class="f" for="rrAll">يظهر قبل البداية بـ (دقيقة)<input id="rrAll" type="number" min="0" max="240" step="5" inputmode="numeric" value="${common}"></label>
+      <button class="btn gold" id="rrAllGo" type="button">تطبيق على كل الفترات (${D.rooms.length})</button>
+      <p class="hint">يوحّد الدقائق في كل الفترات. ولتغيير فترة واحدة استعمل الخانة التي بجانبها في تبويب «تذكير الطلاب». الصفر يعني أن الزر يظهر مع بداية الجلسة.</p></div>
+    <p class="hint">نص الإشعار واحد لكل الفترات.</p>
     <label class="f" for="rrT">عنوان الإشعار<input id="rrT" type="text" value="${esc(S0.title)}"></label>
     <label class="f" for="rrB">نص الإشعار <span class="hint">يمكنك استعمال: {الجلسة} اسم الجلسة · {من} وقت البداية · {إلى} وقت النهاية</span><textarea id="rrB" rows="4">${esc(S0.body)}</textarea></label>
     <p class="hint" id="rrPrev"></p><button class="btn" id="rrSave" type="button">حفظ نص الإشعار</button>
@@ -2658,6 +2674,14 @@ function rmReminderSettings(S0) {
       'المعلم لا يستطيع إرسال تذكير إلا لطلاب جلساته المسندة إليه، ولا يتجاوز الحد، لأن التحقق يتم في الخادم.'])}`, root => {
     const prev = () => { const r = D.rooms[0]; $('#rrPrev', root).textContent = 'مثال: ' + $('#rrB', root).value.replace('{الجلسة}', r?.name || 'الفترة الأولى').replace('{من}', (r?.start_time || '17:00').slice(0, 5)).replace('{إلى}', (r?.end_time || '18:00').slice(0, 5)); };
     $('#rrB', root).oninput = prev; prev();
+    $('#rrAllGo', root).onclick = async () => {
+      const b = $('#rrAllGo', root), v = rmMin($('#rrAll', root).value); if (v == null) return toast('اكتب عدد الدقائق من 0 إلى 240', true);
+      const ch = D.rooms.filter(r => (r.reminder_before_min ?? 30) !== v); if (!ch.length) return toast('كل الفترات على هذا الرقم أصلًا');
+      b.disabled = true; const { data: up, error } = await db.from('audio_rooms').update({ reminder_before_min: v }).in('id', ch.map(r => r.id)).select('id'); b.disabled = false;
+      if (error) return toast(error.message, true);
+      (up || []).forEach(x => { if (D.roomById[x.id]) D.roomById[x.id].reminder_before_min = v; }); redraw?.();
+      const miss = ch.length - (up || []).length; toast(miss ? `لم تتغير ${miss} من الفترات` : `طُبّق على كل الفترات: ${v} دقيقة`, !!miss); if (!miss) closeDrawer();
+    };
     $('#rrSave', root).onclick = async () => {
       const title = $('#rrT', root).value.trim(), body = $('#rrB', root).value.trim();
       if (!title || !body) return toast('اكتب العنوان والنص', true);
