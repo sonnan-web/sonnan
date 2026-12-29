@@ -680,8 +680,7 @@
             <textarea id="aqMsg" rows="6" style="margin-top:6px">${esc(acceptMsgOf(x, plan))}</textarea>
             <p class="hint">تُحدَّث الرسالة تلقائيًا بعد القبول بحسب حساب الطالب، إلا إذا عدّلتها هنا.</p></details>
           <button class="btn ok" type="button" id="axAccept" style="margin-top:8px">قبول وإبلاغ الطالب</button>
-          <div id="aqConfirm" hidden class="hintbox" style="margin-top:8px"></div></div>
-          <div id="aqDone" hidden style="margin-top:8px"></div></div>` : ''}
+          <div id="aqConfirm" hidden class="hintbox" style="margin-top:8px"></div></div></div>` : ''}
         ${x.status === 'accepted' ? `<div class="card c-green"><h3>مقبول</h3><div style="margin-top:6px">
           ${line('تاريخ القبول', esc(A.greg(atMakkah(x.accepted_at))))}${line('يبدأ في الخطة', x.start_date ? esc(A.hijri(x.start_date) + ' · ' + A.greg(x.start_date)) : '—')}
           ${line('الفترة', esc(ctx.D.roomById?.[x.room_id]?.name || '—'))}
@@ -693,7 +692,7 @@
             <label class="small"><input type="checkbox" id="axMail"${x.email ? ' checked' : ' disabled'}> بالبريد الإلكتروني${x.email ? ` (${esc(x.email)})` : ''}</label></div>
           <div class="row" style="justify-content:flex-start;gap:6px;flex-wrap:wrap;margin-top:8px">
             <button class="btn sm" type="button" id="axSend">إرسال الإشعار</button>
-            <button class="btn ghost sm" type="button" id="axWa">نسخ الرسالة وفتح واتساب</button></div>
+            ${x.phone ? '<button class="btn ghost sm" type="button" id="axWa">فتح واتساب</button><button class="btn ghost sm" type="button" id="axCopy">نسخ الرسالة</button>' : ''}</div>
           <p class="hint" style="margin-top:4px">يمكنك تعديل الرسالة قبل الإرسال. الإشعار والبريد يُرسلان مرة واحدة لكل طالب مقبول، والواتساب ترسله أنت من المحادثة.</p></div>` : ''}
         <div class="card c-red"><h3>القرار</h3>
           ${x.status === 'rejected' || x.status === 'ineligible' || x.status === 'withdrawn'
@@ -724,11 +723,10 @@
           if (error) return toast(arMsg(error), true);
           toast(data?.sent ? (mail ? 'أُرسل الإشعار، ويصل البريد خلال دقائق' : 'أُرسل الإشعار') : 'سبق إرسال إشعار القبول لهذا الطالب بهذه الطريقة');
         };
-        const wb = $('#axWa', root); if (wb) wb.onclick = async () => {
-          const msg = $('#axMsg', root).value.trim();
-          try { await navigator.clipboard.writeText(msg); toast('نُسخت الرسالة'); } catch (e) { /* النسخ غير متاح؛ تبقى الرسالة في المحادثة */ }
-          window.open('https://wa.me/' + encodeURIComponent(String(x.phone || '').replace(/[^\d]/g, '')) + '?text=' + encodeURIComponent(msg), '_blank', 'noopener');
-        };
+        const wb = $('#axWa', root); if (wb) {
+          wb.onclick = () => window.open('https://wa.me/' + String(x.phone).replace(/\D/g, '').replace(/^00/, '') + '?text=' + encodeURIComponent($('#axMsg', root).value.trim()), '_blank', 'noopener');
+          $('#axCopy', root).onclick = () => A.copyText($('#axMsg', root).value.trim());
+        }
         const ro = $('#axReopen', root); if (ro) ro.onclick = () => save({ status: 'new', status_note: null }, 'أُعيد الطلب إلى قيد المراجعة');
         const acc = $('#axAccept', root);
         if (acc) {
@@ -762,42 +760,20 @@
           const go = async () => {
             const inbox = ckIn.checked, mail = ckMail.checked, wa = ckWa.checked;
             try { localStorage.setItem(PREF, JSON.stringify({ inbox, mail, wa })); } catch (e) { /* التفضيل اختياري */ }
-            // نافذة الواتساب تُفتح الآن (مع الضغطة) حتى لا يمنعها المتصفح، ثم يوضع فيها الرابط بعد القبول.
-            // صفحة انتظار من المنصة لا نافذة فارغة: مانعات الإعلانات تغلق الفارغة، والمشرف يظنها خطأ فيغلقها
-            const waWin = wa ? window.open('wa-wait.html', '_blank') : null;
             $('#aqYes', root).disabled = true; $('#aqNo', root).disabled = true;
             const { data, error } = await db.rpc('admission_accept', { p_app: x.id, p_room: roomSel.value || null, p_teacher: teacherOfRoom(roomSel.value) || null, p_start: startIn.value || null });
-            if (error) { if (waWin) waWin.close(); cf.hidden = true; acc.hidden = false; return toast(arMsg(error), true); }
+            if (error) { cf.hidden = true; acc.hidden = false; return toast(arMsg(error), true); }
             const fresh = (await db.from('applications').select('*').eq('id', x.id).single()).data || { ...x, account_new: data.account_new };
             const msg = (edited ? msgIn.value : acceptMsgOf(fresh, plan)).trim();
             const res = [['ok', data.account_new ? 'قُبل الطالب وأُنشئ حسابه' : 'قُبل الطالب على حسابه السابق']];
-            const waUrl = 'https://wa.me/' + encodeURIComponent(String(x.phone || '').replace(/[^\d]/g, '')) + '?text=' + encodeURIComponent(msg);
-            let waOpened = false;
-            if (wa) {
-              navigator.clipboard?.writeText(msg).catch(() => { /* النسخ غير متاح؛ الرسالة مكتوبة في المحادثة */ });
-              if (waWin && !waWin.closed) { try { waWin.opener = null; } catch (e) { /* اختياري */ } waWin.location.href = waUrl; waOpened = true; }
-              else { const w2 = window.open(waUrl, '_blank'); if (w2) { try { w2.opener = null; } catch (e) { /* اختياري */ } waOpened = true; } }
-            }
             if (inbox || mail) {
               const { error: e2 } = await db.rpc('admission_notify', { p_app: x.id, p_inbox: inbox, p_email: mail, p_title: 'مبارك، قُبل طلبك في ' + plan, p_body: msg.replace(/^السلام عليكم[^\n]*\n/, ''), p_link: null });
               if (e2) res.push(['bad', 'تعذّر إرسال الإشعار: ' + arMsg(e2)]);
               else { if (inbox) res.push(['ok', 'أُرسل إشعار في حسابه']); if (mail) res.push(['ok', 'البريد في الطريق، يصل خلال دقائق']); }
             }
-            if (wa) res.push(['ok', waOpened ? 'فُتحت محادثة الواتساب والرسالة مكتوبة فيها' : 'تُفتح محادثة الواتساب في هذه الصفحة…']);
             if (!inbox && !mail && !wa) res.push(['warn', 'لم يُبلَّغ الطالب بعد']);
-            const accCard = acc.closest('.card');
-            roomSel.closest('.g2').hidden = true; accCard.querySelector('p.hint').hidden = true; accCard.querySelector('.hintbox')?.remove();
-            $('#aqBox', root).remove();
-            const stp = $('#axSt', root); if (stp) { stp.className = 'pill ' + APP_ST.accepted[1]; stp.textContent = APP_ST.accepted[0]; }
-            $('#axReject', root)?.closest('.card')?.remove();
-            const done = $('#aqDone', root); done.hidden = false;
-            done.innerHTML = res.map(([k, t]) => `<div style="padding:4px 0;font-weight:700;color:${k === 'ok' ? '#1f7a4d' : k === 'bad' ? '#b42318' : '#9a6a00'}">${k === 'ok' ? '✔' : '!'} ${esc(t)}</div>`).join('')
-              + `<div class="row" style="justify-content:flex-start;gap:6px;margin-top:8px;flex-wrap:wrap">${x.phone && !waOpened ? '<button class="btn ghost sm" type="button" id="aqWaAgain">نسخ الرسالة وفتح واتساب</button>' : ''}<button class="btn ghost sm" type="button" id="aqClose">إغلاق</button></div>`;
-            const again = $('#aqWaAgain', root); if (again) again.onclick = async () => { try { await navigator.clipboard.writeText(msg); toast('نُسخت الرسالة'); } catch (e) { /* اختياري */ } window.open(waUrl, '_blank', 'noopener'); };
-            $('#aqClose', root).onclick = () => A.closeDrawer();
-            toast('تم القبول');
-            // المتصفح يمنع النوافذ كلها: تُفتح المحادثة في الصفحة نفسها، وزر الرجوع يعيد المشرف إلى اللوحة
-            if (wa && !waOpened) { location.href = waUrl; return; }
+            // القبول أولًا، ثم النافذة الموحّدة نفسها التي في الإجراءات: فتح واتساب أو نسخ الرسالة
+            A.waBox({ title: 'قُبل ' + x.name, done: res, phone: x.phone, msg });
             // تحديث القائمة خلف النافذة دون إغلاقها
             if (ctx.reload) await ctx.reload();
             await applications(el, ctx);

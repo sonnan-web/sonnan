@@ -317,6 +317,25 @@
     return d;
   }
   function closeDrawer() { $('#drawer')?.remove(); $('#drawerBack')?.remove(); }
+  // نص إلى الحافظة؛ ولمتصفح يمنعها: يُحدَّد النص في العنصر ليُنسخ يدويًا
+  async function copyText(txt, el) {
+    try { await navigator.clipboard.writeText(txt); toast('نُسخت الرسالة'); return true; } catch (e) { /* البديل أدناه */ }
+    let ok = false;
+    if (el) { const r = document.createRange(), g = getSelection(); r.selectNodeContents(el); g.removeAllRanges(); g.addRange(r); try { ok = document.execCommand('copy'); } catch (e) { ok = false; } }
+    toast(ok ? 'نُسخت الرسالة' : 'تعذّر النسخ: النص محدَّد، فانسخه يدويًا', !ok); return ok;
+  }
+  // نافذة ما بعد التسجيل، واحدة في كل المنصة (الإجراءات وقبول الطلبات): ما تم، ثم الرسالة مع «فتح واتساب» و«نسخ الرسالة».
+  // o = { title, done: [['ok'|'bad'|'warn', نص]], phone, msg }
+  function waBox(o) {
+    const num = String(o.phone || '').replace(/\D/g, '').replace(/^00/, ''), C = { ok: '#1f7a4d', bad: '#b42318', warn: '#9a6a00' };
+    drawer(o.title, `<div class="stack" id="waBox">
+      ${(o.done || []).map(([k, t]) => `<div style="font-weight:700;color:${C[k]}">${k === 'ok' ? '✔' : '!'} ${esc(t)}</div>`).join('')}
+      ${num && o.msg ? `<div class="card c-green" style="padding:10px 12px"><b class="small">رسالة الواتساب</b> <span class="hint">لم تُرسل بعد، ترسلها أنت من المحادثة <span dir="ltr">+${esc(num)}</span></span>
+        <div id="waMsg" class="small" style="white-space:pre-line;margin-top:8px;padding:8px 10px;border-radius:8px;background:#f3f7f7;max-height:45vh;overflow:auto">${esc(o.msg)}</div>
+        <div class="row" style="justify-content:flex-start;gap:6px;flex-wrap:wrap;margin-top:10px"><a class="btn" id="waOpen" target="_blank" rel="noopener" href="https://wa.me/${num}?text=${encodeURIComponent(o.msg)}">فتح واتساب</a><button class="btn ghost" type="button" id="waCopy">نسخ الرسالة</button></div></div>` : ''}
+      <button class="btn ghost" type="button" id="waClose">إغلاق</button></div>`, r => {
+      $('#waClose', r).onclick = closeDrawer; const c = $('#waCopy', r); if (c) c.onclick = () => copyText(o.msg, $('#waMsg', r)); });
+  }
   document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeDrawer(); $$('.is-full').forEach(c => c.querySelector('.full-btn')?.click()); } });
 
   // تأكيد داخل الصفحة (المتصفح المضمَّن قد يمنع confirm)
@@ -1580,6 +1599,6 @@
   }
 
   window.App = { loginWhy, SUPABASE_URL, SUPABASE_KEY, setBrand, paintBrand, brandUrl: () => brandUrl, setBrandNames, brandNames: () => ({ ...brandNames }), exportXlsx, recordWidget, loadPlansFull, setupPWA, installSheet, pushSheet, enableFlow, enableBanner, enablePush, pushState, isIOS, isAndroid, isMobile, isStandalone, donut, tally, PALETTE, topIcons, refreshBell, openInbox, profileSection, ICON, db, $, $$, esc, norm, fmtNum, todayMakkah, nowMakkahHM, meetHref, dowMakkah, addDays, daysBetween, hijri, greg, dayName, DAYS, workdaysBetween,
-    STATUS, statusPill, recStatus, STU_STATUS, toast, setReadOnly, staffGate, cleanEmail, fetchAll, requireRole, guardSession, sessionExpired, passMe, homeOf, logout, dataTable, resetTables, keepPlace, fullscreenBtn, drawer, closeDrawer, confirmBox, examIntro, examGuard, rpcBeacon, logView, examBar, examSubmitCheck, examMissClear, pwaSheet: sheet, closePwaSheet: closeSheet,
+    STATUS, statusPill, recStatus, STU_STATUS, toast, setReadOnly, staffGate, cleanEmail, fetchAll, requireRole, guardSession, sessionExpired, passMe, homeOf, logout, dataTable, resetTables, keepPlace, fullscreenBtn, drawer, closeDrawer, copyText, waBox, confirmBox, examIntro, examGuard, rpcBeacon, logView, examBar, examSubmitCheck, examMissClear, pwaSheet: sheet, closePwaSheet: closeSheet,
     linkify, markStepper, wireSteppers, unionCount, planDayFor, loadTimeline, timelineRows, tlAt, tView, sepMode, measureSide, dueRange, capDue, holdOn, stageBounds, stageStatus, stagePanelHtml, daysAr, duePhrase, levelColor, levelPill, preTaskFor, preRange, preNote, oralExam, formName, studentPanel, finishDate, finishText, stumbleInfo, discRules, periodFor, periodName, ladder, ladderExample, discStatus, leaveInfo, ordinal, ACT_MSG_VARS, ACT_MSG_DEFAULT, fillActMsg, trackVisit, startTracking, autoFresh, zoneCountry, devicePlatform, BASIS, isRecitationDay, TASKS, taskName, unitOf, mainTask, groupTasks, fmtTaskVal, taskAmount, taskDetails, normWeights, taskWeight, gradeWeight, isViewOnly, gradedTasks, commitParties, commitTasks, dayDegrees, execTasks, dayExec, sessionScore, svg };
 })();

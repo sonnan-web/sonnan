@@ -21,17 +21,17 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261229b">
+<link rel="stylesheet" href="app.css?v=20261229c">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="app.js?v=20261229b"></script>
-<link rel="stylesheet" href="intro.css?v=20261229b">
-<script src="intro.js?v=20261229b"></script>
-<script src="admissions.js?v=20261229b"></script>
-<script src="repprint.js?v=20261229b"></script>
-<script src="forum.js?v=20261229b"></script>
-<script src="accounts.js?v=20261229b"></script>
-<script src="audit.js?v=20261229b"></script>
+<script src="app.js?v=20261229c"></script>
+<link rel="stylesheet" href="intro.css?v=20261229c">
+<script src="intro.js?v=20261229c"></script>
+<script src="admissions.js?v=20261229c"></script>
+<script src="repprint.js?v=20261229c"></script>
+<script src="forum.js?v=20261229c"></script>
+<script src="accounts.js?v=20261229c"></script>
+<script src="audit.js?v=20261229c"></script>
 <style>
 .plan-frame{width:100%;min-height:80vh;border:0;border-radius:12px;background:transparent}
 .cols-chart{display:flex;gap:3px;height:150px;align-items:stretch;overflow-x:auto;padding-bottom:2px}
@@ -1370,7 +1370,7 @@ SECTIONS.exams = el => {
   EX.tab = 'stages';
   if (EX.edit) { const sid = EX.edit, tab = EX.editTab || 'settings'; EX.edit = null;
     el.innerHTML = `${secHead('محرر الاختبار', 'الإعدادات والأسئلة والاستيراد من الإكسل والمعاينة', 'amber', `<button class="btn ghost sm" id="back">‹ كل الاختبارات</button>`)}
-      <iframe class="plan-frame" id="ef" src="exam.html?v=20261229b&embed=1&${String(sid).startsWith('adm:') ? (sid === 'adm:new' ? 'admission=1' : 'exam=' + encodeURIComponent(sid.slice(4))) : 'stage=' + encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
+      <iframe class="plan-frame" id="ef" src="exam.html?v=20261229c&embed=1&${String(sid).startsWith('adm:') ? (sid === 'adm:new' ? 'admission=1' : 'exam=' + encodeURIComponent(sid.slice(4))) : 'stage=' + encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#ef'), fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
     f.onload = () => { fit(); try { new ResizeObserver(fit).observe(f.contentDocument.body); } catch (e) {} };
@@ -1721,7 +1721,7 @@ function bindTell(root, s, textOf, reasonOf) {
   const sync = () => { const ms = methods(), sd = sends(), gone = ['منسحب', 'مفصول'].includes(reasonOf());
     $('#tlTw', root).hidden = !ms.length; if (!edited) T.value = sd ? textOf() : '';
     $('#tlL', root).textContent = sd ? 'الرسالة التي تصل للطالب' : 'خلاصة ' + (ms.includes('اتصال') ? 'المكالمة' : 'اللقاء');
-    $('#tlH', root).textContent = !sd ? '' : ['يمكنك تعديل النص قبل الإرسال.', ms.includes('واتساب') ? 'واتساب: تُفتح المحادثة بالرسالة بعد التسجيل، وتضغط أنت إرسال.' : '', ms.includes('بريد إلكتروني') ? 'البريد يُرسل تلقائيًا.' : '',
+    $('#tlH', root).textContent = !sd ? '' : ['يمكنك تعديل النص قبل الإرسال.', ms.includes('واتساب') ? 'واتساب: بعد التسجيل تظهر لك الرسالة مع زر فتح واتساب وزر النسخ.' : '', ms.includes('بريد إلكتروني') ? 'البريد يُرسل تلقائيًا.' : '',
       ms.includes('إشعار في المنصة') ? (gone ? 'الإشعار: يتوقف دخوله للمنصة، فلا يصله إلا إن كان مفعّلًا إشعارات الجوال، والأضمن واتساب أو البريد.' : 'الإشعار يصل في صندوق المنصة وعلى جواله إن فعّل الإشعارات.') : ''].filter(Boolean).join(' '); };
   T.addEventListener('input', () => { edited = !!T.value.trim(); });
   $$('[data-tl]', root).forEach(x => x.onchange = sync);
@@ -1733,12 +1733,12 @@ function bindTell(root, s, textOf, reasonOf) {
       if (ms.includes('إشعار في المنصة')) { ch.add('inbox'); ch.add('push'); } if (ms.includes('بريد إلكتروني')) { ch.add('email'); ch.add('inbox'); }
       if (ch.size) { try { await notify([s.user_id], 'follow_up', CLOSE_TITLE[reasonOf()] || 'رسالة من إدارة البرنامج', txt, [...ch], null, { action: caseId }); } catch (e) { err = e.message || String(e); } }
       return err; },
-    wa: () => methods().includes('واتساب') ? waLink(s.phone, T.value.trim()) : null, sent: () => methods().some(m => m === 'إشعار في المنصة' || m === 'بريد إلكتروني') };
+    wa: () => methods().includes('واتساب') && waLink(s.phone, '') ? T.value.trim() : null, sent: () => methods().some(m => m === 'إشعار في المنصة' || m === 'بريد إلكتروني') };
 }
-// فتح واتساب بعد الحفظ؛ إن منع المتصفح النافذة يظهر زر
-function openWaAfter(link) {
-  if (!link) return; const w = window.open(link, '_blank'); if (w) { try { w.opener = null; } catch (e) { } return; }
-  drawer('الرسالة جاهزة في واتساب', `<p>سُجّل الإجراء. اضغط الزر لفتح المحادثة ثم اضغط إرسال.</p><a class="btn block" id="waAft" target="_blank" rel="noopener" href="${esc(link)}">فتح واتساب</a>`, r => { $('#waAft', r).onclick = () => setTimeout(closeDrawer, 300); });
+// بعد حفظ الإجراء: مع واتساب تظهر النافذة الموحّدة (فتح واتساب أو نسخ الرسالة)، وبدونه إشعار قصير
+function afterAct(s, txt, bad, waMsg) {
+  if (waMsg) return A.waBox({ title: s.name || 'الرسالة', done: [[bad ? 'bad' : 'ok', txt]], phone: s.phone, msg: waMsg });
+  toast(txt, bad); closeDrawer();
 }
 // نافذة «اتخاذ إجراء»: الوحيدة في المنصة، تُفتح من «إجراءات المشرف»
 // ctx = { P, from, to, TR }
@@ -1778,7 +1778,6 @@ async function actionPopup(s, ctx) {
     <p class="hint" id="apXh" hidden></p>
     <label class="f" id="apCw" hidden><span id="apCl">تاريخ الإغلاق</span><input id="apC" type="date" value="${TODAY}" max="${TODAY}"></label>
     <div id="apTl" hidden>${tellHtml(s)}</div>
-    ${s.phone ? `<a class="btn ghost" id="apWa" target="_blank" rel="noopener" href="#">فتح محادثة واتساب برسالة جاهزة</a>` : ''}
     <button class="btn" id="apGo" type="button">تسجيل الإجراء</button>
     <p class="hint">يُسجَّل صفًا مستقلًا في «سجل الإجراءات». «أُغلق الإجراء» يُغلق حالة الطالب المفتوحة بالسبب الذي تختاره.</p></div>`, root => {
     let st = ST_OPEN, rs = '', edited = false, cEdited = false, msgEdited = false;
@@ -1795,7 +1794,7 @@ async function actionPopup(s, ctx) {
       $('#apRsW', root).hidden = !cl; $('#apO', root).hidden = k !== 'أخرى'; $('#apPw', root).hidden = k !== 'رد الطالب'; $('#apXw', root).hidden = !STU_APPLY[k]; $('#apXh', root).hidden = !STU_APPLY[k];
       $('#apCw', root).hidden = !cl;
       // عند الإغلاق: قسم «إبلاغ الطالب» يحل محل وسيلة التواصل والخلاصة، وما كُتب قبله ينتقل إليه
-      ['#apMw', '#apAw', '#apWa'].forEach(q => { const x = $(q, root); if (x) x.hidden = cl; }); $('#apTl', root).hidden = !k;
+      ['#apMw', '#apAw'].forEach(q => { const x = $(q, root); if (x) x.hidden = cl; }); $('#apTl', root).hidden = !k;
       if (k && !told) { told = true; const own = msgEdited && $('#apA', root).value.trim(); if (own || mPicked) tell.preset([$('#apM', root).value], own || ''); }
       tell.sync();
       $('#apCl', root).textContent = k === 'متوقف' ? 'تاريخ الإيقاف' : k === 'منسحب' ? 'تاريخ الانسحاب' : k === 'مفصول' ? 'تاريخ الفصل' : 'تاريخ الإغلاق';
@@ -1811,10 +1810,9 @@ async function actionPopup(s, ctx) {
     $$('[data-trk]', root).forEach(x => x.addEventListener('change', () => { if (!msgEdited && SENDS($('#apM', root).value)) $('#apA', root).value = msgFor(); tell.sync(); }));
     const syncMsg = () => { const m = $('#apM', root).value, a = $('#apA', root);
       $('#apAl', root).textContent = SENDS(m) ? 'الرسالة التي تصل للطالب' : 'خلاصة إجراء المشرف';
-      $('#apAh', root).textContent = SENDS(m) ? (m === 'بريد إلكتروني' ? 'تصل بالبريد وفي صندوق المنصة.' : 'تصل في صندوق المنصة وإشعار الجوال.') + ' يمكنك تعديل النص.' : '';
+      $('#apAh', root).textContent = SENDS(m) ? (m === 'بريد إلكتروني' ? 'تصل بالبريد وفي صندوق المنصة.' : 'تصل في صندوق المنصة وإشعار الجوال.') + ' يمكنك تعديل النص.' : m === 'واتساب' && s.phone ? 'بعد التسجيل تظهر لك رسالة جاهزة للطالب مع زر فتح واتساب وزر النسخ.' : '';
       if (SENDS(m) && (!a.value.trim() || !msgEdited)) a.value = msgFor(); };
-    $('#apM', root).onchange = () => { mPicked = true; syncMsg(); };
-    $('#apWa', root) && ($('#apWa', root).onclick = e => { e.preventDefault(); const l = waLink(s.phone, msgFor()); if (l) window.open(l, '_blank', 'noopener'); $('#apM', root).value = 'واتساب'; });
+    $('#apM', root).onchange = () => { mPicked = true; syncMsg(); }; syncMsg();
     // يتعطّل الزر أثناء الحفظ كي لا تُسجِّل الضغطة المزدوجة الإجراء مرتين
     $('#apGo', root).onclick = async () => { const gb = $('#apGo', root); if (gb.disabled) return; const gt = gb.textContent; gb.disabled = true; gb.textContent = 'جارٍ التسجيل…'; try { await apSave(); } finally { if (gb.isConnected) { gb.disabled = false; gb.textContent = gt; } } };
     const apSave = async () => {
@@ -1837,10 +1835,11 @@ async function actionPopup(s, ctx) {
       // يُسجَّل المستوى المستحق كي لا يُستحق مرة ثانية في المدة نفسها
       for (const d of dues.filter(d => trk.includes(d.key) && d.pend)) await db.from('discipline_events').insert({ student_id: s.id, plan_id: P.id, kind: d.pend.kind, level: d.pend.level, label: d.pend.label, track: d.key, seq: d.pend.seq, event_date: date, reason: reasonV, details: { stumble_dates: d.dates, from, to, action: caseId }, created_by: me.id });
       let nErr = null;
-      const sent = cr ? tell.sent() : SENDS(method), wa = cr ? tell.wa() : null;
+      const sent = cr ? tell.sent() : SENDS(method), wa = cr ? tell.wa() : method === 'واتساب' && waLink(s.phone, '') ? msgFor() : null;
       if (cr) nErr = await tell.send(caseId);
       else if (SENDS(method)) { try { await notify([s.user_id], 'follow_up', 'رسالة من إدارة البرنامج', $('#apA', root).value.trim(), method === 'بريد إلكتروني' ? ['email', 'inbox'] : ['inbox', 'push'], null, { action: caseId }); } catch (e) { nErr = e.message || String(e); } }
-      toast(nErr ? 'سُجّل الإجراء لكن تعذّر إرسال الإشعار: ' + nErr : STU_APPLY[cr] ? 'سُجّل الإجراء وطُبّقت الحالة على الطالب' + (sent ? '، وأُرسلت له الرسالة' : '') : sent ? 'سُجّل الإجراء وأُرسلت الرسالة للطالب' : 'سُجّل الإجراء', !!nErr); closeDrawer(); openWaAfter(wa); D.tracks = null; if (STU_APPLY[cr]) await loadCore(); route();
+      const dn = nErr ? 'سُجّل الإجراء لكن تعذّر إرسال الإشعار: ' + nErr : STU_APPLY[cr] ? 'سُجّل الإجراء وطُبّقت الحالة على الطالب' + (sent ? '، وأُرسلت له الرسالة' : '') : sent ? 'سُجّل الإجراء وأُرسلت الرسالة للطالب' : 'سُجّل الإجراء';
+      afterAct(s, dn, !!nErr, wa); D.tracks = null; if (STU_APPLY[cr]) await loadCore(); route();
     };
   });
 }
@@ -2128,8 +2127,8 @@ async function caseDrawer(c, step) {
     contact: `${methodSeg}
       <label class="f" style="margin-top:8px"><span id="cMsgL">الرسالة</span><textarea id="cMsg" rows="${log.length ? 3 : 5}">${esc(log.length ? followTpl(s) : msgTpl(s, f.reason))}</textarea></label>
       <label class="f" id="cRepW" hidden>رد الطالب في ${'المكالمة'} <span class="hint">إن رد</span><textarea id="cRep" rows="2"></textarea></label>
-      <button class="btn block" id="cGo" type="button">فتح واتساب وتسجيل التواصل</button>
-      <p class="hint" id="cHint" style="margin-top:4px">يُفتح واتساب برسالة جاهزة لرقم الطالب، ويُسجَّل التواصل، وتصير الحالة «بانتظار رد الطالب».</p>`,
+      <button class="btn block" id="cGo" type="button">تسجيل التواصل</button>
+      <p class="hint" id="cHint" style="margin-top:4px">يُسجَّل التواصل وتصير الحالة «بانتظار رد الطالب»، ثم تظهر الرسالة مع زر فتح واتساب وزر النسخ.</p>`,
     close: `<div class="seg" id="co">${CLOSE_OUT.map(([k, l]) => `<button type="button" data-co="${k}" aria-pressed="false">${l}</button>`).join('')}</div>
       <p class="hint" id="coH" style="margin-top:6px">اختر سبب الإغلاق. تصير حالة الإجراء «أُغلق الإجراء».</p>
       <p class="small" id="coRep" hidden style="background:#f3f7f7;border-radius:8px;padding:6px 8px">رد الطالب مسجّل في التواصل ${repK}${hasRep ? ` (${A.greg(log[repK - 1].contact_date)})` : ''}، فتُغلق الحالة به.</p>
@@ -2153,7 +2152,7 @@ async function caseDrawer(c, step) {
     const after = async () => { if (current === 'actions') route(); };
     // تواصل جديد
     let method = METHODS[0];
-    const hint = { 'واتساب': ['فتح واتساب وتسجيل التواصل', 'يُفتح واتساب برسالة جاهزة لرقم الطالب، ويُسجَّل التواصل، وتصير الحالة «بانتظار رد الطالب».', 'الرسالة'],
+    const hint = { 'واتساب': ['تسجيل التواصل', 'يُسجَّل التواصل وتصير الحالة «بانتظار رد الطالب»، ثم تظهر الرسالة مع زر فتح واتساب وزر النسخ.', 'الرسالة'],
       'إشعار في المنصة': ['إرسال الإشعار وتسجيله', 'يصل للطالب في صندوق المنصة وعلى جواله إن فعّل الإشعارات، وتصير الحالة «بانتظار رد الطالب».', 'الرسالة'],
       'بريد إلكتروني': ['إرسال البريد وتسجيله', 'يُضاف للبريد في قائمة الإرسال (يحتاج ربط مزوّد بريد بالمنصة)، وتصير الحالة «بانتظار رد الطالب».', 'الرسالة'],
       'اتصال': ['تسجيل الاتصال', 'اكتب خلاصة المكالمة، ورد الطالب فيها إن رد.', 'خلاصة المكالمة'],
@@ -2171,7 +2170,7 @@ async function caseDrawer(c, step) {
     $('#cGo', root) && ($('#cGo', root).onclick = async () => {
       const b = $('#cGo', root); if (b.disabled) return;
       const msg = $('#cMsg', root).value.trim(), rep = live(method) ? $('#cRep', root).value.trim() : ''; if (!msg) return toast(live(method) ? 'اكتب خلاصة ' + (method === 'لقاء' ? 'اللقاء' : 'المكالمة') : 'اكتب الرسالة', true);
-      if (method === 'واتساب') { const l = waLink(s.phone, msg); if (!l) return toast('لا يوجد رقم جوال للطالب', true); window.open(l, '_blank', 'noopener'); }
+      if (method === 'واتساب' && !waLink(s.phone, '')) return toast('لا يوجد رقم جوال للطالب', true);
       b.disabled = true;
       try {
         if (method === 'إشعار في المنصة' || method === 'بريد إلكتروني') { if (!s.user_id) throw new Error('لا يوجد حساب للطالب'); await notify([s.user_id], 'follow_up', 'رسالة من إدارة البرنامج', msg, method === 'بريد إلكتروني' ? ['email', 'inbox'] : ['inbox', 'push'], null, { action: f.id }); }
@@ -2179,7 +2178,8 @@ async function caseDrawer(c, step) {
         const { error } = await db.from('follow_up_contacts').insert({ action_id: f.id, method, summary: msg, reply: rep || null, status: nst, created_by: me.id }); if (error) throw error;
         await db.from('follow_up_actions').update({ status: nst }).eq('id', f.id); f.status = nst;
       } catch (e) { b.disabled = false; return toast(e.message || String(e), true); }
-      toast('سُجّل التواصل'); caseDrawer({ ...c, f }); after();
+      if (method === 'واتساب') afterAct(s, 'سُجّل التواصل', false, msg); else { toast('سُجّل التواصل'); caseDrawer({ ...c, f }); }
+      after();
     });
     // إغلاق الحالة: اختيار النتيجة ثم خاناتها ثم التأكيد
     let out = null;
@@ -2221,7 +2221,7 @@ async function caseDrawer(c, step) {
         const { error } = await db.from('follow_up_actions').update({ ...upd, outcome: out === 'رد الطالب' ? null : (note || null), closed_at: closedAtOf(date) }).eq('id', f.id); if (error) throw error;
       } catch (e) { b.disabled = false; return toast(e.message || String(e), true); }
       const nErr = await tell.send(f.id), wa = tell.wa();
-      toast(nErr ? 'أُغلق الإجراء لكن تعذّر إرسال الرسالة: ' + nErr : 'أُغلق الإجراء: ' + out + (tell.sent() ? '، وأُرسلت الرسالة للطالب' : ''), !!nErr); closeDrawer(); openWaAfter(wa); await loadCore(); route();
+      afterAct(s, nErr ? 'أُغلق الإجراء لكن تعذّر إرسال الرسالة: ' + nErr : 'أُغلق الإجراء: ' + out + (tell.sent() ? '، وأُرسلت الرسالة للطالب' : ''), !!nErr, wa); await loadCore(); route();
     });
     $('#reopen', root) && ($('#reopen', root).onclick = async () => { await db.from('follow_up_actions').update({ status: ST_OPEN, close_reason: null, closed_at: null }).eq('id', f.id); f.status = ST_OPEN; f.close_reason = null; f.closed_at = null; caseDrawer({ ...c, f }); route(); });
   });
@@ -2251,7 +2251,7 @@ SECTIONS.plans = async el => {
   const edit = SECTIONS.plans.edit, tab = SECTIONS.plans.tab; SECTIONS.plans.edit = null; SECTIONS.plans.tab = null;
   if (edit) {
     el.innerHTML = `${secHead(edit === 'new' ? 'خطة جديدة' : tab === 'assign' ? 'إضافة طلاب للخطة' : 'تعديل الخطة', 'التعديلات لا تؤثر على ما رُصد سابقًا', 'gold', `<button class="btn ghost sm" id="back">رجوع لقائمة الخطط</button>`)}
-      <iframe class="plan-frame" id="pf" src="plans.html?v=20261229b&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
+      <iframe class="plan-frame" id="pf" src="plans.html?v=20261229c&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#pf');
     const fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
