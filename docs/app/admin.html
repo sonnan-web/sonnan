@@ -21,17 +21,17 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261229j">
+<link rel="stylesheet" href="app.css?v=20261229k">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="app.js?v=20261229j"></script>
-<link rel="stylesheet" href="intro.css?v=20261229j">
-<script src="intro.js?v=20261229j"></script>
-<script src="admissions.js?v=20261229j"></script>
-<script src="repprint.js?v=20261229j"></script>
-<script src="forum.js?v=20261229j"></script>
-<script src="accounts.js?v=20261229j"></script>
-<script src="audit.js?v=20261229j"></script>
+<script src="app.js?v=20261229k"></script>
+<link rel="stylesheet" href="intro.css?v=20261229k">
+<script src="intro.js?v=20261229k"></script>
+<script src="admissions.js?v=20261229k"></script>
+<script src="repprint.js?v=20261229k"></script>
+<script src="forum.js?v=20261229k"></script>
+<script src="accounts.js?v=20261229k"></script>
+<script src="audit.js?v=20261229k"></script>
 <style>
 .plan-frame{width:100%;min-height:80vh;border:0;border-radius:12px;background:transparent}
 .cols-chart{display:flex;gap:3px;height:150px;align-items:stretch;overflow-x:auto;padding-bottom:2px}
@@ -323,6 +323,7 @@ SECTIONS.home = async el => {
     ${(() => { const nr = act.filter(s => !D.roomOfStudent[s.id]); return nr.length ? `<div class="card c-red hx-card" style="margin-bottom:10px"><div class="head"><h3>منتظمون بلا فترة</h3><span class="pill bad">${fmtNum(nr.length)}</span><span class="hint">لا تظهر لهم جلسة تسميع حتى تُسند لهم فترة</span></div>
       <div class="tbl-wrap" style="max-height:260px"><table><thead><tr><th>الطالب</th><th>الخطة</th><th>المعلم</th><th>التحق في</th><th>الناقص</th></tr></thead><tbody>
       ${nr.map(s => `<tr class="click" data-stu="${s.id}"><td>${esc(s.name)}</td><td>${esc(s.planObj?.name || '—')}</td><td>${s.teacher_id ? esc(s.teacher) : '<span class="pill bad">بلا معلم</span>'}</td><td>${s.join_date ? A.greg(s.join_date) : '—'}</td><td>${['فترة', !s.assign && 'خطة', !s.teacher_id && 'معلم'].filter(Boolean).map(x => `<span class="pill warn">${x}</span>`).join(' ')}</td></tr>`).join('')}</tbody></table></div></div>` : ''; })()}
+    ${canSee('actions') ? '<div class="card c-orange" style="margin-bottom:10px"><div class="head"><h3>المتعثرون بالأيام المتتالية</h3><a href="#actions" class="small">إجراءات المشرف</a></div><div id="hmDays"><div class="loading">جارٍ حساب أيام الخطط…</div></div></div>' : ''}
     <div class="grid">
       <div class="card c-red span6"><div class="head"><h3>المتعثرون هذه المدة</h3><a href="#actions" class="small">إجراءات المشرف</a> <span class="pill bad">${stale.length}</span></div><div id="hmStale"></div></div>
       <div class="card c-orange span6"><div class="head"><h3>إجراءات المشرف</h3><a href="#actions" class="small">فتح الإجراءات</a></div><div id="hmAct"></div></div>
@@ -358,6 +359,15 @@ SECTIONS.home = async el => {
       ${rows.map(x => `<tr class="click" data-stu="${x.s.id}"><td>${esc(x.s.name)}</td><td>${esc(x.s.teacher)}</td><td class="num">${x.sb.inWin}</td><td><span class="pill ${x.sb.sev >= 3 ? 'bad' : 'warn'}">${x.sb.label}</span></td><td>${x.l ? A.greg(x.l) : 'لا يوجد'}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">لا يوجد</td></tr>'}</tbody></table></div>`;
     $$('[data-sk]', box).forEach(th => th.onclick = () => { const k = th.dataset.sk; if (HOME.sort === k) HOME.dir = -HOME.dir; else { HOME.sort = k; HOME.dir = ['name', 'teacher'].includes(k) ? 1 : -1; } drawStale(); });
     $$('[data-stu]', box).forEach(tr => tr.onclick = () => studentFile(tr.dataset.stu)); };
+  // من تعثر في آخر يومين و4 و7 أيام من الأيام الفعلية لكل خطة، حتى أمس. الضغط يفتح أسماءهم في «متعثرو الأيام»
+  const drawDays = async () => { if (!$('#hmDays', el)) return; let ds; try { ds = await loadDayStates(); } catch (e) { const b = $('#hmDays', el); if (b) b.innerHTML = '<div class="hint">تعذّر حساب الأيام الآن. حدّث الصفحة.</div>'; return; }
+    const box = $('#hmDays', el); if (!box) return;
+    const DX = acDays({ ds, tr: TR }), NS = [2, 4, 7], nm = n => n === 2 ? 'آخر يومين' : `آخر ${n} أيام`, rows = D.plans.filter(p => act.some(s => s.assign?.plan_id === p.id)).map(p => ({ p, days: DX.planDays(p), c: NS.map(n => DX.stuck(p, n).length) }));
+    const md = ds => `من ${acDay(ds[0])} إلى ${acDay(ds[ds.length - 1])}`;
+    box.innerHTML = `<div class="rm-stats">${NS.map((n, i) => `<button type="button" class="rm-stat ${i ? 'r' : 'a'}" data-hn="${n}"><b>${fmtNum(rows.reduce((a, r) => a + r.c[i], 0))}</b><span>تعثروا ${nm(n)}${i ? ' كلها' : ' معًا'}</span></button>`).join('')}</div>
+      <div class="tbl-wrap"><table><thead><tr><th>الخطة</th>${NS.map(n => `<th>${nm(n)}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr><td><b>${esc(r.p.name)}</b></td>${NS.map((n, i) => r.days.length < n ? '<td class="hint">لم تمضِ بعد</td>' : `<td><button type="button" class="btn ghost sm" data-hn="${n}" data-hp="${r.p.id}"${r.c[i] ? '' : ' disabled'}>${fmtNum(r.c[i])}</button><div class="hint" style="white-space:normal;min-width:86px">${md(r.days.slice(-n))}</div></td>`).join('')}</tr>`).join('') || '<tr><td colspan="4" class="muted">لا توجد خطة فيها طلاب</td></tr>'}</tbody></table></div>
+      <p class="hint" style="margin:8px 0 0">الأيام هنا هي الأيام الفعلية في جدول كل خطة: لا تُعد أيام راحتها ولا الإجازات، واليوم لا يُحسب لأنه لم ينتهِ. ومن تعثر 7 أيام يُعد أيضًا مع 4 أيام ومع يومين.</p>`;
+    $$('[data-hn]', box).forEach(b => b.onclick = () => { acQuick(b.dataset.hn); AC.ha = false; AC.plan = b.dataset.hp || ''; AC.all = !b.dataset.hp; AC.tab = b.dataset.hp ? 'days' : 'stuck'; location.hash = 'actions'; }); };
   // بطاقة الإجراءات: الحالات المفتوحة بحالتها، والمتأخرة، والمتعثرون بلا إجراء، ومستحقو المستويات
   const drawAct = () => { const box = $('#hmAct', el); if (!box) return; const oc = openCases || [];
     const byStatus = {}; oc.forEach(f => byStatus[f.status || 'مفتوحة'] = (byStatus[f.status || 'مفتوحة'] || 0) + 1);
@@ -378,7 +388,7 @@ SECTIONS.home = async el => {
     const tA = D.teachers.filter(t => !t.is_archived).map(t => ({ t, n: rs.filter(r => r.teacher_id === t.id).length, stu: D.students.filter(s => s.teacher_id === t.id && s.status === 'active').length })).sort((a, b) => b.n - a.n);
     box.innerHTML = `<p class="hint" style="margin:0 0 6px">${A.greg(d)} · ${A.dayName(d)} · ${fmtNum(rs.length)} رصد</p>${bars(tA.map(x => [x.t.name + ' (' + x.stu + ' طالب)', x.n]), 'var(--blue)', v => fmtNum(v) + ' رصد')}`;
     $$('[data-td]', el).forEach(b => b.onclick = () => { HOME.tday = b.dataset.td; drawTeach(); }); };
-  drawTop(); drawStale(); drawAct(); drawTeach();
+  drawTop(); drawStale(); drawAct(); drawTeach(); drawDays();
   $$('[data-stu]', el).forEach(tr => tr.onclick = () => studentFile(tr.dataset.stu));
   homeExams($('#homeEx')).catch(e => { const b = $('#homeEx'); if (b) b.innerHTML = `<div class="card"><p class="hint">تعذّر تحميل الاختبارات: ${esc(e.message)}</p></div>`; });
 };
@@ -1375,7 +1385,7 @@ SECTIONS.exams = el => {
   EX.tab = 'stages';
   if (EX.edit) { const sid = EX.edit, tab = EX.editTab || 'settings'; EX.edit = null;
     el.innerHTML = `${secHead('محرر الاختبار', 'الإعدادات والأسئلة والاستيراد من الإكسل والمعاينة', 'amber', `<button class="btn ghost sm" id="back">‹ كل الاختبارات</button>`)}
-      <iframe class="plan-frame" id="ef" src="exam.html?v=20261229j&embed=1&${String(sid).startsWith('adm:') ? (sid === 'adm:new' ? 'admission=1' : 'exam=' + encodeURIComponent(sid.slice(4))) : 'stage=' + encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
+      <iframe class="plan-frame" id="ef" src="exam.html?v=20261229k&embed=1&${String(sid).startsWith('adm:') ? (sid === 'adm:new' ? 'admission=1' : 'exam=' + encodeURIComponent(sid.slice(4))) : 'stage=' + encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#ef'), fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
     f.onload = () => { fit(); try { new ResizeObserver(fit).observe(f.contentDocument.body); } catch (e) {} };
@@ -1870,28 +1880,30 @@ async function actionPopup(s, ctx) {
   if (!s) return;
   const P = ctx?.P || s.planObj, TR = ctx?.TR || await loadTracks(), R = P ? A.discRules(P) : { tracks: [] };
   const per0 = P ? A.periodFor(R, refStartOf(P), TODAY, 0) : { from: TODAY, to: TODAY };
-  const from = ctx?.from || per0.from, to = ctx?.to || per0.to;
+  const from = ctx?.from || per0.from, to = ctx?.to || per0.to, dy = ctx?.days || null, shTo = dy && to > dy.YD ? dy.YD : to;
   const dues = R.tracks.map(t => dueFor(s, P, TR, from, to, t.key)).filter(Boolean);
   const last = lastActionOf(s.id), lastD = last ? (last.contact_date || last.created_at || '').slice(0, 10) : null;
   const { data: open } = await db.from('follow_up_actions').select('*').eq('student_id', s.id).is('closed_at', null).order('case_date', { ascending: false }).limit(1);
   const cur = (open || [])[0];
   const lv = P && s.assign ? A.leaveInfo(s.assign, P, { from, to }) : null;
   // الفترة في السبب تنتهي بيوم الإجراء (اليوم)، لا بنهاية الفترة
-  const rTo = to > TODAY ? TODAY : to, rng = from >= rTo ? A.greg(from) : `من ${A.greg(from)} إلى ${A.greg(rTo)}`;
+  const rTo = shTo > TODAY ? TODAY : shTo, rng = from >= rTo ? A.greg(from) : `من ${A.greg(from)} إلى ${A.greg(rTo)}`;
   const reasonOf = keys => {
-    const parts = dues.filter(d => keys.includes(d.key)).map(d => {
+    const parts = dues.filter(d => keys.includes(d.key) && (!dy || d.n)).map(d => {
       const fresh = lastD ? d.dates.filter(x => x > lastD).length : null;
       return `تعثر ${daysTxt(d.n)} في ${d.label}${fresh != null && fresh < d.n ? (fresh ? ` (منها ${daysTxt(fresh)} بعد آخر إجراء ${A.greg(lastD)})` : ` (لا جديد بعد آخر إجراء ${A.greg(lastD)})`) : ''}${d.pend ? ` · المستحق: ${d.pend.label}` : ''}`; });
-    return ([...parts, ...(ctx?.xl?.[s.id] ? [`تجاوز مهلة الاختبار بـ${dlDaysJ(ctx.xl[s.id].late_days)}`] : [])].join('، ') || 'لا تعثر في الأيام المختارة') + ` · ${rng}${lv?.over ? ` · تجاوز حد الاستئذان بـ${lv.over}` : ''}`;
+    return acDayReason(dy, dues, keys) + ([...parts, ...(ctx?.xl?.[s.id] ? [`تجاوز مهلة الاختبار بـ${dlDaysJ(ctx.xl[s.id].late_days)}`] : [])].join('، ') || 'لا تعثر في الأيام المختارة') + ` · ${rng}${lv?.over ? ` · تجاوز حد الاستئذان بـ${lv.over}` : ''}`;
   };
   const defKeys = dues.filter(d => d.n).map(d => d.key); if (!defKeys.length && dues[0]) defKeys.push(dues[0].key);
   drawer('اتخاذ إجراء: ' + s.name, `<div class="stack">
     <div class="card" style="padding:8px 12px"><b>${esc(s.name)}</b><div class="hint">${esc(s.teacher)} · ${esc(s.plan)}${s.phone ? ` · <span dir="ltr">${esc(s.phone)}</span>` : ''}</div>
       ${last ? `<div class="hint">آخر إجراء: ${A.greg(lastD)} · ${esc(stTxt(last))}</div>` : ''}${cur ? `<div class="hint">له حالة مفتوحة منذ ${A.greg(cur.case_date)}، فيُضاف هذا الإجراء إليها.</div>` : ''}</div>
+    ${dy?.back ? `<div class="hintbox" style="border-color:var(--green)"><b>انتظم بعد هذه الأيام منذ ${daysShort(dy.back)}.</b> لذلك جُهّزت له رسالة شكر وتذكير بدل رسالة التعثر.</div>` : ''}
     ${dues.length ? `<div><b class="small">الإجراء بسبب</b><div class="chips" style="margin-top:6px">${dues.map(d => `<label><input type="checkbox" data-trk="${d.key}"${defKeys.includes(d.key) ? ' checked' : ''}> ${esc(d.label)} <span class="hint">(${d.n} تعثر)</span></label>`).join('')}</div></div>` : ''}
     <label class="f">السبب<textarea id="apR" rows="2">${esc(reasonOf(defKeys))}</textarea></label>
-    <p class="hint" style="margin-top:-6px">يُكتب تلقائيًا: أيام التعثر في الأيام المختارة (${esc(rng)}) لكل مسار اخترته، والمستحق من سُلّم الخطة في «نظام الانضباط». المستوى الذي سبق اتخاذ إجراء له لا يتكرر، ويُذكر ما استجد بعد آخر إجراء. يمكنك تعديله.</p>
+    <p class="hint" style="margin-top:-6px">يُكتب تلقائيًا: ${dy ? `الأيام التي اخترتها، ومجموع التعثر في مدة الخطة (${esc(rng)})` : `أيام التعثر في الأيام المختارة (${esc(rng)})`} لكل مسار اخترته، والمستحق من سُلّم الخطة في «نظام الانضباط». المستوى الذي سبق اتخاذ إجراء له لا يتكرر، ويُذكر ما استجد بعد آخر إجراء. يمكنك تعديله.</p>
     <div class="g2"><label class="f" id="apMw">كيف تم التواصل<select id="apM">${METHODS.map(m => opt(m, m)).join('')}</select></label><label class="f">تاريخ الإجراء<input id="apD" type="date" value="${TODAY}"></label></div>
+    ${dy ? `<div id="apKw"><b class="small">نوع الرسالة</b><div class="seg" style="margin-top:6px"><button type="button" data-mk="0" aria-pressed="${!dy.back}">رسالة تعثر</button><button type="button" data-mk="1" aria-pressed="${!!dy.back}">شكر وتذكير</button></div></div>` : ''}
     <label class="f" id="apAw"><span id="apAl">خلاصة إجراء المشرف</span><textarea id="apA" rows="3" placeholder="مثال: أرسلت له رسالة أسأله عن سبب الانقطاع"></textarea><span class="hint" id="apAh"></span></label>
     <div><b class="small">حالة الإجراء</b><div class="seg" style="margin-top:6px;flex-wrap:wrap">${[ST_OPEN, ST_CLOSED].map((k, i) => `<button type="button" data-st="${k}" aria-pressed="${i === 0}">${k}</button>`).join('')}</div>
       <div id="apRsW" hidden style="margin-top:8px"><b class="small">سبب الإغلاق</b><div class="seg" style="margin-top:6px;flex-wrap:wrap">${CLOSE_REASONS.map(k => `<button type="button" data-rs="${k}">${k}</button>`).join('')}</div>
@@ -1910,7 +1922,8 @@ async function actionPopup(s, ctx) {
     const keys = () => $$('[data-trk]:checked', root).map(x => x.dataset.trk);
     $('#apR', root).oninput = () => edited = true;
     $$('[data-trk]', root).forEach(x => x.onchange = () => { if (!edited) $('#apR', root).value = reasonOf(keys()); });
-    const tell = bindTell(root, s, () => closeMsg(rs, actMsgVals(s, P, dues, keys(), from, to), !!stumbleSentence(dues, keys()), $('#apC', root).value || TODAY, P?.discipline_rules?.msg_template, P?.id), () => rs);
+    let back = !!dy?.back; const tplNow = () => back ? BACK_MSG : P?.discipline_rules?.msg_template, valsNow = () => acDayVals(actMsgVals(s, P, dues, keys(), from, shTo), dy, dues, keys());
+    const tell = bindTell(root, s, () => closeMsg(rs, valsNow(), !!stumbleSentence(dues, keys()), $('#apC', root).value || TODAY, tplNow(), P?.id), () => rs);
     let mPicked = false, told = false;
     const XH = { 'متوقف': 'يتوقف الطالب مؤقتًا من هذا التاريخ: لا يُحسب عليه تعثر ولا واجبات، ويبقى حسابه ومقعده في فترته وسجلاته. وحين يعود تعيده للانتظام من ملفه.', 'منسحب': 'تُنهى خطته ويُحفظ ملخصها، ويُزال من الغرف، ويُمنع دخوله، وتبقى سجلاته.', 'مفصول': 'تُنهى خطته ويُحفظ ملخصها، ويُزال من الغرف، ويُمنع دخوله، وتبقى سجلاته.' };
     // الخانات حسب السبب: رد الطالب نصه، و«أخرى» نصها، ومتوقف ومنسحب ومفصول سبب القرار
@@ -1929,12 +1942,13 @@ async function actionPopup(s, ctx) {
     // إشعار المنصة والبريد: نص الرسالة هو ما يصل للطالب، ويُملأ بنص جاهز يمكن تعديله
     const SENDS = m => m === 'إشعار في المنصة' || m === 'بريد إلكتروني';
     // الرسالة من قالب الخطة («نظام الانضباط»)، والفترة تنتهي بيوم الإجراء
-    const msgFor = () => A.fillActMsg(P?.discipline_rules?.msg_template, actMsgVals(s, P, dues, keys(), from, to));
+    const msgFor = () => A.fillActMsg(tplNow(), valsNow());
+    $$('[data-mk]', root).forEach(b => b.onclick = () => { back = b.dataset.mk === '1'; $$('[data-mk]', root).forEach(x => x.setAttribute('aria-pressed', x === b)); if (SENDS($('#apM', root).value)) { $('#apA', root).value = msgFor(); msgEdited = false; } tell.sync(); });
     $('#apA', root).addEventListener('input', () => msgEdited = true);
     $$('[data-trk]', root).forEach(x => x.addEventListener('change', () => { if (!msgEdited && SENDS($('#apM', root).value)) $('#apA', root).value = msgFor(); tell.sync(); }));
     const syncMsg = () => { const m = $('#apM', root).value, a = $('#apA', root);
       $('#apAl', root).textContent = SENDS(m) ? 'الرسالة التي تصل للطالب' : 'خلاصة إجراء المشرف';
-      $('#apAh', root).textContent = SENDS(m) ? (m === 'بريد إلكتروني' ? 'تصل بالبريد وفي صندوق المنصة.' : 'تصل في صندوق المنصة وإشعار الجوال.') + ' يمكنك تعديل النص.' : m === 'واتساب' && s.phone ? 'بعد التسجيل تظهر لك رسالة جاهزة للطالب مع زر فتح واتساب وزر النسخ.' : '';
+      a.rows = SENDS(m) ? 9 : 3; $('#apAh', root).textContent = SENDS(m) ? (m === 'بريد إلكتروني' ? 'تصل بالبريد وفي صندوق المنصة.' : 'تصل في صندوق المنصة وإشعار الجوال.') + ' يمكنك تعديل النص.' : m === 'واتساب' && s.phone ? 'بعد التسجيل تظهر لك رسالة جاهزة للطالب مع زر فتح واتساب وزر النسخ.' : '';
       if (SENDS(m) && (!a.value.trim() || !msgEdited)) a.value = msgFor(); };
     $('#apM', root).onchange = () => { mPicked = true; syncMsg(); }; syncMsg();
     // يتعطّل الزر أثناء الحفظ كي لا تُسجِّل الضغطة المزدوجة الإجراء مرتين
@@ -1957,7 +1971,7 @@ async function actionPopup(s, ctx) {
       const { error } = await db.from('follow_up_contacts').insert({ action_id: caseId, contact_date: date, method, summary: summary || null, reply: reply || null, status, close_reason: cr, reason: reasonV || null, tracks: trk.length ? trk : null, created_by: me.id }); if (error) return toast(error.message, true);
       await db.from('follow_up_actions').update({ status, close_reason: cr, ...(closes ? { closed_at: closedAtOf(cDate), outcome: other || decision || summary || null } : {}) }).eq('id', caseId);
       // يُسجَّل المستوى المستحق كي لا يُستحق مرة ثانية في المدة نفسها
-      for (const d of dues.filter(d => trk.includes(d.key) && d.pend)) await db.from('discipline_events').insert({ student_id: s.id, plan_id: P.id, kind: d.pend.kind, level: d.pend.level, label: d.pend.label, track: d.key, seq: d.pend.seq, event_date: date, reason: reasonV, details: { stumble_dates: d.dates, from, to, action: caseId }, created_by: me.id });
+      for (const d of dues.filter(d => trk.includes(d.key) && d.pend)) await db.from('discipline_events').insert({ student_id: s.id, plan_id: P.id, kind: d.pend.kind, level: d.pend.level, label: d.pend.label, track: d.key, seq: d.pend.seq, event_date: dy && date > to ? to : date, reason: reasonV, details: { stumble_dates: d.dates, from, to, action: caseId }, created_by: me.id });
       let nErr = null;
       const sent = cr ? tell.sent() : SENDS(method), wa = cr ? tell.wa() : method === 'واتساب' && waLink(s.phone, '') ? msgFor() : null;
       if (cr) nErr = await tell.send(caseId);
@@ -1969,25 +1983,26 @@ async function actionPopup(s, ctx) {
 }
 // ============ إجراءات المشرف ============
 // المتعثرون (يكتشفهم النظام)، وحالات المتابعة بسجل تواصل لكل حالة، وسجل كل الإشعارات والرسائل
-const AC = { tab: 'stuck', plan: '', off: 0, from: '', to: '', q: '', teacher: '', lvl: null, lv: '', xl: false, stF: '', status: '', lq: '', sel: new Set() };
+const AC_TABS = [['stuck', 'الطلاب والإجراء'], ['days', 'متعثرو الأيام'], ['log', 'سجل الإجراءات']];
+const AC = { tab: 'stuck', plan: '', off: 0, from: '', to: '', q: '', teacher: '', lvl: null, lv: '', xl: false, stF: '', status: '', lq: '', sel: new Set(), all: false, dq: '2', da: '', db: '', how: 'all', dn: 2, hb: false, ha: true, dlv: '' };
 const CASE_ST = { 'بانتظار رد الطالب': 'info', 'إبلاغ دون انتظار رد': 'plain', 'رد الطالب': 'ok', 'لم يتم التجاوب': 'bad', 'متوقف': 'warn', 'منسحب': 'plain', 'مفصول': 'bad', 'أخرى': 'plain' };
 const OPEN_ST = ['مفتوحة', 'بانتظار رد الطالب'];
 const METHODS = ['واتساب', 'إشعار في المنصة', 'بريد إلكتروني', 'اتصال', 'لقاء'];
 const waLink = (phone, text) => { const d = String(phone || '').replace(/\D/g, '').replace(/^00/, ''); return d ? `https://wa.me/${d}?text=${encodeURIComponent(text)}` : null; };
 const msgTpl = (s, reason) => `السلام عليكم ورحمة الله ${s.name.split(' ')[0]}،\nلاحظنا ${reason || 'تأخرًا في برنامجك'}. نسأل الله أن يعينك ويبارك في وقتك.\nما الذي يعيقك؟ نحن هنا لمساعدتك حتى تواصل بإذن الله.\nإدارة برنامج ${s.plan !== '—' ? s.plan : 'السنة'}`;
 async function actionsData() {
-  const [fa, fc, pc, tr, pe, dl] = await Promise.all([
+  const [fa, fc, pc, tr, pe, dl, ds] = await Promise.all([
     fetchAll(() => db.from('follow_up_actions').select('*').order('case_date', { ascending: false }).order('id')),
     fetchAll(() => db.from('follow_up_contacts').select('*').order('created_at', { ascending: false }).order('id')),
     loadMetrics(true), loadTracks(true),
     fetchAll(() => db.from('plan_assignments').select('student_id, plan_id, ended_at').not('ended_at', 'is', null).order('ended_at').order('id')),
-    dlLoad()
+    dlLoad(), loadDayStates(true).catch(e => { console.error(e); return {}; })
   ]);
   // من تجاوز مهلة اختباره، وإعداد الاختبار يُظهره هنا
   const xl = {}; Object.values(dl).forEach(x => { if (x.state === 'late' && x.in_list) xl[x.student_id] = x; });
   // آخر خطة كان فيها الطالب (لمن انسحب أو فُصل): كي تبقى إجراءاته في سجل خطته
   const lastPlan = {}; (pe || []).forEach(a => { lastPlan[a.student_id] = a.plan_id; });
-  return { fa, fc, pc, tr, lastPlan, xl };
+  return { fa, fc, pc, tr, lastPlan, xl, ds };
 }
 
 const help = (title, lines) => `<details class="hlp"><summary>${title}</summary><ul>${lines.map(l => `<li>${l}</li>`).join('')}</ul></details>`;
@@ -2011,14 +2026,20 @@ SECTIONS.actions = async el => {
   el.innerHTML = `<div id="acBody"></div>`;
   const box = $('#acBody', el);
   const P = AC.plan ? D.planById[AC.plan] : null;
-  if (!P) AC.sel = new Set();
+  if (!P && !AC.all) AC.sel = new Set();
+  if (P ? AC.tab === 'days' : AC.all) return actionDays(box, X, P);
   // «الطلاب والإجراء» و«سجل الإجراءات» تظهر فقط داخل الخطة، والسجل لطلاب الخطة
   if (P && AC.tab === 'log') { box.innerHTML = acTabs(P); wireTabs(box); const lg = document.createElement('div'); box.appendChild(lg); return actionsLog(lg, X, new Set(D.students.filter(s => (s.assign ? s.assign.plan_id : X.lastPlan?.[s.id]) === P.id).map(s => s.id))); }
   // عدد من بلغ كل مستوى كأعلى مستوى له
   const topCounts = (t, ds) => t.levels.map((L, i) => ds.filter(d => d && d.n && d.l.top === i).length);
   // ===== بطاقات الخطط =====
   if (!P) {
-    box.innerHTML = `<div class="pcards">${plans.map(p => {
+    // ملخص كل الخطط: أشياء مشتركة بينها، أما المستويات فتبقى في بطاقة كل خطة حسب نظامها
+    const DX = acDays(X), sum = plans.map(p => { const d1 = DX.lastDays(p, 1), one = DX.stuck(p, 1); return { p, d1, one, two: DX.stuck(p, 2), left: one.filter(s => !DX.acted(s, d1[d1.length - 1])) }; });
+    const yds = [...new Set(sum.map(x => x.d1[0]).filter(Boolean))], dayL = yds.length === 1 && yds[0] === DX.YD ? 'أمس' : 'آخر يوم في الخطة', tot = k => fmtNum(sum.reduce((a, x) => a + x[k].length, 0)), act0 = new Set(actives().map(s => s.id));
+    box.innerHTML = `<div class="rm-ttl"><h3>كل الخطط</h3><span class="hint">${yds.length === 1 ? `حتى ${esc(A.dayName(yds[0]))} ${A.greg(yds[0])}` : 'حتى أمس'}، واليوم لا يُحسب</span></div>
+      <div class="rm-stats"><button type="button" class="rm-stat r" data-sum="1"><b>${tot('one')}</b><span>تعثروا ${dayL}</span></button><button type="button" class="rm-stat r" data-sum="2"><b>${tot('two')}</b><span>تعثروا آخر يومين معًا</span></button><button type="button" class="rm-stat a" data-sum="1" data-left="1"><b>${tot('left')}</b><span>تعثروا ${dayL} ولم يُتخذ معهم إجراء بعده</span></button><div class="rm-stat"><b>${fmtNum(X.fa.filter(f => !f.closed_at && act0.has(f.student_id)).length)}</b><span>حالات مفتوحة</span></div></div>
+      <div class="rm-ttl"><h3>الخطط</h3><span class="hint">مستويات كل خطة حسب نظامها</span></div><div class="pcards">${plans.map(p => {
       const R = A.discRules(p), per = A.periodFor(R, refStartOf(p), TODAY, 0), studs = actives().filter(s => s.assign?.plan_id === p.id);
       const ids = new Set(studs.map(s => s.id)), cases = X.fa.filter(f => ids.has(f.student_id) && !f.closed_at), over = studs.filter(s => A.leaveInfo(s.assign, p, per).over).length, xlN = studs.filter(s => X.xl[s.id]).length;
       return `<div class="pcard"><div class="pc-h"><b>${esc(p.name)}</b><span>مدة العدّ: ${esc(A.periodName(R))} · ${esc(per.label)}</span></div>
@@ -2027,9 +2048,11 @@ SECTIONS.actions = async el => {
         <div class="pc-n two"><div><b style="color:var(--orange)">${fmtNum(cases.length)}</b><span>حالات مفتوحة</span></div>
           <button type="button" class="pc-b" data-pl="${p.id}" data-over="1" title="اضغط لعرض الطلاب"><b style="color:var(--violet)">${fmtNum(over)}</b><span>تجاوزوا حد الاستئذان</span></button></div>
         ${xlN ? `<div class="pc-n"><button type="button" class="pc-b" data-pl="${p.id}" data-xl="1" title="اضغط لعرض الطلاب" style="width:100%"><b style="color:var(--red)">${fmtNum(xlN)}</b><span>تجاوزوا مهلة الاختبار</span></button></div>` : ''}
-        <button class="btn gold block" type="button" data-pl="${p.id}">عرض الطلاب واتخاذ الإجراء ←</button></div>`; }).join('') || '<div class="empty">لا توجد خطط فيها طلاب.</div>'}</div>
-      ${help('ماذا تعني هذه البطاقات؟', ['لكل مسار في الخطة (التسميع، التنفيذ) المستويات التي وضعتها في «نظام الانضباط»، وبجانب كل مستوى عدد من بلغه كأعلى مستوى له في مدة العدّ الحالية.', '«حالات مفتوحة»: متابعات لم تُغلق بعد؛ تُفتح مع الطالب وتبقى مفتوحة وهو يرد، حتى تغلقها بإجراء إغلاق.', '«تجاوزوا حد الاستئذان»: من زاد استئذانه على الحد المحدد في الخطة.'])}`;
-    $$('[data-pl]', box).forEach(c => c.onclick = () => { AC.plan = c.dataset.pl; AC.off = 0; AC.from = AC.to = ''; AC.lvl = c.dataset.lvl ? [c.dataset.lvl.split('|')[0], +c.dataset.lvl.split('|')[1]] : null; AC.lv = c.dataset.over ? 'over' : ''; AC.xl = !!c.dataset.xl; AC.stF = ''; route(); });
+        <button type="button" class="pc-yd" data-pl="${p.id}" data-dq="1" title="اضغط لعرض الطلاب"><span>تعثروا ${dayL}</span><b>${fmtNum(sum.find(x => x.p === p).one.length)}</b></button>
+        <button class="btn gold block" type="button" data-pl="${p.id}" data-dq="2">عرض الطلاب واتخاذ الإجراء ←</button></div>`; }).join('') || '<div class="empty">لا توجد خطط فيها طلاب.</div>'}</div>
+      ${help('ماذا تعني هذه البطاقات؟', ['«تعثروا أمس»: من لم ينجز آخر يوم في خطته، ولا يدخل فيه من عوّض ذلك اليوم.', 'لكل مسار في الخطة (التسميع، التنفيذ) المستويات التي وضعتها في «نظام الانضباط»، وبجانب كل مستوى عدد من بلغه كأعلى مستوى له في مدة العدّ الحالية.', '«حالات مفتوحة»: متابعات لم تُغلق بعد؛ تُفتح مع الطالب وتبقى مفتوحة وهو يرد، حتى تغلقها بإجراء إغلاق.', '«تجاوزوا حد الاستئذان»: من زاد استئذانه على الحد المحدد في الخطة.'])}`;
+    $$('[data-pl]', box).forEach(c => c.onclick = () => { AC.plan = c.dataset.pl; AC.off = 0; AC.from = AC.to = ''; AC.lvl = c.dataset.lvl ? [c.dataset.lvl.split('|')[0], +c.dataset.lvl.split('|')[1]] : null; AC.lv = c.dataset.over ? 'over' : ''; AC.xl = !!c.dataset.xl; AC.stF = ''; AC.tab = 'stuck'; if (c.dataset.dq) { AC.tab = 'days'; acQuick(c.dataset.dq); AC.ha = c.dataset.dq !== '1'; } AC.keep = true; route(); });
+    $$('[data-sum]', box).forEach(b => b.onclick = () => { AC.all = true; acQuick(b.dataset.sum); AC.ha = !!b.dataset.left; AC.keep = true; route(); });
     return;
   }
   // ===== داخل الخطة =====
@@ -2054,7 +2077,7 @@ SECTIONS.actions = async el => {
   const xlN = rows.filter(r => X.xl[r.s.id]).length; if (!xlN) AC.xl = false;
   box.innerHTML = `<div class="acbar">
       <button class="btn back-btn" id="acBack" type="button">→ كل الخطط</button><div class="acbar-t"><b>${esc(P.name)}</b><span>مدة العدّ: ${esc(A.periodName(R))}</span></div>
-      <div class="seg">${[['stuck', 'الطلاب والإجراء'], ['log', 'سجل الإجراءات']].map(([k, l]) => `<button type="button" data-at="${k}" aria-pressed="${AC.tab === k}">${l}</button>`).join('')}</div>
+      <div class="seg">${AC_TABS.map(([k, l]) => `<button type="button" data-at="${k}" aria-pressed="${AC.tab === k}">${l}</button>`).join('')}</div>
       <div class="pgrp">${R.period !== 'program' ? `<button class="btn ghost sm" id="pPrev" type="button"${per.canPrev === false ? ' disabled' : ''}>→ السابقة</button>` : ''}<b>${esc(per.label)}</b>${R.period !== 'program' ? `<button class="btn ghost sm" id="pNext" type="button"${AC.off >= 0 ? ' disabled' : ''}>التالية ←</button>` : ''}</div>
       <div class="pgrp"><label class="small">من <input type="date" id="pF" value="${from}" min="${per.from}" max="${per.to}"></label><label class="small">إلى <input type="date" id="pT" value="${to}" min="${per.from}" max="${per.to}"></label>${from !== per.from || to !== per.to ? '<button class="btn ghost sm" id="pAll" type="button">المدة كاملة</button>' : ''}</div></div>
     <div class="card" style="--a:var(--orange);margin-bottom:10px">
@@ -2124,44 +2147,52 @@ SECTIONS.actions = async el => {
 async function bulkAction(list, ctx) {
   if (!list.length) return;
   const stuTxt = n => n === 1 ? 'طالب واحد' : n === 2 ? 'طالبين' : n > 2 && n < 11 ? n + ' طلاب' : n + ' طالبًا';
-  const { P, from, to, TR } = ctx, R = A.discRules(P), TT = R.tracks.filter(t => t.levels.length);
-  const rTo = to > TODAY ? TODAY : to, rng = from >= rTo ? A.greg(from) : `من ${A.greg(from)} إلى ${A.greg(rTo)}`, SENDS = m => m === 'إشعار في المنصة' || m === 'بريد إلكتروني';
+  // cx: مدة كل طالب وخطته (في «متعثرو الأيام» لكل طالب مدة خطته وأيامه المختارة)
+  const cx = s => { const c = ctx.of ? ctx.of(s) : ctx; return { ...c, shTo: c.days && c.to > c.days.YD ? c.days.YD : c.to }; }, tksOf = s => A.discRules(cx(s).P).tracks.filter(t => t.levels.length);
+  const TT = Object.values(Object.fromEntries((ctx.of ? list.flatMap(tksOf) : tksOf(list[0])).map(t => [t.key, t]))), rngOf = s => { const { from, shTo } = cx(s), rTo = shTo > TODAY ? TODAY : shTo; return from >= rTo ? A.greg(from) : `من ${A.greg(from)} إلى ${A.greg(rTo)}`; };
+  const backs = ctx.of ? list.filter(s => cx(s).days.back) : [], stucks = list.filter(s => !backs.includes(s)), tpls = [...new Set(stucks.map(s => cx(s).P.discipline_rules?.msg_template || A.ACT_MSG_DEFAULT))];
+  const SENDS = m => m === 'إشعار في المنصة' || m === 'بريد إلكتروني';
   // الإجراء الجماعي رسائل: إما تنتظر الرد، أو إبلاغ يُغلق فورًا
   const STB = [[ST_OPEN, null, ST_OPEN], [ST_CLOSED, 'إبلاغ دون انتظار رد', 'أُغلق الإجراء · إبلاغ دون انتظار رد']];
-  const dues = s => TT.map(t => dueFor(s, P, TR, from, to, t.key)).filter(Boolean);
-  const reasonOf = (s, keys) => { const lastA = lastActionOf(s.id), lastD = lastA ? (lastA.contact_date || lastA.created_at || '').slice(0, 10) : null, lv = s.assign ? A.leaveInfo(s.assign, P, { from, to }) : null;
+  const dues = s => { const c = cx(s); return tksOf(s).map(t => dueFor(s, c.P, c.TR, c.from, c.to, t.key)).filter(Boolean); };
+  const reasonOf = (s, keys) => { const lastA = lastActionOf(s.id), lastD = lastA ? (lastA.contact_date || lastA.created_at || '').slice(0, 10) : null, c = cx(s), lv = s.assign ? A.leaveInfo(s.assign, c.P, { from: c.from, to: c.to }) : null;
     const parts = dues(s).filter(d => keys.includes(d.key) && d.n).map(d => { const fresh = lastD ? d.dates.filter(x => x > lastD).length : null;
       return `تعثر ${daysTxt(d.n)} في ${d.label}${fresh != null && fresh < d.n ? (fresh ? ` (منها ${daysTxt(fresh)} بعد آخر إجراء ${A.greg(lastD)})` : ` (لا جديد بعد آخر إجراء ${A.greg(lastD)})`) : ''}${d.pend ? ` · المستحق: ${d.pend.label}` : ''}`; });
-    return ([...parts, ...(ctx?.xl?.[s.id] ? [`تجاوز مهلة الاختبار بـ${dlDaysJ(ctx.xl[s.id].late_days)}`] : [])].join('، ') || 'لا تعثر في الأيام المختارة') + ` · ${rng}${lv?.over ? ` · تجاوز حد الاستئذان بـ${lv.over}` : ''}`; };
+    return acDayReason(c.days, dues(s), keys) + ([...parts, ...(c.xl?.[s.id] ? [`تجاوز مهلة الاختبار بـ${dlDaysJ(c.xl[s.id].late_days)}`] : [])].join('، ') || 'لا تعثر في الأيام المختارة') + ` · ${rngOf(s)}${lv?.over ? ` · تجاوز حد الاستئذان بـ${lv.over}` : ''}`; };
   drawer('اتخاذ إجراء لـ ' + stuTxt(list.length), `<div class="stack">
     <div class="card" style="padding:8px 12px"><b>${stuTxt(list.length)} محددون</b><div class="hint" style="max-height:90px;overflow:auto">${list.map(s => esc(s.name)).join('، ')}</div>
       <div class="hint">يُسجَّل لكل طالب إجراء مستقل في «سجل الإجراءات».</div></div>
+    ${backs.length ? `<div class="hintbox" style="border-color:var(--green)"><b>${backs.length === 1 ? 'طالب واحد' : backs.length === 2 ? 'طالبان' : backs.length < 11 ? backs.length + ' طلاب' : backs.length + ' طالبًا'} من المحددين ${backs.length === 1 ? 'عاد' : backs.length === 2 ? 'عادا' : 'عادوا'} للانتظام.</b> عند الإرسال تصل ${backs.length === 1 ? 'له' : 'لهم'} رسالة شكر وتذكير بدل رسالة التعثر.${stucks.length ? ` <button class="btn ghost sm" type="button" id="bEx">${backs.length === 1 ? 'استبعده' : 'استبعدهم'}</button>` : ''}</div>` : ''}
     ${TT.length ? `<div><b class="small">الإجراء بسبب</b><div class="chips" style="margin-top:6px">${TT.map(t => `<label><input type="checkbox" data-trk="${t.key}" checked> ${esc(t.label)}</label>`).join('')}</div></div>` : ''}
-    <label class="f">السبب <span class="hint">اختياري</span><textarea id="bR" rows="2" placeholder="اتركه فارغًا ليُكتب لكل طالب تلقائيًا حسب تعثره في الأيام المختارة (${esc(rng)})"></textarea></label>
+    <label class="f">السبب <span class="hint">اختياري</span><textarea id="bR" rows="2" placeholder="اتركه فارغًا ليُكتب لكل طالب تلقائيًا حسب ${ctx.of ? 'أيامه المختارة ومجموعه في مدة خطته' : `تعثره في الأيام المختارة (${esc(rngOf(list[0]))})`}"></textarea></label>
     <div class="g2"><label class="f">كيف تم التواصل<select id="bM">${METHODS.map(m => opt(m, m)).join('')}</select></label><label class="f">تاريخ الإجراء<input id="bD" type="date" value="${TODAY}"></label></div>
     <label class="f"><span id="bAl">خلاصة إجراء المشرف</span><textarea id="bA" rows="3" placeholder="مثال: أرسلت له رسالة أسأله عن سبب الانقطاع"></textarea><span class="hint" id="bAh"></span></label>
+    ${backs.length ? `<label class="f" id="bBw" hidden>الرسالة لمن عاد للانتظام<textarea id="bB" rows="6">${esc(BACK_MSG)}</textarea></label>` : ''}
     <div><b class="small">حالة الإجراء</b><div class="seg" style="margin-top:6px;flex-wrap:wrap">${STB.map(([k, r, l], i) => `<button type="button" data-bst="${i}" aria-pressed="${i === 0}">${l}</button>`).join('')}</div>
       <p class="hint">أسباب الإغلاق الأخرى (رد الطالب، لم يتم التجاوب، متوقف، منسحب، مفصول…) تُسجَّل لكل طالب على حدة من نافذته.</p></div>
     <button class="btn" id="bGo" type="button">تسجيل الإجراء لـ ${stuTxt(list.length)}</button></div>`, root => {
-    let st = STB[0];
+    let st = STB[0]; if ($('#bEx', root)) $('#bEx', root).onclick = () => { backs.forEach(s => AC.sel.delete(s.id)); closeDrawer(); bulkAction(stucks, ctx); $$('#acTbl [data-sel]').forEach(c => c.checked = AC.sel.has(c.dataset.sel)); if ($('#dBulk')) $('#dBulk').textContent = `اتخاذ إجراء (${AC.sel.size})`; };
     $$('[data-bst]', root).forEach(b => b.onclick = () => { st = STB[+b.dataset.bst]; $$('[data-bst]', root).forEach(x => x.setAttribute('aria-pressed', x === b)); });
     const sync = () => { const m = $('#bM', root).value, a = $('#bA', root); $('#bAl', root).textContent = SENDS(m) ? 'الرسالة التي تصل لكل طالب' : 'خلاصة إجراء المشرف';
-      $('#bAh', root).textContent = SENDS(m) ? 'المتغيرات بين القوسين ({الاسم} و{التعثر} و{المستحق}…) تُستبدل لكل طالب بقيمه، والسطر الذي متغيره فارغ يُحذف. ' + (m === 'بريد إلكتروني' ? 'تصل بالبريد وفي صندوق المنصة.' : 'تصل في صندوق المنصة وإشعار الجوال.') : '';
-      if (SENDS(m) && !a.value.trim()) a.value = P.discipline_rules?.msg_template || A.ACT_MSG_DEFAULT; };
+      a.rows = SENDS(m) ? 8 : 3; $('#bAh', root).textContent = SENDS(m) ? 'المتغيرات بين القوسين ({الاسم} و{التعثر} و{المستحق}…) تُستبدل لكل طالب بقيمه، والسطر الذي متغيره فارغ يُحذف. ' + (m === 'بريد إلكتروني' ? 'تصل بالبريد وفي صندوق المنصة.' : 'تصل في صندوق المنصة وإشعار الجوال.') : '';
+      if ($('#bBw', root)) { $('#bBw', root).hidden = !SENDS(m); a.closest('label').hidden = SENDS(m) && !stucks.length; if (SENDS(m)) $('#bAl', root).textContent = 'الرسالة لمن ما زال متعثرًا'; }
+      a.placeholder = SENDS(m) && tpls.length > 1 ? 'اتركه فارغًا ليصل لكل طالب قالب الرسالة المحفوظ في خطته' : 'مثال: أرسلت له رسالة أسأله عن سبب الانقطاع';
+      if (SENDS(m) && !a.value.trim() && tpls.length === 1) a.value = tpls[0]; };
     $('#bM', root).onchange = sync;
     $('#bGo', root).onclick = async () => {
       const [status, cr] = st;
       const method = $('#bM', root).value, date = $('#bD', root).value || TODAY, text = $('#bA', root).value.trim(), customReason = $('#bR', root).value.trim(), keys = $$('[data-trk]:checked', root).map(x => x.dataset.trk);
-      if (SENDS(method) && !text) return toast('اكتب الرسالة التي تصل للطلاب', true);
+      const textB = backs.length ? $('#bB', root).value.trim() : '';
+      if (SENDS(method) && (stucks.length && !text && tpls.length < 2 || backs.length && !textB)) return toast('اكتب الرسالة التي تصل للطلاب', true);
       const btn = $('#bGo', root); btn.disabled = true; let ok = 0; const fails = [], noNt = [];
       for (const s of list) { btn.textContent = `جارٍ التسجيل… ${ok + fails.length + 1} من ${list.length}`;
         try {
-          const ds = dues(s).filter(d => keys.includes(d.key)), reason = customReason || reasonOf(s, keys), msg = A.fillActMsg(text, actMsgVals(s, P, dues(s), keys, from, to)), closes = !!cr;
+          const c = cx(s), { P, from, to } = c, ds = dues(s).filter(d => keys.includes(d.key)), tx = !SENDS(method) ? text : backs.includes(s) ? textB : text || P.discipline_rules?.msg_template || A.ACT_MSG_DEFAULT, reason = customReason || reasonOf(s, keys), msg = tx ? A.fillActMsg(tx, acDayVals(actMsgVals(s, P, dues(s), keys, from, c.shTo), c.days, dues(s), keys)) : '', closes = !!cr;
           const { data: open } = await db.from('follow_up_actions').select('id').eq('student_id', s.id).is('closed_at', null).limit(1); let caseId = open?.[0]?.id;
           if (!caseId) { const r = await db.from('follow_up_actions').insert({ student_id: s.id, case_date: date, reason: reason || null, status: ST_OPEN, created_by: me.id }).select('id').single(); if (r.error) throw r.error; caseId = r.data.id; }
           const r2 = await db.from('follow_up_contacts').insert({ action_id: caseId, contact_date: date, method, summary: msg || null, status, close_reason: cr, reason: reason || null, tracks: ds.filter(d => d.n).map(d => d.key), created_by: me.id }); if (r2.error) throw r2.error;
           await db.from('follow_up_actions').update({ status, close_reason: cr, ...(closes ? { closed_at: new Date().toISOString(), outcome: msg || null } : {}) }).eq('id', caseId);
-          for (const d of ds.filter(d => d.pend)) await db.from('discipline_events').insert({ student_id: s.id, plan_id: P.id, kind: d.pend.kind, level: d.pend.level, label: d.pend.label, track: d.key, seq: d.pend.seq, event_date: date, reason, details: { stumble_dates: d.dates, from, to, action: caseId }, created_by: me.id });
+          for (const d of ds.filter(d => d.pend)) await db.from('discipline_events').insert({ student_id: s.id, plan_id: P.id, kind: d.pend.kind, level: d.pend.level, label: d.pend.label, track: d.key, seq: d.pend.seq, event_date: c.days && date > to ? to : date, reason, details: { stumble_dates: d.dates, from, to, action: caseId }, created_by: me.id });
           ok++;
           if (SENDS(method)) { try { if (!s.user_id) throw new Error('لا يوجد حساب'); await notify([s.user_id], 'follow_up', 'رسالة من إدارة البرنامج', msg, method === 'بريد إلكتروني' ? ['email', 'inbox'] : ['inbox', 'push'], null, { action: caseId }); } catch (e) { noNt.push(s.name + ': ' + (e.message || e)); } }
         } catch (e) { fails.push(s.name + ': ' + (e.message || e)); } }
@@ -2171,9 +2202,99 @@ async function bulkAction(list, ctx) {
     };
   });
 }
+// ============ متعثرو الأيام: من تعثر في أيام يختارها المشرف (حتى أمس)، ومستواه من مدة خطته كاملة ============
+const acQuick = q => { AC.dq = String(q); AC.da = AC.db = ''; AC.how = 'all'; AC.hb = false; AC.ha = true; AC.dlv = ''; AC.teacher = ''; AC.q = ''; AC.sel = new Set(); };
+const acDay = d => `${A.dayName(d)} ${A.greg(d).replace(/ \d{4}$/, '')}`;
+const daysShort = n => n === 1 ? 'يوم' : n === 2 ? 'يومين' : n < 11 ? n + ' أيام' : n + ' يومًا';
+// أيام كل طالب: المطلوبة منه، وما تعثر فيه (دون ما عوّضه)، وأيام كل خطة
+function acDays(X) {
+  const YD = A.addDays(TODAY, -1), S = {}, PD = {};
+  const of = s => S[s.id] ||= (() => {
+    const by = {}, bad = new Set(), ds = X.ds?.[s.id] || {}, all = s.planObj ? A.discRules(s.planObj).tracks : [], lvT = all.filter(t => t.levels.length), TT = lvT.length ? lvT : all;
+    TT.forEach(t => { by[t.key] = (X.tr.by[s.id]?.[t.key] || []).filter(d => d <= YD && ds[d] !== 'madeup'); by[t.key].forEach(d => bad.add(d)); });
+    // اليوم المطلوب: يوم عمل في جدول خطته (دون الإجازات والاستئذان والتوقف)، وإن كان العدّ بالتسميع وحده فأيام التسميع فقط
+    const ex = TT.some(t => t.key === 'execution'), tl = s.assign?.tl || [], req = [...new Set([...tl.filter(r => r.dt <= YD && (r.kind === 'work' || r.kind === 'pretask') && (ex || A.isRecitationDay(s.planObj, r.dt))).map(r => r.dt), ...bad])].sort();
+    let run = 0, back = 0; for (let i = req.length - 1; i >= 0 && bad.has(req[i]); i--) run++; for (let i = req.length - 1; i >= 0 && !bad.has(req[i]); i--) back++;
+    return { by, bad, req, TT, run, back, now: tl.find(r => r.dt === TODAY)?.kind || '' }; })();
+  // يوم من أيام الخطة: طُلب فيه العمل من جزء معتبر من طلابها (لا من طالب واحد له جدول خاص)
+  const planDays = p => PD[p.id] ||= (() => { const c = {}; actives().filter(s => s.assign?.plan_id === p.id).forEach(s => of(s).req.forEach(d => c[d] = (c[d] || 0) + 1));
+    const ds = Object.keys(c).sort(), mx = Math.max(0, ...ds.slice(-30).map(d => c[d])); return ds.filter((d, i) => i < ds.length - 30 || c[d] >= mx * .2); })();
+  // من تعثر في آخر n من أيام الخطة كلها (ولا يُحسب إن لم يمضِ من الخطة هذا العدد)
+  const stuck = (p, n) => { const ds = lastDays(p, n); return ds.length < n ? [] : actives().filter(s => s.assign?.plan_id === p.id && ds.every(d => of(s).bad.has(d))); };
+  const lastDays = (p, n) => planDays(p).slice(-n), acted = (s, d) => { const l = lastActionOf(s.id); return !!l && (l.contact_date || l.created_at || '').slice(0, 10) > d; };
+  return { YD, of, planDays, lastDays, stuck, acted };
+}
+// مدة عدّ الطالب حسب نظام خطته، وفيها آخر يوم مختار
+function acPeriod(s, P, d) { const R = A.discRules(P), per = A.periodFor(R, s.assign?.start_date, d, 0); return { ...per, to: R.period === 'program' ? TODAY : per.to, prog: R.period === 'program' }; }
+function actionDays(box, X, P) {
+  const DX = acDays(X), { YD } = DX, plans = P ? [P] : D.plans.filter(p => actives().some(s => s.assign?.plan_id === p.id));
+  const again = () => { const y = scrollY; actionDays(box, X, P); scrollTo(0, y); };
+  const DR = {}; plans.forEach(p => DR[p.id] = AC.dq ? DX.lastDays(p, +AC.dq) : DX.planDays(p).filter(d => d >= AC.da && d <= AC.db));
+  const D0 = [...new Set(plans.flatMap(p => DR[p.id]))].sort(), first = AC.dq ? D0[0] || YD : AC.da, lastD = AC.dq ? D0[D0.length - 1] || YD : AC.db, inR = s => new Set(DR[s.assign.plan_id]);
+  const base = actives().filter(s => s.assign && plans.some(p => p.id === s.assign.plan_id)).map(s => { const i = DX.of(s), R = inR(s), hit = [...i.bad].filter(d => R.has(d)).sort(); return { s, i, hit, n: hit.length, need: AC.dq ? +AC.dq : R.size }; })
+    .filter(o => o.n && (AC.how === 'all' ? o.n === o.need : AC.how === 'any' || o.n >= AC.dn));
+  const rows = base.map(o => { const { s, i, hit } = o, SP = s.planObj, per = acPeriod(s, SP, hit[hit.length - 1]), dues = i.TT.map(t => dueFor(s, SP, X.tr, per.from, per.to, t.key)).filter(Boolean), la = lastActionOf(s.id);
+    const top = dues.slice().sort((a, b) => b.l.sev - a.l.sev || b.n - a.n)[0], laD = la ? (la.contact_date || la.created_at || '').slice(0, 10) : '';
+    return { ...o, per, dues, top, name: s.name, teacher: s.teacher, plan: SP.name, tot: Math.max(0, ...dues.map(d => d.n)), sev: top ? top.l.sev * 1000 + top.n : 0, la, laD, acted: laD > hit[hit.length - 1], st: i.back ? 1000 + i.back : -i.run }; });
+  const nb = rows.filter(r => r.i.back).length, na = rows.filter(r => r.acted).length, lvT = P ? A.discRules(P).tracks.filter(t => t.levels.length) : [];
+  const shown = () => rows.filter(r => (!AC.hb || !r.i.back) && (!AC.ha || !r.acted) && (!AC.teacher || r.teacher === AC.teacher) && (!AC.q || (r.name + ' ' + r.teacher).includes(AC.q))
+    && (!AC.dlv || (([k, i]) => r.dues.find(d => d.key === k)?.l.top === +i)(AC.dlv.split('|'))));
+  const stuN = n => n === 1 ? 'طالب واحد' : n === 2 ? 'طالبان' : n > 2 && n < 11 ? n + ' طلاب' : fmtNum(n) + ' طالبًا';
+  const runTx = n => n === 1 ? 'متعثر يومًا واحدًا' : n === 2 ? 'متعثر يومين متتاليين' : n < 11 ? `متعثر ${n} أيام متتالية` : `متعثر ${n} يومًا متتاليًا`, KN = { hold: 'متوقف الآن حتى يختبر', leave: 'مستأذن اليوم', vacation: 'في إجازة اليوم' };
+  const seg = (attr, cur, L) => `<div class="seg">${L.map(([k, l]) => `<button type="button" data-${attr}="${k}" aria-pressed="${cur === k}">${l}</button>`).join('')}</div>`;
+  box.innerHTML = `${P ? acTabs(P) : '<div class="acbar" style="margin-bottom:10px"><button class="btn back-btn" data-back type="button">→ كل الخطط</button><div class="acbar-t"><b>متعثرو الأيام في كل الخطط</b><span>المستحق لكل طالب حسب نظام خطته</span></div></div>'}
+    <div class="card acd" style="--a:var(--orange);margin-bottom:10px">
+      <div class="ln"><b>الأيام</b>${seg('dq', AC.dq, [['1', 'آخر يوم'], ['2', 'آخر يومين'], ['3', 'آخر 3 أيام'], ['4', 'آخر 4 أيام'], ['5', 'آخر 5 أيام'], ['7', 'آخر 7 أيام']])}<label class="small">من <input type="date" id="dF" value="${first}" max="${YD}"></label><label class="small">إلى <input type="date" id="dT" value="${lastD}" max="${YD}"></label></div>
+      <p class="hint">${D0.length ? `${D0.length > 7 ? `${daysShort(D0.length)} من أيام الخطة، من ${acDay(D0[0])} إلى ${acDay(D0[D0.length - 1])}` : `أيام الخطة المختارة: ${D0.map(acDay).join('، ')}`}` : 'لا يوجد في هذا التاريخ يوم من أيام الخطة'}. اليوم لا يُحسب لأنه لم ينتهِ.</p>
+      <div class="ln"><b>من يظهر</b>${seg('dh', AC.how, [['all', 'تعثر فيها كلها'], ['any', 'تعثر في أي يوم منها'], ['min', 'عدد أحدده']])}${AC.how === 'min' ? `<label class="small"><input type="number" id="dN" min="1" max="99" value="${AC.dn}" style="width:64px"> من الأيام فأكثر</label>` : ''}</div>
+      <div class="ln"><b>إخفاء</b><div class="chips"><label><input type="checkbox" id="dHb"${AC.hb ? ' checked' : ''}> من عاد للانتظام (${fmtNum(nb)})</label><label><input type="checkbox" id="dHa"${AC.ha ? ' checked' : ''}> من اتُّخذ معه إجراء بعد هذه الأيام (${fmtNum(na)})</label></div></div></div>
+    <div class="card c-orange" id="acCard"><div class="tbl-tools" style="margin:0 0 8px;flex-wrap:wrap"><b id="dCnt" style="font-size:15px"></b>
+        <input type="search" id="dQ" placeholder="بحث بالاسم أو المعلم" value="${esc(AC.q)}" style="width:190px">
+        <select id="dTch" style="width:auto"><option value="">كل المعلمين</option>${[...new Set(rows.map(r => r.teacher))].sort().map(t => opt(t, t, AC.teacher === t)).join('')}</select>
+        ${lvT.length ? `<select id="dLv" style="width:auto"><option value="">كل المستويات</option>${lvT.map(t => t.levels.map((L, i) => opt(t.key + '|' + i, (lvT.length > 1 ? t.label + ': ' : '') + L.name, AC.dlv === t.key + '|' + i)).join('')).join('')}</select>` : ''}
+        <button class="btn ghost sm" id="dExp" type="button">تصدير</button><button class="btn gold sm" id="dBulk" type="button" disabled>اتخاذ إجراء</button><button class="btn ghost sm" id="dAll" type="button">تحديد المعروضين</button><button class="btn ghost sm" id="dNone" type="button" hidden>إلغاء التحديد</button></div>
+      <div id="acTbl"></div>
+      ${help('كيف يُقرأ هذا الجدول؟', ['الأيام التي تختارها تحدد من يظهر فقط. أما «المجموع» و«المستحق» فمن مدة العدّ كاملة في نظام الخطة (شهر، أو عدد أيام، أو البرنامج كاملًا)، والمدة هي التي فيها آخر يوم تعثر من الأيام المختارة.', '«عاد للانتظام»: أنجز كل ما طُلب منه بعد آخر تعثر. وتُجهَّز له رسالة شكر وتذكير بدل رسالة التعثر.', 'اليوم الذي عوّضه الطالب لا يظهر هنا، ويبقى احتسابه في المجموع حسب إعداد الخطة.', 'أيام الاستئذان والإجازة والتوقف للاختبار ليست تعثرًا، فمن استأذن في أحد الأيام المختارة لا يظهر مع «تعثر فيها كلها».'])}</div>`;
+  if (P) wireTabs(box); else $('[data-back]', box).onclick = () => { AC.all = false; AC.tab = 'stuck'; route(); };
+  const ctxOf = r => ({ P: r.s.planObj, from: r.per.from, to: r.per.to, TR: X.tr, xl: X.xl, days: { hit: r.hit, by: r.i.by, back: r.i.back, YD } }), byId = Object.fromEntries(rows.map(r => [r.s.id, r]));
+  const multi = lvT.length > 1 || !P;
+  const draw = () => { const L = shown(); $('#dCnt', box).textContent = stuN(L.length); [...AC.sel].forEach(id => { if (!L.some(r => r.s.id === id)) AC.sel.delete(id); });
+    dataTable($('#acTbl', box), { noTools: true, rows: L, sortKey: 'sev', dir: -1, pageSize: 300, onRow: r => studentFile(r.s.id), cols: [
+      { key: 'sel', label: '', val: () => '', html: r => `<input type="checkbox" class="selbox" data-sel="${r.s.id}"${AC.sel.has(r.s.id) ? ' checked' : ''} aria-label="تحديد ${esc(r.name)}">` },
+      { key: 'name', label: 'الطالب', html: r => `<b>${esc(r.name)}</b><div class="hint">${esc(r.teacher)}</div>` }, ...(P ? [] : [{ key: 'plan', label: 'الخطة' }]),
+      { key: 'n', label: 'تعثره في الأيام المختارة', num: true, html: r => `<div class="dys">${r.hit.slice(-5).map(d => `<span class="dy"${multi && r.i.TT.length > 1 ? ` title="${esc(r.i.TT.filter(t => r.i.by[t.key].includes(d)).map(t => t.label).join('، '))}"` : ''}>${acDay(d)}</span>`).join('')}${r.n > 5 ? `<span class="dy" title="${esc(r.hit.map(acDay).join('، '))}">و${daysShort(r.n - 5)} قبلها</span>` : ''}</div>` },
+      { key: 'st', label: 'حاله حتى أمس', num: true, html: r => `<span class="pill ${r.i.back ? 'ok' : 'bad'}">${r.i.back ? 'انتظم منذ ' + daysShort(r.i.back) : runTx(r.i.run)}</span>${KN[r.i.now] ? `<div class="hint">${KN[r.i.now]}</div>` : ''}` },
+      { key: 'tot', label: 'المجموع في المدة', num: true, html: r => r.dues.filter(d => d.n || r.dues.length === 1).map(d => `<div title="${esc(d.dates.map(x => A.greg(x)).join('، '))}"><b>${d.n}</b>${r.dues.length > 1 ? ' ' + esc(d.label) : ''}</div>`).join('') + `<div class="hint">${r.per.prog ? 'منذ بدايته' : esc(r.per.label)}</div>` },
+      { key: 'sev', label: 'المستحق', num: true, html: r => r.dues.filter(d => d.l.top >= 0).map(d => `<div>${A.levelPill(d.l.top, d.levels.length, esc(d.l.label))}${r.dues.length > 1 ? ` <span class="hint">${esc(d.label)}</span>` : ''}${d.pend ? '' : '<div class="hint">سُجّل له من قبل</div>'}</div>`).join('') || '<span class="muted">—</span>' },
+      { key: 'laD', label: 'آخر إجراء', html: r => r.la ? `<div style="white-space:normal;min-width:110px;max-width:150px">${A.greg(r.laD)}<div class="hint">${r.acted ? 'بعد هذه الأيام · ' : ''}${esc(stTxt(r.la))}</div></div>` : '<span class="muted">—</span>' },
+      { key: 'act', label: '', val: () => '', html: r => `<button class="btn sm gold" type="button" data-take="${r.s.id}">اتخاذ إجراء</button>` }],
+      after: root => { $$('[data-take]', root).forEach(b => b.onclick = e => { e.stopPropagation(); const r = byId[b.dataset.take]; actionPopup(r.s, ctxOf(r)); });
+        $$('[data-sel]', root).forEach(c => { c.onclick = e => e.stopPropagation(); c.onchange = () => { c.checked ? AC.sel.add(c.dataset.sel) : AC.sel.delete(c.dataset.sel); sync(); }; }); } });
+    sync(); };
+  const sync = () => { const n = AC.sel.size; $('#dBulk', box).disabled = !n; $('#dBulk', box).textContent = n ? `اتخاذ إجراء (${n})` : 'اتخاذ إجراء'; $('#dNone', box).hidden = !n; };
+  draw();
+  $$('[data-dq]', box).forEach(b => b.onclick = () => { AC.dq = b.dataset.dq; AC.da = AC.db = ''; again(); }); $$('[data-dh]', box).forEach(b => b.onclick = () => { AC.how = b.dataset.dh; again(); });
+  // اليوم وما بعده لا يُختار
+  const range = (a, b, k) => { a = a > YD ? YD : a; b = b > YD ? YD : b; if (a > b) k === 'a' ? b = a : a = b; AC.dq = ''; AC.da = a; AC.db = b; again(); };
+  $('#dF', box).onchange = e => e.target.value && range(e.target.value, lastD, 'a'); $('#dT', box).onchange = e => e.target.value && range(first, e.target.value, 'b');
+  if ($('#dN', box)) $('#dN', box).onchange = e => { AC.dn = Math.max(1, Math.round(+e.target.value) || 1); again(); };
+  $('#dHb', box).onchange = e => { AC.hb = e.target.checked; draw(); }; $('#dHa', box).onchange = e => { AC.ha = e.target.checked; draw(); };
+  $('#dQ', box).oninput = e => { AC.q = e.target.value.trim(); draw(); }; $('#dTch', box).onchange = e => { AC.teacher = e.target.value; draw(); }; if ($('#dLv', box)) $('#dLv', box).onchange = e => { AC.dlv = e.target.value; draw(); };
+  $('#dAll', box).onclick = () => { shown().forEach(r => AC.sel.add(r.s.id)); draw(); }; $('#dNone', box).onclick = () => { AC.sel = new Set(); draw(); };
+  $('#dBulk', box).onclick = () => bulkAction(rows.filter(r => AC.sel.has(r.s.id)).map(r => r.s), { P, days: true, of: s => ctxOf(byId[s.id]) });
+  $('#dExp', box).onclick = () => A.exportXlsx(`متعثرو الأيام - ${P ? P.name : 'كل الخطط'} - ${first} إلى ${lastD}`, 'الطلاب', [['الطالب', r => r.name], ['المعلم', r => r.teacher], ['الخطة', r => r.plan], ['أيام التعثر المختارة', r => r.hit.join('، ')], ['حاله حتى أمس', r => r.i.back ? 'انتظم منذ ' + daysShort(r.i.back) : runTx(r.i.run)],
+    ['المجموع في المدة', r => r.dues.map(d => (r.dues.length > 1 ? d.label + ': ' : '') + d.n).join('، ')], ['المدة', r => r.per.label], ['المستحق', r => r.dues.filter(d => d.l.top >= 0).map(d => (r.dues.length > 1 ? d.label + ': ' : '') + d.l.label).join('، ')], ['آخر إجراء', r => r.laD]], shown());
+  cardFull($('#acCard', box));
+}
+// نص الأيام المختارة في السبب والرسالة: «التسميع: الأحد 27 ديسمبر والاثنين 28 ديسمبر»
+const acHitTxt = L => L.length > 7 ? `${daysShort(L.length)} آخرها ${acDay(L[L.length - 1])}` : L.map((d, i) => (i ? 'و' : '') + acDay(d)).join(' ');
+const acHits = (dy, dues, keys) => dues.filter(d => keys.includes(d.key)).map(d => ({ d, h: dy.hit.filter(x => dy.by[d.key]?.includes(x)) })).filter(x => x.h.length);
+const acDayReason = (dy, dues, keys) => dy ? acHits(dy, dues, keys).map(({ d, h }) => `الأيام المختارة في ${d.label}: ${acHitTxt(h)}`).join('، ') + (dy.back ? ` (انتظم بعدها منذ ${daysShort(dy.back)})` : '') + ' · المجموع: ' : '';
+const acDayVals = (v, dy, dues, keys) => { const H = dy ? acHits(dy, dues, keys) : []; return H.length ? { ...v, 'التعثر': H.map(({ d, h }) => `تعثرك في ${d.label} ${h.length > 7 ? 'في ' : 'يوم '}${acHitTxt(h)}، ومجموع تعثرك فيه ${daysTxt(d.n)}`).join('، و') } : v; };
+const BACK_MSG = 'السلام عليكم ورحمة الله {الاسم}،\nنشكرك على انتظامك في الأيام الأخيرة، ونسأل الله أن يثبتك.\nونذكّرك بما سُجّل عليك: {التعثر} {الفترة}.\nفحافظ على انتظامك، ونحن معك متى احتجت إلى مساعدة.\n\nإدارة برنامج {البرنامج}';
 const acTabs = P => `<div class="acbar" style="margin-bottom:10px"><button class="btn back-btn" data-back type="button">→ كل الخطط</button><div class="acbar-t"><b>${esc(P.name)}</b></div>
-  <div class="seg">${[['stuck', 'الطلاب والإجراء'], ['log', 'سجل الإجراءات']].map(([k, l]) => `<button type="button" data-at="${k}" aria-pressed="${AC.tab === k}">${l}</button>`).join('')}</div></div>`;
-const wireTabs = box => { $$('[data-at]', box).forEach(b => b.onclick = () => { AC.tab = b.dataset.at; AC.keep = true; route(true); }); $$('[data-back]', box).forEach(b => b.onclick = () => { AC.plan = ''; AC.tab = 'stuck'; route(); }); };
+  <div class="seg">${AC_TABS.map(([k, l]) => `<button type="button" data-at="${k}" aria-pressed="${AC.tab === k}">${l}</button>`).join('')}</div></div>`;
+const wireTabs = box => { $$('[data-at]', box).forEach(b => b.onclick = () => { AC.tab = b.dataset.at; AC.sel = new Set(); AC.keep = true; route(true); }); $$('[data-back]', box).forEach(b => b.onclick = () => { AC.plan = ''; AC.all = false; AC.tab = 'stuck'; route(); }); };
 const chipStyle = (i, n) => { const L = A.levelColor(i, n); return `color:${L.fg};background:${L.bg};border-color:${L.bd}`; };
 // سجل الإجراءات: بأعمدة ورقة «سجل إجراءات المشرف» وترتيبها، وكل إجراء صف
 function actionsLog(box, X, only) {
@@ -2383,7 +2504,7 @@ SECTIONS.plans = async el => {
   const edit = SECTIONS.plans.edit, tab = SECTIONS.plans.tab; SECTIONS.plans.edit = null; SECTIONS.plans.tab = null;
   if (edit) {
     el.innerHTML = `${secHead(edit === 'new' ? 'خطة جديدة' : tab === 'assign' ? 'إضافة طلاب للخطة' : 'تعديل الخطة', 'التعديلات لا تؤثر على ما رُصد سابقًا', 'gold', `<button class="btn ghost sm" id="back">رجوع لقائمة الخطط</button>`)}
-      <iframe class="plan-frame" id="pf" src="plans.html?v=20261229j&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
+      <iframe class="plan-frame" id="pf" src="plans.html?v=20261229k&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#pf');
     const fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
