@@ -333,7 +333,10 @@ function dlDefault() {
     a('after', 2, 's', 'السلام عليكم {الاسم}، نذكّرك بـ{الاختبار}. {المتبقي}.'),
     a('late', 1, 'a', 'انتهت مهلة {الاختبار} للطالب {الاسم} ولم يختبر. معلمه: {المعلم}.')] };
 }
-const dlWhen = a => a.w === 'open' ? 'يوم فتح الاختبار' : a.w === 'after' ? `بعد ${dN(a.n)} من فتح الاختبار` : a.w === 'before' ? (a.n ? `قبل آخر يوم بـ${dN(a.n)}` : 'في آخر يوم من المهلة') : a.n === 1 ? 'في أول يوم بعد انتهاء المهلة' : `بعد انتهاء المهلة بـ${dN(a.n)}`;
+// اسم اليوم في المهلة كما يعدّه المشرف: يوم الفتح هو اليوم الأول
+const DLO = ['الأول', 'الثاني', 'الثالث', 'الرابع', 'الخامس', 'السادس', 'السابع', 'الثامن', 'التاسع', 'العاشر'], dlOrd = i => 'اليوم ' + (DLO[i] || i + 1);
+const dlWhen = (a, d = S.ex.deadline) => { const o = dlOrd(dlDay(a, d)), last = dlDay(a, d) === d.days - 1;
+  return a.w === 'open' ? `${o}: يوم فتح الاختبار` : a.w === 'after' ? o + (last ? ': آخر يوم في المهلة' : ' من المهلة') : a.w === 'before' ? (a.n ? `قبل آخر يوم ${a.n < 3 ? 'ب' : 'بـ'}${dN(a.n)}${dlBad(a, d) ? '' : ` (${o})`}` : `${o}: آخر يوم في المهلة`) : a.n === 1 ? `${o}: أول يوم بعد انتهاء المهلة` : `${o}: بعد انتهاء المهلة ${a.n < 3 ? 'ب' : 'بـ'}${dN(a.n)}`; };
 // موضع التنبيه بالأيام من يوم الفتح (0)
 const dlDay = (a, d) => a.w === 'open' ? 0 : a.w === 'after' ? a.n : a.w === 'before' ? d.days - 1 - a.n : d.days - 1 + a.n;
 const dlBad = (a, d) => a.w === 'after' && a.n > d.days - 1 || a.w === 'before' && a.n > d.days - 1;
@@ -348,27 +351,33 @@ function drawDl() {
   if (!on) { box.innerHTML = head + `<p class="hint">${d ? 'المهلة موقوفة: لا تُحسب ولا يُرسل شيء، وإعداداتها محفوظة.' : 'تحدد للطالب عدد أيام ليختبر بعد فتح الاختبار، وتنبيهات تختار وقتها ومستلمها ونصها. الآن لا مهلة: يبقى متوقفًا حتى يختبر دون تنبيه.'}</p>`; }
   else {
     const L = d.alerts.slice().sort((a, b) => dlDay(a, d) - dlDay(b, d));
-    const ev = [{ d: 0, c: 'st', t: 'يُفتح الاختبار (بعد أيام التوقف إن وُجدت)' }, ...L.filter(a => a.on && !dlBad(a, d)).map(a => ({ d: dlDay(a, d), t: 'تنبيه إلى ' + (a.who.map(w => DLW[w]).join(' و') || '—') })),
-      { d: d.days - 1, c: 'end', t: 'آخر يوم في المهلة' }, ...(d.list ? [{ d: d.days, c: 'x', t: 'يظهر الطالب متأخرًا في «إجراءات المشرف»' }] : []), ...(d.stumble && !oralEx() ? [{ d: d.days, c: 'x', t: 'يبدأ احتساب أيام التأخر تعثرًا' }] : [])]
-      .map((e, i) => ({ ...e, i })).sort((a, b) => a.d - b.d || (a.c === 'st' ? -1 : b.c === 'st' ? 1 : 0) || a.i - b.i);
+    // بطاقة واحدة لكل يوم، فيها كل ما يحدث فيه
+    const byDay = {}, put = (i, t) => (byDay[i] ||= []).push(t);
+    put(0, 'يُفتح الاختبار للطالب'); byDay[d.days - 1] ||= [];
+    L.filter(a => a.on && !dlBad(a, d)).forEach(a => put(dlDay(a, d), 'يُرسل تنبيه إلى ' + (a.who.map(w => DLW[w]).join(' و') || '—')));
+    byDay[d.days] ||= [];
+    if (d.list) put(d.days, 'يظهر الطالب في «إجراءات المشرف»');
+    if (d.stumble && !oralEx()) put(d.days, 'يُحسب عليه هذا اليوم تعثرًا، وكل يوم بعده حتى يختبر');
+    const ev = Object.keys(byDay).map(Number).sort((a, b) => a - b).map(i => { const last = i === d.days - 1, T = byDay[i];
+      return { c: last ? 'end' : i === 0 ? 'st' : i >= d.days ? 'x' : '', h: dlOrd(i), s: last ? (i ? 'آخر يوم في المهلة' : 'يوم الفتح وآخر يوم في المهلة') : i === 0 ? 'يوم فتح الاختبار' : i === d.days ? 'انتهت المهلة ولم يختبر' : i > d.days ? 'بعد انتهاء المهلة' : 'من المهلة', T: last && i ? [...T, 'آخر فرصة ليختبر دون تأخر'] : T.length ? T : ['يُعد الطالب متأخرًا'] }; });
     box.innerHTML = head + `<style>.dl2{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:14px;align-items:start}@media(max-width:760px){.dl2{grid-template-columns:minmax(0,1fr)}}
       .dlr{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.dlr input[type=number]{width:80px}.dlr select{width:auto}
       .dla{border:1px solid var(--line);border-radius:11px;padding:9px 12px;margin-top:8px;display:grid;gap:9px}.dla.off>.dlr .g{opacity:.5}.dla .g{flex:1 1 200px;min-width:0}.dla .g small{display:block;color:var(--muted);font-size:12px}.dlf{display:grid;gap:9px;border-top:1px dashed var(--line);padding-top:9px}
-      .dlt{list-style:none;margin:0;padding:12px;background:var(--bg,#F4F7F7);border-radius:11px}.dlt li{display:flex;gap:10px;align-items:flex-start;padding-bottom:10px;font-size:12.5px}.dlt li:last-child{padding-bottom:0}.dlt span{flex:none;min-width:62px;text-align:center;border-radius:20px;background:#fff;border:1px solid var(--line);font-weight:800;font-size:11.5px;padding:2px 8px}.dlt .st span{background:var(--teal);color:#fff}.dlt .end span{background:var(--red);color:#fff}</style>
+      .dlt{list-style:none;margin:0;padding:0;display:grid;gap:8px}.dlt>li{border:1px solid var(--line);border-inline-start:4px solid #B9C8C9;border-radius:11px;padding:8px 12px;background:#fff}.dlt .dh{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}.dlt .dh small{color:var(--muted);font-size:12px;font-weight:700}.dlt ul{margin:4px 0 0;padding-inline-start:18px;font-size:12.5px;line-height:1.8}.dlt .st{border-inline-start-color:var(--teal)}.dlt .end{border-inline-start-color:var(--gold);background:#FBF7EC}.dlt .x{border-inline-start-color:var(--red)}.dlt .x small{color:var(--red)}</style>
     <div class="dl2"><div>
-      <div class="dlr"><b>يختبر الطالب خلال</b><input type="number" id="dlDays" min="1" max="${DLMAX}" value="${d.days}" aria-label="أيام المهلة"><b>يومًا من فتح الاختبار</b></div>
-      <p class="hint" style="margin-top:4px">يوم الفتح هو اليوم الأول. الإجازات العامة وإجازات الطالب المقبولة لا تُعد. ومن لم يجتز الاختبار الإلكتروني تبدأ له مهلة جديدة من يوم السماح بالإعادة.</p>
+      <div class="dlr"><b>يختبر الطالب خلال</b><input type="number" id="dlDays" min="1" max="${DLMAX}" value="${d.days}" aria-label="أيام المهلة"><b>${d.days > 2 && d.days < 11 ? 'أيام' : 'يومًا'}، أولها يوم فتح الاختبار</b></div>
+      <p class="hint" style="margin-top:4px">آخر يوم له هو ${dlOrd(d.days - 1)}. الإجازات العامة وإجازات الطالب المقبولة لا تُعد. ومن لم يجتز الاختبار الإلكتروني تبدأ له مهلة جديدة من يوم السماح بالإعادة.</p>
       <p class="hint" id="dlNow" style="color:#9A6A08;font-weight:700"></p>
       <div class="dlr" style="margin-top:12px;justify-content:space-between"><b>التنبيهات (${d.alerts.length})</b><span class="dlr"><label class="dlr small">تُرسل الساعة <select id="dlHour">${Array.from({ length: 24 }, (_, h) => `<option value="${h}"${h === d.hour ? ' selected' : ''}>${hourTxt(h)}</option>`).join('')}</select></label><button class="btn sm" type="button" id="dlAdd">+ إضافة تنبيه</button></span></div>
       ${L.map(a => { const op = S.dlEdit === a.id, pb = dlProblem(a); return `<div class="dla${a.on ? '' : ' off'}" data-al="${a.id}"><div class="dlr"><div class="g"><b>${dlWhen(a)}</b>${dlBad(a, d) ? ' <span class="pill bad">خارج مدة المهلة، فلن يُرسل</span>' : ''}${pb ? ` <span class="pill bad">${pb}</span>` : ''}<small>إلى ${a.who.map(w => DLW[w]).join(' و') || '—'} · ${a.ch.map(c => DLC[c]).join('، ') || '—'}</small></div>
           <div class="choices">${ck('data-aon', a.on, 'مفعّل')}</div><button class="btn ghost sm" type="button" data-aed>${op ? 'تم' : 'تعديل'}</button><button class="btn danger sm" type="button" data-adl>حذف</button></div>
-        ${op ? `<div class="dlf"><div class="dlr"><b>متى؟</b><select data-aw aria-label="وقت التنبيه">${[['open', 'يوم فتح الاختبار'], ['after', 'بعد فتح الاختبار بعدد أيام'], ['before', 'قبل آخر يوم بعدد أيام'], ['late', 'بعد انتهاء المهلة بعدد أيام']].map(([k, l]) => `<option value="${k}"${a.w === k ? ' selected' : ''}>${l}</option>`).join('')}</select>${a.w === 'open' ? '' : `<input type="number" data-an min="${a.w === 'before' ? 0 : 1}" max="${DLMAX}" value="${a.n}" aria-label="عدد الأيام">`}${a.w === 'before' ? '<span class="hint">0 = في آخر يوم نفسه</span>' : ''}</div>
+        ${op ? `<div class="dlf"><div class="dlr"><b>متى؟</b><select data-aw aria-label="وقت التنبيه">${[['open', 'يوم فتح الاختبار'], ['after', 'في يوم محدد من المهلة'], ['before', 'قبل آخر يوم بعدد أيام'], ['late', 'بعد انتهاء المهلة بعدد أيام']].map(([k, l]) => `<option value="${k}"${a.w === k ? ' selected' : ''}>${l}</option>`).join('')}</select>${a.w === 'open' ? '' : `${a.w === 'after' ? '<span>اليوم رقم</span>' : ''}<input type="number" data-an min="${a.w === 'before' ? 0 : a.w === 'after' ? 2 : 1}" max="${DLMAX}" value="${a.w === 'after' ? a.n + 1 : a.n}" aria-label="${a.w === 'after' ? 'رقم اليوم في المهلة' : 'عدد الأيام'}">`}${a.w === 'before' ? '<span class="hint">0 = في آخر يوم نفسه</span>' : ''}</div>
           <div class="dlr"><b>لمن؟</b><div class="choices">${Object.entries(DLW).map(([k, l]) => ck(`data-awho="${k}"`, a.who.includes(k), l)).join('')}</div></div><div class="dlr"><b>كيف؟</b><div class="choices">${Object.entries(DLC).map(([k, l]) => ck(`data-ach="${k}"`, a.ch.includes(k), l)).join('')}</div></div>
           <label class="f">نص الرسالة<textarea data-atx rows="3">${esc(a.tx)}</textarea></label><div class="dlr">${DLV.map(v => `<button class="btn ghost sm" type="button" data-av="{${v}}">+ ${v}</button>`).join('')}</div>
           <p class="small" data-apv style="background:#FBF7EC;border-radius:9px;padding:8px 11px"></p><p class="hint">في رسالة المعلم والمشرف يُكتب اسم الطالب كاملًا.</p></div>` : ''}</div>`; }).join('') || '<p class="hint">لا تنبيهات: تُحسب المهلة دون إرسال شيء.</p>'}
       <b style="display:block;margin-top:14px">بعد انتهاء المهلة</b><div class="choices" style="margin-top:6px">${ck('data-dk="list"', d.list, 'يظهر الطالب في «إجراءات المشرف»')}${oralEx() ? '' : ck('data-dk="stumble"', d.stumble, 'تُحسب أيام التأخر تعثرًا')}</div>
       <p class="hint" style="margin-top:4px">يبقى الاختبار متاحًا للطالب بعد انتهاء المهلة.${oralEx() ? ' واحتساب التعثر للاختبار الإلكتروني فقط، لأن الشفهي قد يتأخر من المعلم.' : ' والتعثر يدخل في نظام الانضباط من يوم تشغيله، وتمديد مهلة الطالب يزيل ما دخل في المدة الجديدة.'}</p></div>
-    <div><b>هكذا تسير المهلة</b><ul class="dlt" style="margin-top:6px">${ev.map(e => `<li class="${e.c || ''}"><span>${e.d ? 'بعد ' + dN(e.d) : 'يوم الفتح'}</span>${e.t}</li>`).join('')}</ul></div></div>
+    <div><b>هكذا تسير المهلة</b><ul class="dlt" style="margin-top:6px">${ev.map(e => `<li class="${e.c}"><div class="dh"><b>${e.h}</b><small>${e.s}</small></div><ul>${e.T.map(t => `<li>${t}</li>`).join('')}</ul></li>`).join('')}</ul></div></div>
     <div><button class="btn ghost sm" type="button" id="dlCopy">انسخ هذه المهلة إلى اختبارات أخرى</button><div id="dlCp"></div></div>`;
   }
   $('#dlOn').onchange = e => { S.ex.deadline = { ...(S.ex.deadline || dlDefault()), on: e.target.checked }; markDirty(); drawDl(); };
@@ -389,7 +398,7 @@ function drawDl() {
     if (S.dlEdit !== a.id) return;
     const pv = () => q('[data-apv]').textContent = 'مثال: ' + dlFill(a.tx || ''); pv();
     q('[data-aw]').onchange = e => { a.w = e.target.value; a.n = a.w === 'open' ? 0 : Math.max(a.w === 'before' ? 0 : 1, a.n); up(); };
-    if (q('[data-an]')) q('[data-an]').onchange = e => { a.n = Math.min(DLMAX, Math.max(a.w === 'before' ? 0 : 1, Math.round(+e.target.value) || 0)); up(); };
+    if (q('[data-an]')) q('[data-an]').onchange = e => { a.n = Math.min(DLMAX, Math.max(a.w === 'before' ? 0 : 1, Math.round(+e.target.value - (a.w === 'after' ? 1 : 0)) || 0)); up(); };
     $$('[data-awho]', c).forEach(i => i.onchange = () => { a.who = $$('[data-awho]:checked', c).map(x => x.dataset.awho); up(); });
     $$('[data-ach]', c).forEach(i => i.onchange = () => { a.ch = $$('[data-ach]:checked', c).map(x => x.dataset.ach); up(); });
     const t = q('[data-atx]'); t.onfocus = () => t.dataset.f = 1; t.oninput = () => { a.tx = t.value; markDirty(); pv(); };
