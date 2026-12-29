@@ -21,17 +21,17 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261229d">
+<link rel="stylesheet" href="app.css?v=20261229e">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="app.js?v=20261229d"></script>
-<link rel="stylesheet" href="intro.css?v=20261229d">
-<script src="intro.js?v=20261229d"></script>
-<script src="admissions.js?v=20261229d"></script>
-<script src="repprint.js?v=20261229d"></script>
-<script src="forum.js?v=20261229d"></script>
-<script src="accounts.js?v=20261229d"></script>
-<script src="audit.js?v=20261229d"></script>
+<script src="app.js?v=20261229e"></script>
+<link rel="stylesheet" href="intro.css?v=20261229e">
+<script src="intro.js?v=20261229e"></script>
+<script src="admissions.js?v=20261229e"></script>
+<script src="repprint.js?v=20261229e"></script>
+<script src="forum.js?v=20261229e"></script>
+<script src="accounts.js?v=20261229e"></script>
+<script src="audit.js?v=20261229e"></script>
 <style>
 .plan-frame{width:100%;min-height:80vh;border:0;border-radius:12px;background:transparent}
 .cols-chart{display:flex;gap:3px;height:150px;align-items:stretch;overflow-x:auto;padding-bottom:2px}
@@ -1286,9 +1286,10 @@ async function decideLeave(id, status, note) {
   const { data: l, error } = await db.from('leave_requests').update({ status, decided_by: me.id, decided_at: new Date().toISOString(), decision_note: note || null }).eq('id', id).select('student_id, date_from, date_to').single();
   if (error) return toast(error.message, true);
   const s = D.studentById[l.student_id];
-  if (s) await notify([s.user_id], 'leave_decided', status === 'approved' ? 'قُبل طلب إجازتك' : 'رُفض طلب إجازتك', `طلب الإجازة من ${A.greg(l.date_from)} إلى ${A.greg(l.date_to)}: ${status === 'approved' ? 'مقبول' : 'مرفوض'}.${note ? '\nرسالة المشرف: ' + note : ''}`, ['inbox', 'email', 'push'], 'leave:' + id);
+  let nErr = null;
+  if (s) try { await notify([s.user_id], 'leave_decided', status === 'approved' ? 'قُبل طلب إجازتك' : 'رُفض طلب إجازتك', `طلب الإجازة من ${A.greg(l.date_from)} إلى ${A.greg(l.date_to)}: ${status === 'approved' ? 'مقبول' : 'مرفوض'}.${note ? '\nرسالة المشرف: ' + note : ''}`, ['inbox', 'email', 'push'], 'leave:' + id); } catch (e) { nErr = e.message || String(e); }
   const { count } = await db.from('leave_requests').select('id', { count: 'exact', head: true }).eq('status', 'pending'); D.pendingLeaves = count || 0;
-  toast(status === 'approved' ? 'قُبل الطلب وأُشعر الطالب' : 'رُفض الطلب وأُشعر الطالب'); route();
+  const dn = status === 'approved' ? 'قُبل الطلب' : 'رُفض الطلب'; toast(nErr ? `${dn}، ولم تُرسل الرسالة للطالب: ${nErr}` : `${dn} وأُشعر الطالب`, !!nErr); route();
 }
 
 // ============ الإشعارات: كل رسالة تُسجَّل لكل قناة، وتُرسل البريد والجوال لاحقًا دالة خادم ============
@@ -1344,8 +1345,8 @@ function issueEvent(s, P, item, st) {
       const { data, error } = await db.from('discipline_events').insert({ student_id: s.id, plan_id: P.id, kind: item.kind, level: item.level, label: item.label, track: item.track, seq: item.seq, event_date: TODAY, reason, details: { stumble_dates: t?.dates || [], period: st.per.label }, created_by: me.id }).select('id').single();
       if (error) return toast(error.code === '23505' ? 'صدر لهذا الطالب هذا المستوى في هذا المسار اليوم' : error.message, true);
       const ch = ['inbox', ...($('#ePush', root).checked ? ['push'] : []), ...($('#eMail', root).checked ? ['email'] : [])];
-      if (ch.length > 1 || $('#ePush', root).checked) await notify([s.user_id], 'discipline', title + ' من إدارة البرنامج', reason, ch, 'disc:' + data.id);
-      toast('صدر ' + title); closeDrawer(); D.tracks = null; route();
+      let nErr = null; if (ch.length > 1 || $('#ePush', root).checked) try { await notify([s.user_id], 'discipline', title + ' من إدارة البرنامج', reason, ch, 'disc:' + data.id); } catch (e) { nErr = e.message || String(e); }
+      toast(nErr ? `صدر ${title}، ولم تُرسل الرسالة للطالب: ${nErr}` : 'صدر ' + title, !!nErr); closeDrawer(); D.tracks = null; route();
     };
   });
 }
@@ -1370,7 +1371,7 @@ SECTIONS.exams = el => {
   EX.tab = 'stages';
   if (EX.edit) { const sid = EX.edit, tab = EX.editTab || 'settings'; EX.edit = null;
     el.innerHTML = `${secHead('محرر الاختبار', 'الإعدادات والأسئلة والاستيراد من الإكسل والمعاينة', 'amber', `<button class="btn ghost sm" id="back">‹ كل الاختبارات</button>`)}
-      <iframe class="plan-frame" id="ef" src="exam.html?v=20261229d&embed=1&${String(sid).startsWith('adm:') ? (sid === 'adm:new' ? 'admission=1' : 'exam=' + encodeURIComponent(sid.slice(4))) : 'stage=' + encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
+      <iframe class="plan-frame" id="ef" src="exam.html?v=20261229e&embed=1&${String(sid).startsWith('adm:') ? (sid === 'adm:new' ? 'admission=1' : 'exam=' + encodeURIComponent(sid.slice(4))) : 'stage=' + encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#ef'), fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
     f.onload = () => { fit(); try { new ResizeObserver(fit).observe(f.contentDocument.body); } catch (e) {} };
@@ -2022,7 +2023,7 @@ async function bulkAction(list, ctx) {
       const [status, cr] = st;
       const method = $('#bM', root).value, date = $('#bD', root).value || TODAY, text = $('#bA', root).value.trim(), customReason = $('#bR', root).value.trim(), keys = $$('[data-trk]:checked', root).map(x => x.dataset.trk);
       if (SENDS(method) && !text) return toast('اكتب الرسالة التي تصل للطلاب', true);
-      const btn = $('#bGo', root); btn.disabled = true; let ok = 0; const fails = [];
+      const btn = $('#bGo', root); btn.disabled = true; let ok = 0; const fails = [], noNt = [];
       for (const s of list) { btn.textContent = `جارٍ التسجيل… ${ok + fails.length + 1} من ${list.length}`;
         try {
           const ds = dues(s).filter(d => keys.includes(d.key)), reason = customReason || reasonOf(s, keys), msg = A.fillActMsg(text, actMsgVals(s, P, dues(s), keys, from, to)), closes = !!cr;
@@ -2031,11 +2032,12 @@ async function bulkAction(list, ctx) {
           const r2 = await db.from('follow_up_contacts').insert({ action_id: caseId, contact_date: date, method, summary: msg || null, status, close_reason: cr, reason: reason || null, tracks: ds.filter(d => d.n).map(d => d.key), created_by: me.id }); if (r2.error) throw r2.error;
           await db.from('follow_up_actions').update({ status, close_reason: cr, ...(closes ? { closed_at: new Date().toISOString(), outcome: msg || null } : {}) }).eq('id', caseId);
           for (const d of ds.filter(d => d.pend)) await db.from('discipline_events').insert({ student_id: s.id, plan_id: P.id, kind: d.pend.kind, level: d.pend.level, label: d.pend.label, track: d.key, seq: d.pend.seq, event_date: date, reason, details: { stumble_dates: d.dates, from, to, action: caseId }, created_by: me.id });
-          if (SENDS(method)) { if (!s.user_id) throw new Error('لا يوجد حساب'); await notify([s.user_id], 'follow_up', 'رسالة من إدارة البرنامج', msg, method === 'بريد إلكتروني' ? ['email', 'inbox'] : ['inbox', 'push'], null, { action: caseId }); }
           ok++;
+          if (SENDS(method)) { try { if (!s.user_id) throw new Error('لا يوجد حساب'); await notify([s.user_id], 'follow_up', 'رسالة من إدارة البرنامج', msg, method === 'بريد إلكتروني' ? ['email', 'inbox'] : ['inbox', 'push'], null, { action: caseId }); } catch (e) { noNt.push(s.name + ': ' + (e.message || e)); } }
         } catch (e) { fails.push(s.name + ': ' + (e.message || e)); } }
       AC.sel = new Set(); closeDrawer(); D.tracks = null;
-      toast(fails.length ? `سُجّل ${ok} وتعذّر ${fails.length}: ${fails[0]}` : `سُجّل إجراء لـ ${stuTxt(ok)}`, !!fails.length); route();
+      const nt = noNt.length ? `، ولم تُرسل الرسالة إلى ${stuTxt(noNt.length)} (${noNt[0]})` : '';
+      toast(fails.length ? `سُجّل ${ok} وتعذّر تسجيل ${fails.length}: ${fails[0]}${nt}` : `سُجّل إجراء لـ ${stuTxt(ok)}${nt}`, !!(fails.length || noNt.length)); route();
     };
   });
 }
@@ -2251,7 +2253,7 @@ SECTIONS.plans = async el => {
   const edit = SECTIONS.plans.edit, tab = SECTIONS.plans.tab; SECTIONS.plans.edit = null; SECTIONS.plans.tab = null;
   if (edit) {
     el.innerHTML = `${secHead(edit === 'new' ? 'خطة جديدة' : tab === 'assign' ? 'إضافة طلاب للخطة' : 'تعديل الخطة', 'التعديلات لا تؤثر على ما رُصد سابقًا', 'gold', `<button class="btn ghost sm" id="back">رجوع لقائمة الخطط</button>`)}
-      <iframe class="plan-frame" id="pf" src="plans.html?v=20261229d&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
+      <iframe class="plan-frame" id="pf" src="plans.html?v=20261229e&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#pf');
     const fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
