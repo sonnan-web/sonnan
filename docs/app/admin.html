@@ -21,17 +21,17 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261229f">
+<link rel="stylesheet" href="app.css?v=20261229g">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="app.js?v=20261229f"></script>
-<link rel="stylesheet" href="intro.css?v=20261229f">
-<script src="intro.js?v=20261229f"></script>
-<script src="admissions.js?v=20261229f"></script>
-<script src="repprint.js?v=20261229f"></script>
-<script src="forum.js?v=20261229f"></script>
-<script src="accounts.js?v=20261229f"></script>
-<script src="audit.js?v=20261229f"></script>
+<script src="app.js?v=20261229g"></script>
+<link rel="stylesheet" href="intro.css?v=20261229g">
+<script src="intro.js?v=20261229g"></script>
+<script src="admissions.js?v=20261229g"></script>
+<script src="repprint.js?v=20261229g"></script>
+<script src="forum.js?v=20261229g"></script>
+<script src="accounts.js?v=20261229g"></script>
+<script src="audit.js?v=20261229g"></script>
 <style>
 .plan-frame{width:100%;min-height:80vh;border:0;border-radius:12px;background:transparent}
 .cols-chart{display:flex;gap:3px;height:150px;align-items:stretch;overflow-x:auto;padding-bottom:2px}
@@ -391,7 +391,7 @@ const HX = { f: '' };
 // ومن استنفد محاولاته في referred
 function examStateRows(X) {
   const PL = PLANS_FULL || {};
-  const rows = [], referred = [];
+  const rows = [], referred = [], noExam = [];
   (D.holds || []).filter(h => !h.hold_to).forEach(h => {
     const s = D.studentById[h.student_id]; if (!s || s.status !== 'active' || s.is_archived) return;
     const ph = holdPhase(h, X); if (!ph) return;
@@ -400,15 +400,19 @@ function examStateRows(X) {
     const o = { s, h, st, e, mine, plan: PL[s.assign?.plan_id]?.name || '' };
     if (ph.pre) { o.k = 'pre'; o.det = `يوم ${fmtNum(Math.min(ph.n, ph.done + (ph.today === 'pretask' ? 1 : 0)))} من ${fmtNum(ph.n)}${ph.task ? ' · ' + ph.task : ''}`; o.since = h.hold_from; }
     else if (mine.some(a => a.status === 'submitted')) { o.k = 'grade'; const a = mine.find(a => a.status === 'submitted'); o.since = (a.submitted_at || '').slice(0, 10); o.det = 'سلّم في ' + (o.since ? A.greg(o.since) : '—'); }
-    else if (!e || mine.some(a => a.passed)) return;
-    else if (mine.length >= e.max_attempts && !mine.some(a => a.status !== 'graded')) { referred.push(o); return; }
+    else if (!e) { o.since = h.hold_from; noExam.push(o); return; }
+    else if (mine.some(a => a.passed)) return;
+    else if (mine.length >= e.max_attempts && !mine.some(a => a.status !== 'graded')) { o.since = mine.map(a => (a.graded_at || a.submitted_at || a.started_at || '').slice(0, 10)).sort().pop() || h.hold_from; referred.push(o); return; }
     else { o.k = e.mode === 'oral' ? 'oral' : 'online'; const hr = (s.assign.tl || []).find(r => r.dt >= h.hold_from && r.kind === 'hold'); o.since = hr?.dt || h.hold_from;
-      const cur = mine.find(a => a.status === 'in_progress'), nDone = mine.filter(a => a.status === 'graded').length;
+      const cur = mine.find(a => a.status === 'in_progress'), nDone = mine.filter(a => a.status === 'graded').length; o.cur = cur || null;
+      // من لم يجتز الإلكتروني: لا يُحسب انتظاره إلا من اليوم الذي يُسمح له فيه بالإعادة
+      const lastTry = nDone && !cur && o.k === 'online' ? mine.map(a => (a.submitted_at || a.started_at || '').slice(0, 10)).sort().pop() : '';
+      if (lastTry) { const rd = A.addDays(lastTry, +e.retry_wait_days || 0); if (rd > o.since) o.since = rd; if (rd > TODAY) o.retry = rd; }
       o.det = cur ? `${cur.taken_by ? 'بدأه المعلم' : 'بدأه الطالب'} في ${A.greg((cur.started_at || '').slice(0, 10))} ولم يُكمله · المحاولة ${fmtNum(nDone + 1)} من ${fmtNum(e.max_attempts)}`
         : nDone ? `المحاولة ${fmtNum(nDone + 1)} من ${fmtNum(e.max_attempts)}` : 'المحاولة الأولى'; }
     rows.push(o);
   });
-  return { rows, referred };
+  return { rows, referred, noExam };
 }
 async function homeExams(box) {
   const X = await examData(); if (!box.isConnected) return;
@@ -416,7 +420,7 @@ async function homeExams(box) {
   // موعد فتح الاختبار الإلكتروني لكل طالب ينتظره
   await Promise.all(rows.filter(o => o.k === 'online').map(async o => { const { data } = await db.rpc('exam_open_date', { p_student: o.s.id, p_exam: o.e.id }); o.open = data || null; }));
   if (!box.isConnected) return;
-  rows.forEach(o => { if (o.k === 'online') o.det = (o.open && o.open > TODAY ? 'يُفتح له في ' + A.greg(o.open) : 'مفتوح له الآن') + ' · ' + o.det; });
+  rows.forEach(o => { if (o.k === 'online') o.det = (o.retry ? 'يعيد في ' + A.greg(o.retry) : o.open && o.open > TODAY ? 'يُفتح له في ' + A.greg(o.open) : 'مفتوح له الآن') + ' · ' + o.det; });
   const K = [['online', 'عند الطالب', 'الاختبار مفتوح له في صفحته', 'blue', 'info'], ['oral', 'عند المعلم', 'اختبار شفهي يجريه المعلم', 'amber', 'warn'], ['grade', 'بانتظار التصحيح', 'سلّم الاختبار ولم يُصحَّح', 'violet', 'violet'], ['pre', 'في مهمة ما قبل الاختبار', 'لم يصل للاختبار بعد', 'slate', 'plain']];
   const n = k => rows.filter(o => o.k === k).length;
   const draw = () => { const shown = rows.filter(o => !HX.f || o.k === HX.f);
@@ -1354,7 +1358,7 @@ function issueEvent(s, P, item, st) {
 // ============ الاختبارات ============
 // ============ الاختبارات المرحلية ============
 // ثلاثة أجزاء: مراحل كل خطة، ونموذج اختبار لكل مرحلة (الإعدادات وبنك الأسئلة)، والنتائج والتصحيح
-const EX = { tab: 'stages', plan: '', status: '', view: '' };
+const EX = { tab: 'stages', plan: '', view: '', rt: '', rf: '', rp: '' };
 const QKIND = { mcq: 'اختيار إجابة واحدة', multi: 'اختيار من متعدد', tf: 'صح / خطأ', short: 'إجابة قصيرة', essay: 'إجابة مقالية' };
 const ATT_ST = { in_progress: ['يختبر الآن', 'info'], submitted: ['بانتظار التصحيح', 'warn'], graded: ['مصحَّح', 'ok'] };
 async function examData() {
@@ -1371,21 +1375,104 @@ SECTIONS.exams = el => {
   EX.tab = 'stages';
   if (EX.edit) { const sid = EX.edit, tab = EX.editTab || 'settings'; EX.edit = null;
     el.innerHTML = `${secHead('محرر الاختبار', 'الإعدادات والأسئلة والاستيراد من الإكسل والمعاينة', 'amber', `<button class="btn ghost sm" id="back">‹ كل الاختبارات</button>`)}
-      <iframe class="plan-frame" id="ef" src="exam.html?v=20261229f&embed=1&${String(sid).startsWith('adm:') ? (sid === 'adm:new' ? 'admission=1' : 'exam=' + encodeURIComponent(sid.slice(4))) : 'stage=' + encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
+      <iframe class="plan-frame" id="ef" src="exam.html?v=20261229g&embed=1&${String(sid).startsWith('adm:') ? (sid === 'adm:new' ? 'admission=1' : 'exam=' + encodeURIComponent(sid.slice(4))) : 'stage=' + encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#ef'), fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
     f.onload = () => { fit(); try { new ResizeObserver(fit).observe(f.contentDocument.body); } catch (e) {} };
     return; }
   return examPage(el);
 };
-SECTIONS.examScores = el => { EX.tab = 'results'; return examPage(el); };
+// ============ درجات الاختبارات: ثلاثة تبويبات (الآن، قبل الاختبار، النتائج السابقة)، وكل مربع يعرض أسماءه ============
+const EXL = 3; // من مضى على إتاحة اختباره هذا العدد من الأيام فأكثر يُعد متأخرًا (نفس الأحمر في الرئيسية)
+const exGo = (tab, f = '', plan = '') => { EX.rt = tab; EX.rf = f; EX.rp = plan; location.hash = 'examScores'; };
+// مربع رقم في صفحات النماذج يفتح أسماءه في «درجات الاختبارات»
+const miniGo = (label, val, color, small, go) => canSee('examScores') ? mini(label, val, color, small).replace('<div class="mini"', `<button type="button" class="mini mgo" data-exgo="${go}" title="اضغط لعرض الأسماء"`).replace(/<\/div>$/, '</button>') : mini(label, val, color, small);
+const wireExGo = (root, plan) => $$('[data-exgo]', root).forEach(b => b.onclick = () => exGo(...b.dataset.exgo.split('|'), plan));
+SECTIONS.examScores = async el => {
+  await db.rpc('sync_stage_holds', { p_student: null });
+  const [holdsNow, , X] = await Promise.all([fetchAll(() => db.from('stage_holds').select('*').order('id')), plansFull(), examData()]);
+  D.holds = holdsNow; Object.values(D.assignByStudent || {}).forEach(a => a.holds = holdsNow.filter(h => h.student_id === a.student_id));
+  const usable = D.plans.filter(p => p.status !== 'archived'), stById = Object.fromEntries(X.stages.map(x => [x.id, x])), exById = Object.fromEntries(X.exams.map(e => [e.id, e]));
+  const { rows, referred, noExam } = examStateRows(X);
+  referred.forEach(o => o.k = 'ref'); noExam.forEach(o => o.k = 'none');
+  const planOf = e => stById[e?.stage_id]?.plan_id;
+  const mk = o => { const days = o.since ? Math.max(0, A.daysBetween(o.since, TODAY)) : 0, waitStu = o.k === 'online' || o.k === 'oral';
+    return { ...o, id: o.s.id, name: o.s.name, teacher: o.s.teacher || '—', planId: o.st?.plan_id, stage: o.st?.name || '—', days, late: waitStu && days >= EXL, st2: waitStu && o.cur ? 'doing' : o.k,
+      det: o.retry ? 'يعيد في ' + A.greg(o.retry) + ' · ' + o.det : o.k === 'ref' ? `استنفد ${fmtNum(o.mine.length)} من ${fmtNum(o.e.max_attempts)}` : o.k === 'none' ? 'أنشئ اختبارًا للمرحلة من «نماذج الاختبارات»' : o.det }; };
+  const all = [...rows, ...referred, ...noExam].map(mk), nowAll = all.filter(o => o.k !== 'pre'), preAll = all.filter(o => o.k === 'pre');
+  const shownAtt = new Set(nowAll.flatMap(o => o.mine.filter(a => a.status !== 'graded').map(a => a.id)));
+  const resAll = X.attempts.filter(a => exById[a.exam_id]?.stage_id && !shownAtt.has(a.id)).map(a => { const e = exById[a.exam_id], s = D.studentById[a.student_id] || {}, pid = planOf(e);
+    return { a, e, id: a.student_id, planId: pid, plan: D.planById?.[pid]?.name || '—', name: s.name || '—', teacher: s.teacher || '—', exam: e.title, no: a.attempt_no, date: (a.submitted_at || a.started_at || '').slice(0, 10), score: a.score == null ? null : +a.score,
+      res: a.status !== 'graded' ? ATT_ST[a.status][0] : a.passed ? 'مجتاز' : 'غير مجتاز' }; });
+  EX.rt ||= 'now'; if (EX.rp && !usable.some(p => p.id === EX.rp)) EX.rp = '';
+  const inPlan = L => L.filter(o => EX.rp ? o.planId === EX.rp : usable.some(p => p.id === o.planId));
+  const S2 = { online: ['عند الطالب', 'info'], oral: ['عند المعلم', 'warn'], doing: ['بدأ ولم يُكمل', 'violet'], grade: ['بانتظار التصحيح', 'violet'], ref: ['محال إليك', 'bad'], none: ['لا يوجد اختبار للمرحلة', 'bad'] };
+  const stuCol = { key: 'name', label: 'الطالب', html: r => `<b>${esc(r.name)}</b>` };
+  const dayTxt = n => n === 0 ? 'اليوم' : n === 1 ? 'يوم' : n === 2 ? 'يومان' : `${fmtNum(n)} ${n < 11 ? 'أيام' : 'يومًا'}`;
+  const paint = () => {
+    const now = inPlan(nowAll), pre = inPlan(preAll), res = inPlan(resAll);
+    el.innerHTML = `${secHead('درجات الاختبارات', 'اختبارات المراحل', 'amber')}
+      <div class="rm-tabs" role="tablist">${[['now', 'اختباراتهم الآن', now.length], ['pre', 'يستعدون للاختبار', pre.length], ['res', 'النتائج السابقة', 0]].map(([k, l, n]) => `<button type="button" role="tab" data-xt="${k}" aria-selected="${EX.rt === k}">${l}${n ? `<i${k === 'pre' ? ' style="background:var(--muted)"' : ''}>${fmtNum(n)}</i>` : ''}</button>`).join('')}</div>
+      <div class="rm-bar"><select id="xPlan" aria-label="الخطة"><option value="">كل الخطط</option>${usable.map(p => opt(p.id, p.name, p.id === EX.rp)).join('')}</select></div><div id="xBox"></div>`;
+    $$('[data-xt]', el).forEach(b => b.onclick = () => { EX.rt = b.dataset.xt; EX.rf = ''; paint(); });
+    $('#xPlan', el).onchange = e => { EX.rp = e.target.value; paint(); };
+    const box = $('#xBox', el), tile = (k, v, l, c) => rmStat(fmtNum(v), l, c, `data-xf="${k}" aria-pressed="${(EX.rf || '') === k}"`);
+    const wireTiles = () => $$('[data-xf]', box).forEach(b => b.onclick = () => { EX.rf = EX.rf === b.dataset.xf ? '' : b.dataset.xf; paint(); });
+    const head = (t, h, n) => `<div class="head"><h3>${t} <span class="pill">${fmtNum(n)}</span></h3><span class="hint">${h}</span></div>`;
+    const open = r => D.studentById[r.id] && studentFile(r.id);
+    if (EX.rt === 'now') {
+      const cnt = k => now.filter(o => o.st2 === k).length, late = now.filter(o => o.late).length;
+      const T = { '': ['كل من عندهم اختبار الآن', 'أنهوا مرحلتهم، وخطتهم متوقفة حتى يجتازوا اختبارها'], late: ['المتأخرون عن الاختبار', `مضى على إتاحة اختبارهم ${EXL} أيام فأكثر ولم يُنهوه`], online: ['الاختبار عند الطالب', 'اختبار إلكتروني يبدؤه الطالب من صفحته، ولم يبدأه بعد'], oral: ['الاختبار عند المعلم', 'اختبار شفهي ينتظر أن يجريه المعلم'],
+        doing: ['بدؤوا ولم يُكملوا', 'اختبار مفتوح لم تُعتمد نتيجته بعد'], grade: ['بانتظار التصحيح', 'سلّموا الاختبار وينتظرون الدرجة'], ref: ['محالون إليك', 'استنفدوا محاولاتهم: امنحهم محاولة أو ارصد نتيجة'], none: ['مراحل بلا اختبار', 'الطالب متوقف ولا يوجد اختبار لمرحلته'] };
+      if (!T[EX.rf || '']) EX.rf = '';
+      const L = now.filter(o => !EX.rf || (EX.rf === 'late' ? o.late : o.st2 === EX.rf));
+      box.innerHTML = `<div class="rm-stats" style="grid-template-columns:repeat(auto-fit,minmax(118px,1fr))">${tile('', now.length, 'الكل')}${tile('late', late, `متأخرون (${EXL} أيام فأكثر)`, late ? 'r' : '')}${tile('online', cnt('online'), 'عند الطالب')}${tile('oral', cnt('oral'), 'عند المعلم')}${tile('doing', cnt('doing'), 'بدأ ولم يُكمل', cnt('doing') ? 'a' : '')}${tile('grade', cnt('grade'), 'بانتظار التصحيح', cnt('grade') ? 'a' : '')}${tile('ref', cnt('ref'), 'محالون إليك', cnt('ref') ? 'r' : '')}${cnt('none') ? tile('none', cnt('none'), 'مرحلة بلا اختبار', 'r') : ''}</div>
+        <div class="card c-amber">${head(...T[EX.rf || ''], L.length)}<div id="xNow"></div></div>`;
+      dataTable($('#xNow', box), { rows: L, sortKey: 'days', dir: -1, pageSize: 100, onRow: open, cols: [
+        stuCol, { key: 'st2', label: 'الحالة', val: r => S2[r.st2][0], html: r => `<span class="pill ${S2[r.st2][1]}">${S2[r.st2][0]}</span>` },
+        { key: 'days', label: 'ينتظر منذ', num: true, html: r => r.retry ? '—' : `<span${r.late ? ' style="color:var(--red);font-weight:800"' : ''}>${dayTxt(r.days)}</span>` },
+        { key: 'act', label: '', val: () => '', html: r => { const b = [];
+          if (r.k === 'oral' || r.k === 'ref') b.push(`<button class="btn sm" type="button" data-xoral="${r.id}|${r.e.id}">${r.cur ? 'أكمل الاختبار' : r.e.mode === 'oral' && r.k !== 'ref' && X.qCount[r.e.id] ? 'اختبار الطالب' : 'رصد نتيجة'}</button>`);
+          if (r.k === 'ref') b.push(`<button class="btn sm gold" type="button" data-xgrant="${r.id}|${r.e.id}">منح محاولة</button>`);
+          const g = r.k === 'grade' && r.mine.find(a => a.status === 'submitted'); if (g) b.push(`<button class="btn sm" type="button" data-xgrade="${g.id}">تصحيح</button>`);
+          return b.length ? `<span class="opts">${b.join('')}</span>` : ''; } },
+        { key: 'det', label: 'التفاصيل' }, { key: 'teacher', label: 'المعلم', filter: true }, { key: 'plan', label: 'الخطة' }, { key: 'stage', label: 'المرحلة', filter: true }],
+        after: root => {
+          $$('[data-xoral]', root).forEach(b => b.onclick = () => { const [sid, eid] = b.dataset.xoral.split('|'), r = L.find(o => o.id === sid && o.e?.id === eid); r.k !== 'ref' && (r.cur || X.qCount[eid]) ? A.oralExam(D.studentById[sid], exById[eid], () => route()) : oralForm(D.studentById[sid], exById[eid]); });
+          $$('[data-xgrade]', root).forEach(b => b.onclick = () => gradeForm(b.dataset.xgrade));
+          $$('[data-xgrant]', root).forEach(b => b.onclick = async () => { const [sid, eid] = b.dataset.xgrant.split('|'); if (!await confirmBox('منح الطالب محاولة جديدة؟ تُحذف آخر محاولة غير مجتازة له، ويبقى أثرها في التصدير السابق فقط.', 'منح')) return;
+            const last = X.attempts.filter(a => a.exam_id === eid && a.student_id === sid).sort((x, y) => (y.started_at || '').localeCompare(x.started_at || ''))[0];
+            const { error } = await db.from('exam_attempts').delete().eq('id', last.id); if (error) return toast(error.message, true); toast('مُنح محاولة جديدة'); route(); }); } });
+    } else if (EX.rt === 'pre') {
+      box.innerHTML = `<div class="card c-amber">${head('يستعدون للاختبار', 'أنهوا المرحلة وهم في أيام المهمة التي تسبق اختبارها، ولم يُفتح لهم بعد', pre.length)}<div id="xPre"></div></div>`;
+      dataTable($('#xPre', box), { rows: pre, sortKey: 'since', dir: 1, pageSize: 100, onRow: open, cols: [stuCol, { key: 'det', label: 'اليوم والمهمة' }, { key: 'since', label: 'بدأ في', html: r => A.greg(r.since) },
+        { key: 'mode', label: 'اختباره', filter: true, val: r => !r.e ? 'لا يوجد اختبار' : r.e.mode === 'oral' ? 'عند المعلم' : 'عند الطالب' }, { key: 'teacher', label: 'المعلم', filter: true }, { key: 'plan', label: 'الخطة' }, { key: 'stage', label: 'المرحلة', filter: true }] });
+    } else {
+      const gr = res.filter(r => r.a.status === 'graded'), ok = gr.filter(r => r.a.passed), oth = res.length - gr.length;
+      const T = { '': ['كل النتائج', 'كل محاولة في سطر، والأحدث أولًا'], pass: ['المجتازون', 'محاولات اجتاز أصحابها الاختبار'], fail: ['غير المجتازين', 'محاولات لم يبلغ أصحابها درجة النجاح'], oth: ['لم تكتمل', 'محاولات بلا نتيجة لطلاب ليسوا في انتظار اختبار الآن'] };
+      if (!T[EX.rf || ''] || EX.rf === 'oth' && !oth) EX.rf = '';
+      const L = res.filter(r => !EX.rf || (EX.rf === 'pass' ? r.res === 'مجتاز' : EX.rf === 'fail' ? r.res === 'غير مجتاز' : r.a.status !== 'graded'));
+      box.innerHTML = `<div class="rm-stats">${tile('', res.length, 'كل النتائج')}${tile('pass', ok.length, 'مجتاز', 'g')}${tile('fail', gr.length - ok.length, 'غير مجتاز', gr.length - ok.length ? 'r' : '')}${oth ? tile('oth', oth, 'لم تكتمل', 'a') : ''}${rmStat(gr.length ? Math.round(ok.length / gr.length * 100) + '٪' : '—', 'نسبة الاجتياز')}</div>
+        <div class="card c-amber" id="xResC">${head(...T[EX.rf || ''], L.length).replace(/<\/div>$/, '<button class="btn ghost sm" type="button" id="xExp">تصدير</button></div>')}<div id="xRes"></div></div>`;
+      const tbl = dataTable($('#xRes', box), { rows: L, sortKey: 'date', dir: -1, pageSize: 100, onRow: open, cols: [stuCol, { key: 'exam', label: 'الاختبار', filter: true },
+        { key: 'res', label: 'النتيجة', html: r => `<span class="pill ${r.a.status !== 'graded' ? ATT_ST[r.a.status][1] : r.a.passed ? 'ok' : 'bad'}">${r.res}</span>` }, { key: 'score', label: 'الدرجة ٪', num: true, html: r => r.score == null ? '—' : fmtNum(r.score, 1) },
+        { key: 'date', label: 'التاريخ', html: r => r.date ? A.greg(r.date) : '—' }, { key: 'act', label: '', val: () => '', html: r => r.a.status === 'in_progress' ? '' : `<button class="btn sm${r.a.status === 'submitted' ? '' : ' ghost'}" type="button" data-xgrade="${r.a.id}">${r.a.status === 'submitted' ? 'تصحيح' : 'عرض'}</button>` },
+        { key: 'no', label: 'المحاولة', num: true }, { key: 'form', label: 'النموذج', val: r => r.a.form ? 'النموذج ' + A.formName(r.a.form) : '—' }, { key: 'where', label: 'اختُبر عند', filter: true, val: r => r.a.taken_by ? 'المعلم' : 'الطالب' }, { key: 'teacher', label: 'المعلم', filter: true }, { key: 'plan', label: 'الخطة' }],
+        after: root => $$('[data-xgrade]', root).forEach(b => b.onclick = () => gradeForm(b.dataset.xgrade)) });
+      $('#xExp', box).onclick = () => A.exportXlsx('نتائج الاختبارات' + (EX.rp ? ' - ' + (D.planById?.[EX.rp]?.name || '') : ''), 'النتائج', [['التاريخ', r => r.date], ['الطالب', r => r.name], ['المعلم', r => r.teacher], ['الخطة', r => r.plan], ['الاختبار', r => r.exam], ['المحاولة', r => r.no], ['الدرجة ٪', r => r.score], ['النتيجة', r => r.res]], tbl.getRows());
+      cardFull($('#xResC', box));
+    }
+    wireTiles();
+  };
+  paint();
+};
 async function examPage(el) {
   // تحديث التوقفات ثم إعادة تحميلها وحدها (لا كل بيانات اللوحة)
   await db.rpc('sync_stage_holds', { p_student: null });
   const [holdsNow, PL, X] = await Promise.all([fetchAll(() => db.from('stage_holds').select('*').order('id')), plansFull(), examData()]);
   D.holds = holdsNow; Object.values(D.assignByStudent || {}).forEach(a => a.holds = holdsNow.filter(h => h.student_id === a.student_id));
   const usable = D.plans.filter(p => p.status !== 'archived');
-  // «نماذج الاختبارات»: الواجهة تقرير مختصر ثم مربعات (اختبارات القبول ثم مربع لكل خطة)، والضغط يفتح محتواه
+  // الواجهة تقرير مختصر ثم مربعات (اختبارات القبول ثم مربع لكل خطة)، والضغط يفتح محتواه
   if (EX.tab === 'stages') {
     if (EX.openStage && EX.plan) EX.view = EX.plan;
     if (EX.view && EX.view !== 'adm' && !PL[EX.view]) EX.view = '';
@@ -1404,19 +1491,15 @@ async function examPage(el) {
   const open = holds.filter(h => !h.hold_to && stages.some(s => s.id === h.stage_id) && D.studentById[h.student_id]).map(h => ({ h, ph: holdPhase(h, X) })).filter(x => x.ph);
   const waiting = open.filter(x => !x.ph.pre).map(x => x.h), preing = open.filter(x => x.ph.pre);
   const referred = waiting.filter(h => { const e = exOf(stages.find(s => s.id === h.stage_id)); if (!e) return false; const mine = att.filter(a => a.exam_id === e.id && a.student_id === h.student_id); return mine.length >= e.max_attempts && !mine.some(a => a.passed) && !mine.some(a => a.status !== 'graded'); });
-  const isSt = EX.tab === 'stages';
-  el.innerHTML = `${secHead(isSt ? (P ? esc(P.name) : 'نماذج الاختبارات') : 'درجات الاختبارات', isSt ? 'اختبارات المراحل' : P ? esc(P.name) : '', 'amber', isSt ? '<button class="btn ghost sm" id="exHome">‹ كل الاختبارات</button>' : '')}
-    ${isSt ? '' : `<div class="card" style="--a:var(--amber);margin-bottom:10px"><div class="tbl-tools" style="margin:0">
-      <label class="small">الخطة <select id="exPlan" style="width:auto">${usable.map(p => opt(p.id, p.name, p.id === EX.plan)).join('')}</select></label>
-    </div></div>`}
+  el.innerHTML = `${secHead(P ? esc(P.name) : 'نماذج الاختبارات', 'اختبارات المراحل', 'amber', '<button class="btn ghost sm" id="exHome">‹ كل الاختبارات</button>')}
     <div class="card" style="--a:var(--amber);margin-bottom:10px"><div class="minis">
-      ${mini('مراحل الخطة', fmtNum(stages.length), 'slate')}${mini('في مهمة ما قبل الاختبار', fmtNum(preing.length), 'slate')}${mini('بانتظار الاختبار', fmtNum(waiting.length), 'amber')}${mini('بانتظار التصحيح', fmtNum(att.filter(a => a.status === 'submitted').length), 'violet')}
-      ${mini('اختبارات مصحّحة', fmtNum(graded.length), 'blue')}${mini('نسبة الاجتياز', graded.length ? Math.round(graded.filter(a => a.passed).length / graded.length * 100) + '٪' : '—', 'green')}${mini('محالون للمشرف', fmtNum(referred.length), 'red', 'استنفدوا المحاولات')}
+      ${mini('مراحل الخطة', fmtNum(stages.length), 'slate')}${miniGo('في مهمة ما قبل الاختبار', fmtNum(preing.length), 'slate', '', 'pre|')}${miniGo('بانتظار الاختبار', fmtNum(waiting.length), 'amber', '', 'now|')}${miniGo('بانتظار التصحيح', fmtNum(att.filter(a => a.status === 'submitted').length), 'violet', '', 'now|grade')}
+      ${miniGo('اختبارات مصحّحة', fmtNum(graded.length), 'blue', '', 'res|')}${mini('نسبة الاجتياز', graded.length ? Math.round(graded.filter(a => a.passed).length / graded.length * 100) + '٪' : '—', 'green')}${miniGo('محالون للمشرف', fmtNum(referred.length), 'red', 'استنفدوا المحاولات', 'now|ref')}
     </div></div>
     <div id="exBody"></div>`;
-  if (isSt) $('#exHome').onclick = () => { EX.view = ''; route(); }; else $('#exPlan').onchange = e => { EX.plan = e.target.value; route(); };
+  $('#exHome').onclick = () => { EX.view = ''; route(); }; wireExGo(el, EX.plan);
   if (!P) { $('#exBody').innerHTML = '<div class="empty">لا توجد خطط.</div>'; return; }
-  const r = EX.tab === 'stages' ? examStages($('#exBody'), P, stages, X) : examResults($('#exBody'), P, stages, X, att, waiting, referred, preing);
+  const r = examStages($('#exBody'), P, stages, X);
   if (EX.openStage) { const st = stages.find(x => x.id === EX.openStage); EX.openStage = null; if (st) { const e = X.examByStage[st.id]; EX.edit = st.id; EX.editTab = e && X.qCount[e.id] ? 'questions' : 'settings'; return route(); } }
   return r;
 }
@@ -1488,12 +1571,12 @@ function examHome(el, usable, X) {
     .exsq .pill{align-self:flex-start}.exmin .minis{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}.exmin .mini{min-width:0}</style>
     <div class="card exmin" style="--a:var(--amber);margin-bottom:12px"><div class="minis">
       ${mini('المراحل', fmtNum(stAll.length), 'slate', fmtNum(usable.length) + ' خطة')}${mini('اختبارات جاهزة', `${fmtNum(ready)}/${fmtNum(stAll.length)}`, 'blue', 'لها أسئلة')}
-      ${mini('بانتظار الاختبار', fmtNum(waiting.length), 'amber')}${mini('بانتظار التصحيح', fmtNum(att.filter(a => a.status === 'submitted').length), 'violet')}
-      ${mini('اختبارات مصحّحة', fmtNum(graded.length), 'blue')}${mini('نسبة الاجتياز', graded.length ? Math.round(graded.filter(a => a.passed).length / graded.length * 100) + '٪' : '—', 'green')}
-      ${mini('محالون للمشرف', fmtNum(referred.length), 'red', 'استنفدوا المحاولات')}${mini('اختبارات القبول', fmtNum(adm.length), 'slate')}
+      ${miniGo('بانتظار الاختبار', fmtNum(waiting.length), 'amber', '', 'now|')}${miniGo('بانتظار التصحيح', fmtNum(att.filter(a => a.status === 'submitted').length), 'violet', '', 'now|grade')}
+      ${miniGo('اختبارات مصحّحة', fmtNum(graded.length), 'blue', '', 'res|')}${mini('نسبة الاجتياز', graded.length ? Math.round(graded.filter(a => a.passed).length / graded.length * 100) + '٪' : '—', 'green')}
+      ${miniGo('محالون للمشرف', fmtNum(referred.length), 'red', 'استنفدوا المحاولات', 'now|ref')}${mini('اختبارات القبول', fmtNum(adm.length), 'slate')}
     </div></div>
     <div class="exgrid">${cards.join('')}</div>`;
-  $$('[data-exv]', el).forEach(b => b.onclick = () => { EX.view = b.dataset.exv; route(); });
+  $$('[data-exv]', el).forEach(b => b.onclick = () => { EX.view = b.dataset.exv; route(); }); wireExGo(el, '');
 }
 // اختبارات القبول: صفحة مستقلة من مربعها
 function examAdm(box, X) {
@@ -1512,47 +1595,6 @@ function examAdm(box, X) {
   $$('[data-admq]', box).forEach(b => b.onclick = () => { EX.edit = 'adm:' + b.dataset.admq; EX.editTab = 'questions'; route(); });
 }
 // إعدادات الاختبار وأسئلته في محرر الاختبار (exam.html)
-function examResults(box, P, stages, X, att, waiting, referred, preing = []) {
-  const exById = Object.fromEntries(X.exams.map(e => [e.id, e])), stById = Object.fromEntries(stages.map(s => [s.id, s]));
-  const wRows = waiting.map(h => { const s = D.studentById[h.student_id], st = stById[h.stage_id], e = X.examByStage[h.stage_id], mine = e ? att.filter(a => a.exam_id === e.id && a.student_id === h.student_id) : [];
-    return { h, s, st, e, name: s.name, teacher: s.teacher, stage: st?.name || '—', since: h.hold_from, days: A.daysBetween(h.hold_from, TODAY), tries: mine.length, ref: referred.includes(h), pend: mine.some(a => a.status !== 'graded') }; });
-  const aRows = att.map(a => { const e = exById[a.exam_id], s = D.studentById[a.student_id] || {}; return { a, e, name: s.name || '—', teacher: s.teacher || '—', exam: e?.title || '—', no: a.attempt_no, date: (a.submitted_at || a.started_at || '').slice(0, 10), status: ATT_ST[a.status][0], score: a.score == null ? null : +a.score, res: a.status !== 'graded' ? '—' : a.passed ? 'مجتاز' : 'غير مجتاز' }; })
-    .filter(r => !EX.status || r.a.status === EX.status);
-  const pRows = preing.map(({ h, ph }) => { const s = D.studentById[h.student_id], st = stById[h.stage_id];
-    return { h, ph, name: s.name, teacher: s.teacher, stage: st?.name || '—', task: ph.task || '—', since: h.hold_from, done: ph.done, left: ph.left,
-      today: ph.today === 'pretask' ? `يوم ${Math.min(ph.n, ph.done + 1)} من ${ph.n}` : ph.today === 'leave' ? 'مستأذن' : ph.today === 'vacation' ? 'في إجازة' : '—' }; });
-  box.innerHTML = `${pRows.length ? `<details class="card c-blue" style="margin-bottom:10px"><summary class="head" style="cursor:pointer;list-style:none"><h3>في مهمة ما قبل الاختبار <span class="pill">${fmtNum(pRows.length)}</span></h3><span class="hint">أتمّوا المرحلة ويؤدّون المهمة المحددة قبل اختبارها. اضغط لعرضهم</span></summary><div id="pTbl" style="margin-top:8px"></div></details>` : ''}
-  <div class="card c-amber" style="margin-bottom:10px"><div class="head"><h3>بانتظار الاختبار</h3><span class="hint">أنهوا المرحلة ومهمة ما قبلها إن وُجدت، وتوقفت خطتهم حتى يجتازوا اختبارها</span></div><div id="wTbl"></div></div>
-    <div class="card c-blue" id="aCard"><div class="head"><h3>المحاولات</h3><div class="row" style="gap:6px"><select id="aSt" style="width:auto"><option value="">كل الحالات</option>${Object.entries(ATT_ST).map(([k, v]) => opt(k, v[0], EX.status === k)).join('')}</select><button class="btn ghost sm" id="aExp">تصدير</button></div></div><div id="aTbl"></div></div>`;
-  if (pRows.length) dataTable($('#pTbl'), { rows: pRows, sortKey: 'left', dir: 1, pageSize: 100, cols: [
-    { key: 'name', label: 'الطالب' }, { key: 'teacher', label: 'المعلم', filter: true }, { key: 'stage', label: 'المرحلة', filter: true }, { key: 'task', label: 'المهمة', filter: true },
-    { key: 'since', label: 'بدأ', html: r => A.greg(r.since) }, { key: 'done', label: 'أنجز', num: true, html: r => `${r.done} من ${r.ph.n}` },
-    { key: 'left', label: 'باقي مع اليوم', num: true, html: r => r.left ? `${r.left} ${r.left === 1 ? 'يوم' : r.left === 2 ? 'يومان' : r.left < 11 ? 'أيام' : 'يومًا'}` : 'آخر يوم' }, { key: 'today', label: 'اليوم', filter: true }] });
-  dataTable($('#wTbl'), { rows: wRows, sortKey: 'days', dir: -1, pageSize: 100, cols: [
-    { key: 'name', label: 'الطالب' }, { key: 'teacher', label: 'المعلم', filter: true }, { key: 'stage', label: 'المرحلة', filter: true }, { key: 'since', label: 'منذ', html: r => A.greg(r.since) }, { key: 'days', label: 'أيام', num: true },
-    { key: 'tries', label: 'المحاولات', num: true, html: r => `${r.tries}${r.e ? ' من ' + r.e.max_attempts : ''}` },
-    { key: 'ref', label: 'الحالة', html: r => !r.e ? '<span class="pill bad">لا يوجد اختبار للمرحلة</span>' : r.ref ? '<span class="pill bad">محال للمشرف</span>' : r.pend ? '<span class="pill warn">بانتظار التصحيح</span>' : r.e.mode === 'oral' ? '<span class="pill info">ينتظر الاختبار الشفهي</span>' : '<span class="pill info">ينتظر أن يختبر</span>' },
-    { key: 'act', label: '', html: r => r.e ? `<span class="opts">${r.e.mode === 'oral' || r.ref ? `<button class="btn sm" data-oral="${r.h.student_id}|${r.e.id}">${r.e.mode === 'oral' && X.qCount[r.e.id] ? 'اختبار الطالب' : 'رصد نتيجة'}</button>` : ''}${r.ref ? `<button class="btn sm gold" data-grant="${r.h.student_id}|${r.e.id}">منح محاولة</button>` : ''}</span>` : '' }],
-    after: root => {
-      $$('[data-oral]', root).forEach(b => b.onclick = () => { const [sid, eid] = b.dataset.oral.split('|'); X.qCount[eid] ? A.oralExam(D.studentById[sid], exById[eid], () => route()) : oralForm(D.studentById[sid], exById[eid]); });
-      $$('[data-grant]', root).forEach(b => b.onclick = async () => { const [sid, eid] = b.dataset.grant.split('|'); if (!await confirmBox('منح الطالب محاولة جديدة؟ تُحذف آخر محاولة غير مجتازة له، ويبقى أثرها في التصدير السابق فقط.', 'منح')) return;
-        const last = att.filter(a => a.exam_id === eid && a.student_id === sid).sort((x, y) => (y.started_at || '').localeCompare(x.started_at || ''))[0];
-        const { error } = await db.from('exam_attempts').delete().eq('id', last.id); if (error) return toast(error.message, true); toast('مُنح محاولة جديدة'); route(); });
-    } });
-  const tbl = dataTable($('#aTbl'), { rows: aRows, sortKey: 'date', dir: -1, pageSize: 200, cols: [
-    { key: 'date', label: 'التاريخ', html: r => r.date ? A.greg(r.date) : '—' }, { key: 'name', label: 'الطالب' }, { key: 'teacher', label: 'المعلم', filter: true }, { key: 'exam', label: 'الاختبار', filter: true }, { key: 'no', label: 'المحاولة', num: true },
-    { key: 'form', label: 'النموذج', filter: true, val: r => r.a.form ? 'النموذج ' + A.formName(r.a.form) : '—' }, { key: 'where', label: 'عند', filter: true, val: r => r.a.taken_by ? 'المعلم' : 'الطالب' },
-    { key: 'status', label: 'الحالة', filter: true, html: r => `<span class="pill ${ATT_ST[r.a.status][1]}">${r.status}</span>` }, { key: 'score', label: 'الدرجة ٪', num: true, html: r => r.score == null ? '—' : fmtNum(r.score, 1) },
-    { key: 'res', label: 'النتيجة', filter: true, html: r => r.res === 'مجتاز' ? '<span class="pill ok">مجتاز</span>' : r.res === 'غير مجتاز' ? '<span class="pill bad">غير مجتاز</span>' : '—' },
-    { key: 'act', label: '', html: r => r.a.status !== 'in_progress' ? `<button class="btn sm${r.a.status === 'submitted' ? '' : ' ghost'}" data-grade="${r.a.id}">${r.a.status === 'submitted' ? 'تصحيح' : 'عرض'}</button>`
-      : r.a.taken_by && exById[r.a.exam_id] ? `<button class="btn sm" data-resume="${r.a.student_id}|${r.a.exam_id}" title="بدأه المعلم ولم يعتمد النتيجة بعد">أكمل الاختبار</button>` : '' }],
-    after: root => { $$('[data-grade]', root).forEach(b => b.onclick = () => gradeForm(b.dataset.grade));
-      // اختبار شفهي بدأه المعلم ولم يعتمده: يكمله المعلم أو المشرف من حيث توقف
-      $$('[data-resume]', root).forEach(b => b.onclick = () => { const [sid, eid] = b.dataset.resume.split('|'); A.oralExam(D.studentById[sid], exById[eid], () => route()); }); } });
-  $('#aSt').onchange = ev => { EX.status = ev.target.value; route(); };
-  $('#aExp').onclick = () => A.exportXlsx('نتائج الاختبارات - ' + P.name, 'النتائج', [['التاريخ', r => r.date], ['الطالب', r => r.name], ['المعلم', r => r.teacher], ['الاختبار', r => r.exam], ['المحاولة', r => r.no], ['الحالة', r => r.status], ['الدرجة ٪', r => r.score], ['النتيجة', r => r.res]], tbl.getRows());
-  cardFull($('#aCard'));
-}
 function oralForm(s, e) {
   drawer(`رصد نتيجة ${e.title}: ${s.name}`, `<div class="stack"><label class="f">الدرجة ٪ <span class="hint">النجاح من ${+e.pass_score}٪</span><input id="oS" type="number" min="0" max="100" step="0.5"></label>
     <label class="f">ملاحظات<textarea id="oN"></textarea></label><button class="btn" id="oGo">حفظ النتيجة</button></div>`, root => {
@@ -2253,7 +2295,7 @@ SECTIONS.plans = async el => {
   const edit = SECTIONS.plans.edit, tab = SECTIONS.plans.tab; SECTIONS.plans.edit = null; SECTIONS.plans.tab = null;
   if (edit) {
     el.innerHTML = `${secHead(edit === 'new' ? 'خطة جديدة' : tab === 'assign' ? 'إضافة طلاب للخطة' : 'تعديل الخطة', 'التعديلات لا تؤثر على ما رُصد سابقًا', 'gold', `<button class="btn ghost sm" id="back">رجوع لقائمة الخطط</button>`)}
-      <iframe class="plan-frame" id="pf" src="plans.html?v=20261229f&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
+      <iframe class="plan-frame" id="pf" src="plans.html?v=20261229g&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#pf');
     const fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
