@@ -1222,14 +1222,29 @@
         const got = f != null && t != null && t >= f ? t - Math.max(f, due.from) + 1 : 0, need = due.to - due.from + 1, miss = Math.max(0, need - Math.max(0, got));
         box.style.display = f != null && miss > 0 ? '' : 'none'; box.textContent = `أقل من الواجب بـ ${fmtNum(miss)} ${due.unit || ''} (الواجب ${fmtNum(due.from)}–${fmtNum(due.to)}). يُضاف الباقي لواجبه القادم.`; };
       if (due) { $$(`[data-c="${due.mc.id}"]${due.mp ? `, [data-c="${due.mp.id}"]` : ''}`, fa).forEach(i => i.addEventListener('input', shortCheck)); shortCheck(); }
-      // تنبيه أحمر (لا يمنع الحفظ) إذا كُتب في مهمة أكثر من مقرر اليوم واليومين التاليين في الخطة
-      const farCheck = () => { if (pre) { $$('[data-far]', fa).forEach(b => b.style.display = 'none'); return; } const num = x => x != null && x !== '' && x !== false && !isNaN(+x) ? +x : null, ds = [0, 1, 2].map(i => P.days[targetDayN + i]?.vals).filter(Boolean);
-        $$('[data-far]', fa).forEach(box => { const t = tTasks.find(x => x.key === box.dataset.far); let msg = '';
-          if (t && t.from && t.to) { const inp = $(`[data-c="${t.to.id}"]`, fa) || $(`[data-c="${t.from.id}"]`, fa), v = inp ? num(inp.value) : null, lims = ds.map(x => num(x[t.to.id]) ?? num(x[t.from.id])).filter(x => x != null), lim = lims.length ? Math.max(...lims) : null;
-            if (v != null && lim != null && v > lim) msg = `تجاوز مقرر يومين: مقرر ${t.name} لهذا اليوم واليومين التاليين ينتهي عند ${fmtNum(lim)}، والمكتوب ${fmtNum(v)}. تأكد من الرقم.`; }
-          else if (t && t.single && t.single.value_type !== 'bool') { const inp = $(`[data-c="${t.single.id}"]`, fa), v = inp ? num(inp.value) : null, lim = ds.reduce((a, x) => a + (num(x[t.single.id]) || 0), 0);
-            if (v != null && lim > 0 && v > lim) msg = `تجاوز مقرر يومين: مجموع ${t.name} لهذا اليوم واليومين التاليين ${fmtNum(lim)}، والمكتوب ${fmtNum(v)}. تأكد من الرقم.`; }
-          box.textContent = msg; box.style.display = msg ? '' : 'none'; }); };
+      // تنبيه أحمر (لا يمنع الحفظ) إذا كان المقدار المكتوب أكبر من معتاد الطالب نفسه في المهمة: متوسط آخر 10 جلسات، بلا علاقة بأيام الخطة
+      const amtRule = { on: true, x: 2, ...(R.amount_alert || {}) }, amtX = Math.max(1, +amtRule.x || 2);
+      const num = x => x != null && x !== '' && typeof x !== 'boolean' && !isNaN(+x) ? +x : null;
+      const isCount = t => t.single && t.single.value_type === 'number' && (t.single.counter || t.task === 'repeat');
+      const amtOf = (t, get) => {
+        if (t.from && t.to && t.from.value_type === 'number') { const a = num(get(t.from.id)), b = num(get(t.to.id)); return a != null && b != null && a > 0 && b >= a ? b - a + 1 : null; }
+        if (isCount(t)) { const v = num(get(t.single.id)); return v > 0 ? v : null; }
+        return null;
+      };
+      const pastRecs = S.hist.filter(r => r.plan_id === P.id && r.id !== ed?.id && (!ed || r.rec_date <= ed.rec_date) && (r.status === 'present' || (r.status === 'makeup' && r.makes_up_date)));
+      const usual = {};
+      tTasks.forEach(t => { const l = pastRecs.map(r => amtOf(t, id => r.vals?.[id])).filter(x => x != null).slice(0, 10); if (l.length >= 3) usual[t.key] = l.reduce((a, b) => a + b, 0) / l.length; });
+      const farCheck = () => $$('[data-far]', fa).forEach(box => {
+        const t = tTasks.find(x => x.key === box.dataset.far), u = t && usual[t.key]; let msg = '';
+        if (t && u && amtRule.on !== false && !pre && st !== 'catchup') {
+          const get = id => $(`[data-c="${id}"]`, fa)?.value, v = amtOf(t, get);
+          if (v != null && v > u * amtX && v - u >= 5) {
+            const rng = t.from ? `من ${unitOf(t.from)} ${fmtNum(num(get(t.from.id)))} إلى ${fmtNum(num(get(t.to.id)))}، أي بمقدار ${fmtNum(v)}`.replace(/\s+/g, ' ') : `العدد ${fmtNum(v)}`;
+            msg = `انتبه: المقدار أكبر من المعتاد. كتبت في «${t.name}» ${rng}، ومعتاد هذا الطالب نحو ${fmtNum(Math.round(u))} في الجلسة. إن كان صحيحًا فاحفظ الرصد، وإلا فصحّح الرقم.`;
+          }
+        }
+        box.textContent = msg; box.style.display = msg ? '' : 'none';
+      });
       $$('[data-c]', fa).forEach(i => i.addEventListener('input', farCheck)); farCheck();
       $$('[data-st]', fa).forEach(b => b.onclick = () => { keep(); S.status = b.dataset.st; S.draft = null; if (S.status === 'makeup' && !S.makeup) S.makeup = missed[0]?.d || null; drawForm(); });
       $$('[data-skip]', fa).forEach(c => c.onchange = () => { keep(); c.checked ? S.skip.add(c.dataset.skip) : S.skip.delete(c.dataset.skip); drawForm(); });

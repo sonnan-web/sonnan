@@ -386,6 +386,11 @@ function tabRules() {
         ${R.deductions.map((d, i) => `<tr><td><input type="text" data-dl="${i}" value="${esc(d.label)}"></td><td><input type="number" step="0.05" min="0" data-dv="${i}" value="${d.value}"></td><td><button class="btn sm danger" type="button" data-dd="${i}">حذف</button></td></tr>`).join('')}
       </tbody></table></div>
       <div><button class="btn sm ghost" type="button" id="addDed">+ نوع خطأ</button></div>
+    </fieldset>
+    <fieldset class="c-violet"><legend>تنبيه المقدار الأكبر من المعتاد</legend>
+      <p class="hint">يظهر لمن يرصد إذا كتب في أي مهمة مقدارًا أكبر من معتاد الطالب نفسه (متوسط آخر 10 جلسات له). للتأكد فقط، ولا يمنع الحفظ. يبدأ بعد 3 جلسات للطالب.</p>
+      <label class="small"><input type="checkbox" id="amOn"${R.amount_alert?.on === false ? '' : ' checked'}> تفعيل التنبيه</label>
+      <label class="f" for="amX" style="max-width:260px">يظهر إذا زاد المقدار على كم ضعف من المعتاد؟<input id="amX" type="number" min="1" step="0.5" value="${R.amount_alert?.x ?? 2}"></label>
     </fieldset>` : ''}
 
 
@@ -437,6 +442,8 @@ function tabRules() {
   $$('[name=exec]').forEach(r => r.onchange = () => { P.student_execution = r.value; if (r.value !== 'counts') P.execution_weight = null; markDirty(); tabRules(); });
   $('#wExec') && ($('#wExec').oninput = e => { P.execution_weight = numOrNull(e.target.value); markDirty(); weightMsg(); });
   $('#wRec') && ($('#wRec').oninput = e => { P.recitation_weight = numOrNull(e.target.value); markDirty(); weightMsg(); });
+  $('#amOn') && ($('#amOn').onchange = e => { R.amount_alert = { x: 2, ...(R.amount_alert || {}), on: e.target.checked }; markDirty(); });
+  $('#amX') && ($('#amX').oninput = e => { R.amount_alert = { on: true, ...(R.amount_alert || {}), x: Math.max(1, Number(e.target.value) || 2) }; markDirty(); });
   $('#sMax') && ($('#sMax').oninput = e => { R.max = numOrNull(e.target.value); markDirty(); });
   $$('[data-dl]').forEach(i => i.oninput = () => { R.deductions[+i.dataset.dl].label = i.value; markDirty(); });
   $$('[data-dv]').forEach(i => i.oninput = () => { R.deductions[+i.dataset.dv].value = Number(i.value) || 0; markDirty(); });
