@@ -518,6 +518,8 @@
   const ageOf = d => { if (!d) return null; const t = A.todayMakkah(); let a = +t.slice(0, 4) - +d.slice(0, 4); if (t.slice(5) < d.slice(5)) a--; return a; };
   const PRIOR = { dismissed: ['مفصول سابقًا', 'bad'], withdrawn: ['منسحب سابقًا', 'warn'] };
   const priorPill = x => x.prior ? ` <span class="pill ${(PRIOR[x.prior.status] || [, 'plain'])[1]}" title="${esc([x.prior.plan, x.prior.ended_on && A.greg(x.prior.ended_on), x.prior.reason].filter(Boolean).join(' · '))}">${(PRIOR[x.prior.status] || ['طالب سابق'])[0]}</span>` : '';
+  const matchTxt = m => [m.name, m.plan, m.ended_on && 'فُصل ' + A.greg(m.ended_on), m.reason].filter(Boolean).join(' · ');
+  const matchPill = x => x.phone_match ? ` <span class="pill bad" title="${esc(matchTxt(x.phone_match))}">جواله لطالب مفصول</span>` : '';
   const atMakkah = t => t ? new Date(t).toLocaleDateString('en-CA', { timeZone: 'Asia/Riyadh' }) : '';
 
   const acceptMsg = (x, plan) => `السلام عليكم ${x.name}\nمبارك، قُبل طلبك في ${plan}.\nافتح صفحة «طلبي» واكتب رقم طلبك ${x.code} ورقم جوالك${x.account_new === false ? '' : '، ثم أنشئ كلمة المرور وادخل المنصة'}:\n${location.href.replace(/admin\.html.*$/, 'request.html')}`;
@@ -569,14 +571,15 @@
       ['الجوال', r => r.x.phone], ['البريد الإلكتروني', r => r.x.email], ['الجنس', r => r.x.gender], ['تاريخ الميلاد', r => r.x.birth_date], ['العمر', r => r.age],
       ['الجنسية', r => r.x.nationality], ['مكان الإقامة', r => r.x.residence], ['التعليم', r => r.x.education], ['حفظ القرآن', r => r.x.quran_parts], ['العربية', r => r.x.arabic],
       ['اختبار القبول', r => r.test?.t || ''], ['الفترة', r => ctx.D.roomById?.[r.x.room_id]?.name], ['تاريخ الطلب', r => r.day], ['تاريخ البدء', r => r.x.start_date], ['ملاحظة المشرف', r => r.x.admin_note], ['حساب موجود', r => r.x.existing_user_id ? 'نعم' : ''],
-      ['اشتراك سابق', r => r.x.prior ? [(PRIOR[r.x.prior.status] || ['طالب سابق'])[0], r.x.prior.plan, r.x.prior.ended_on, r.x.prior.reason].filter(Boolean).join(' · ') : '']], rows);
+      ['اشتراك سابق', r => r.x.prior ? [(PRIOR[r.x.prior.status] || ['طالب سابق'])[0], r.x.prior.plan, r.x.prior.ended_on, r.x.prior.reason].filter(Boolean).join(' · ') : ''],
+      ['جواله يطابق مفصولًا', r => r.x.phone_match ? matchTxt(r.x.phone_match) : '']], rows);
 
     A.dataTable($('#apxTbl', el), {
       rows, sortKey: 'created', dir: -1,
       onRow: r => openApp(r),
       cols: [
         { key: 'code', label: 'رقم الطلب', val: r => r.x.code, html: r => `<span dir="ltr" style="font-family:ui-monospace,monospace;font-weight:700">${esc(r.x.code)}</span>` },
-        { key: 'name', label: 'الاسم', val: r => r.x.name, html: r => `<b>${esc(r.x.name)}</b>${priorPill(r.x) || (r.x.existing_user_id ? ' <span class="pill warn" title="البريد مسجّل لحساب في المنصة">له حساب سابق</span>' : '')}` },
+        { key: 'name', label: 'الاسم', val: r => r.x.name, html: r => `<b>${esc(r.x.name)}</b>${priorPill(r.x) || (r.x.existing_user_id ? ' <span class="pill warn" title="البريد مسجّل لحساب في المنصة">له حساب سابق</span>' : '')}${matchPill(r.x)}` },
         { key: 'plan', label: 'الخطة', filter: true, val: r => r.plan },
         { key: 'st', label: 'الحالة', filter: true, val: r => r.st, html: r => `<span class="pill ${(APP_ST[r.x.status] || [, 'plain'])[1]}">${esc(r.st)}</span>` },
         { key: 'gender', label: 'الجنس', filter: true, val: r => r.x.gender },
@@ -637,13 +640,14 @@
             <span>${t.status === 'graded' ? `<b>${+t.score}٪</b> <span class="pill ${t.passed ? 'ok' : 'bad'}">${t.passed ? 'ناجح' : 'راسب'}</span>` : `<span class="pill warn">${ATT_T[t.status] || t.status}</span>`}
             ${t.status === 'submitted' && x.status === 'new' ? ` <button class="btn sm gold" type="button" data-axgrade="${t.id}">تصحيح</button>` : t.status !== 'in_progress' ? ` <button class="btn ghost sm" type="button" data-axatt="${t.id}">عرض الإجابات</button>` : ''}</span></div>`).join('')}</div>`
             : `<p class="hint" style="margin-top:6px">${oralOf(x) ? (x.room_id ? 'اختار المتقدم فترته، وينتظر أن يختبره المعلم من صفحته.' : 'الاختبار عند المعلم: يختار المتقدم فترته أولًا من صفحة «طلبي»، ثم يختبره المعلم.') : 'لم يبدأ المتقدم الاختبار بعد. يظهر له في صفحة «طلبي» فور تسجيله.'}</p>`}
-          ${x.auto_note && x.status === 'new' ? `<div class="error" style="margin-top:8px">${esc(x.auto_note)}${x.prior && /^نجح/.test(x.auto_note) ? '.' : '. عالجه ثم اقبل الطلب يدويًا.'}</div>` : ''}</div>` : '';
+          ${x.auto_note && x.status === 'new' ? `<div class="error" style="margin-top:8px">${esc(x.auto_note)}${(x.prior || x.phone_match) && /^نجح/.test(x.auto_note) ? '.' : '. عالجه ثم اقبل الطلب يدويًا.'}</div>` : ''}</div>` : '';
       const wa = 'https://wa.me/' + encodeURIComponent(x.phone);
       const line = (l, v) => `<div class="row" style="justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--soft-line)"><span class="hint" style="font-size:12.5px">${l}</span><b style="text-align:left">${v}</b></div>`;
       A.drawer('طلب ' + x.code, `
         <div class="card"><div class="head"><h3>${esc(x.name)}</h3><span id="axSt" class="pill ${(APP_ST[x.status] || [, 'plain'])[1]}">${esc(st)}</span></div>
           ${x.status_note ? `<div class="hintbox">${esc(x.status_note)}</div>` : ''}
           ${x.prior ? `<div class="${x.prior.status === 'dismissed' ? 'error' : 'hintbox'}" style="margin-top:6px"><b>${(PRIOR[x.prior.status] || ['طالب سابق'])[0]}</b>${x.prior.plan ? ` من «${esc(x.prior.plan)}»` : ''}${x.prior.ended_on ? ` بتاريخ ${esc(A.greg(x.prior.ended_on))}` : ''}${x.prior.reason ? `<br>السبب: ${esc(x.prior.reason)}` : ''}</div>` : ''}
+          ${x.phone_match ? `<div class="error" style="margin-top:6px"><b>تنبيه: رقم الجوال يطابق جوال طالب مفصول ببريد آخر</b><br>الطالب: ${/^[0-9a-f-]{36}$/.test(x.phone_match.student_id || '') ? `<a href="student-file.html?id=${x.phone_match.student_id}" target="_blank" rel="noopener">${esc(x.phone_match.name)}</a>` : esc(x.phone_match.name)}${x.phone_match.plan ? `، فُصل من «${esc(x.phone_match.plan)}»` : ''}${x.phone_match.ended_on ? ` بتاريخ ${esc(A.greg(x.phone_match.ended_on))}` : ''}${x.phone_match.reason ? `<br>السبب: ${esc(x.phone_match.reason)}` : ''}<br><span class="hint">قد يكون الشخص نفسه، أو قريبًا يستعمل الرقم نفسه، فتأكد قبل القبول.</span></div>` : ''}
           ${x.existing_user_id && x.status === 'new' ? (() => { const es = (ctx.D.students || []).find(v => v.user_id === x.existing_user_id);
             if (!es) return '<div class="hintbox" style="margin-top:6px">هذا البريد مسجّل لحساب موجود في المنصة. عند القبول يُستعمل حسابه نفسه وتبقى كلمة مروره القديمة.</div>';
             if (es.assign) return `<div class="error" style="margin-top:6px">هذا البريد للطالب «${esc(es.name)}» المسجّل حاليًا في خطة «${esc(es.plan)}». لا يُقبل الطلب حتى تُنهي خطته من ملفه.</div>`;

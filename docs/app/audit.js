@@ -33,7 +33,7 @@ const FIELD = {
   hold_from: 'الإيقاف من', hold_to: 'الإيقاف إلى', marks: 'الدرجات', meet_url: 'رابط الغرفة', opt_order: 'ترتيب الخيارات', password_set_at: 'تعيين كلمة المرور',
   program_id: 'البرنامج', questions: 'الأسئلة', room_ids: 'الفترات', seq: 'الترتيب', stage: 'المرحلة', started_at: 'وقت البدء', student_hidden: 'مخفي عن الطالب',
   student_ids: 'الطلاب', submitted_at: 'وقت التسليم', taken_by: 'أجراه', tracks: 'المسارات', user_id: 'المستخدم', username: 'اسم المستخدم', volume: 'المجلد',
-  prior: 'اشتراك سابق', dismissed_wait_days: 'مدة عودة المفصول (يوم)', withdrawn_wait_days: 'مدة عودة المنسحب (يوم)', dismissed_auto: 'قبول المفصول كأي طالب', withdrawn_auto: 'قبول المنسحب كأي طالب'
+  prior: 'اشتراك سابق', phone_match: 'جواله يطابق مفصولًا', dismissed_wait_days: 'مدة عودة المفصول (يوم)', withdrawn_wait_days: 'مدة عودة المنسحب (يوم)', dismissed_auto: 'قبول المفصول كأي طالب', withdrawn_auto: 'قبول المنسحب كأي طالب'
 };
 const fld = k => FIELD[k] || 'حقل آخر';
 const NOISE = new Set(['id', 'created_at', 'updated_at', 'created_by', 'updated_by', 'origin_at', 'legacy', 'legacy_ref', 'assigned_at', 'assigned_by']);
