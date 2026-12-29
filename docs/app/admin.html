@@ -21,17 +21,17 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261229m">
+<link rel="stylesheet" href="app.css?v=20261229n">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="app.js?v=20261229m"></script>
-<link rel="stylesheet" href="intro.css?v=20261229m">
-<script src="intro.js?v=20261229m"></script>
-<script src="admissions.js?v=20261229m"></script>
-<script src="repprint.js?v=20261229m"></script>
-<script src="forum.js?v=20261229m"></script>
-<script src="accounts.js?v=20261229m"></script>
-<script src="audit.js?v=20261229m"></script>
+<script src="app.js?v=20261229n"></script>
+<link rel="stylesheet" href="intro.css?v=20261229n">
+<script src="intro.js?v=20261229n"></script>
+<script src="admissions.js?v=20261229n"></script>
+<script src="repprint.js?v=20261229n"></script>
+<script src="forum.js?v=20261229n"></script>
+<script src="accounts.js?v=20261229n"></script>
+<script src="audit.js?v=20261229n"></script>
 <style>
 .plan-frame{width:100%;min-height:80vh;border:0;border-radius:12px;background:transparent}
 .cols-chart{display:flex;gap:3px;height:150px;align-items:stretch;overflow-x:auto;padding-bottom:2px}
@@ -371,8 +371,11 @@ SECTIONS.home = async el => {
   const drawAct = () => { const box = $('#hmAct', el); if (!box) return;
     // الأعداد من planLevels نفسها التي في «إجراءات المشرف»، لكل خطة بأسماء مستوياتها
     const plans = D.plans.filter(p => act.some(s => s.assign?.plan_id === p.id)).map(p => planLevels(p, TR)), noCase = stale.filter(x => !caseIds.has(x.s.id));
+    const byStatus = {}; openCases.forEach(f => byStatus[f.status || 'مفتوحة'] = (byStatus[f.status || 'مفتوحة'] || 0) + 1);
     box.innerHTML = `<div class="minis">
-        ${mini('لم يُتخذ إجراء مستواهم', fmtNum(plans.reduce((a, x) => a + x.left.size, 0)), 'red', 'بلغوا مستوى في خطتهم ولم يُسجَّل إجراؤه')}
+        ${mini('حالات مفتوحة', fmtNum(openCases.length), 'orange', Object.entries(byStatus).map(([k, n]) => k + ' ' + fmtNum(n)).join(' · ') || 'لا يوجد')}
+        ${mini('حالات متأخرة', fmtNum(lateCases.length), 'red', 'مفتوحة منذ 3 أيام فأكثر')}
+        ${mini('لم يُتخذ إجراء مستواهم', fmtNum(plans.reduce((a, x) => a + x.left.size, 0)), 'violet', 'بلغوا مستوى في خطتهم ولم يُسجَّل إجراؤه')}
         ${mini('متعثرون بلا حالة مفتوحة', fmtNum(noCase.length), 'amber', 'من ' + fmtNum(stale.length) + ' متعثرًا هذه المدة')}</div>
       <div class="tbl-wrap" style="margin-top:10px"><table><thead><tr><th>الخطة</th><th>أعلى مستوى بلغوه</th><th>لم يُتخذ إجراؤه</th></tr></thead><tbody>${plans.map(({ P, rows, left }) => `<tr><td style="white-space:normal"><b>${esc(P.name)}</b><div class="hint">${esc(planPerLabel(P))}</div></td>${!rows.length ? '<td colspan="2" class="hint">لا مستويات في نظام هذه الخطة</td>'
         : `<td style="white-space:normal">${rows.map(r => `<div class="lvchips" style="align-items:center;margin:2px 0">${rows.length > 1 ? `<span class="hint">${esc(r.t.label)}</span>` : ''}${lvChipsHtml(P, r)}</div>`).join('')}</td><td><button type="button" class="btn ghost sm" data-pl="${P.id}" data-pnd="1">${fmtNum(left.size)}</button></td>`}</tr>`).join('') || '<tr><td colspan="3" class="muted">لا توجد خطة فيها طلاب</td></tr>'}</tbody></table></div>`;
@@ -1379,7 +1382,7 @@ SECTIONS.exams = el => {
   EX.tab = 'stages';
   if (EX.edit) { const sid = EX.edit, tab = EX.editTab || 'settings'; EX.edit = null;
     el.innerHTML = `${secHead('محرر الاختبار', 'الإعدادات والأسئلة والاستيراد من الإكسل والمعاينة', 'amber', `<button class="btn ghost sm" id="back">‹ كل الاختبارات</button>`)}
-      <iframe class="plan-frame" id="ef" src="exam.html?v=20261229m&embed=1&${String(sid).startsWith('adm:') ? (sid === 'adm:new' ? 'admission=1' : 'exam=' + encodeURIComponent(sid.slice(4))) : 'stage=' + encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
+      <iframe class="plan-frame" id="ef" src="exam.html?v=20261229n&embed=1&${String(sid).startsWith('adm:') ? (sid === 'adm:new' ? 'admission=1' : 'exam=' + encodeURIComponent(sid.slice(4))) : 'stage=' + encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#ef'), fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
     f.onload = () => { fit(); try { new ResizeObserver(fit).observe(f.contentDocument.body); } catch (e) {} };
@@ -2512,7 +2515,7 @@ SECTIONS.plans = async el => {
   const edit = SECTIONS.plans.edit, tab = SECTIONS.plans.tab; SECTIONS.plans.edit = null; SECTIONS.plans.tab = null;
   if (edit) {
     el.innerHTML = `${secHead(edit === 'new' ? 'خطة جديدة' : tab === 'assign' ? 'إضافة طلاب للخطة' : 'تعديل الخطة', 'التعديلات لا تؤثر على ما رُصد سابقًا', 'gold', `<button class="btn ghost sm" id="back">رجوع لقائمة الخطط</button>`)}
-      <iframe class="plan-frame" id="pf" src="plans.html?v=20261229m&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
+      <iframe class="plan-frame" id="pf" src="plans.html?v=20261229n&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#pf');
     const fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
