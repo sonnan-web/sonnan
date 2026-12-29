@@ -22,11 +22,11 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261229e">
+<link rel="stylesheet" href="app.css?v=20261229f">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=20261229e"></script>
-<link rel="stylesheet" href="apply.css?v=20261229e">
-<script src="apply.js?v=20261229e"></script>
+<script src="app.js?v=20261229f"></script>
+<link rel="stylesheet" href="apply.css?v=20261229f">
+<script src="apply.js?v=20261229f"></script>
 </head>
 <body>
 <header class="ap-top"><a class="mark" href="welcome.html" aria-label="الصفحة الرئيسية">سنن</a><b>طلبي</b><a class="lnk" href="welcome.html#programs">البرامج</a></header>
@@ -55,8 +55,20 @@ const dateTxt = d => d ? `${A.hijri(d)} (${A.greg(d)})` : '';
 // اختبار القبول الإلكتروني: سطر الحالة، وبطاقة البدء
 const qTxt = n => n === 1 ? 'سؤال واحد' : n === 2 ? 'سؤالان' : n <= 10 ? n + ' أسئلة' : n + ' سؤالًا';
 const minTxt = n => n === 1 ? 'دقيقة واحدة' : n === 2 ? 'دقيقتان' : n <= 10 ? n + ' دقائق' : n + ' دقيقة';
+// نتيجة الاختبار كما تُقال للمتقدم. فارغة إن لم تظهر نتيجة بعد
+const FAIL_NOTE = 'لم يجتز اختبار القبول';
+const triesTxt = n => n === 1 ? 'محاولة واحدة' : n === 2 ? 'محاولتان' : n <= 10 ? n + ' محاولات' : n + ' محاولة';
+const resLine = (T, oral) => {
+  const n = Math.max(0, (T.max || 0) - (T.used || 0)), left = n ? `، وبقيت لك ${triesTxt(n)}` : '';
+  if (T.passed) return 'مبارك، اجتزت اختبار القبول.';
+  if (T.waiting_grade) return `${T.left ? 'خرجت من صفحة الاختبار قبل التسليم، فسُلّم بما أجبت عنه. إجاباتك' : 'استلمنا إجاباتك، وهي'} الآن قيد التصحيح. ستظهر نتيجتك في هذه الصفحة بإذن الله، ولا يلزمك شيء الآن.`;
+  if (!T.failed) return '';
+  return (T.left ? 'خرجت من صفحة الاختبار قبل التسليم، فصُحّح بما أجبت عنه. ' : '') + (!n ? 'لم تجتز اختبار القبول، وانتهت محاولاتك المتاحة.'
+    : 'لم تجتز اختبار القبول هذه المرة. ' + (oral ? `سيتواصل معك المعلم لإعادة الاختبار${left}.` : T.can_start ? `يمكنك إعادة الاختبار الآن${left}.` : T.retry_on ? `يمكنك إعادة الاختبار ابتداءً من ${dateTxt(T.retry_on)}${left}.` : `بقيت لك ${triesTxt(n)}.`));
+};
 const testLine = T => T.available === false ? 'الاختبار غير متاح الآن، وسيُفتح قريبًا بإذن الله.'
   : T.in_progress ? 'خرجت من صفحة الاختبار قبل التسليم، فسُلّم بما أجبت عنه.'
+  : resLine(T) ? resLine(T)
   : T.can_start && T.used ? `يمكنك إعادة الاختبار (المحاولة ${T.used + 1} من ${T.max}).`
   : T.retry_on ? `يمكنك إعادة الاختبار ابتداءً من ${dateTxt(T.retry_on)}.`
   : T.submitted ? 'استلمنا إجاباتك.'
@@ -97,7 +109,7 @@ async function takeExam(code) {
   let done = false, timer = null, st = null;
   const saveSoon = () => { clearTimeout(st); st = setTimeout(() => { if (!done) db.rpc('apply_exam_save', { p_code: code, p_phone: s.phone, p_attempt: paper.attempt, p_answers: ans }).then(() => {}, () => {}); }, 1000); };
   const finish = () => { done = true; clearInterval(timer); clearTimeout(st); guard.off(); try { localStorage.removeItem(KEY); } catch (x) {} };
-  const doneScreen = left => { $('#page').innerHTML = `<section class="ap-card" style="text-align:center">${left ? '<p class="err" style="text-align:start">خرجت من صفحة الاختبار، فسُلّم بما أجبت عنه.</p>' : ''}<h2>استلمنا إجاباتك</h2><p>جزاك الله خيرًا. ستظهر نتيجة طلبك في هذه الصفحة بإذن الله.</p>
+  const doneScreen = left => { $('#page').innerHTML = `<section class="ap-card" style="text-align:center">${left ? '<p class="err" style="text-align:start">خرجت من صفحة الاختبار، فسُلّم بما أجبت عنه.</p>' : ''}<h2>استلمنا إجاباتك</h2><p>جزاك الله خيرًا. اضغط الزر لترى حالة طلبك وخطوتك التالية.</p>
       <button class="btn block big" type="button" id="exBack">العودة إلى طلبي</button></section>`;
     $('#exBack').onclick = () => render(); window.scrollTo(0, 0); };
   // أي خروج من الصفحة: يُسلَّم الاختبار فورًا بما أجاب عنه
@@ -116,7 +128,7 @@ async function takeExam(code) {
     finish();
     // بعد التسليم تُفتح الخطوة التالية مباشرة (الفترة لمن اجتاز، أو الإعادة)، وإلا فشاشة الاستلام
     const { data: nx } = await db.rpc('apply_track', { p_code: code, p_phone: s.phone }).then(x => x, () => ({}));
-    if (nx && stepOf(nx)) { flash = stepOf(nx) === 'rooms' ? 'مبارك، اجتزت اختبار القبول.' : 'استلمنا إجاباتك. ' + testLine(nx.test); later.delete(code); await render(); window.scrollTo(0, 0); return; }
+    if (nx) { flash = ''; later.delete(code); await render(); window.scrollTo(0, 0); return; }
     doneScreen(false);
   };
   $('#exf').onsubmit = ev => { ev.preventDefault(); submit(false); };
@@ -136,10 +148,10 @@ function focusView(r, step, many) {
   const names = oral ? ['التسجيل', 'اختيار الفترة', 'اختبار مع المعلم'] : tested ? ['التسجيل', 'اختبار القبول', 'اختيار الفترة'] : ['التسجيل', 'اختيار الفترة'];
   const at = step === 'exam' ? 1 : tested ? 2 : 1, left = names.length - at;
   const again = step === 'exam' && T.used;
-  const top = flash || (step === 'rooms' && tested ? 'مبارك، اجتزت اختبار القبول.' : again ? 'استلمنا إجاباتك في المحاولة السابقة.' : 'وصل طلبك بنجاح.');
+  const res = tested ? resLine(T) : '', top = flash || res || (step === 'rooms' && tested ? 'مبارك، اجتزت اختبار القبول.' : again ? 'استلمنا إجاباتك في المحاولة السابقة.' : 'وصل طلبك بنجاح.');
   return `<section class="ap-card head focus" data-code="${esc(r.code)}">
     <ol class="prog" aria-label="مراحل التسجيل">${names.map((n, i) => `<li class="${i < at ? 'done' : i === at ? 'now' : ''}"${i === at ? ' aria-current="step"' : ''}><i>${i < at ? '✓' : i + 1}</i>${n}</li>`).join('')}</ol>
-    <div class="state-box ok">${top}</div>
+    <div class="state-box ${res && !T.passed ? 'wait' : 'ok'}">${top}</div>
     <h1>${step === 'exam' ? (again ? 'أعد اختبار القبول' : 'الخطوة التالية: اختبار القبول') : 'الخطوة التالية: اختر فترة التسميع'}</h1>
     <p><b>لم يكتمل تسجيلك بعد</b> في ${esc(r.title)}${left === 1 ? '، بقيت هذه الخطوة' : ''}. ${step === 'exam' ? 'تحل الاختبار الآن من هذه الصفحة.' : 'اضغط الفترة التي تناسبك من القائمة.'}</p>
     ${step === 'exam' ? examCard(r, T) : '<div data-list></div>'}
@@ -151,21 +163,23 @@ function focusView(r, step, many) {
 function view(r) {
   const st = r.status, steps = [['استلام الطلب', `وصل طلبك ${when(r.created_at)}.`, 'done']];
   const T = r.test_type === 'questions' ? r.test || {} : null, oral = T && T.mode === 'oral';
+  const past = T && T.passed ? 'اجتزت اختبار القبول.' : T && T.failed && st === 'rejected' ? 'لم تجتز اختبار القبول.' : '';
   // الاختبار عند المعلم: يختار المتقدم فترته أولًا، ثم يتواصل معه المعلم ويختبره، ومن نجح يُقبل تلقائيًا
   if (oral) {
     steps.push(['اختيار فترة التسميع', r.room ? `${esc(r.room.name)}: ${esc(roomTxt(r.room))}` : 'اختر الفترة المناسبة لك، ثم يتواصل معك المعلم لاختبار القبول.', st === 'accepted' || r.room ? 'done' : st === 'new' ? 'now' : 'stop']);
-    steps.push(['اختبار القبول مع المعلم', st !== 'new' ? '' : !r.room ? 'بعد اختيار فترتك يتواصل معك المعلم على جوالك ويختبرك.' : T.in_progress ? 'المعلم يختبرك الآن.' : T.used ? `يتواصل معك المعلم لإعادة الاختبار (المحاولة ${T.used + 1} من ${T.max}).` : 'سيتواصل معك المعلم على جوالك لاختبار القبول، فاحرص أن يكون متاحًا.', st === 'accepted' ? 'done' : st === 'new' ? (r.room ? 'now' : '') : 'stop']);
+    steps.push(['اختبار القبول مع المعلم', st !== 'new' ? past : !r.room ? 'بعد اختيار فترتك يتواصل معك المعلم على جوالك ويختبرك.' : T.in_progress ? 'المعلم يختبرك الآن.' : resLine(T, true) ? resLine(T, true) : T.used ? `يتواصل معك المعلم لإعادة الاختبار (المحاولة ${T.used + 1} من ${T.max}).` : 'سيتواصل معك المعلم على جوالك لاختبار القبول، فاحرص أن يكون متاحًا.', st === 'accepted' ? 'done' : st === 'new' ? (r.room ? 'now' : '') : 'stop']);
   }
-  else if (T) steps.push([TEST.questions, st !== 'new' ? '' : testLine(T), st === 'accepted' || r.can_choose ? 'done' : st === 'new' ? 'now' : 'stop']);
+  else if (T) steps.push([TEST.questions, st !== 'new' ? past : T.passed ? 'اجتزت اختبار القبول.' + (r.room ? '' : ' اختر الآن فترة التسميع.') : testLine(T), st === 'accepted' || r.can_choose ? 'done' : st === 'new' ? 'now' : 'stop']);
   else if (TEST[r.test_type]) steps.push([TEST[r.test_type], st === 'new' ? 'بعد مراجعة طلبك نتواصل معك على جوالك أو بريدك لتحديد موعد الاختبار.' : '', st === 'accepted' ? 'done' : st === 'new' ? 'now' : 'stop']);
   if (!oral) steps.push(['اختيار فترة التسميع', r.room ? `${esc(r.room.name)}: ${esc(roomTxt(r.room))}` : T && !r.can_choose ? 'تختار فترتك بعد اجتياز الاختبار.' : TEST[r.test_type] && !T ? 'تُحدَّد فترتك بعد اجتياز الاختبار.' : 'تختار الفترة المناسبة لك من الفترات المتاحة.',
     st === 'accepted' || r.room ? 'done' : st === 'new' ? (TEST[r.test_type] && !r.can_choose ? '' : 'now') : 'stop']);
   steps.push(['قبول الطلب وبدء الدراسة', st === 'accepted' ? `تبدأ دراستك ${dateTxt(r.start_date)}.` : T && !r.by_review ? 'تُقبل تلقائيًا بعد اجتيازك الاختبار، ثم تدخل المنصة ببريدك وكلمة المرور التي اخترتها عند التسجيل.' : 'بعد قبول طلبك تدخل المنصة ببريدك وكلمة المرور التي اخترتها عند التسجيل.',
     st === 'accepted' ? 'done' : st === 'new' && r.room && !oral ? 'now' : st === 'new' ? '' : 'stop']);
-  const box = st === 'new' ? `<div class="state-box wait">${oral ? (r.room ? 'اخترت فترتك. سيتواصل معك المعلم على جوالك لاختبار القبول، وتظهر نتيجة طلبك هنا بإذن الله.' : 'الخطوة التالية: اختر فترة التسميع المناسبة لك، ثم يتواصل معك المعلم لاختبار القبول.') : r.room ? 'اكتمل تسجيلك واخترت فترتك. طلبك الآن بانتظار الاعتماد، وستظهر لك النتيجة هنا بإذن الله.' : r.can_choose ? 'لم يكتمل تسجيلك بعد: بقي أن تختار فترة التسميع.' : T && T.can_start ? 'لم يكتمل تسجيلك بعد: بقي اختبار القبول.' : T && T.submitted ? 'استلمنا إجاباتك. طلبك قيد المراجعة، وستظهر لك النتيجة هنا بإذن الله.' : T ? 'طلبك قيد المراجعة. ستظهر لك الخطوة التالية في هذه الصفحة بإذن الله.' : TEST[r.test_type] ? 'طلبك قيد المراجعة. سنتواصل معك لتحديد موعد اختبار القبول بإذن الله.' : 'طلبك قيد المراجعة. ستظهر لك الخطوة التالية في هذه الصفحة بإذن الله.'}</div>`
-    : st === 'accepted' ? `<div class="state-box ok">مبارك، قُبل طلبك${r.start_date ? `، وتبدأ دراستك ${dateTxt(r.start_date)}` : ''}.</div>`
+  const box = st === 'new' ? `<div class="state-box ${T && T.passed ? 'ok' : 'wait'}">${oral ? (T.failed || T.waiting_grade ? resLine(T, true) : r.room ? T.passed ? 'مبارك، اجتزت اختبار القبول. طلبك الآن بانتظار الاعتماد، وستظهر لك النتيجة هنا بإذن الله.' : 'اخترت فترتك. سيتواصل معك المعلم على جوالك لاختبار القبول، وتظهر نتيجة طلبك هنا بإذن الله.' : 'الخطوة التالية: اختر فترة التسميع المناسبة لك، ثم يتواصل معك المعلم لاختبار القبول.') : r.room ? (T && T.passed ? 'مبارك، اجتزت اختبار القبول، واخترت فترتك.' : 'اكتمل تسجيلك واخترت فترتك.') + ' طلبك الآن بانتظار الاعتماد، وستظهر لك النتيجة هنا بإذن الله.' : r.can_choose ? (T && T.passed ? 'مبارك، اجتزت اختبار القبول. بقيت خطوة واحدة: اختر فترة التسميع المناسبة لك.' : 'لم يكتمل تسجيلك بعد: بقي أن تختار فترة التسميع.') : T && resLine(T) ? resLine(T) : T && T.can_start ? 'لم يكتمل تسجيلك بعد: بقي اختبار القبول.' : T && T.submitted ? 'استلمنا إجاباتك. طلبك قيد المراجعة، وستظهر لك النتيجة هنا بإذن الله.' : T ? 'طلبك قيد المراجعة. ستظهر لك الخطوة التالية في هذه الصفحة بإذن الله.' : TEST[r.test_type] ? 'طلبك قيد المراجعة. سنتواصل معك لتحديد موعد اختبار القبول بإذن الله.' : 'طلبك قيد المراجعة. ستظهر لك الخطوة التالية في هذه الصفحة بإذن الله.'}</div>`
+    : st === 'accepted' ? `<div class="state-box ok">${T && T.passed ? 'مبارك، اجتزت اختبار القبول وقُبل طلبك' : 'مبارك، قُبل طلبك'}${r.start_date ? `، وتبدأ دراستك ${dateTxt(r.start_date)}` : ''}.</div>`
     : st === 'ineligible' ? `<div class="state-box bad">نشكر اهتمامك، لكن طلبك لا يستوفي شروط البرنامج${r.note ? `: ${esc(r.note)}` : ''}.</div>`
     : st === 'withdrawn' ? `<div class="state-box bad">سُحب هذا الطلب.</div>`
+    : T && T.failed && (r.note === FAIL_NOTE || !r.note && T.used >= T.max) ? `<div class="state-box bad">نعتذر، لم تجتز اختبار القبول${T.used >= T.max ? '، وانتهت محاولاتك المتاحة' : ''}. نسأل الله لك التوفيق.</div>`
     : `<div class="state-box bad">نعتذر، لم يُقبل طلبك في هذا البرنامج${r.note ? `: ${esc(r.note)}` : ''}. نسأل الله لك التوفيق.</div>`;
   const choose = r.can_choose ? `<div class="pick" data-pick="${esc(r.code)}">
       <button class="btn ${r.room ? 'ghost' : 'gold big'} block" type="button" data-rooms="${esc(r.code)}">${r.room ? 'تغيير الفترة' : 'اختر فترة التسميع'}</button><div data-list></div></div>` : '';
