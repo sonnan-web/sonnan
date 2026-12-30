@@ -22,9 +22,10 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261229n">
+<link rel="stylesheet" href="app.css?v=20261230a">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=20261229n"></script>
+<script src="app.js?v=20261230a"></script>
+<script src="sections.js?v=20261230a"></script>
 <style>
 body{background:var(--bg);font-size:15px;-webkit-tap-highlight-color:transparent}
 .wl-top{position:sticky;top:0;z-index:20;background:rgba(15,47,51,.96);backdrop-filter:blur(8px);color:#fff;border-bottom:2px solid var(--gold);padding:max(8px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-left,0px)) 8px;display:flex;align-items:center;gap:10px}
@@ -64,12 +65,17 @@ body{background:var(--bg);font-size:15px;-webkit-tap-highlight-color:transparent
 .prog ul{list-style:none;display:grid;gap:6px;font-size:13.5px}
 .prog li{display:flex;gap:8px;align-items:baseline}.prog li::before{content:"◆";color:var(--gold);font-size:10px}
 .prog .btn{min-height:46px;border-radius:12px;font-size:15px;margin-top:auto}
-.prog .btn[disabled]{background:var(--track);color:var(--muted);cursor:default}
+.prog .btn[disabled]{background:var(--track);color:var(--muted);cursor:default;opacity:1}
 .st{display:inline-flex;align-items:center;gap:6px;border-radius:20px;padding:3px 12px;font-size:12.5px;font-weight:800;white-space:nowrap}
 .st::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
 .st.open{color:var(--green);background:color-mix(in srgb,var(--green) 12%,#fff)}
 .st.soon{color:#9A6A08;background:color-mix(in srgb,var(--amber) 15%,#fff)}
 .st.closed{color:var(--muted);background:var(--track)}
+.sgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:16px;margin-top:16px}
+.ps-cover.shead{color:#fff;height:auto;display:block;padding:28px 0 32px}.shead.img::before{content:"";position:absolute;inset:0;background:rgba(15,47,51,.72)}.shead .wl{position:relative;width:100%}
+.shead h1{font-size:clamp(23px,4.4vw,32px);font-weight:800;line-height:1.4;margin-top:14px;overflow-wrap:anywhere}.shead p{max-width:680px;font-size:15.5px;line-height:1.9;margin-top:6px;white-space:pre-line}
+.shead .back{display:inline-block;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.45);color:#fff;border-radius:20px;padding:5px 16px;font-weight:700;font-size:14px;text-decoration:none}
+.prog .no{width:34px;height:34px;border-radius:50%;background:var(--c,var(--primary));color:#fff;display:grid;place-items:center;font-weight:800;flex:none}.prog.later{background:#F8FAFA}
 .when{font-size:12.5px;color:var(--muted);font-weight:700}
 .journey{display:grid;gap:0;margin-top:18px;counter-reset:j;max-width:760px}
 .jstep{display:grid;grid-template-columns:44px 1fr;gap:12px;position:relative;padding-bottom:18px}
@@ -116,10 +122,15 @@ function videoHtml(u) {
   return '';
 }
 const TEST = { none: 'بلا اختبار قبول', session: 'اختبار قبول: جلسة تسميع مع معلم', questions: 'اختبار قبول: أسئلة إلكترونية' };
+const later = p => ({ ...p, state: 'later' });
 const STATE = { open: 'التسجيل مفتوح', soon: 'يفتح قريبًا', closed: 'التسجيل مغلق' };
 const daysList = arr => (arr || []).slice().sort((a, b) => a - b).map(d => A.DAYS[d]).filter(Boolean).join('، ');
 
-function progCard(p) {
+// n: رقم الخطة داخل القسم إن فعّل المشرف الترقيم
+function laterCard(p, n) {
+  return `<article class="prog later"><div class="ph">${n ? `<span class="no">${n}</span>` : ''}<h3>${esc(p.title)}</h3>${p.logo && /^https:\/\//i.test(p.logo) ? `<img class="plogo" src="${esc(p.logo)}" alt="">` : ''}</div><div><span class="st soon">قريبًا</span></div>${p.days ? `<ul><li>مدة الخطة: ${Sections.days(p.days)} دراسيًا</li></ul>` : ''}<button class="btn" type="button" disabled>لم يُفتح التسجيل بعد</button></article>`;
+}
+function progCard(p, n) {
   const when = p.state === 'open' ? (p.closes_on ? `يُغلق ${dateTxt(p.closes_on)}` : '')
     : p.state === 'soon' ? `يفتح ${dateTxt(p.opens_on)}` : (p.opens_on && p.opens_on > data.today ? `يفتح ${dateTxt(p.opens_on)}` : '');
   const facts = [
@@ -130,7 +141,8 @@ function progCard(p) {
     esc(TEST[p.test_type] || TEST.none)
   ].filter(Boolean);
   return `<article class="prog">
-    <div class="ph">${p.logo && /^https:\/\//i.test(p.logo) ? `<img class="plogo" src="${esc(p.logo)}" alt="">` : ''}<h3>${esc(p.title)}</h3><span class="st ${p.state}">${STATE[p.state]}</span></div>
+    <div class="ph">${n ? `<span class="no">${n}</span>` : ''}${p.logo && /^https:\/\//i.test(p.logo) ? `<img class="plogo" src="${esc(p.logo)}" alt="">` : ''}<h3>${esc(p.title)}</h3>${n ? '' : `<span class="st ${p.state}">${STATE[p.state]}</span>`}</div>
+    ${n ? `<div><span class="st ${p.state}">${STATE[p.state]}</span></div>` : ''}
     ${when ? `<span class="when">${when}</span>` : ''}
     ${p.summary ? `<p>${esc(p.summary)}</p>` : ''}
     <ul>${facts.map(f => `<li>${f}</li>`).join('')}</ul>
@@ -143,6 +155,28 @@ const order = { open: 0, soon: 1, closed: 2 };
 const progs = P.slice().sort((a, b) => order[a.state] - order[b.state]);
 const nOpen = P.filter(p => p.state === 'open').length;
 
+// الأقسام: تجميع الخطط كما رتبها المشرف. بلا أقسام تبقى الصفحة كما هي، والخطة المعروضة خارج الأقسام تظهر تحت «برامج أخرى»
+const byId = Object.fromEntries(P.map(p => [p.id, p]));
+const SECS = (data.sections || []).map(s => ({ ...s, plans: (s.plans || []).map(x => x.later ? later(x) : byId[x.id]).filter(Boolean) })).filter(s => s.plans.length);
+const inSec = new Set(SECS.flatMap(s => s.plans.map(p => p.id))), rest = progs.filter(p => !inSec.has(p.id));
+const urlOf = id => { const q = new URLSearchParams(); if (preview) q.set('preview', '1'); if (id) q.set('section', id); const t = q.toString(); return 'welcome.html' + (t ? '?' + t : ''); };
+const secHref = s => s.plans.length === 1 && s.plans[0].state !== 'later' ? 'apply.html?plan=' + encodeURIComponent(s.plans[0].id) : urlOf(s.id);
+const TITLE0 = document.title;
+const drawSection = s => {
+  document.title = `${s.name} — جمعية سنن`;
+  $('#page').innerHTML = `<section class="ps-cover shead${Sections.hasImg(s) ? ' img' : ''}" style="${esc(Sections.bg(s))}"><div class="wl"><a class="back" href="${esc(urlOf())}#programs" id="secBack">→ كل البرامج</a><h1>${esc(s.name)}</h1>${s.description ? `<p>${esc(s.description)}</p>` : ''}</div></section>
+  <section class="blk" style="padding-top:12px"><div class="wl"><div class="progs" style="${esc(Sections.bg({ color: s.color }))}">${s.plans.map((p, i) => (p.state === 'later' ? laterCard : progCard)(p, s.numbered ? i + 1 : 0)).join('')}</div></div></section>${footHtml}`;
+  $('#secBack').onclick = e => { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); if (history.state && history.state.fromList) return history.back(); history.pushState(null, '', urlOf() + '#programs'); route(true); };
+  scrollTo(0, 0);
+};
+const footHtml = `<footer class="foot"><div class="wl">${C.footer ? esc(C.footer) : '<span data-brand="org">جمعية سنن التعليمية</span>'} · <a href="request.html">تابع طلبك</a> · <a href="index.html">تسجيل الدخول</a></div></footer>`;
+// روابط الشريط العلوي تعمل من داخل القسم أيضًا
+const route = toList => { const s = SECS.find(x => x.id === new URLSearchParams(location.search).get('section')); if (s) return drawSection(s); document.title = TITLE0; drawHome(); if (toList) $('#programs').scrollIntoView(); };
+let listY = null;
+window.addEventListener('popstate', () => { const had = !!$('#secBack'), s = new URLSearchParams(location.search).get('section'); if (!had && !s) return; route(false); if (!s) { if (listY != null) scrollTo({ top: listY, behavior: 'instant' }); else $('#programs').scrollIntoView(); } });
+document.querySelectorAll('.wl-top nav a[href^="#"]').forEach(a => a.addEventListener('click', e => { if (!$('#secBack')) return; e.preventDefault(); history.pushState(null, '', urlOf() + a.getAttribute('href')); route(false); const t = $(a.getAttribute('href')); if (t) t.scrollIntoView(); }));
+
+function drawHome() {
 $('#page').innerHTML = `
   <section class="hero"><div class="wl">
     <h1>${esc(C.hero_title || 'التعليم عن بعد')}</h1>
@@ -159,13 +193,15 @@ $('#page').innerHTML = `
   </div></section>
   <section class="blk" id="programs"><div class="wl">
     <h2>البرامج المتاحة</h2>
-    ${progs.length ? `<div class="progs">${progs.map(progCard).join('')}</div>` : '<div class="empty-p">لا توجد برامج معروضة الآن. تابعنا، وسنعلن عن البرامج القادمة هنا.</div>'}
+    ${SECS.length ? `<div class="sgrid">${SECS.map(s => Sections.card(s, s.plans, secHref(s))).join('')}</div>${rest.length ? `<h2 style="margin-top:34px">برامج أخرى</h2><div class="progs">${rest.map(p => progCard(p)).join('')}</div>` : ''}`
+      : progs.length ? `<div class="progs">${progs.map(p => progCard(p)).join('')}</div>` : '<div class="empty-p">لا توجد برامج معروضة الآن. تابعنا، وسنعلن عن البرامج القادمة هنا.</div>'}
   </div></section>
   ${(C.journey || []).length ? `<section class="blk" id="journey"><div class="wl">
     <h2>رحلة الطالب</h2>
     <div class="journey">${C.journey.map(j => `<div class="jstep"><div><b>${esc(j.title)}</b>${j.body ? `<p>${esc(j.body)}</p>` : ''}</div></div>`).join('')}</div>
   </div></section>` : ''}
-  <footer class="foot"><div class="wl">${C.footer ? esc(C.footer) : '<span data-brand="org">جمعية سنن التعليمية</span>'} · <a href="request.html">تابع طلبك</a> · <a href="index.html">تسجيل الدخول</a></div></footer>`;
+  ${footHtml}`;
+document.querySelectorAll('a[data-sec]').forEach(a => a.onclick = e => { const u = a.getAttribute('href'); if (e.ctrlKey || e.metaKey || e.shiftKey || u.startsWith('apply.html')) return; e.preventDefault(); listY = scrollY; history.pushState({ fromList: true }, '', u); route(false); });
 
 // عدّاد الأرقام عند ظهورها
 const nums = [...document.querySelectorAll('.stat b[data-n]')].filter(b => b.dataset.n !== '');
@@ -178,6 +214,8 @@ if (nums.length && 'IntersectionObserver' in window && !matchMedia('(prefers-red
   }), { threshold: .4 });
   nums.forEach(b => { b.textContent = '0'; io.observe(b); });
 }
+}
+route(false);
 })();
 </script>
 </body>

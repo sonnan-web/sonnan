@@ -8,7 +8,7 @@ const TBL = {
   plan_recitations: 'رصد تسميع', plan_progress: 'تنفيذ واجب', leave_requests: 'إجازة', discipline_events: 'إجراء انضباط',
   follow_up_actions: 'حالة متابعة', follow_up_contacts: 'تواصل متابعة', students: 'بيانات الطالب', student_private: 'البيانات الشخصية',
   user_profiles: 'ملف مستخدم', users: 'حساب', plan_assignments: 'إسناد خطة', stage_holds: 'إيقاف مرحلة', applications: 'طلب تسجيل',
-  plan_admission: 'إعداد التسجيل', landing_page: 'الصفحة التعريفية', site_brand: 'هوية المنصة', program_plans: 'خطة', plan_columns: 'مهمة في خطة',
+  plan_admission: 'إعداد التسجيل', program_sections: 'قسم برامج', landing_page: 'الصفحة التعريفية', site_brand: 'هوية المنصة', program_plans: 'خطة', plan_columns: 'مهمة في خطة',
   plan_days: 'يوم في خطة', plan_stages: 'مرحلة خطة', holidays: 'إجازة عامة', exams: 'نموذج اختبار', exam_questions: 'سؤال اختبار',
   exam_attempts: 'محاولة اختبار', teachers: 'معلم', audio_rooms: 'فترة/غرفة صوتية', room_assignments: 'إسناد فترة', room_requests: 'طلب فترة',
   room_reminder_settings: 'تذكير الفترات', notification_templates: 'قالب إشعار', access_roles: 'مجموعة صلاحيات', staff_access: 'صلاحية عضو إدارة'

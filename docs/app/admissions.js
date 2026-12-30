@@ -228,8 +228,136 @@
     });
   }
 
+  // ===== أقسام البرامج: تجميع الخطط وترتيبها أمام الزائر (عرض فقط، لا يمس الخطط ولا الطلاب) =====
+  let AP_TAB = 'sections';
+  const apTabs = () => `<div class="tabs adm-tabs" role="tablist" id="apTabs">${[['sections', 'أقسام البرامج'], ['plans', 'إعداد تسجيل الخطط']].map(([k, l]) => `<button type="button" role="tab" data-ap="${k}" aria-selected="${AP_TAB === k}">${l}</button>`).join('')}</div>`;
+  const bindApTabs = (el, ctx) => $$('#apTabs [data-ap]', el).forEach(b => b.onclick = () => { if (AP_TAB === b.dataset.ap) return; AP_TAB = b.dataset.ap; el.innerHTML = '<div class="loading">جارٍ التحميل…</div>'; admPlans(el, ctx).catch(e => { el.innerHTML = `<div class="error">تعذّر تحميل القسم: ${esc(arMsg(e))}</div>`; }); });
+  const SEC_STYLE = `<style>
+    .psl{display:grid;gap:10px}.psr{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px;display:grid;grid-template-columns:auto 120px minmax(0,1fr) auto;gap:14px;align-items:center}
+    .psr.off{background:#F6F9F9}.psr.off .ps-cover{filter:grayscale(1);opacity:.6}.psr .ps-cover{height:74px;border-radius:10px}.psr .ps-logos{gap:6px}.psr .ps-logos img{width:32px;height:32px;border-radius:9px;padding:3px}
+    .psr h3{font-size:15.5px;overflow-wrap:anywhere}.psr .acts,.psr .meta{display:flex;gap:6px;flex-wrap:wrap}.psr .meta{margin-top:5px}
+    .pse{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:12px;align-items:start}.pse>div{display:grid;gap:10px}.pse .pv{position:sticky;top:56px}
+    .psw{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.psw button{width:32px;height:32px;padding:0;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 1px var(--line);background:var(--k)}.psw button[aria-pressed="true"]{box-shadow:0 0 0 3px var(--ink)}
+    .psp{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:10px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:6px}.psp select{width:auto;font-size:12px;padding:3px 8px}
+    .psc{display:flex;gap:9px;align-items:flex-start;margin-top:10px;font-weight:700}.psc input{width:17px;height:17px;margin-top:2px;flex:none}.psc .hint{display:block;font-weight:500}
+    @media (max-width:900px){.pse{grid-template-columns:minmax(0,1fr)}.pse .pv{position:static}.psr{grid-template-columns:auto 84px minmax(0,1fr)}.psr .acts{grid-column:1/-1}.psr .ps-logos img:nth-child(n+3){display:none}}
+    @media (max-width:560px){.psp{grid-template-columns:auto minmax(0,1fr) auto}.psp select,.psp>.pill{grid-column:2/-1;grid-row:2;justify-self:start}}
+  </style>`;
+  const mvBtns = (i, n, at) => `<span class="mvw"><button class="mvb" type="button" data-${at}="${i}|-1"${i ? '' : ' disabled'} aria-label="تحريك لأعلى" title="لأعلى">▲</button><b>${i + 1}</b><button class="mvb" type="button" data-${at}="${i}|1"${i < n - 1 ? '' : ' disabled'} aria-label="تحريك لأسفل" title="لأسفل">▼</button></span>`;
+  // تصغير صورة القسم في الجهاز قبل رفعها حتى تفتح الصفحة سريعًا على الجوال
+  const shrinkImage = f => new Promise((ok, no) => {
+    const im = new Image(), u = URL.createObjectURL(f), fail = () => { URL.revokeObjectURL(u); no(new Error('تعذّر فتح الصورة. اختر صورة بصيغة JPG أو PNG أو WEBP.')); };
+    im.onerror = fail;
+    im.onload = () => {
+      const k = Math.min(1, 1400 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.naturalWidth * k)); c.height = Math.max(1, Math.round(im.naturalHeight * k));
+      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u);
+      const go = q => c.toBlob(b => !b ? fail() : b.size > 1000000 && q > .4 ? go(q - .15) : b.size > 1048576 ? no(new Error('الصورة كبيرة جدًا، اختر صورة أصغر.')) : ok(b), 'image/jpeg', q); go(.85);
+    };
+    im.src = u;
+  });
+
+  async function admSections(el, ctx) {
+    const can = ctx.canSections !== false, today = A.todayMakkah();
+    const [{ data: secs, error }, { data: adm, error: e2 }] = await Promise.all([
+      db.from('program_sections').select('*').order('sort').order('created_at'), db.from('plan_admission').select('plan_id, title, listed, reg_mode, opens_on, closes_on')]);
+    if (error || e2) throw new Error(arMsg(error || e2));
+    const LIST = secs || [], byPlan = Object.fromEntries((adm || []).map(a => [a.plan_id, a])), PL = Object.fromEntries((ctx.D.plans || []).map(p => [p.id, p]));
+    // حالة الخطة كما يراها الزائر: معروضة بحالتها، أو «later» إن لم تُعرض بعد
+    const stOf = id => { const p = PL[id], a = byPlan[id]; return p && p.status === 'active' && a?.listed ? stateOf(a, today) : 'later'; };
+    const nameOf = id => clean(byPlan[id]?.title) || PL[id]?.name || 'خطة خارج صلاحيتك';
+    const visible = s => (s.plans || []).filter(x => PL[x.id] && PL[x.id].status !== 'archived' && (stOf(x.id) !== 'later' || x.mode === 'soon')).map(x => ({ id: x.id, logo: PL[x.id].logo_url, state: stOf(x.id) }));
+    const view = s => ({ ...s, image: s.image_url });
+    const base = location.href.replace(/admin\.html.*$/, 'welcome.html');
+    const reload = () => admSections(el, ctx);
+
+    function drawList() {
+      const used = new Set(LIST.filter(s => s.visible).flatMap(s => (s.plans || []).map(x => x.id))), out = Object.values(PL).filter(p => stOf(p.id) !== 'later' && !used.has(p.id));
+      el.innerHTML = STYLE + SEC_STYLE + secHead('برامج التسجيل', 'الأقسام التي يراها الزائر، وفي كل قسم خططه', 'gold', `${can ? '<button class="btn gold sm" type="button" id="psNew">إنشاء قسم</button>' : ''}<a class="btn ghost sm" href="${esc(base)}#programs" target="_blank" rel="noopener">فتح الصفحة التعريفية</a>`) + apTabs() + `
+        <div class="hintbox" style="margin-bottom:10px">القسم يجمع الخطط ويرتبها أمام الزائر، ويمكن وضع الخطة في أكثر من قسم. تعديل القسم أو حذفه لا يغيّر الخطط ولا الطلاب. شروط كل خطة واختبارها وفتراتها في «إعداد تسجيل الخطط».</div>
+        ${LIST.length ? `<div class="psl">${LIST.map((s, i) => { const v = visible(s); return `<div class="psr${s.visible ? '' : ' off'}">${can ? mvBtns(i, LIST.length, 'smv') : `<b>${i + 1}</b>`}${Sections.cover(view(s), v)}<div><h3>${esc(s.name)}</h3>${s.description ? `<p class="hint">${esc(s.description)}</p>` : ''}<div class="meta"><span class="pill ${s.visible ? 'ok' : 'plain'}">${s.visible ? 'يظهر للزوار' : 'مخفي'}</span><span class="pill plain">${Sections.count((s.plans || []).length)}</span>${s.badge ? `<span class="pill gold">شارة: ${esc(s.badge)}</span>` : ''}${s.visible && !v.length ? '<span class="pill warn">لن يظهر حتى تكون فيه خطة معروضة أو «قريبًا»</span>' : ''}</div></div><div class="acts">${can ? `<button class="btn sm" type="button" data-sed="${i}">تعديل</button><button class="btn ghost sm" type="button" data-stg="${i}">${s.visible ? 'إخفاء' : 'إظهار'}</button>` : ''}<button class="btn ghost sm" type="button" data-slk="${i}">نسخ الرابط</button>${can ? `<button class="btn danger sm" type="button" data-srm="${i}">حذف</button>` : ''}</div></div>`; }).join('')}</div>`
+          : `<div class="card"><h3>لا توجد أقسام بعد</h3><p class="hint" style="margin-top:4px">الزائر يرى الخطط المعروضة مباشرة كما هي الآن. عند إنشاء أول قسم وإظهاره يرى الأقسام أولًا، ثم خطط كل قسم.</p>${can ? '<div style="margin-top:10px"><button class="btn" type="button" id="psNew2">إنشاء أول قسم</button></div>' : ''}</div>`}
+        ${LIST.some(s => s.visible && visible(s).length) && out.length ? `<div class="card c-amber" style="margin-top:10px"><h3>خطط معروضة ليست في قسم ظاهر</h3><p class="hint">تظهر للزائر تحت «برامج أخرى»: ${out.map(p => esc(nameOf(p.id))).join('، ')}</p></div>` : ''}`;
+      bindApTabs(el, ctx);
+      const nw = () => edit({ name: '', description: '', badge: '', color: Sections.COLORS[LIST.length % Sections.COLORS.length], image_url: null, visible: true, numbered: false, plans: [], sort: Math.max(0, ...LIST.map(s => s.sort)) + 1 });
+      ['#psNew', '#psNew2'].forEach(q => { const b = $(q, el); if (b) b.onclick = nw; });
+      $$('[data-sed]', el).forEach(b => b.onclick = () => edit(LIST[+b.dataset.sed]));
+      $$('[data-smv]', el).forEach(b => b.onclick = async () => {
+        const [i, d] = b.dataset.smv.split('|').map(Number), L = LIST.slice(); [L[i], L[i + d]] = [L[i + d], L[i]]; $$('[data-smv]', el).forEach(x => x.disabled = true);
+        const res = await Promise.all(L.map((s, k) => ({ s, k: k + 1 })).filter(x => x.s.sort !== x.k).map(x => db.from('program_sections').update({ sort: x.k }).eq('id', x.s.id)));
+        const err = res.find(x => x.error); if (err) toast(arMsg(err.error), true); reload(); });
+      $$('[data-stg]', el).forEach(b => b.onclick = async () => { const s = LIST[+b.dataset.stg]; b.disabled = true;
+        const { error } = await db.from('program_sections').update({ visible: !s.visible, updated_at: new Date().toISOString(), updated_by: ctx.me.id }).eq('id', s.id);
+        if (error) { b.disabled = false; return toast(arMsg(error), true); } toast(s.visible ? 'أُخفي القسم عن الزوار' : 'صار القسم ظاهرًا للزوار'); reload(); });
+      $$('[data-slk]', el).forEach(b => b.onclick = async () => { const s = LIST[+b.dataset.slk], link = base + '?section=' + s.id; try { await navigator.clipboard.writeText(link); } catch (e) { return prompt('انسخ رابط القسم:', link); } toast(s.visible ? 'نُسخ رابط القسم' : 'نُسخ الرابط، لكن القسم مخفي الآن، فأظهره قبل نشر الرابط', !s.visible); });
+      $$('[data-srm]', el).forEach(b => b.onclick = async () => { const s = LIST[+b.dataset.srm];
+        if (!await A.confirmBox(`حذف قسم «${s.name}»؟ تبقى خططه وطلابها كما هي، ويمكنك التراجع من «سجل النشاط».`, 'حذف القسم')) return;
+        const { error } = await db.from('program_sections').delete().eq('id', s.id); if (error) return toast(arMsg(error), true); toast('حُذف القسم، وبقيت خططه كما هي'); reload(); });
+    }
+
+    function edit(s0) {
+      const E = JSON.parse(JSON.stringify(s0)); E.plans = (E.plans || []).filter(x => PL[x.id]); let file = null, prev = null, dirty = false;
+      el.innerHTML = STYLE + SEC_STYLE + secHead(E.id ? 'تعديل القسم: ' + s0.name : 'قسم جديد', '', 'gold', '<button class="btn ghost sm" type="button" id="peBack">رجوع للأقسام</button><button class="btn gold sm" type="button" id="peSave">حفظ القسم</button>') + `
+        <div class="pse"><div>
+          <section class="card"><h3>التعريف</h3>
+            <label class="f" style="margin-top:8px">اسم القسم<input id="peName" type="text" maxlength="80" value="${esc(E.name)}" placeholder="مثل: برامج الشروح"></label>
+            <label class="f">الوصف<textarea id="peDesc" rows="3" maxlength="600">${esc(E.description || '')}</textarea></label>
+            <label class="f">شارة على البطاقة (اختياري)<input id="peBadge" type="text" maxlength="20" value="${esc(E.badge || '')}" placeholder="مثل: مميز، جديد، عن بُعد"></label></section>
+          <section class="card c-teal"><h3>الصورة واللون</h3><div id="peImg" class="row" style="justify-content:flex-start;gap:6px;margin-top:8px"></div><input type="file" id="peFile" accept="image/png,image/jpeg,image/webp" hidden>
+            <p class="hint" style="margin-top:6px">الأفضل صورة عرضية. من دون صورة يظهر اللون مع شعارات الخطط.</p>
+            <div class="psw" role="group" aria-label="لون القسم">${Sections.COLORS.map((c, i) => `<button type="button" style="--k:${c}" data-clr="${c}" aria-label="لون ${i + 1}"></button>`).join('')}</div></section>
+          <section class="card c-violet"><h3>خطط القسم وترتيبها</h3><div id="pePlans" style="margin-top:8px"></div>
+            <label class="psc"><input type="checkbox" id="peNum"${E.numbered ? ' checked' : ''}><span>ترقيم الخطط للزائر (1، 2، 3)<span class="hint">للخطط المتتابعة مثل المجلدات. أطفئه إذا كان الطالب يختار واحدة منها.</span></span></label>
+            <label class="psc"><input type="checkbox" id="peVis"${E.visible ? ' checked' : ''}><span>يظهر للزوار</span></label></section>
+        </div><div class="pv"><b class="hint">هكذا تظهر البطاقة للزائر</b><div id="pePv"></div></div></div>`;
+      const mark = () => { dirty = true; pv(); };
+      const pv = () => { $('#pePv', el).innerHTML = Sections.card({ ...E, image: E.image_url, preview: prev }, visible(E), ''); };
+      const drawImg = () => { const has = prev || E.image_url; $('#peImg', el).innerHTML = `<button class="btn ghost sm" type="button" id="peUp">${has ? 'تغيير الصورة' : 'رفع صورة'}</button>${has ? '<button class="btn danger sm" type="button" id="peDel">إزالة الصورة</button>' : ''}`;
+        $('#peUp', el).onclick = () => $('#peFile', el).click(); if (has) $('#peDel', el).onclick = () => { dropPrev(); file = null; E.image_url = null; drawImg(); mark(); }; };
+      const dropPrev = () => { if (prev) URL.revokeObjectURL(prev); prev = null; };
+      const drawClr = () => $$('[data-clr]', el).forEach(b => { b.setAttribute('aria-pressed', b.dataset.clr.toLowerCase() === String(E.color).toLowerCase()); b.onclick = () => { E.color = b.dataset.clr; drawClr(); mark(); }; });
+      const drawPlans = () => {
+        const left = Object.values(PL).filter(p => p.status !== 'archived' && !E.plans.some(x => x.id === p.id)).sort((a, b) => a.name.localeCompare(b.name, 'ar'));
+        const also = id => LIST.filter(s => s.id !== E.id && (s.plans || []).some(x => x.id === id)).map(s => s.name);
+        $('#pePlans', el).innerHTML = (E.plans.map((x, i) => { const st = stOf(x.id), o = also(x.id), arch = PL[x.id].status === 'archived';
+          return `<div class="psp">${mvBtns(i, E.plans.length, 'pmv')}<div><b>${esc(nameOf(x.id))}</b>${o.length ? `<div class="hint">موجودة أيضًا في: ${o.map(esc).join('، ')}</div>` : ''}</div>${arch ? '<span class="pill plain">مؤرشفة، لا تظهر</span>' : st !== 'later' ? `<span class="pill ${STATE[st][1]}">التسجيل ${STATE[st][0]}</span>` : `<select data-pmode="${i}" aria-label="ظهور الخطة قبل عرضها"><option value="soon"${x.mode === 'soon' ? ' selected' : ''}>تظهر: قريبًا</option><option value="hide"${x.mode === 'soon' ? '' : ' selected'}>لا تظهر حتى تُعرض</option></select>`}<button class="btn danger sm" type="button" data-prm="${i}">إزالة</button></div>`; }).join('') || '<p class="hint">لم تضف خطة بعد.</p>')
+          + (left.length ? `<div class="row" style="gap:8px;margin-top:8px;flex-wrap:nowrap"><select id="peAdd" aria-label="الخطة المراد إضافتها" style="flex:1;min-width:0">${left.map(p => `<option value="${p.id}">${esc(nameOf(p.id))}</option>`).join('')}</select><button class="btn" type="button" id="peAddGo" style="white-space:nowrap">إضافة خطة</button></div>` : '')
+          + (E.plans.some(x => stOf(x.id) === 'later' && PL[x.id].status !== 'archived') ? '<p class="hint" style="margin-top:8px">الخطة غير المعروضة تُفتح من «إعداد تسجيل الخطط»، ثم تظهر هنا بحالتها تلقائيًا.</p>' : '');
+        $$('[data-pmv]', el).forEach(b => b.onclick = () => { const [i, d] = b.dataset.pmv.split('|').map(Number), L = E.plans; [L[i], L[i + d]] = [L[i + d], L[i]]; drawPlans(); mark(); });
+        $$('[data-prm]', el).forEach(b => b.onclick = () => { E.plans.splice(+b.dataset.prm, 1); drawPlans(); mark(); });
+        $$('[data-pmode]', el).forEach(b => b.onchange = () => { E.plans[+b.dataset.pmode].mode = b.value; mark(); });
+        // المعروضة الآن: إن أُوقف عرضها لاحقًا تختفي، ولا تتحول إلى «قريبًا»
+        if (left.length) $('#peAddGo', el).onclick = () => { const id = $('#peAdd', el).value; E.plans.push({ id, mode: stOf(id) === 'later' ? 'soon' : 'hide' }); drawPlans(); mark(); };
+      };
+      drawImg(); drawClr(); drawPlans(); pv();
+      [['#peName', 'name'], ['#peDesc', 'description'], ['#peBadge', 'badge']].forEach(([q, k]) => $(q, el).oninput = e => { E[k] = e.target.value; mark(); });
+      $('#peNum', el).onchange = e => { E.numbered = e.target.checked; mark(); }; $('#peVis', el).onchange = e => { E.visible = e.target.checked; mark(); };
+      $('#peFile', el).onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { const b = await shrinkImage(f); dropPrev(); file = b; prev = URL.createObjectURL(b); drawImg(); mark(); } catch (err) { toast(arMsg(err), true); } };
+
+      const onUnload = e => { if (dirty) { e.preventDefault(); e.returnValue = ''; } }; window.addEventListener('beforeunload', onUnload);
+      const done = () => { dirty = false; dropPrev(); window.removeEventListener('beforeunload', onUnload); if (window.adminLeaveGuard === leave) window.adminLeaveGuard = null; };
+      const leave = async () => { if (dirty && !(await A.confirmBox('لديك تغييرات غير محفوظة في القسم. تخرج بدون حفظ؟', 'خروج بدون حفظ'))) return false; done(); return true; };
+      window.adminLeaveGuard = leave;
+      $('#peBack', el).onclick = async () => { if (await leave()) { drawList(); scrollTo(0, 0); } };
+      $('#peSave', el).onclick = async () => {
+        const name = clean(E.name); if (!name) { toast('اكتب اسم القسم', true); return $('#peName', el).focus(); }
+        const btn = $('#peSave', el); btn.disabled = true; btn.textContent = 'جارٍ الحفظ…';
+        try {
+          // الصور القديمة لا تُحذف حتى يبقى «التراجع» من سجل النشاط سليمًا
+          if (file) { const path = `section-${Date.now()}.jpg`, up = await db.storage.from('branding').upload(path, file, { contentType: 'image/jpeg', cacheControl: '31536000', upsert: false }); if (up.error) throw up.error; E.image_url = db.storage.from('branding').getPublicUrl(path).data.publicUrl; file = null; }
+          const rec = { name, description: clean(E.description) || null, badge: clean(E.badge) || null, color: E.color, image_url: E.image_url || null, visible: !!E.visible, numbered: !!E.numbered, plans: E.plans.map(x => ({ id: x.id, mode: x.mode === 'soon' ? 'soon' : 'hide' })), updated_at: new Date().toISOString(), updated_by: ctx.me.id };
+          const q = E.id ? db.from('program_sections').update(rec).eq('id', E.id) : db.from('program_sections').insert({ ...rec, sort: E.sort });
+          const { data, error } = await q.select('id'); if (error) throw error; if (!data?.length) throw new Error('لم يُحفظ: القسم غير موجود أو ليست لديك صلاحية تعديله');
+          done(); toast(!rec.visible ? 'حُفظ القسم، وهو مخفي عن الزوار' : visible(E).length ? 'حُفظ القسم، ويراه الزوار الآن' : 'حُفظ القسم، ولن يظهر حتى تضيف إليه خطة'); await reload(); scrollTo(0, 0);
+        } catch (err) { toast(arMsg(err), true); btn.disabled = false; btn.textContent = 'حفظ القسم'; }
+      };
+      scrollTo(0, 0);
+    }
+    drawList();
+  }
+
   // ===== برامج التسجيل: أي خطة تظهر في الصفحة التعريفية وحالة تسجيلها =====
   async function admPlans(el, ctx) {
+    if (AP_TAB === 'sections') return admSections(el, ctx);
     const today = A.todayMakkah();
     const [{ data: adm, error }, { data: cnt }] = await Promise.all([
       db.from('plan_admission').select('*'),
@@ -241,9 +369,10 @@
     const pageUrl = location.href.replace(/admin\.html.*$/, 'welcome.html');
     const dt = d => d ? `${A.hijri(d)} · ${A.greg(d)}` : '—';
 
-    el.innerHTML = STYLE + secHead('برامج التسجيل', 'الخطط التي تظهر في الصفحة التعريفية وحالة التسجيل فيها', 'gold', `<a class="btn ghost sm" href="${esc(pageUrl)}" target="_blank" rel="noopener">فتح الصفحة التعريفية</a>`) + `
+    el.innerHTML = STYLE + secHead('برامج التسجيل', 'الخطط التي تظهر في الصفحة التعريفية وحالة التسجيل فيها', 'gold', `<a class="btn ghost sm" href="${esc(pageUrl)}" target="_blank" rel="noopener">فتح الصفحة التعريفية</a>`) + apTabs() + `
       <div class="hintbox" style="margin-bottom:10px">اختر الخطة واضغط «إعداد التسجيل». الخطة التي تُفعّل لها «تظهر في الصفحة التعريفية» تصبح بطاقة يراها الزوار، وعليها حالة التسجيل: مفتوح، أو يفتح في تاريخ، أو مغلق. والخطط الموقوفة لا تظهر للزوار.</div>
       <div class="card"><div id="apTbl"></div></div>`;
+    bindApTabs(el, ctx);
     const rows = plans.map(p => { const a = byPlan[p.id]; const st = a?.listed && p.status === 'active' ? stateOf(a, today) : null; return { p, a, st }; });
     // الترتيب: الخطط التي لها إعداد تسجيل تُرقَّم 1..N حسب ترتيبها الحالي، وتُحرَّك بالأسهم
     const RO = rows.filter(x => x.a); RO.forEach((x, k) => x.ord = k + 1);

@@ -468,3 +468,17 @@ button.rm-stat:hover{border-color:var(--teal)}button.rm-stat[aria-pressed=true]{
 .pc-yd{border:0;background:#FBF1F0;border-radius:10px;margin:6px 14px 10px;padding:7px 12px;display:flex;justify-content:space-between;align-items:center;font-weight:800;font-size:12.5px;cursor:pointer}.pc-yd:hover{background:#F8E6E4}.pc-yd b{font-size:19px;color:var(--red)}
 .pcard>.btn.block,.pc>.btn.block{width:calc(100% - 28px)}
 .pcard .pc-n.three{grid-template-columns:repeat(3,1fr)}
+
+/* أقسام البرامج: بطاقة القسم (الصفحة التعريفية ومعاينة لوحة المشرف) */
+.ps-cover{position:relative;overflow:hidden;background-color:var(--c);background-size:cover;background-position:center;display:grid;place-items:center;height:138px}
+.ps-cover:not(.img){background-image:radial-gradient(circle at 12% 110%,transparent 0 58px,rgba(255,255,255,.12) 59px 74px,transparent 75px),radial-gradient(circle at 92% -20%,transparent 0 48px,rgba(255,255,255,.1) 49px 62px,transparent 63px)}
+.ps-logos{display:flex;gap:10px}.ps-logos img{width:58px;height:58px;border-radius:14px;background:#fff;object-fit:contain;padding:5px;box-shadow:0 4px 14px rgba(0,0,0,.18)}
+.ps-badge{position:absolute;top:12px;right:12px;background:#fff;color:var(--ink);border-radius:20px;padding:2px 12px;font-weight:800;font-size:12.5px}
+.ps-card{background:#fff;border:1px solid var(--line);border-radius:18px;overflow:hidden;display:flex;flex-direction:column;color:var(--ink);text-decoration:none;box-shadow:0 6px 18px rgba(15,47,51,.05);transition:box-shadow .15s,transform .15s}
+a.ps-card:hover{box-shadow:0 12px 28px rgba(15,47,51,.13);transform:translateY(-2px)}
+.ps-in{padding:16px;display:flex;flex-direction:column;gap:8px;flex:1}.ps-in h3{font-size:19px;font-weight:800;line-height:1.45;color:var(--primary);overflow-wrap:anywhere}
+.ps-in p{color:var(--muted);line-height:1.8;font-size:14px;white-space:pre-line;overflow-wrap:anywhere}
+.ps-st{display:inline-flex;align-items:center;gap:6px;border-radius:20px;padding:3px 12px;font-size:12.5px;font-weight:800}.ps-st::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
+.ps-st.open{color:var(--green);background:color-mix(in srgb,var(--green) 12%,#fff)}.ps-st.soon{color:#9A6A08;background:color-mix(in srgb,var(--amber) 15%,#fff)}.ps-st.closed{color:var(--muted);background:var(--track)}
+.ps-ft{margin-top:auto;padding-top:10px;border-top:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px}.ps-ft span{color:var(--muted);font-weight:700;font-size:13px}
+@media (prefers-reduced-motion:reduce){.ps-card{transition:none}a.ps-card:hover{transform:none}}
