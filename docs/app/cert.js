@@ -90,7 +90,7 @@ window.Cert = (() => {
     // عمود التحقق
     x.fillStyle = '#fff'; x.fillRect(895, 364, 124, 124); x.strokeStyle = C.gold; x.strokeRect(895.5, 364.5, 123, 123); qr(x, VERIFY + d.code, 903, 372, 108, C.green);
     const lab = (s, y) => text(x, s, 957, y, `400 13px ${F.plex}`, C.muted, 'center'), v = (s, y, dir) => text(x, s, 957, y, `600 16px ${F.plex}`, C.ink, 'center', dir);
-    lab('امسح للتحقق من الشهادة', 510); lab('رقم الشهادة', 575.2); v(d.no, 599, 'ltr'); lab('تاريخ الإصدار', 666); v(hijNum(d.issued_on) + ' هـ', 689.8); v(gregNum(d.issued_on) + ' م', 715.4);
+    lab('امسح للتحقق من الشهادة', 510); { const l = 'رمز التحقق: ', k = keyOf(d.code); x.font = `600 13px ${F.plex}`; const w2 = x.measureText(k).width; x.font = `400 13px ${F.plex}`; const w1 = x.measureText(l).width, R = 957 + (w1 + w2) / 2; text(x, l, R, 533, x.font, C.muted, 'right'); text(x, k, R - w1, 533, `600 13px ${F.plex}`, C.ink, 'right', 'ltr'); } lab('رقم الشهادة', 575.2); v(d.no, 599, 'ltr'); lab('تاريخ الإصدار', 666); v(hijNum(d.issued_on) + ' هـ', 689.8); v(gregNum(d.issued_on) + ' م', 715.4);
     // النص
     const sub = s => s.replace(/{الطالب}/g, fem ? 'الطالبة' : 'الطالب').replace(/{ختم}/g, fem ? 'ختمت' : 'ختم').replace(/{الاسم}/g, d.name);
     const fitLine = (s, y, w, z, fam, color, max, min = 14) => { x.font = `${w} ${z}px ${fam}`; while (x.measureText(s).width > max && z > min) x.font = `${w} ${z -= .5}px ${fam}`; text(x, s, 815, y, x.font, color, 'right'); };
@@ -103,8 +103,9 @@ window.Cert = (() => {
     runLine(fill(sub(t.terms), d, o, d.title), 463.5, 21, 13, C.ink);
     x.font = `400 18px ${F.amiri}`; wrap(x, sub(fem ? t.advice_f : t.advice), 620, true).slice(0, 3).forEach((l, i) => text(x, l, 815, 502.1 + i * 29.7, x.font, C.muted, 'right'));
   }
+  const keyOf = c => String(c || '').slice(0, 6).toUpperCase(); // الرمز القصير للتحقق اليدوي
   // الحقول الحرة: على تصميم مرفوع، أو بطاقة التهنئة
-  const val = (f, d) => ({ name: d.name, plan: d.title, hij: hijTxt(d.done_on), greg: gregTxt(d.done_on), ihij: hijTxt(d.issued_on), igreg: gregTxt(d.issued_on), grade: d.grade || '', dabt: d.dabt == null ? '' : num(d.dabt, 0) + '٪', il: d.il == null ? '' : num(d.il, 0) + '٪', ex: d.ex_avg == null ? '' : num(d.ex_avg, 0) + '٪', teacher: d.teacher || '', no: d.no || '', id: d.id_number || '', occ: d.occ || '', msg: d.msg || '', txt: f.t || '' })[f.k] ?? '';
+  const val = (f, d) => ({ name: d.name, plan: d.title, hij: hijTxt(d.done_on), greg: gregTxt(d.done_on), ihij: hijTxt(d.issued_on), igreg: gregTxt(d.issued_on), grade: d.grade || '', dabt: d.dabt == null ? '' : num(d.dabt, 0) + '٪', il: d.il == null ? '' : num(d.il, 0) + '٪', ex: d.ex_avg == null ? '' : num(d.ex_avg, 0) + '٪', teacher: d.teacher || '', no: d.no || '', key: keyOf(d.code), id: d.id_number || '', occ: d.occ || '', msg: d.msg || '', txt: f.t || '' })[f.k] ?? '';
   function drawFields(x, W, H, L, d) {
     return L.map(f => { const X = f.x / 100 * W, Y = f.y / 100 * H, z0 = f.z / 100 * W;
       if (f.k === 'qr') { x.fillStyle = '#fff'; x.fillRect(X - z0 / 2, Y - z0 / 2, z0, z0); qr(x, VERIFY + (d.code || 'SAMPLE'), X - z0 * .46, Y - z0 * .46, z0 * .92, f.c || '#0F2F33'); return [X, Y, z0, z0]; }
@@ -112,7 +113,7 @@ window.Cert = (() => {
       const room = W * Math.min(.84, 2 * Math.min(f.x, 100 - f.x) / 100 * .94), long = f.k === 'txt' || f.k === 'msg';
       let L2 = [s]; if (long) L2 = wrap(x, s, Math.min(room, W * .64), true); else while (x.measureText(s).width > room && z > z0 * .3) { z *= .97; x.font = fo(); }
       const lh = z * 1.6, bw = Math.max(z, ...L2.map(l => x.measureText(l).width)), m = x.measureText('شهادة'), up = (m.fontBoundingBoxAscent - m.fontBoundingBoxDescent) / 2;
-      L2.forEach((l, i) => text(x, l, X, Y + (i - (L2.length - 1) / 2) * lh + up, fo(), f.c || '#0F2F33', 'center', f.k === 'no' || f.k === 'id' ? 'ltr' : 'rtl'));
+      L2.forEach((l, i) => text(x, l, X, Y + (i - (L2.length - 1) / 2) * lh + up, fo(), f.c || '#0F2F33', 'center', ['no', 'id', 'key'].includes(f.k) ? 'ltr' : 'rtl'));
       return [X, Y, bw, lh * L2.length]; });
   }
   const fld = (k, x, y, z, c, f, t) => ({ k, x, y, z, c: c || '#0F2F33', f: f || 'plex', ...(t != null ? { t } : {}) });
@@ -329,7 +330,7 @@ window.Cert = (() => {
   }
 
   // ============ التصاميم ============
-  const FD = { name: 'اسم الطالب', plan: 'اسم البرنامج', grade: 'التقدير', hij: 'تاريخ الختم هجري', greg: 'تاريخ الختم ميلادي', ihij: 'تاريخ الإصدار هجري', igreg: 'تاريخ الإصدار ميلادي', dabt: 'نسبة الضبط', il: 'نسبة الانضباط', ex: 'متوسط الاختبارات', teacher: 'اسم المعلم', id: 'رقم الإثبات', no: 'رقم الشهادة', qr: 'رمز التحقق', occ: 'المناسبة', msg: 'نص التهنئة' };
+  const FD = { name: 'اسم الطالب', plan: 'اسم البرنامج', grade: 'التقدير', hij: 'تاريخ الختم هجري', greg: 'تاريخ الختم ميلادي', ihij: 'تاريخ الإصدار هجري', igreg: 'تاريخ الإصدار ميلادي', dabt: 'نسبة الضبط', il: 'نسبة الانضباط', ex: 'متوسط الاختبارات', teacher: 'اسم المعلم', id: 'رقم الإثبات', no: 'رقم الشهادة', qr: 'باركود التحقق', key: 'رمز التحقق', occ: 'المناسبة', msg: 'نص التهنئة' };
   const ONLY = { cert: ['id', 'no', 'qr', 'ihij', 'igreg'], cong: ['occ', 'msg'] };
   async function shrink(file, max, type) { // تصغير الصورة قبل رفعها
     if (!/^image\/(png|jpeg|webp)$/.test(file.type)) throw new Error('الصورة بصيغة PNG أو JPG أو WebP فقط'); const u = URL.createObjectURL(file); let im; try { im = await loadImg(u); } catch (e) { throw new Error('تعذّر فتح الصورة'); }

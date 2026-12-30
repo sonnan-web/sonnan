@@ -21,9 +21,9 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261230h">
+<link rel="stylesheet" href="app.css?v=20261230i">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=20261230h"></script>
+<script src="app.js?v=20261230i"></script>
 <style>
 .pwbox{position:relative;display:block}.pwbox input{padding-left:44px}
 .pweye{position:absolute;left:6px;top:50%;transform:translateY(-50%);width:34px;height:34px;border:0;background:transparent;color:#5b6b6d;cursor:pointer;display:grid;place-items:center;border-radius:8px}
@@ -49,6 +49,7 @@ body{min-height:100vh;display:flex;flex-direction:column;background:linear-gradi
     <label class="f" for="pw">كلمة المرور<span class="pwbox"><input id="pw" type="password" dir="ltr" autocomplete="current-password" required><button type="button" id="pwEye" class="pweye" aria-label="إظهار كلمة المرور" title="إظهار كلمة المرور" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path id="pwSlash" d="M3 3l18 18" style="display:none"/></svg></button></span></label>
     <button class="btn block" type="submit" id="go">دخول</button>
   </form>
+  <p class="roles-note"><a href="verify.html" style="color:inherit;font-weight:700">التحقق من شهادة</a></p>
 </div></div>
 <script>
 (async () => {

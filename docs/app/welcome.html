@@ -22,10 +22,10 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261230h">
+<link rel="stylesheet" href="app.css?v=20261230i">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=20261230h"></script>
-<script src="sections.js?v=20261230h"></script>
+<script src="app.js?v=20261230i"></script>
+<script src="sections.js?v=20261230i"></script>
 <style>
 body{background:var(--bg);font-size:15px;-webkit-tap-highlight-color:transparent}
 .wl-top{position:sticky;top:0;z-index:20;background:rgba(15,47,51,.96);backdrop-filter:blur(8px);color:#fff;border-bottom:2px solid var(--gold);padding:max(8px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-left,0px)) 8px;display:flex;align-items:center;gap:10px}
@@ -93,7 +93,7 @@ body{background:var(--bg);font-size:15px;-webkit-tap-highlight-color:transparent
 <div id="pv"></div>
 <header class="wl-top">
   <span class="mark">سنن</span><b>التعليم عن بعد</b>
-  <nav aria-label="أقسام الصفحة"><a href="#about">عن البرامج</a><a href="#programs">البرامج المتاحة</a><a href="#journey">رحلة الطالب</a><a href="request.html">طلبي</a></nav>
+  <nav aria-label="أقسام الصفحة"><a href="#about">عن البرامج</a><a href="#programs">البرامج المتاحة</a><a href="#journey">رحلة الطالب</a><a href="request.html">طلبي</a><a href="verify.html">التحقق من شهادة</a></nav>
   <a class="login" id="loginBtn" href="index.html">تسجيل الدخول</a>
 </header>
 <main id="page"><div class="skeleton">جارٍ التحميل…</div></main>
@@ -169,7 +169,7 @@ const drawSection = s => {
   $('#secBack').onclick = e => { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); if (history.state && history.state.fromList) return history.back(); history.pushState(null, '', urlOf() + '#programs'); route(true); };
   scrollTo(0, 0);
 };
-const footHtml = `<footer class="foot"><div class="wl">${C.footer ? esc(C.footer) : '<span data-brand="org">جمعية سنن التعليمية</span>'} · <a href="request.html">تابع طلبك</a> · <a href="index.html">تسجيل الدخول</a></div></footer>`;
+const footHtml = `<footer class="foot"><div class="wl">${C.footer ? esc(C.footer) : '<span data-brand="org">جمعية سنن التعليمية</span>'} · <a href="request.html">تابع طلبك</a> · <a href="verify.html">التحقق من شهادة</a> · <a href="index.html">تسجيل الدخول</a></div></footer>`;
 // روابط الشريط العلوي تعمل من داخل القسم أيضًا
 const route = toList => { const s = SECS.find(x => x.id === new URLSearchParams(location.search).get('section')); if (s) return drawSection(s); document.title = TITLE0; drawHome(); if (toList) $('#programs').scrollIntoView(); };
 let listY = null;

@@ -9,9 +9,9 @@
 <title>التحقق من الشهادة — منصة حفّاظ</title>
 <meta name="theme-color" content="#0A3B2C">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=hf1">
-<link rel="stylesheet" href="app.css?v=20261230h">
+<link rel="stylesheet" href="app.css?v=20261230i">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=20261230h"></script>
+<script src="app.js?v=20261230i"></script>
 <style>
 body{background:#FCFBF7;color:#20302A;min-height:100dvh;margin:0}
 .vf{max-width:480px;margin:0 auto;padding:28px 16px;display:grid;gap:16px;box-sizing:border-box}
@@ -19,18 +19,38 @@ body{background:#FCFBF7;color:#20302A;min-height:100dvh;margin:0}
 .vbox{background:#fff;border:1px solid #DCC48C;border-radius:12px;overflow:hidden}
 .vst{padding:14px;text-align:center;color:#fff;font-weight:800;font-size:17px;background:#0E4D3A}.vst.bad{background:#A32D38}.vst.no{background:#4A5A53}
 .vbox dl{display:grid;gap:12px;margin:0;padding:16px}.vbox dt{color:#4A5A53;font-size:12.5px}.vbox dd{margin:0;font-weight:700;font-size:15.5px}.vbox p{padding:16px;margin:0;line-height:1.8}
+.vform{display:grid;gap:14px;padding:16px}.vform[hidden]{display:none}.vform>p{padding:0}.vform label{display:grid;gap:5px;font-weight:700;font-size:14px}.vform input{min-height:46px;box-sizing:border-box;width:100%;padding:8px 12px;border:1px solid #C9D2CB;border-radius:10px;background:#fff;color:inherit;font-family:inherit;font-size:16px;text-align:left;text-transform:uppercase;letter-spacing:.04em}.vform input:focus-visible{outline:2px solid #0E4D3A;outline-offset:1px}.vform input::placeholder{color:#8A9690}.vform .hint{font-weight:400}.vform .btn{min-height:46px;font-size:15px;background:#0E4D3A}.vback{justify-self:center;color:#0E4D3A;font-size:13.5px;font-weight:700}
+#v:empty{display:none}
 </style>
 </head>
 <body>
-<main class="vf"><img src="cert/sunan-logo.png" alt="جمعية سنن التعليمية"><h1>التحقق من شهادة</h1><div id="v" aria-live="polite"><p class="hint" style="text-align:center">جارٍ التحقق…</p></div></main>
+<main class="vf"><img src="cert/sunan-logo.png" alt="جمعية سنن التعليمية"><h1>التحقق من شهادة</h1><div id="v" aria-live="polite"><p class="hint" style="text-align:center">جارٍ التحقق…</p></div>
+<form class="vbox vform" id="vfF" hidden novalidate><p>اكتب الرقم والرمز كما هما على الشهادة، أو صوّر الباركود بكاميرا الجوال.</p>
+<label for="vfN">رقم الشهادة<input id="vfN" dir="ltr" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="24" placeholder="HFZ-1448-0001"></label>
+<label for="vfK">رمز التحقق<input id="vfK" dir="ltr" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12"><span class="hint">ستة أحرف وأرقام تحت الباركود</span></label>
+<div class="error" id="vfE" role="alert" hidden></div><button class="btn" id="vfG">تحقق</button></form>
+<button type="button" class="btn ghost" id="vfAgain" hidden>التحقق من شهادة أخرى</button>
+<a class="vback" href="welcome.html">الذهاب إلى المنصة</a></main>
 <script>
 (async () => {
   const { db, $, esc, hijri, greg } = App, c = new URLSearchParams(location.search).get('c') || '', box = (cls, t, h) => $('#v').innerHTML = `<div class="vbox"><div class="vst ${cls}">${t}</div>${h}</div>`;
-  const { data: r, error } = c.length > 5 && c.length < 80 ? await db.rpc('cert_verify', { p_code: c }) : { data: null };
-  if (error) return box('no', 'تعذّر التحقق الآن', '<p>تحقق من الاتصال بالإنترنت، ثم أعد فتح الرابط.</p>');
-  if (!r) return box('no', 'هذه الشهادة غير موجودة', '<p>لا توجد شهادة صادرة من المنصة بهذا الرمز. امسح الرمز من الشهادة مباشرة وأعد المحاولة.</p>');
   const row = (k, v) => v ? `<div><dt>${k}</dt><dd>${v}</dd></div>` : '';
-  box(r.status === 'valid' ? '' : 'bad', r.status === 'valid' ? 'شهادة صحيحة' : 'هذه الشهادة ملغاة', `<dl>${row('الاسم', esc(r.name))}${row('البرنامج', esc(r.title))}${row('التقدير', esc(r.grade || ''))}${row('تاريخ الختم', `${hijri(r.done_on)}<br>${greg(r.done_on)}`)}${row('رقم الشهادة', `<span dir="ltr">${esc(r.no)}</span>`)}${row('تاريخ الإصدار', `${hijri(r.issued_on)}<br>${greg(r.issued_on)}`)}</dl>`);
+  const show = (r, error, byForm) => {
+    if (error) return box('no', 'تعذّر التحقق الآن', '<p>تحقق من الاتصال بالإنترنت، ثم أعد المحاولة.</p>');
+    if (!r) return box('no', 'هذه الشهادة غير موجودة', `<p>${byForm ? 'لا توجد شهادة بهذا الرقم والرمز معًا. راجعهما كما هما مكتوبان على الشهادة.' : 'لا توجد شهادة صادرة من المنصة بهذا الباركود. جرّب كتابة رقمها ورمزها.'}</p>`);
+    box(r.status === 'valid' ? '' : 'bad', r.status === 'valid' ? 'شهادة صحيحة' : 'هذه الشهادة ملغاة', `<dl>${row('الاسم', esc(r.name))}${row('البرنامج', esc(r.title))}${row('التقدير', esc(r.grade || ''))}${row('تاريخ الختم', `${hijri(r.done_on)}<br>${greg(r.done_on)}`)}${row('رقم الشهادة', `<span dir="ltr">${esc(r.no)}</span>`)}${row('تاريخ الإصدار', `${hijri(r.issued_on)}<br>${greg(r.issued_on)}`)}</dl>`);
+  };
+  const en = s => s.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).toUpperCase().replace(/[\s\u200e\u200f]/g, '');
+  const form = () => { $('#vfF').hidden = false; $('#vfAgain').hidden = true; };
+  $('#vfAgain').onclick = () => { form(); $('#v').innerHTML = ''; $('#vfN').value = $('#vfK').value = ''; $('#vfN').focus(); };
+  $('#vfF').onsubmit = async e => { e.preventDefault(); const m = en($('#vfN').value).match(/^(?:HFZ)?[-–—_]?(\d{4})[-–—_/]?(\d{1,6})$/), k = en($('#vfK').value).replace(/[^A-Z0-9]/g, ''), er = $('#vfE'), bad = (t, el) => { er.textContent = t; er.hidden = false; $('#v').innerHTML = ''; el.focus(); };
+    if (!m) return bad('اكتب رقم الشهادة كما هو عليها، مثل HFZ-1448-0001.', $('#vfN')); if (k.length !== 6) return bad('رمز التحقق ستة أحرف وأرقام، تجده تحت الباركود.', $('#vfK'));
+    er.hidden = true; const b = $('#vfG'); b.disabled = true; b.textContent = 'جارٍ التحقق…'; let r = null, error = null;
+    try { ({ data: r, error } = await db.rpc('cert_verify_no', { p_no: `${m[1]}-${m[2].padStart(4, '0')}`, p_key: k })); } catch (x) { error = x; }
+    b.disabled = false; b.textContent = 'تحقق'; show(r, error, true); if (r) { $('#vfF').hidden = true; $('#vfAgain').hidden = false; } $('#v').scrollIntoView({ block: 'nearest' }); };
+  if (!c) { $('#v').innerHTML = ''; return form(); }
+  const { data: r, error } = c.length > 5 && c.length < 80 ? await db.rpc('cert_verify', { p_code: c }) : { data: null };
+  show(r, error); if (r) $('#vfAgain').hidden = false; else if (!error) form();
 })();
 </script>
 </body>
