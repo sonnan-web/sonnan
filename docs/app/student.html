@@ -21,10 +21,10 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261230d">
+<link rel="stylesheet" href="app.css?v=20261230e">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=20261230d"></script>
-<script src="forum.js?v=20261230d"></script>
+<script src="app.js?v=20261230e"></script>
+<script src="forum.js?v=20261230e"></script>
 <style>
 /* تصميم الجوال أولًا: بطاقات مضغوطة، مهام اليوم في الأعلى، والتنقل أسفل الشاشة */
 body{font-size:14px;-webkit-tap-highlight-color:transparent}
@@ -579,7 +579,7 @@ SECTIONS.honor = async el => {
   el.innerHTML = `<div class="seg" style="margin-bottom:10px"><button type="button" data-p="month" aria-pressed="${st.period === 'month'}">هذا الشهر</button><button type="button" data-p="all" aria-pressed="${st.period === 'all'}">منذ البداية</button></div>
     ${myRank >= 0 ? `<div class="myrank"><span>ترتيبك في ${esc(P?.name || 'الخطة')}</span><span><b>${myRank + 1}</b> <span class="muted">من ${list.length}</span></span></div>` : ''}
     <p class="hint" style="margin:0 4px 6px">الترتيب حسب الالتزام اليومي، وبجانبه مستوى الضبط.</p>
-    <div class="card" style="padding:4px 8px">${shown.map((x, i) => `<div class="rank${x.student_id === stu.id ? ' me' : ''}"><span class="r">${i + 1}</span><span class="nm">${esc(x.name)}${x.student_id === stu.id ? ' <span class="pill gold">أنت</span>' : ''}</span><span class="val"><b>${Math.round(+x.iltizam)}٪</b>التزام${x.dabt != null ? `<small style="display:block;font-size:10px;color:var(--muted)">الضبط ${Math.round(+x.dabt)}٪</small>` : ''}</span></div>`).join('') || '<div class="empty">لا توجد بيانات بعد</div>'}</div>
+    <div class="card" style="padding:4px 8px">${shown.map((x, i) => `<div class="rank${x.student_id === stu.id ? ' me' : ''}"><span class="r">${i + 1}</span><span class="nm">${esc(x.name)}${x.student_id === stu.id ? ' <span class="pill gold">أنت</span>' : ''}</span><span class="val"><b>${Math.round(+x.iltizam)}٪</b>التزام يومي${x.dabt != null ? `<small style="display:block;font-size:10px;color:var(--muted)">الضبط ${Math.round(+x.dabt)}٪</small>` : ''}</span></div>`).join('') || '<div class="empty">لا توجد بيانات بعد</div>'}</div>
     ${list.length > 10 ? `<button class="btn ghost block" id="more" style="margin-top:8px">${st.more ? 'عرض أول 10 فقط' : 'عرض المزيد'}</button>` : ''}`;
   $$('[data-p]', el).forEach(b => b.onclick = () => { st.period = b.dataset.p; st.more = false; route(true); });
   $('#more', el) && ($('#more', el).onclick = () => { st.more = !st.more; route(true); });
