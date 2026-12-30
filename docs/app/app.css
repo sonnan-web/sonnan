@@ -463,7 +463,7 @@ button.rm-stat:hover{border-color:var(--teal)}button.rm-stat[aria-pressed=true]{
 .rm-cards{grid-template-columns:1fr}.rm-hm{display:none}.rm-tb th,.rm-tb td{padding:9px 8px;white-space:normal}.rm-tb .rm-fill{flex-wrap:wrap;gap:3px 6px}.rm-tb .rm-fill u{flex:1 1 100%}}
 
 /* متعثرو الأيام */
-.acd .ln{display:flex;gap:8px 10px;align-items:center;flex-wrap:wrap}.acd .ln>b{min-width:72px;font-size:13px}.acd .ln input[type=date]{width:auto}.acd .hint{margin:6px 0 10px}.acd .ln+.ln{margin-top:10px}
+.acd .ln{display:flex;gap:8px 10px;align-items:center;flex-wrap:wrap}.acd .ln>b{min-width:92px;font-size:13px}.acd .ln input[type=date]{width:auto}.acd .hint{margin:6px 0 10px}.acd .ln+.ln{margin-top:10px}
 .dys{display:flex;gap:4px;flex-wrap:wrap;max-width:330px}.dy{border-radius:8px;padding:2px 8px;font-size:11.5px;font-weight:700;background:#FBE9EA;color:#8F2530;white-space:nowrap}
 .pc-yd{border:0;background:#FBF1F0;border-radius:10px;margin:6px 14px 10px;padding:7px 12px;display:flex;justify-content:space-between;align-items:center;font-weight:800;font-size:12.5px;cursor:pointer}.pc-yd:hover{background:#F8E6E4}.pc-yd b{font-size:19px;color:var(--red)}
 .pcard>.btn.block,.pc>.btn.block{width:calc(100% - 28px)}

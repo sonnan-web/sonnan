@@ -21,18 +21,18 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261230a">
+<link rel="stylesheet" href="app.css?v=20261230b">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="app.js?v=20261230a"></script>
-<link rel="stylesheet" href="intro.css?v=20261230a">
-<script src="intro.js?v=20261230a"></script>
-<script src="sections.js?v=20261230a"></script>
-<script src="admissions.js?v=20261230a"></script>
-<script src="repprint.js?v=20261230a"></script>
-<script src="forum.js?v=20261230a"></script>
-<script src="accounts.js?v=20261230a"></script>
-<script src="audit.js?v=20261230a"></script>
+<script src="app.js?v=20261230b"></script>
+<link rel="stylesheet" href="intro.css?v=20261230b">
+<script src="intro.js?v=20261230b"></script>
+<script src="sections.js?v=20261230b"></script>
+<script src="admissions.js?v=20261230b"></script>
+<script src="repprint.js?v=20261230b"></script>
+<script src="forum.js?v=20261230b"></script>
+<script src="accounts.js?v=20261230b"></script>
+<script src="audit.js?v=20261230b"></script>
 <style>
 .plan-frame{width:100%;min-height:80vh;border:0;border-radius:12px;background:transparent}
 .cols-chart{display:flex;gap:3px;height:150px;align-items:stretch;overflow-x:auto;padding-bottom:2px}
@@ -1383,7 +1383,7 @@ SECTIONS.exams = el => {
   EX.tab = 'stages';
   if (EX.edit) { const sid = EX.edit, tab = EX.editTab || 'settings'; EX.edit = null;
     el.innerHTML = `${secHead('محرر الاختبار', 'الإعدادات والأسئلة والاستيراد من الإكسل والمعاينة', 'amber', `<button class="btn ghost sm" id="back">‹ كل الاختبارات</button>`)}
-      <iframe class="plan-frame" id="ef" src="exam.html?v=20261230a&embed=1&${String(sid).startsWith('adm:') ? (sid === 'adm:new' ? 'admission=1' : 'exam=' + encodeURIComponent(sid.slice(4))) : 'stage=' + encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
+      <iframe class="plan-frame" id="ef" src="exam.html?v=20261230b&embed=1&${String(sid).startsWith('adm:') ? (sid === 'adm:new' ? 'admission=1' : 'exam=' + encodeURIComponent(sid.slice(4))) : 'stage=' + encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#ef'), fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
     f.onload = () => { fit(); try { new ResizeObserver(fit).observe(f.contentDocument.body); } catch (e) {} };
@@ -2254,19 +2254,25 @@ function actionDays(box, X, P) {
   const stuN = n => n === 1 ? 'طالب واحد' : n === 2 ? 'طالبان' : n > 2 && n < 11 ? n + ' طلاب' : fmtNum(n) + ' طالبًا';
   const runTx = n => n === 1 ? 'متعثر يومًا واحدًا' : n === 2 ? 'متعثر يومين متتاليين' : n < 11 ? `متعثر ${n} أيام متتالية` : `متعثر ${n} يومًا متتاليًا`, KN = { hold: 'متوقف الآن حتى يختبر', leave: 'مستأذن اليوم', vacation: 'في إجازة اليوم' };
   const seg = (attr, cur, L) => `<div class="seg">${L.map(([k, l]) => `<button type="button" data-${attr}="${k}" aria-pressed="${cur === k}">${l}</button>`).join('')}</div>`;
+  // شرح الخيار المحدد بكلام مباشر، ويتغير مع كل اختيار
+  const howTx = AC.how === 'all' ? 'يظهر من تعثر في كل يوم من الأيام المختارة دون استثناء. من أنجز في يوم واحد منها لا يظهر.'
+    : AC.how === 'any' ? 'يظهر كل من تعثر في الأيام المختارة، ولو في يوم واحد فقط.' : `يظهر من تعثر ${AC.dn === 1 ? 'يومًا' : daysShort(AC.dn)} أو أكثر من الأيام المختارة، ولو لم تكن متتالية.`;
+  const hideTx = () => `${AC.ha ? 'إذا سجّلتَ إجراءً لطالب اختفى من هذه القائمة، ويبقى إجراؤه محفوظًا في «سجل الإجراءات». وإذا تعثر من جديد عاد للظهور حسب الأيام التي تختارها.' : 'إذا سجّلتَ إجراءً لطالب بقي في هذه القائمة، ويظهر تاريخه في عمود «آخر إجراء». ضع العلامة على «من سجّلتَ له إجراءً» إن أردت أن يختفي.'}${AC.hb ? ' ومن أنجز كل ما طُلب منه بعد آخر تعثر لا يظهر أيضًا.' : ''}`;
   box.innerHTML = `${P ? acTabs(P) : '<div class="acbar" style="margin-bottom:10px"><button class="btn back-btn" data-back type="button">→ كل الخطط</button><div class="acbar-t"><b>متعثرو الأيام في كل الخطط</b><span>المستحق لكل طالب حسب نظام خطته</span></div></div>'}
     <div class="card acd" style="--a:var(--orange);margin-bottom:10px">
       <div class="ln"><b>الأيام</b>${seg('dq', AC.dq, [['1', 'آخر يوم'], ['2', 'آخر يومين'], ['3', 'آخر 3 أيام'], ['4', 'آخر 4 أيام'], ['5', 'آخر 5 أيام'], ['7', 'آخر 7 أيام']])}<label class="small">من <input type="date" id="dF" value="${first}" max="${YD}"></label><label class="small">إلى <input type="date" id="dT" value="${lastD}" max="${YD}"></label></div>
       <p class="hint">${D0.length ? `${D0.length > 7 ? `${daysShort(D0.length)} من أيام الخطة، من ${acDay(D0[0])} إلى ${acDay(D0[D0.length - 1])}` : `أيام الخطة المختارة: ${D0.map(acDay).join('، ')}`}` : 'لا يوجد في هذا التاريخ يوم من أيام الخطة'}. اليوم لا يُحسب لأنه لم ينتهِ.</p>
-      <div class="ln"><b>من يظهر</b>${seg('dh', AC.how, [['all', 'تعثر فيها كلها'], ['any', 'تعثر في أي يوم منها'], ['min', 'عدد أحدده']])}${AC.how === 'min' ? `<label class="small"><input type="number" id="dN" min="1" max="99" value="${AC.dn}" style="width:64px"> من الأيام فأكثر</label>` : ''}</div>
-      <div class="ln"><b>إخفاء</b><div class="chips"><label><input type="checkbox" id="dHb"${AC.hb ? ' checked' : ''}> من عاد للانتظام (${fmtNum(nb)})</label><label><input type="checkbox" id="dHa"${AC.ha ? ' checked' : ''}> من اتُّخذ معه إجراء بعد هذه الأيام (${fmtNum(na)})</label></div></div></div>
+      <div class="ln"><b>أظهر من تعثر</b>${seg('dh', AC.how, [['all', 'في كل الأيام المختارة'], ['any', 'في يوم واحد على الأقل'], ['min', 'في عدد أيام أحدده']])}${AC.how === 'min' ? `<label class="small"><input type="number" id="dN" min="1" max="99" value="${AC.dn}" style="width:64px"> من الأيام فأكثر</label>` : ''}</div>
+      <p class="hint">${howTx}</p>
+      <div class="ln"><b>لا تُظهر</b><div class="chips"><label><input type="checkbox" id="dHb"${AC.hb ? ' checked' : ''}> من عاد وانتظم بعد تعثره (${fmtNum(nb)})</label><label><input type="checkbox" id="dHa"${AC.ha ? ' checked' : ''}> من سجّلتَ له إجراءً بعد تعثره (${fmtNum(na)})</label></div></div>
+      <p class="hint" id="dHx" style="margin-bottom:0">${hideTx()}</p></div>
     <div class="card c-orange" id="acCard"><div class="tbl-tools" style="margin:0 0 8px;flex-wrap:wrap"><b id="dCnt" style="font-size:15px"></b>
         <input type="search" id="dQ" placeholder="بحث بالاسم أو المعلم" value="${esc(AC.q)}" style="width:190px">
         <select id="dTch" style="width:auto"><option value="">كل المعلمين</option>${[...new Set(rows.map(r => r.teacher))].sort().map(t => opt(t, t, AC.teacher === t)).join('')}</select>
         ${lvT.length ? `<select id="dLv" style="width:auto"><option value="">كل المستويات</option>${lvT.map(t => t.levels.map((L, i) => opt(t.key + '|' + i, (lvT.length > 1 ? t.label + ': ' : '') + L.name, AC.dlv === t.key + '|' + i)).join('')).join('')}</select>` : ''}
         <button class="btn ghost sm" id="dExp" type="button">تصدير</button><button class="btn gold sm" id="dBulk" type="button" disabled>اتخاذ إجراء</button><button class="btn ghost sm" id="dAll" type="button">تحديد المعروضين</button><button class="btn ghost sm" id="dNone" type="button" hidden>إلغاء التحديد</button></div>
       <div id="acTbl"></div>
-      ${help('كيف يُقرأ هذا الجدول؟', ['الأيام التي تختارها تحدد من يظهر فقط. أما «المجموع» و«المستحق» فمن مدة العدّ كاملة في نظام الخطة (شهر، أو عدد أيام، أو البرنامج كاملًا)، والمدة هي التي فيها آخر يوم تعثر من الأيام المختارة.', '«عاد للانتظام»: أنجز كل ما طُلب منه بعد آخر تعثر. وتُجهَّز له رسالة شكر وتذكير بدل رسالة التعثر.', 'اليوم الذي عوّضه الطالب لا يظهر هنا، ويبقى احتسابه في المجموع حسب إعداد الخطة.', 'أيام الاستئذان والإجازة والتوقف للاختبار ليست تعثرًا، فمن استأذن في أحد الأيام المختارة لا يظهر مع «تعثر فيها كلها».'])}</div>`;
+      ${help('كيف يُقرأ هذا الجدول؟', ['الأيام التي تختارها تحدد من يظهر فقط. أما «المجموع» و«المستحق» فمن مدة العدّ كاملة في نظام الخطة (شهر، أو عدد أيام، أو البرنامج كاملًا)، والمدة هي التي فيها آخر يوم تعثر من الأيام المختارة.', '«عاد وانتظم»: أنجز كل ما طُلب منه بعد آخر تعثر. وتُجهَّز له رسالة شكر وتذكير بدل رسالة التعثر.', 'اليوم الذي عوّضه الطالب لا يظهر هنا، ويبقى احتسابه في المجموع حسب إعداد الخطة.', 'أيام الاستئذان والإجازة والتوقف للاختبار ليست تعثرًا، فمن استأذن في أحد الأيام المختارة لا يظهر مع «في كل الأيام المختارة».'])}</div>`;
   if (P) wireTabs(box); else $('[data-back]', box).onclick = () => { AC.all = false; AC.tab = 'stuck'; route(); };
   const ctxOf = r => ({ P: r.s.planObj, from: r.per.from, to: r.per.to, TR: X.tr, xl: X.xl, days: { hit: r.hit, by: r.i.by, back: r.i.back, YD } }), byId = Object.fromEntries(rows.map(r => [r.s.id, r]));
   const multi = lvT.length > 1 || !P;
@@ -2290,7 +2296,7 @@ function actionDays(box, X, P) {
   const range = (a, b, k) => { a = a > YD ? YD : a; b = b > YD ? YD : b; if (a > b) k === 'a' ? b = a : a = b; AC.dq = ''; AC.da = a; AC.db = b; again(); };
   $('#dF', box).onchange = e => e.target.value && range(e.target.value, lastD, 'a'); $('#dT', box).onchange = e => e.target.value && range(first, e.target.value, 'b');
   if ($('#dN', box)) $('#dN', box).onchange = e => { AC.dn = Math.max(1, Math.round(+e.target.value) || 1); again(); };
-  $('#dHb', box).onchange = e => { AC.hb = e.target.checked; draw(); }; $('#dHa', box).onchange = e => { AC.ha = e.target.checked; draw(); };
+  $('#dHb', box).onchange = e => { AC.hb = e.target.checked; $('#dHx', box).textContent = hideTx(); draw(); }; $('#dHa', box).onchange = e => { AC.ha = e.target.checked; $('#dHx', box).textContent = hideTx(); draw(); };
   $('#dQ', box).oninput = e => { AC.q = e.target.value.trim(); draw(); }; $('#dTch', box).onchange = e => { AC.teacher = e.target.value; draw(); }; if ($('#dLv', box)) $('#dLv', box).onchange = e => { AC.dlv = e.target.value; draw(); };
   $('#dAll', box).onclick = () => { shown().forEach(r => AC.sel.add(r.s.id)); draw(); }; $('#dNone', box).onclick = () => { AC.sel = new Set(); draw(); };
   $('#dBulk', box).onclick = () => bulkAction(rows.filter(r => AC.sel.has(r.s.id)).map(r => r.s), { P, days: true, of: s => ctxOf(byId[s.id]) });
@@ -2516,7 +2522,7 @@ SECTIONS.plans = async el => {
   const edit = SECTIONS.plans.edit, tab = SECTIONS.plans.tab; SECTIONS.plans.edit = null; SECTIONS.plans.tab = null;
   if (edit) {
     el.innerHTML = `${secHead(edit === 'new' ? 'خطة جديدة' : tab === 'assign' ? 'إضافة طلاب للخطة' : 'تعديل الخطة', 'التعديلات لا تؤثر على ما رُصد سابقًا', 'gold', `<button class="btn ghost sm" id="back">رجوع لقائمة الخطط</button>`)}
-      <iframe class="plan-frame" id="pf" src="plans.html?v=20261230a&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
+      <iframe class="plan-frame" id="pf" src="plans.html?v=20261230b&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#pf');
     const fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
