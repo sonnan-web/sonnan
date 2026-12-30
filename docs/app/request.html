@@ -22,13 +22,14 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261230i">
+<link rel="stylesheet" href="app.css?v=20261230j">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=20261230i"></script>
-<link rel="stylesheet" href="apply.css?v=20261230i">
-<script src="apply.js?v=20261230i"></script>
+<script src="app.js?v=20261230j"></script>
+<link rel="stylesheet" href="apply.css?v=20261230j">
+<script src="apply.js?v=20261230j"></script>
 </head>
 <body>
+<script src="splash.js?v=20261230j"></script>
 <header class="ap-top"><a class="mark" href="welcome.html" aria-label="الصفحة الرئيسية">سنن</a><b>طلبي</b><a class="lnk" href="welcome.html#programs">البرامج</a></header>
 <main class="ap"><div id="install"></div><div id="page" style="display:grid;gap:14px"><div class="skeleton">جارٍ التحميل…</div></div></main>
 <script>
@@ -85,7 +86,7 @@ async function takeExam(code) {
   const s = P.store.all().find(x => x.code === code); if (!s) return render();
   const { data: tr } = await db.rpc('apply_track', { p_code: code, p_phone: s.phone }); const T = tr?.test || {};
   if (!await A.examIntro({ title: T.title, questions: T.questions, minutes: T.minutes, attemptNo: (T.used || 0) + 1, max: T.max > 1 ? T.max : null, instructions: T.instructions })) return;
-  $('#page').innerHTML = '<div class="skeleton">جارٍ تجهيز الاختبار…</div>';
+  $('#page').innerHTML = '<div class="skeleton say">جارٍ تجهيز الاختبار…</div>';
   const { data: paper, error } = await db.rpc('apply_exam_start', { p_code: code, p_phone: s.phone });
   if (error) { A.toast(P.arMsg(error), true); return render(); }
   if (paper && paper.left) { A.toast('خرجت من صفحة الاختبار قبل التسليم، فسُلّم بما أجبت عنه', true); return render(); }
@@ -208,7 +209,7 @@ function view(r) {
 // قائمة الفترات للاختيار
 async function showRooms(code, host) {
   const s = P.store.all().find(x => x.code === code); if (!s) return;
-  host.innerHTML = '<p class="hint">جارٍ تحميل الفترات…</p>';
+  host.innerHTML = '<div class="loading">جارٍ تحميل الفترات…</div>';
   const { data, error } = await db.rpc('apply_rooms', { p_code: code, p_phone: s.phone });
   if (error) { host.innerHTML = `<p class="err">${esc(P.arMsg(error))}</p>`; return; }
   const rooms = data || [];

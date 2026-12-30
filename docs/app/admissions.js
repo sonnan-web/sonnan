@@ -662,7 +662,7 @@
 
   async function applications(el, ctx) {
     const place = $('#apxTbl', el) ? A.keepPlace(el) : null; if (place) el.style.minHeight = el.offsetHeight + 'px';
-    el.innerHTML = secHead('طلبات التسجيل', 'المتقدمون من نموذج التسجيل العام (ليسوا طلابًا بعد)', 'blue') + '<div class="card"><p class="hint">جارٍ التحميل…</p></div>';
+    el.innerHTML = secHead('طلبات التسجيل', 'المتقدمون من نموذج التسجيل العام (ليسوا طلابًا بعد)', 'blue') + '<div class="card"><div class="loading">جارٍ التحميل…</div></div>';
     const [{ data: apps, error }, { data: adm }, { data: atts }, { data: admEx }] = await Promise.all([
       db.from('applications').select('*').order('created_at', { ascending: false }).limit(5000),
       db.from('plan_admission').select('*'),

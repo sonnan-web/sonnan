@@ -21,11 +21,11 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261230i">
+<link rel="stylesheet" href="app.css?v=20261230j">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=20261230i"></script>
-<script src="forum.js?v=20261230i"></script>
-<script src="cert.js?v=20261230i"></script>
+<script src="app.js?v=20261230j"></script>
+<script src="forum.js?v=20261230j"></script>
+<script src="cert.js?v=20261230j"></script>
 <style>
 /* تصميم الجوال أولًا: بطاقات مضغوطة، مهام اليوم في الأعلى، والتنقل أسفل الشاشة */
 body{font-size:14px;-webkit-tap-highlight-color:transparent}
@@ -90,6 +90,7 @@ input,select,textarea{font-size:16px!important}
 </style>
 </head>
 <body>
+<script src="splash.js?v=20261230j"></script>
 <header class="topbar">
   <div class="brand"><span class="mark">سنن</span><h1>لوحة الطالب</h1></div>
   <div class="icons" id="icons"></div>
@@ -368,8 +369,8 @@ SECTIONS.exam = async el => {
     el.innerHTML = '<div class="card"><p class="small">اقرأ التعليمات قبل البدء.</p><a class="btn ghost block" href="#home">رجوع</a></div>';
     const go = await A.examIntro({ title: e.title, questions: e.question_count, minutes: e.duration_min, attemptNo: mine.length + 1, max: e.max_attempts, pass: e.pass_score, instructions: e.instructions });
     if (!go) { location.hash = 'home'; return; }
-    el.innerHTML = '<div class="skeleton">جارٍ تجهيز الاختبار…</div>';
-  } else el.innerHTML = '<div class="skeleton">جارٍ تسليم محاولتك…</div>';
+    el.innerHTML = '<div class="skeleton say">جارٍ تجهيز الاختبار…</div>';
+  } else el.innerHTML = '<div class="skeleton say">جارٍ تسليم محاولتك…</div>';
   const { data: paper, error } = await db.rpc('start_exam', { p_exam: e.id });
   if (error) { el.innerHTML = `<div class="error">${esc(error.message)}</div><a class="btn ghost block" href="#home">رجوع</a>`; return; }
   if (paper && paper.left) { el.innerHTML = resultHtml(paper, true); setTimeout(() => location.reload(), 4000); return; }
