@@ -21,10 +21,10 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261230c">
+<link rel="stylesheet" href="app.css?v=20261230d">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=20261230c"></script>
-<script src="forum.js?v=20261230c"></script>
+<script src="app.js?v=20261230d"></script>
+<script src="forum.js?v=20261230d"></script>
 <style>
 /* تصميم الجوال أولًا: بطاقات مضغوطة، مهام اليوم في الأعلى، والتنقل أسفل الشاشة */
 body{font-size:14px;-webkit-tap-highlight-color:transparent}
@@ -454,7 +454,7 @@ async function dash(el, view) {
         <h2>السلام عليكم، ${esc(me.name.split(' ')[0])}</h2>
         <div class="chipsm"><span title="الخطة">${ico('plan')}${esc(P?.name || 'لم تُسند خطة')}</span><span title="المعلم">${ico('teacher')}${esc(teacherName)}</span>${room ? `<span title="الفترة">${ico('room')}${esc(room.name)} · ${(room.start_time || '').slice(0, 5)}</span>` : ''}</div>
       </div>
-      <div class="ringw"><div class="ring" style="--p:${M.iltizam || 0}" aria-label="الالتزام"><div><span><b>${M.iltizam == null ? '—' : M.iltizam + '٪'}</b><br><small>الالتزام</small></span></div></div><small class="ringcap">أداء مهام كل يوم</small></div>
+      <div class="ringw"><div class="ring" style="--p:${M.iltizam || 0}" aria-label="الالتزام اليومي"><div><span><b>${M.iltizam == null ? '—' : M.iltizam + '٪'}</b><br><small>الالتزام اليومي</small></span></div></div><small class="ringcap">أداء مهام كل يوم</small></div>
     </section>
     <div class="stats3">
     ${(L => L.length ? `${L.map((x, i) => `<div class="st" style="--c:var(--${['green', 'teal', 'violet', 'gold', 'blue', 'orange'][i % 6]})"><b>${fmtNum(x.n, 1)}</b><span>${esc(x.name)}${x.unit ? ' · ' + esc(x.unit) : ''}</span></div>`).join('')}` : '')(taskStats())}
@@ -578,7 +578,7 @@ SECTIONS.honor = async el => {
   const shown = st.more ? list : list.slice(0, 10);
   el.innerHTML = `<div class="seg" style="margin-bottom:10px"><button type="button" data-p="month" aria-pressed="${st.period === 'month'}">هذا الشهر</button><button type="button" data-p="all" aria-pressed="${st.period === 'all'}">منذ البداية</button></div>
     ${myRank >= 0 ? `<div class="myrank"><span>ترتيبك في ${esc(P?.name || 'الخطة')}</span><span><b>${myRank + 1}</b> <span class="muted">من ${list.length}</span></span></div>` : ''}
-    <p class="hint" style="margin:0 4px 6px">الترتيب حسب الالتزام، وبجانبه مستوى الضبط.</p>
+    <p class="hint" style="margin:0 4px 6px">الترتيب حسب الالتزام اليومي، وبجانبه مستوى الضبط.</p>
     <div class="card" style="padding:4px 8px">${shown.map((x, i) => `<div class="rank${x.student_id === stu.id ? ' me' : ''}"><span class="r">${i + 1}</span><span class="nm">${esc(x.name)}${x.student_id === stu.id ? ' <span class="pill gold">أنت</span>' : ''}</span><span class="val"><b>${Math.round(+x.iltizam)}٪</b>التزام${x.dabt != null ? `<small style="display:block;font-size:10px;color:var(--muted)">الضبط ${Math.round(+x.dabt)}٪</small>` : ''}</span></div>`).join('') || '<div class="empty">لا توجد بيانات بعد</div>'}</div>
     ${list.length > 10 ? `<button class="btn ghost block" id="more" style="margin-top:8px">${st.more ? 'عرض أول 10 فقط' : 'عرض المزيد'}</button>` : ''}`;
   $$('[data-p]', el).forEach(b => b.onclick = () => { st.period = b.dataset.p; st.more = false; route(true); });

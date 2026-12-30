@@ -21,10 +21,10 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261230c">
+<link rel="stylesheet" href="app.css?v=20261230d">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=20261230c"></script>
-<script src="forum.js?v=20261230c"></script>
+<script src="app.js?v=20261230d"></script>
+<script src="forum.js?v=20261230d"></script>
 <style>
 .wa-ic{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:50%;background:#25D366;color:#fff;flex:none;text-decoration:none;box-shadow:0 1px 3px rgba(0,0,0,.15)}.wa-ic:hover{background:#1ebe5a}
 .wrap{max-width:1200px;margin:0 auto;padding:12px max(14px,env(safe-area-inset-left,0px)) calc(90px + env(safe-area-inset-bottom,0px))}
@@ -169,7 +169,7 @@ SECTIONS.reports = async el => {
   const rows = act.map(s => { const a = assignOf[s.id], P = a ? PLANS[a.plan_id] : null, m = MX[s.id];
     return { s, P, m, day: P ? A.planDayFor(a, P, Object.keys(P.days || {}).length, TODAY, true, 't') : null, sb: P && m ? A.stumbleInfo(m, P) : null, fin: P && m ? A.finishDate(m, P) : null }; })
     .sort((x, y) => (y.sb?.sev || 0) - (x.sb?.sev || 0) || (y.sb?.inWin || 0) - (x.sb?.inWin || 0));
-  box.innerHTML = rows.length ? `<table><thead><tr><th>الطالب</th><th>يوم الخطة</th><th>الإنجاز</th><th>الالتزام</th><th>الضبط</th><th>أيام التعثر</th><th>الختم المتوقع</th><th>آخر رصد</th></tr></thead><tbody>
+  box.innerHTML = rows.length ? `<table><thead><tr><th>الطالب</th><th>يوم الخطة</th><th>الإنجاز</th><th>الالتزام اليومي</th><th>الضبط</th><th>أيام التعثر</th><th>الختم المتوقع</th><th>آخر رصد</th></tr></thead><tbody>
     ${rows.map(x => `<tr><td>${esc(x.s.name)}</td><td class="num">${x.day ?? '—'}</td><td class="num">${pc(x.m?.ach)}</td><td class="num">${pc(x.m?.iltizam)}</td><td class="num">${pc(x.m?.dabt)}</td>
       <td>${x.sb?.inWin ? `<span class="pill ${x.sb.sev >= 3 ? 'bad' : 'warn'}">${x.sb.inWin} · ${x.sb.label}</span>` : '<span class="pill ok">منتظم</span>'}</td><td>${A.finishText(x.fin)}</td><td>${lastOf[x.s.id] ? A.greg(lastOf[x.s.id]) : '—'}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">لا يوجد طلاب منتظمون</div>';
 };
@@ -200,7 +200,7 @@ async function honor(box) {
         ${myPlans.length > 1 ? `<select id="hbPlan" style="width:auto">${myPlans.map(id => `<option value="${id}"${id === HB.plan ? ' selected' : ''}>${esc(PLANS[id]?.name || '')}</option>`).join('')}</select>` : ''}</div>
       <div>${shown.map((r, i) => `<div class="hb-row${r.mine ? ' mine' : ''}"><span class="r">${i + 1}</span><div><b>${esc(r.name)}</b><div class="hint">${esc(r.sub)}</div></div><b class="num" style="color:var(--teal)">${Math.round(r.val)}٪<span class="hint"> التزام</span></b></div>`).join('') || '<div class="empty">لا توجد بيانات في هذه الفترة</div>'}</div>
       ${rows.length > 10 ? `<button class="btn ghost block" id="hbMore">${HB.more ? 'عرض أول 10 فقط' : 'عرض المزيد'}</button>` : ''}
-      <p class="hint">الترتيب حسب الالتزام في ${HB.period === 'month' ? 'هذا الشهر' : 'كل الفترة'}، وبجانبه مستوى الضبط${HB.scope === 'teachers' ? '. والمعلمون بمتوسط التزام طلاب كل معلم' : ''}.</p></div>`;
+      <p class="hint">الترتيب حسب الالتزام اليومي في ${HB.period === 'month' ? 'هذا الشهر' : 'كل الفترة'}، وبجانبه مستوى الضبط${HB.scope === 'teachers' ? '. والمعلمون بمتوسط التزام طلاب كل معلم' : ''}.</p></div>`;
   $$('[data-hb]', box).forEach(b => b.onclick = () => { HB[b.dataset.hb] = b.dataset.v; HB.more = false; honor(box); });
   $('#hbPlan', box) && ($('#hbPlan', box).onchange = e => { HB.plan = e.target.value; honor(box); });
   $('#hbMore', box) && ($('#hbMore', box).onclick = () => { HB.more = !HB.more; honor(box); });

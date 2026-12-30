@@ -793,7 +793,7 @@
         <div class="card c-violet"><h3>ملاحظة للمشرفين</h3><textarea id="axNote" rows="3" style="margin-top:6px" placeholder="لا يراها المتقدم">${esc(x.admin_note || '')}</textarea>
           <button class="btn ghost sm" type="button" id="axSaveNote" style="margin-top:6px;justify-self:start">حفظ الملاحظة</button></div>
         ${x.status === 'new' ? `<div class="card c-green"><h3>قبول الطلب</h3>
-          ${test && !test.passed ? `<div class="hintbox" style="margin-top:6px;border-color:#e0b4b4">لم ينجح هذا المتقدم في اختبار القبول${test.v === -1 ? ' (لم يبدأه بعد)' : ''}. يمكنك قبوله مع ذلك إن رأيتِ.</div>` : ''}
+          ${test && !test.passed ? `<div class="hintbox" style="margin-top:6px;border-color:#e0b4b4">لم ينجح هذا المتقدم في اختبار القبول${test.v === -1 ? ' (لم يبدأه بعد)' : ''}. يمكنك قبوله مع ذلك إن رأيت.</div>` : ''}
           <p class="hint" style="margin-top:4px">ينشئ حساب الطالب ويسنده للمعلم والفترة والخطة كما في «إضافة طالب»، ثم يبلغه بالطريقة التي تختارها هنا.</p>
           <div class="g2" style="margin-top:8px">
             <label class="f">الفترة <span class="hint">${x.room_id ? 'اختيار المتقدم محدد مسبقًا' : 'لم يختر المتقدم فترة بعد'}</span><select id="axRoom"><option value="">— بلا فترة —</option></select></label>

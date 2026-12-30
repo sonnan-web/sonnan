@@ -10,9 +10,9 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=hf1">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap">
-<link rel="stylesheet" href="app.css?v=20261230c">
+<link rel="stylesheet" href="app.css?v=20261230d">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=20261230c"></script>
+<script src="app.js?v=20261230d"></script>
 <style>
 body{background:var(--bg)}
 .st-top{background:var(--primary);color:#fff;border-bottom:2px solid var(--gold);padding:12px max(16px,env(safe-area-inset-left,0px))}
@@ -70,7 +70,7 @@ async function compute() {
   const dayOf = {}; F.plan_days.forEach(([id, pid, n, vals]) => { if (PL[pid]) PL[pid].days[n] = { id, plan_id: pid, day_number: n, vals }; dayOf[id] = [pid, n]; });
   // الإسنادات ومساراتها
   const holdsBy = {}; F.holds.forEach(h => (holdsBy[h.student_id] ||= []).push(h));
-  const tlBy = {}; F.timeline.forEach(([sid, dt, day_n, adv]) => (tlBy[sid] ||= []).push({ student_id: sid, dt, day_n, adv }));
+  const tlBy = {}; F.timeline.forEach(([sid, dt, day_n, adv, kind, t_day_n, t_adv]) => (tlBy[sid] ||= []).push({ student_id: sid, dt, day_n, adv, kind, t_day_n, t_adv }));
   const asg = {}; F.assigns.forEach(a => { a.holds = holdsBy[a.student_id] || []; a.tl = tlBy[a.student_id] || []; a.tlMap = Object.fromEntries(a.tl.map(r => [r.dt, r])); asg[a.student_id] = a; });
   const studs = F.students.map(([id, status, is_archived, join_date]) => ({ id, status, is_archived, join_date, assign: asg[id] || null }));
   const sIds = new Set(studs.map(s => s.id));
@@ -102,9 +102,9 @@ async function compute() {
   const regs = studs.filter(s => s.status === 'active' && !s.is_archived && s.assign && PL[s.assign.plan_id]), regIds = new Set(regs.map(s => s.id));
   regs.forEach(s => { const P = PL[s.assign.plan_id], nD = Object.keys(P.days).length, tT = tasksOf(P, 'teacher'), tS = P.student_execution !== 'none' ? tasksOf(P, 'student') : [];
     const start = [s.assign.start_date || s.join_date, st.from].filter(Boolean).sort().pop();
-    datesBetween(start, [st.to, A.addDays(TODAY, -1)].sort()[0]).forEach(d => { if (!isWork(P, d) || lv.some(l => l.student_id === s.id && l.date_from <= d && l.date_to >= d) || A.holdOn(s.assign, d)) return;
-      const dn = A.planDayFor(s.assign, P, nD, d), v = P.days[dn]?.vals || {};
-      tT.forEach(t => { const n = repAmt(t, v); if (n) { const x = q(QT, t); x.names.add(t.name); x.need += n; } });
+    datesBetween(start, [st.to, A.addDays(TODAY, -1)].sort()[0]).forEach(d => { if (!isWork(P, d) || lv.some(l => l.student_id === s.id && l.date_from <= d && l.date_to >= d) || A.holdOn(s.assign, d) || !A.dueOn(s.assign, d)) return;
+      const v = P.days[A.planDayFor(s.assign, P, nD, d)]?.vals || {}, vt = P.days[A.planDayFor(s.assign, P, nD, d, false, 't')]?.vals || {};
+      tT.forEach(t => { const n = repAmt(t, vt); if (n) { const x = q(QT, t); x.names.add(t.name); x.need += n; } });
       tS.forEach(t => { const n = repAmt(t, v); if (n) { const x = q(QS, t); x.names.add(t.name); x.need += n; } }); }); });
   got.filter(r => regIds.has(r.student_id)).forEach(r => { const P = PL[r.plan_id], MT = A.mainTask(P);
     tasksOf(P, 'teacher').forEach(t => { let n = repAmt(t, r.vals || {}); if (!n && !t.single && MT && t.from.id === MT.mc.id) n = rangeLen(r.memo_from, r.memo_to); const x = QT[t.task + '|' + repUnit(t)]; if (n && x) x.done += n; }); });
@@ -113,8 +113,9 @@ async function compute() {
       tk.forEach(t => { const d = t.cols.map(c => m.get(c.id)).filter(Boolean).sort()[0]; if (!d || d < st.from || d > st.to) return;
         const n = repAmt(t, typed[t.key] || v), x = QS[t.task + '|' + repUnit(t)]; if (n && x) x.done += n; }); }); });
   const list = M => Object.values(M).map(x => ({ name: [...x.names].join(' / '), unit: x.unit, n: x.n }));
+  const tot = (M, who) => A.achTotal(regs.map(s => PL[s.assign.plan_id]).filter(P => who === 'teacher' || P.student_execution !== 'none'), M, P => tasksOf(P, who), t => t.task + '|' + repUnit(t));
   const need = M => Object.values(M).filter(x => x.need).map(x => ({ name: [...x.names].join(' / '), unit: x.unit, required: x.need, done: x.done, pct: Math.round(x.done / x.need * 100) }));
-  return { F, teacher: list(T), avgScore: avgSc, student: list(S), exTasks, exDays: exDays.size, needT: need(QT), needS: need(QS), regs: regs.length };
+  return { F, teacher: list(T), avgScore: avgSc, student: list(S), exTasks, exDays: exDays.size, needT: need(QT), needS: need(QS), totT: tot(QT, 'teacher'), totS: tot(QS, 'student'), regs: regs.length };
 }
 
 // نص منظم للذكاء الصناعي / للنسخ
@@ -134,7 +135,8 @@ function asText(R) {
   L.push('تنفيذ الطالب:'); R.student.forEach(x => L.push(`- ${x.name}: ${x.n} ${x.unit}`)); L.push(`- المهام المنفذة: ${R.exTasks}`, '');
   L.push(`الإنجاز من المطلوب (المنتظمون الذين لهم خطة: ${R.regs}):`);
   R.needT.forEach(x => L.push(`- رصد المعلم · ${x.name}: ${x.done} من ${x.required} ${x.unit} (${x.pct}٪)`));
-  R.needS.forEach(x => L.push(`- تنفيذ الطالب · ${x.name}: ${x.done} من ${x.required} ${x.unit} (${x.pct}٪)`)); L.push('');
+  R.needS.forEach(x => L.push(`- تنفيذ الطالب · ${x.name}: ${x.done} من ${x.required} ${x.unit} (${x.pct}٪)`));
+  if (R.totT != null) L.push(`- الإنجاز الكلي لرصد المعلم (المهام بأوزانها في الخطة): ${R.totT}٪`); if (R.totS != null) L.push(`- الإنجاز الكلي لتنفيذ الطالب (المهام بأوزانها في الخطة): ${R.totS}٪`); L.push('');
   const E = F.exams; L.push(`الاختبارات المصحّحة: ${E.graded} (مجتاز ${E.passed}، غير مجتاز ${E.graded - E.passed}، نسبة الاجتياز ${E.graded ? Math.round(E.passed / E.graded * 100) + '٪' : '—'})`);
   L.push(`إجمالي الإجراءات الإشرافية: ${F.actions}`);
   return L.join('\n');
@@ -156,6 +158,7 @@ async function render() {
   const Q = F.quran, qP = [['أقل من 1', Q.lt1, 'var(--slate)'], ['1–10 أجزاء', Q.p1_10, 'var(--teal)'], ['11–20 جزءًا', Q.p11_20, 'var(--blue)'], ['21–29 جزءًا', Q.p21_29, 'var(--green)'], ['30 جزءًا', Q.p30, 'var(--gold)']].filter(x => x[1]);
   const nat = F.nationality.map(x => [x.name, x.n]), mx = nat[0]?.[1] || 1, natRest = nat.slice(20).reduce((a, x) => a + x[1], 0);
   const miss = (n, k) => n ? `${fmtNum(n)} طالب بلا ${k}` : '';
+  const totRow = v => v == null ? '' : `<div class="qr" style="margin-top:6px;padding:8px 10px;background:var(--soft,#F6F8F7);border-radius:10px"><span class="ql">الإنجاز الكلي</span><span class="t"><span class="f" style="width:${v}%;background:${pctColor(v)}"></span></span><b style="color:${pctColor(v)}">${v}٪</b><small>مجموع المهام بأوزانها في الخطة</small></div>`;
   const qRows = M => M.map(x => { const c = pctColor(Math.min(x.pct, 100)); return `<div class="qr"><span class="ql">${esc(x.name)}</span><span class="t"><span class="f" style="width:${Math.min(x.pct, 100)}%;background:${c}"></span></span><b style="color:${c}">${x.pct}٪</b><small>${fmtNum(x.done)} من ${fmtNum(x.required)} ${esc(x.unit)}</small></div>`; }).join('') || '<p class="hint">لا توجد مهام مطلوبة في الفترة.</p>';
   const per = st.preset === 'all' ? 'منذ البداية' : `${A.greg(st.from)} – ${A.greg(st.to)}`;
   $('#out').innerHTML = `
@@ -175,8 +178,8 @@ async function render() {
       <div class="card span6 c-teal m2"><div class="head"><h3>رصد المعلم</h3><span class="hint">ما رصده المعلم في الجلسات</span></div><div class="minis">${R.teacher.map((x, i) => mini(x.name + ' · ' + x.unit, fmtNum(x.n), COL[i % COL.length])).join('')}${mini('متوسط التقييم', R.avgScore == null ? '—' : fmtNum(R.avgScore, 2) + '<em>/10</em>', 'orange')}</div></div>
       <div class="card span6 c-gold m2"><div class="head"><h3>تنفيذ الطالب</h3><span class="hint">ما سجّله الطالب من تنفيذ</span></div><div class="minis">${R.student.map((x, i) => mini(x.name + ' · ' + x.unit, fmtNum(x.n), COL[i % COL.length])).join('')}${mini('المهام المنفذة', fmtNum(R.exTasks), 'teal', 'كل مهمة سجّلها طالب تُعدّ مرة')}</div></div>
       <div class="card span12 c-green"><div class="head"><h3>الإنجاز من المطلوب حسب المهمة</h3><span class="hint">المنتظمون الذين لهم خطة · ${fmtNum(R.regs)} طالب</span></div>
-        <div class="rhalf"><div><div class="qh" style="color:var(--teal)">رصد المعلم</div>${qRows(R.needT)}</div><div><div class="qh" style="color:var(--gold)">تنفيذ الطالب</div>${qRows(R.needS)}</div></div>
-        <p class="note">المطلوب: مجموع مقرر الخطة لكل طالب منتظم في أيام الدراسة من الفترة حتى أمس، دون أيام الاستئذان والتوقف وما قبل بدايته. المنجز: ما رصده المعلم له، أو ما سجّله هو، في الفترة نفسها.</p></div></div>
+        <div class="rhalf"><div><div class="qh" style="color:var(--teal)">رصد المعلم</div>${qRows(R.needT)}${totRow(R.totT)}</div><div><div class="qh" style="color:var(--gold)">تنفيذ الطالب</div>${qRows(R.needS)}${totRow(R.totS)}</div></div>
+        <p class="note">المطلوب: مجموع مقرر الخطة لكل طالب منتظم في أيام الدراسة من الفترة حتى أمس، دون أيام الإجازة والاستئذان والتوقف وما قبل بدايته. الإنجاز الكلي: نسب المهام مجموعة بأوزانها، والزائد عن 100٪ في مهمة لا يغطي نقص غيرها. المنجز: ما رصده المعلم له، أو ما سجّله هو، في الفترة نفسها.</p></div></div>
     <div class="sec-h" style="--c:var(--amber)"><b>الاختبارات والإجراءات</b><span>${per}</span></div>
     <div class="grid">${card('c-amber', 'الاختبارات المصحّحة', 'اختبارات المراحل', donut([['مجتاز', E.passed, 'var(--green)'], ['غير مجتاز', E.graded - E.passed, 'var(--red)']], 'اختبار'), '', 'span6')}
       <div class="card span6 c-amber m2"><div class="minis">${mini('نسبة الاجتياز', E.graded ? Math.round(E.passed / E.graded * 100) + '٪' : '—', 'green')}${mini('إجمالي الإجراءات الإشرافية', fmtNum(F.actions), 'orange')}</div></div></div>
