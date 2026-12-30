@@ -525,7 +525,9 @@
     const sc = st.stop_column_id || st.end_column_id;
     const s = st.stop_value != null && st.stop_value !== '' ? days.find(d => num(d.vals?.[sc]) != null && num(d.vals[sc]) >= +st.stop_value)
       : days.find(d => d.day_number > e.day_number && d.vals?.[sc] != null && d.vals[sc] !== '' && d.vals[sc] !== false);
-    return { end_day: e.day_number, stop_day: s ? s.day_number : null };
+    // آخر مرحلة: لا يوم بعدها، فيُفتح اختبارها بعد آخر يوم في الخطة
+    const fromVal = st.stop_value != null && st.stop_value !== '', last = days[days.length - 1].day_number + 1;
+    return { end_day: e.day_number, stop_day: s ? s.day_number : fromVal ? null : last };
   }
   // حالة كل مرحلة لطالب: كم باقٍ لإنهائها (حسب أساسها: أيام الخطة، أو ما سمّعه، أو ما نفّذه)، وهل ينتظر الاختبار، ودرجته
   // X = { P (cols, days), stages, exams (بالمرحلة), attempts, assign (holds), recs, progress: Set(plan_day_id|column_id) }
@@ -626,7 +628,7 @@
           toast(ok ? 'نجح المتقدم، ويُقبل تلقائيًا في فترته' : 'سُجّلت النتيجة: غير مجتاز'); closeDrawer(); onDone && onDone(); return; }
         const { data: r2 } = await db.from('exam_attempts').select('score, passed').eq('id', paper.attempt).single();
         // إشعار الطالب بالنتيجة يُرسل من الخادم داخل grade_attempt
-        toast(r2?.passed ? 'اجتاز الطالب، واستُؤنفت خطته' : 'سُجّلت النتيجة: غير مجتاز'); closeDrawer(); onDone && onDone();
+        toast(r2?.passed ? 'اجتاز الطالب الاختبار' : 'سُجّلت النتيجة: غير مجتاز'); closeDrawer(); onDone && onDone();
       };
     });
   }

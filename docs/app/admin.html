@@ -21,18 +21,19 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261230f">
+<link rel="stylesheet" href="app.css?v=20261230g">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="app.js?v=20261230f"></script>
-<link rel="stylesheet" href="intro.css?v=20261230f">
-<script src="intro.js?v=20261230f"></script>
-<script src="sections.js?v=20261230f"></script>
-<script src="admissions.js?v=20261230f"></script>
-<script src="repprint.js?v=20261230f"></script>
-<script src="forum.js?v=20261230f"></script>
-<script src="accounts.js?v=20261230f"></script>
-<script src="audit.js?v=20261230f"></script>
+<script src="app.js?v=20261230g"></script>
+<link rel="stylesheet" href="intro.css?v=20261230g">
+<script src="intro.js?v=20261230g"></script>
+<script src="sections.js?v=20261230g"></script>
+<script src="admissions.js?v=20261230g"></script>
+<script src="repprint.js?v=20261230g"></script>
+<script src="forum.js?v=20261230g"></script>
+<script src="cert.js?v=20261230g"></script>
+<script src="accounts.js?v=20261230g"></script>
+<script src="audit.js?v=20261230g"></script>
 <style>
 .plan-frame{width:100%;min-height:80vh;border:0;border-radius:12px;background:transparent}
 .cols-chart{display:flex;gap:3px;height:150px;align-items:stretch;overflow-x:auto;padding-bottom:2px}
@@ -92,7 +93,7 @@ const NAV = [
   ['التشغيل اليومي', [['home', 'الرئيسية', 'home'], ['daily', 'المتابعة اليومية للتسميع', 'mic'], ['dexec', 'المتابعة اليومية للواجب', 'exam'], ['recs', 'سجل رصد المعلم', 'list'], ['srecs', 'سجل رصد الطالب', 'book']]],
   ['الطلاب', [['students', 'الطلاب وملفاتهم', 'users'], ['leaves', 'الإجازات', 'leave'], ['actions', 'إجراءات المشرف', 'bell'], ['honor', 'لوحة الشرف', 'star']]],
   ['القبول والتسجيل', [['apps', 'طلبات التسجيل', 'users'], ['landing', 'الصفحة التعريفية', 'book'], ['admplans', 'برامج التسجيل', 'plan']]],
-  ['البرامج', [['plans', 'خطط البرامج', 'plan']]],
+  ['البرامج', [['plans', 'خطط البرامج', 'plan'], ['certs', 'الشهادات والتهاني', 'star']]],
   ['الاختبارات', [['exams', 'نماذج الاختبارات', 'exam'], ['examScores', 'درجات الاختبارات', 'list']]],
   ['المعلمون والفترات', [['teachers', 'المعلمون', 'teacher'], ['rooms', 'الفترات والغرف الصوتية', 'room']]],
   ['التواصل', [['forums', 'الملتقيات', 'chat']]],
@@ -104,7 +105,7 @@ const NAV = [
 const TITLES = Object.fromEntries(NAV.flatMap(g => g[1].map(x => [x[0], x[1]])));
 const SHOWN = NAV.map(([g, items]) => [g, items.filter(x => canSee(x[0]))]).filter(g => g[1].length);
 function drawNav(cur) {
-  $('#side').innerHTML = SHOWN.map(([g, items]) => `<div class="grp">${g}</div>${items.map(([k, l, ic]) => `<a href="#${k}" aria-current="${cur === k ? 'page' : 'false'}">${svg(ic)}<span>${l}</span>${k === 'leaves' && D.pendingLeaves ? `<span class="badge">${D.pendingLeaves}</span>` : ''}${k === 'rooms' && D.pendingRooms ? `<span class="badge">${D.pendingRooms}</span>` : ''}${k === 'apps' && D.pendingApps ? `<span class="badge">${D.pendingApps}</span>` : ''}</a>`).join('')}`).join('');
+  $('#side').innerHTML = SHOWN.map(([g, items]) => `<div class="grp">${g}</div>${items.map(([k, l, ic]) => `<a href="#${k}" aria-current="${cur === k ? 'page' : 'false'}">${svg(ic)}<span>${l}</span>${k === 'leaves' && D.pendingLeaves ? `<span class="badge">${D.pendingLeaves}</span>` : ''}${k === 'rooms' && D.pendingRooms ? `<span class="badge">${D.pendingRooms}</span>` : ''}${k === 'apps' && D.pendingApps ? `<span class="badge">${D.pendingApps}</span>` : ''}${k === 'certs' && D.pendingCerts ? `<span class="badge">${D.pendingCerts}</span>` : ''}</a>`).join('')}`).join('');
 }
 
 // ============ البيانات ============
@@ -142,6 +143,11 @@ async function loadCore() {
   D.studentById = Object.fromEntries(D.students.map(s => [s.id, s]));
   D.pendingLeaves = leaves.count || 0; D.pendingRooms = rreq.count || 0; D.pendingApps = apps.count || 0;
   D.loaded = true;
+  if (canSee('certs')) loadCerts(); // لا ينتظرها فتح الصفحة
+}
+// المستوفون لمعايير الشهادة بانتظار الاعتماد: رقمهم بجانب القسم
+async function loadCerts() {
+  const { data } = await db.rpc('cert_queue'); const n = (data || []).filter(x => x.ok && !x.dup).length; if (n === (D.pendingCerts || 0)) return; D.pendingCerts = n; drawNav(current);
 }
 // بعد تعديل في الفترات: يُعاد تحميل الفترات وإسنادها ومعلمي الطلاب فقط، لا بيانات المنصة كلها
 async function loadRooms() {
@@ -1151,6 +1157,7 @@ function previewImport(root, fileName, aoa) {
   };
 }
 
+const CERT_ED = !IS_STAFF || ACC.perms?.certs === 'edit';
 async function studentFile(id) {
   await loadRecs();
   const s = D.studentById[id]; if (!s) return;
@@ -1161,7 +1168,7 @@ async function studentFile(id) {
   let month = (FOL.mode === 'cal' ? FOL.cFrom.slice(0, 7) : TODAY.slice(0, 7));
   A.logView('student_file', 'students', id, s.name);
   drawer('الطالب: ' + s.name, `
-    <div class="row" style="justify-content:flex-start"><button class="btn" id="qEdit">تعديل البيانات</button><a class="btn ghost" href="student-file.html?id=${id}" target="_blank" rel="noopener">عرض الملف الكامل</a>${['withdrawn', 'dismissed'].includes(s.status) ? '<button class="btn gold" id="qBack">إعادة للانتظام</button>' : ''}</div>
+    <div class="row" style="justify-content:flex-start"><button class="btn" id="qEdit">تعديل البيانات</button><a class="btn ghost" href="student-file.html?id=${id}" target="_blank" rel="noopener">عرض الملف الكامل</a>${CERT_ED && (s.assign || s.status === 'graduated') ? '<button class="btn ghost" id="qCong">بطاقة تهنئة</button>' : ''}${['withdrawn', 'dismissed'].includes(s.status) ? '<button class="btn gold" id="qBack">إعادة للانتظام</button>' : ''}</div>
     ${['withdrawn', 'dismissed'].includes(s.status) ? `<div class="hintbox">${s.status === 'withdrawn' ? 'انسحب الطالب' : 'فُصل الطالب'}، وتوقف دخوله للمنصة. سجلاته محفوظة.</div>` : ''}
     <div class="card c-teal"><div class="minis">${mini(MTk ? 'المنجز من ' + MTk.name : 'المنجز', fmtNum(st.memorized, 1) + (MTk?.unit ? '<em>' + esc(MTk.unit) + '</em>' : ''), 'green')}${mini('مستوى الإنجاز', mm?.ach == null ? (st.pct == null ? '—' : st.pct + '٪') : Math.round(+mm.ach) + '٪', 'teal', mm?.ach_total ? `${mm.ach_days} من ${mm.ach_due} مستحق حتى أمس` : '')}${mini('الختم المتوقع', A.finishText(fin), 'gold', mm?.ach_left ? `باقي ${mm.ach_left} حتى الختم` : '')}${mini('الالتزام اليومي', mm?.iltizam == null ? '—' : Math.round(+mm.iltizam) + '٪', 'green')}${mini('الضبط', mm?.dabt == null ? '—' : Math.round(+mm.dabt) + '٪', 'blue')}${mini('أيام التعثر', fmtNum(mm?.stumbles ?? st.absences), 'red', sbi && sbi.sev >= 2 ? sbi.label : sbi?.window ? `${sbi.inWin} في ${sbi.window}` : '')}</div></div>
     ${P ? `<div class="card c-teal"><div class="head"><h3>تقويم الشهر</h3><div class="row" style="gap:4px"><button class="btn ghost sm" id="smPrev" type="button">‹ السابق</button><b id="smLbl" class="small"></b><button class="btn ghost sm" id="smNext" type="button">التالي ›</button></div></div>
@@ -1173,6 +1180,7 @@ async function studentFile(id) {
     ${canAudit ? '<div class="card c-blue"><h3>سجل النشاط على الطالب</h3><p class="hint" style="margin:4px 0 8px">كل إضافة وتعديل وحذف تم عليه ومن قام به، ومن فتح ملفه.</p><div id="sdAudit"></div></div>' : ''}`, root => {
     if (canAudit && window.Audit) Audit.mount($('#sdAudit', root), auditCtx({ student: s.id, compact: true, state: {}, onOpenFull: sid => { closeDrawer(); AUD.studentQ = D.studentById[sid]?.name || ''; AUD.from = A.addDays(TODAY, -364); location.hash = '#audit'; route(); } })).catch(e => { $('#sdAudit', root).innerHTML = `<div class="error">${esc(e.message || e)}</div>`; });
     $('#qEdit', root).onclick = () => studentForm(s);
+    if ($('#qCong', root)) $('#qCong', root).onclick = () => window.Cert.congForm(D, null, null, s.id);
     studentActs($('#sdActs', root), s).catch(e => { const b = $('#sdActs', root); if (b) b.innerHTML = `<p class="hint">تعذّر تحميل الإجراءات: ${esc(e.message)}</p>`; });
     $('#qBack', root) && ($('#qBack', root).onclick = async () => { if (!await confirmBox(`إعادة «${s.name}» للانتظام وتفعيل دخوله؟ بعدها أسند له خطته من «خطط البرامج» وغرفته من «الفترات».`, 'إعادة')) return;
       const { error } = await db.rpc('reactivate_student', { p_student: s.id }); if (error) return toast(error.message, true); toast('أُعيد للانتظام. أسند له الخطة والغرفة.'); closeDrawer(); await loadCore(); route(); });
@@ -1383,7 +1391,7 @@ SECTIONS.exams = el => {
   EX.tab = 'stages';
   if (EX.edit) { const sid = EX.edit, tab = EX.editTab || 'settings'; EX.edit = null;
     el.innerHTML = `${secHead('محرر الاختبار', 'الإعدادات والأسئلة والاستيراد من الإكسل والمعاينة', 'amber', `<button class="btn ghost sm" id="back">‹ كل الاختبارات</button>`)}
-      <iframe class="plan-frame" id="ef" src="exam.html?v=20261230f&embed=1&${String(sid).startsWith('adm:') ? (sid === 'adm:new' ? 'admission=1' : 'exam=' + encodeURIComponent(sid.slice(4))) : 'stage=' + encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
+      <iframe class="plan-frame" id="ef" src="exam.html?v=20261230g&embed=1&${String(sid).startsWith('adm:') ? (sid === 'adm:new' ? 'admission=1' : 'exam=' + encodeURIComponent(sid.slice(4))) : 'stage=' + encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#ef'), fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
     f.onload = () => { fit(); try { new ResizeObserver(fit).observe(f.contentDocument.body); } catch (e) {} };
@@ -1689,8 +1697,8 @@ function oralForm(s, e) {
     <label class="f">ملاحظات<textarea id="oN"></textarea></label><button class="btn" id="oGo">حفظ النتيجة</button></div>`, root => {
     $('#oGo', root).onclick = async () => { const v = $('#oS', root).value; if (v === '') return toast('اكتب الدرجة', true);
       const { error } = await db.rpc('oral_result', { p_exam: e.id, p_student: s.id, p_score: +v, p_notes: $('#oN', root).value.trim() || null }); if (error) return toast(error.message, true);
-      const ok = +v >= +e.pass_score; notify([s.user_id], 'exam', ok ? 'اجتزت ' + e.title : 'نتيجة ' + e.title, `درجتك ${v}٪. ${ok ? 'استُؤنفت خطتك، وتظهر مهامك من جديد.' : 'لم تجتز هذه المرة، وراجع إدارة البرنامج.'}`, ['inbox', 'push']).catch(() => {});
-      toast(ok ? 'اجتاز، واستُؤنفت خطته' : 'سُجّلت النتيجة: غير مجتاز'); closeDrawer(); route(); };
+      const ok = +v >= +e.pass_score; notify([s.user_id], 'exam', ok ? 'اجتزت ' + e.title : 'نتيجة ' + e.title, `درجتك ${v}٪. ${ok ? 'تجد ما بعد الاختبار في صفحتك.' : 'لم تجتز هذه المرة، وراجع إدارة البرنامج.'}`, ['inbox', 'push']).catch(() => {});
+      toast(ok ? 'اجتاز الطالب الاختبار' : 'سُجّلت النتيجة: غير مجتاز'); closeDrawer(); route(); };
   });
 }
 async function gradeForm(id) {
@@ -2522,7 +2530,7 @@ SECTIONS.plans = async el => {
   const edit = SECTIONS.plans.edit, tab = SECTIONS.plans.tab; SECTIONS.plans.edit = null; SECTIONS.plans.tab = null;
   if (edit) {
     el.innerHTML = `${secHead(edit === 'new' ? 'خطة جديدة' : tab === 'assign' ? 'إضافة طلاب للخطة' : 'تعديل الخطة', 'التعديلات لا تؤثر على ما رُصد سابقًا', 'gold', `<button class="btn ghost sm" id="back">رجوع لقائمة الخطط</button>`)}
-      <iframe class="plan-frame" id="pf" src="plans.html?v=20261230f&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
+      <iframe class="plan-frame" id="pf" src="plans.html?v=20261230g&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#pf');
     const fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
@@ -4018,6 +4026,10 @@ SECTIONS.audit = async el => {
 // الملتقيات: الإنشاء والإعدادات للمشرف العام ولمن له «تعديل» على كل الخطط؛ الإشراف داخل الملتقى حسب الصلاحية
 SECTIONS.forums = el => window.Forum.list(el, { me, admin: true, head: secHead('الملتقيات', 'مساحة نقاش لطلاب كل خطة؛ العضوية تلقائية لكل طالب منتظم', 'teal'),
   plans: D.plans, canManage: !IS_STAFF || (ACC.perms?.forums === 'edit' && !ACC.plan_ids) });
+// الشهادات والتهاني (في ملف cert.js)
+SECTIONS.certs = el => window.Cert.admin(el, { D, canEdit: CERT_ED, head: secHead('الشهادات والتهاني', 'المعايير تختارها لكل خطة، والإصدار بموافقتك أو تلقائيًا', 'gold'),
+  // تتغير حال الطالب وفترته بعد الإصدار: تُحمّل البيانات من جديد عند فتح القسم التالي
+  refresh: () => { D.loaded = false; return loadCerts(); } });
 SECTIONS.accounts = el => window.Accounts.section(el, { me, D, NAV });
 // قسم القبول والتسجيل (في ملف admissions.js)
 SECTIONS.landing = el => window.Admissions.landing(el, { me, D });

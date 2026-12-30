@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="color-scheme" content="only light">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>التحقق من الشهادة — منصة حفّاظ</title>
+<meta name="theme-color" content="#0A3B2C">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=hf1">
+<link rel="stylesheet" href="app.css?v=20261230g">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="app.js?v=20261230g"></script>
+<style>
+body{background:#FCFBF7;color:#20302A;min-height:100dvh;margin:0}
+.vf{max-width:480px;margin:0 auto;padding:28px 16px;display:grid;gap:16px;box-sizing:border-box}
+.vf img{height:74px;justify-self:center}.vf h1{font-size:18px;margin:0;text-align:center}
+.vbox{background:#fff;border:1px solid #DCC48C;border-radius:12px;overflow:hidden}
+.vst{padding:14px;text-align:center;color:#fff;font-weight:800;font-size:17px;background:#0E4D3A}.vst.bad{background:#A32D38}.vst.no{background:#4A5A53}
+.vbox dl{display:grid;gap:12px;margin:0;padding:16px}.vbox dt{color:#4A5A53;font-size:12.5px}.vbox dd{margin:0;font-weight:700;font-size:15.5px}.vbox p{padding:16px;margin:0;line-height:1.8}
+</style>
+</head>
+<body>
+<main class="vf"><img src="cert/sunan-logo.png" alt="جمعية سنن التعليمية"><h1>التحقق من شهادة</h1><div id="v" aria-live="polite"><p class="hint" style="text-align:center">جارٍ التحقق…</p></div></main>
+<script>
+(async () => {
+  const { db, $, esc, hijri, greg } = App, c = new URLSearchParams(location.search).get('c') || '', box = (cls, t, h) => $('#v').innerHTML = `<div class="vbox"><div class="vst ${cls}">${t}</div>${h}</div>`;
+  const { data: r, error } = c.length > 5 && c.length < 80 ? await db.rpc('cert_verify', { p_code: c }) : { data: null };
+  if (error) return box('no', 'تعذّر التحقق الآن', '<p>تحقق من الاتصال بالإنترنت، ثم أعد فتح الرابط.</p>');
+  if (!r) return box('no', 'هذه الشهادة غير موجودة', '<p>لا توجد شهادة صادرة من المنصة بهذا الرمز. امسح الرمز من الشهادة مباشرة وأعد المحاولة.</p>');
+  const row = (k, v) => v ? `<div><dt>${k}</dt><dd>${v}</dd></div>` : '';
+  box(r.status === 'valid' ? '' : 'bad', r.status === 'valid' ? 'شهادة صحيحة' : 'هذه الشهادة ملغاة', `<dl>${row('الاسم', esc(r.name))}${row('البرنامج', esc(r.title))}${row('التقدير', esc(r.grade || ''))}${row('تاريخ الختم', `${hijri(r.done_on)}<br>${greg(r.done_on)}`)}${row('رقم الشهادة', `<span dir="ltr">${esc(r.no)}</span>`)}${row('تاريخ الإصدار', `${hijri(r.issued_on)}<br>${greg(r.issued_on)}`)}</dl>`);
+})();
+</script>
+</body>
+</html>

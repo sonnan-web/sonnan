@@ -1,0 +1,407 @@
+/* الشهادات والتهاني: الرسم والتحميل، والتصميم، ومعايير الخطة، والإصدار والسجل، وصفحة الطالب */
+window.Cert = (() => {
+  'use strict';
+  const HERE = new URL('.', document.currentScript.src).href, VER = (document.currentScript.src.split('?')[1] || '');
+  const VERIFY = 'https://sonnan.vercel.app/app/verify.html?c=';
+  const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const CTX = {}; // صفحة الخطط لا تحمّل app.js فتمرّر أدواتها
+  const db = () => CTX.db || window.App.db, toast = (m, bad) => (CTX.toast || window.App.toast)(m, bad);
+  const num = (v, d = 1) => v == null || isNaN(v) ? '—' : Number(v).toLocaleString('ar-SA-u-nu-latn', { maximumFractionDigits: d });
+  const todayM = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Riyadh' }).format(new Date());
+  const dayOf = ts => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Riyadh' }).format(new Date(ts));
+  const at = iso => new Date(iso + 'T12:00:00Z');
+  const hijNum = iso => { const p = Object.fromEntries(new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura-nu-latn', { day: '2-digit', month: '2-digit', year: 'numeric' }).formatToParts(at(iso)).map(x => [x.type, x.value.replace(/\D/g, '')])); return `${p.day.padStart(2, '0')} / ${p.month.padStart(2, '0')} / ${p.year || p.relatedYear}`; };
+  const gregNum = iso => iso.split('-').reverse().join(' / ');
+  const hijTxt = iso => new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura-nu-latn', { day: 'numeric', month: 'long', year: 'numeric' }).format(at(iso));
+  const gregTxt = iso => new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn', { day: 'numeric', month: 'long', year: 'numeric' }).format(at(iso)) + ' م';
+  const must = r => { if (r.error) throw r.error; return r.data; };
+
+  // ============ الخطوط والصور ============
+  const FACES = [['Amiri', 'amiri', 400], ['Amiri', 'amiri', 700], ['Aref Ruqaa', 'aref-ruqaa', 700], ['IBM Plex Sans Arabic', 'ibm-plex-sans-arabic', 400], ['IBM Plex Sans Arabic', 'ibm-plex-sans-arabic', 600]];
+  let fontsP = null;
+  function fonts() {
+    if (fontsP) return fontsP;
+    const AR = 'U+0600-06FF,U+0750-077F,U+200C-200F,U+FB50-FDFF,U+FE70-FEFF', LA = 'U+0000-00FF,U+2000-206F', st = document.createElement('style');
+    st.textContent = FACES.map(([f, n, w]) => [['arabic', AR], ['latin', LA]].map(([s, u]) => `@font-face{font-family:'${f}';font-weight:${w};src:url('${HERE}fonts/${n}-${s}-${w}-normal.woff2') format('woff2');unicode-range:${u}}`).join('')).join('');
+    document.head.append(st);
+    return fontsP = Promise.all(FACES.map(([f, , w]) => document.fonts.load(`${w} 20px "${f}"`, 'شهادة 12 HFZ')));
+  }
+  const imgs = {};
+  const loadImg = src => imgs[src] ||= new Promise((ok, no) => { const i = new Image(); if (/^https?:/.test(src)) i.crossOrigin = 'anonymous'; i.onload = () => ok(i); i.onerror = () => { delete imgs[src]; no(new Error('تعذّر تحميل صورة التصميم. تحقق من الاتصال ثم أعد المحاولة.')); }; i.src = src; });
+  const asset = n => loadImg(HERE + 'cert/' + n);
+  const priv = {};
+  const privImg = path => priv[path] ||= db().storage.from('certs-private').download(path).then(r => { if (r.error) throw r.error; return loadImg(URL.createObjectURL(r.data)); })
+    .catch(() => { delete priv[path]; throw new Error('تعذّر تحميل التوقيع والختم. أعد المحاولة بعد لحظات.'); });
+  let qrP = null;
+  const qrLib = () => qrP ||= window.qrcode ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement('script'); s.src = HERE + 'cert/qrcode.js?' + VER; s.onload = ok; s.onerror = () => { qrP = null; no(new Error('تعذّر تحميل رمز التحقق')); }; document.head.append(s); });
+
+  // ============ الرسم ============
+  const F = { ruqaa: '"Aref Ruqaa",Amiri,serif', amiri: 'Amiri,serif', plex: '"IBM Plex Sans Arabic",Tahoma,sans-serif' };
+  const C = { green: '#0A3B2C', gold: '#C39A45', soft: '#DCC48C', paper: '#FCFBF7', ink: '#20302A', muted: '#4A5A53' };
+  const contain = (x, im, X, Y, W, H, ax = .5, ay = .5) => { const s = Math.min(W / im.naturalWidth, H / im.naturalHeight), w = im.naturalWidth * s, h = im.naturalHeight * s; x.drawImage(im, X + (W - w) * ax, Y + (H - h) * ay, w, h); };
+  function qr(x, text, X, Y, S, color) {
+    const q = window.qrcode(0, 'M'); q.addData(text); q.make(); const n = q.getModuleCount(), k = x.getTransform().a, e = Array.from({ length: n + 1 }, (_, i) => i * S / n), px = v => Math.round(v * k) / k; x.fillStyle = color;
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) { const l = px(X + e[c]), t = px(Y + e[r]); x.fillRect(l, t, px(X + e[c + 1]) - l, px(Y + e[r + 1]) - t); }
+  }
+  const text = (x, s, X, Y, font, color, align, dir = 'rtl') => { x.font = font; x.fillStyle = color; x.textAlign = align; x.direction = dir; x.textBaseline = 'alphabetic'; x.fillText(s, X, Y); };
+  function wrap(x, s, max, balance) {
+    const run = m => { const L = []; String(s).split('\n').forEach(p => { let l = ''; p.split(/\s+/).filter(Boolean).forEach(w => { const t = l ? l + ' ' + w : w; if (l && x.measureText(t).width > m) { L.push(l); l = w; } else l = t; }); L.push(l); }); return L; };
+    let L = run(max); if (balance && L.length > 1) { let a = max / 2, b = max; for (let i = 0; i < 12; i++) { const m = (a + b) / 2; run(m).length > L.length ? a = m : b = m; } L = run(b); }
+    return L;
+  }
+  const TX = {
+    intro: 'تشهد منصة حفّاظ التابعة لجمعية سنن التعليمية بأن {الطالب}',
+    program: 'قد {ختم} حفظ {البرنامج} بتقدير {التقدير}',
+    terms: 'بعد استيفاء متطلبات البرنامج واجتياز الاختبار النهائي لدى قسم التعليم عن بُعد.',
+    advice: 'والجمعية إذ تمنحه هذه الشهادة توصيه بتقوى الله، وتعاهد ما اكتسب من العلم والعمل به، وإكمال مشواره العلمي، سائلين الله له دوام التوفيق والسداد، والبذل والعطاء.',
+    advice_f: 'والجمعية إذ تمنحها هذه الشهادة توصيها بتقوى الله، وتعاهد ما اكتسبت من العلم والعمل به، وإكمال مشوارها العلمي، سائلين الله لها دوام التوفيق والسداد، والبذل والعطاء.'
+  };
+  const PAPER = [72, 566, 743, 170]; // موضع شريط التوقيعين والختم
+  // شريط التوقيع: مدموج على لون الورق كما يظهر في الشهادة، ولا تخرج صور التوقيع نفسها
+  async function drawStrip(o, im) {
+    await fonts(); const k = 3, c = document.createElement('canvas'), x = c.getContext('2d'); c.width = PAPER[2] * k; c.height = PAPER[3] * k; x.textRendering = 'optimizeLegibility'; x.scale(k, k); x.fillStyle = C.paper; x.fillRect(0, 0, PAPER[2], PAPER[3]); x.translate(-PAPER[0], -PAPER[1]);
+    const sg = (nm, role, r, im, w, h, y) => { if (im) contain(x, im, r - w, y, w, h, 1, 1); if (!nm && !im) return; x.fillStyle = C.ink; x.fillRect(r - 229, 664, 229, 1);
+      let z = 19; x.font = `700 ${z}px ${F.amiri}`; while (x.measureText(nm).width > 229 && z > 11) x.font = `700 ${--z}px ${F.amiri}`; text(x, nm, r, 689, x.font, C.ink, 'right'); text(x, role, r, 717.5, `400 17px ${F.amiri}`, C.muted, 'right'); };
+    sg(o.a_name || '', o.a_role || 'رئيس مجلس الإدارة', 815, im.a, 186, 72, 586); sg(o.b_name || '', o.b_role || 'المدير التنفيذي', 558, im.b, 140, 84, 574);
+    if (im.stamp) contain(x, im.stamp, 72, 593.5, 178, 134);
+    return c;
+  }
+  async function drawDef(x, d, o) {
+    const [rib, huf, sun, ttl] = await Promise.all(['ribbon.svg', 'huffaz-white.png', 'sunan-logo.png', 'title.svg'].map(asset)); await qrLib();
+    const strip = o._strip || (o.strip ? await privImg(o.strip) : null), t = { ...TX, ...Object.fromEntries(Object.entries(o.tx || {}).filter(([, v]) => v)) }, fem = d.gender === 'f';
+    x.fillStyle = C.paper; x.fillRect(0, 0, 1123, 794);
+    x.strokeStyle = C.gold; x.lineWidth = 1; x.strokeRect(24.5, 24.5, 1074, 728);
+    x.fillStyle = C.gold; x.fillRect(0, 777, 1123, 3); x.fillStyle = C.green; x.fillRect(0, 780, 1123, 14);
+    if (strip) x.drawImage(strip, ...PAPER);
+    x.drawImage(rib, 863, 0, 188, 336); contain(x, huf, 885, 202, 144, 92); contain(x, sun, 72, 66, 176, 100); contain(x, ttl, 439, 54, 376, 134);
+    // عمود التحقق
+    x.fillStyle = '#fff'; x.fillRect(895, 364, 124, 124); x.strokeStyle = C.gold; x.strokeRect(895.5, 364.5, 123, 123); qr(x, VERIFY + d.code, 903, 372, 108, C.green);
+    const lab = (s, y) => text(x, s, 957, y, `400 13px ${F.plex}`, C.muted, 'center'), v = (s, y, dir) => text(x, s, 957, y, `600 16px ${F.plex}`, C.ink, 'center', dir);
+    lab('امسح للتحقق من الشهادة', 510); lab('رقم الشهادة', 575.2); v(d.no, 599, 'ltr'); lab('تاريخ الإصدار', 666); v(hijNum(d.issued_on) + ' هـ', 689.8); v(gregNum(d.issued_on) + ' م', 715.4);
+    // النص
+    const sub = s => s.replace(/{الطالب}/g, fem ? 'الطالبة' : 'الطالب').replace(/{ختم}/g, fem ? 'ختمت' : 'ختم').replace(/{الاسم}/g, d.name);
+    const fitLine = (s, y, w, z, fam, color, max, min = 14) => { x.font = `${w} ${z}px ${fam}`; while (x.measureText(s).width > max && z > min) x.font = `${w} ${z -= .5}px ${fam}`; text(x, s, 815, y, x.font, color, 'right'); };
+    fitLine(sub(t.intro), 235, 400, 22, F.amiri, C.ink, 743); fitLine(d.name, 317.2, 700, 54, F.ruqaa, C.green, 743, 18);
+    if (o.show_id !== false && d.id_number) { const l = (d.id_label || 'رقم الهوية') + ': '; text(x, l, 815, 357.2, `400 15px ${F.plex}`, C.muted, 'right'); const w = x.measureText(l).width; text(x, d.id_number, 815 - w, 357.2, `600 15px ${F.plex}`, C.ink, 'right', 'ltr'); }
+    x.fillStyle = C.soft; x.fillRect(72, 381.7, 743, 1);
+    // سطر البرنامج: القيم بخط عريض، ولا يتكرر «حفظ» إن بدأ به اسم الخطة، ويسقط «بتقدير» إن لم يكن تقدير
+    let pl = sub(t.program); if (!d.grade) pl = pl.replace(/\s*بتقدير\s*{التقدير}/, '').replace('{التقدير}', '');
+    const ttlN = /حفظ\s*{البرنامج}/.test(pl) ? d.title.replace(/^حفظ\s+/, '') : d.title;
+    const runs = pl.split(/({البرنامج}|{التقدير})/).filter(Boolean).map(s => s === '{البرنامج}' ? [ttlN, 1] : s === '{التقدير}' ? [d.grade, 1] : [s, 0]);
+    let z = 28; const fo = b => `${b ? 700 : 400} ${z}px ${F.amiri}`, W = () => runs.reduce((a, [s, b]) => { x.font = fo(b); return a + x.measureText(s).width; }, 0); while (W() > 743 && z > 16) z -= .5;
+    let X = 815; runs.forEach(([s, b]) => { text(x, s, X, 424.7, fo(b), b ? C.green : C.ink, 'right'); X -= x.measureText(s).width; });
+    fitLine(d.last_ok === false ? sub(t.terms).replace(/\s*واجتياز الاختبار النهائي/, '') : sub(t.terms), 463.5, 400, 21, F.amiri, C.ink, 743);
+    x.font = `400 18px ${F.amiri}`; wrap(x, sub(fem ? t.advice_f : t.advice), 620, true).slice(0, 3).forEach((l, i) => text(x, l, 815, 502.1 + i * 29.7, x.font, C.muted, 'right'));
+  }
+  // الحقول الحرة: على تصميم مرفوع، أو بطاقة التهنئة
+  const val = (f, d) => ({ name: d.name, plan: d.title, hij: hijTxt(d.done_on), greg: gregTxt(d.done_on), ihij: hijTxt(d.issued_on), igreg: gregTxt(d.issued_on), grade: d.grade || '', dabt: d.dabt == null ? '' : num(d.dabt, 0) + '٪', il: d.il == null ? '' : num(d.il, 0) + '٪', ex: d.ex_avg == null ? '' : num(d.ex_avg, 0) + '٪', teacher: d.teacher || '', no: d.no || '', id: d.id_number || '', occ: d.occ || '', msg: d.msg || '', txt: f.t || '' })[f.k] ?? '';
+  function drawFields(x, W, H, L, d) {
+    return L.map(f => { const X = f.x / 100 * W, Y = f.y / 100 * H, z0 = f.z / 100 * W;
+      if (f.k === 'qr') { x.fillStyle = '#fff'; x.fillRect(X - z0 / 2, Y - z0 / 2, z0, z0); qr(x, VERIFY + (d.code || 'SAMPLE'), X - z0 * .46, Y - z0 * .46, z0 * .92, f.c || '#0F2F33'); return [X, Y, z0, z0]; }
+      const s = String(val(f, d)); let z = z0; const w = f.f === 'plex' ? 600 : 700, fo = () => `${w} ${z}px ${F[f.f] || F.plex}`; x.font = fo();
+      const room = W * Math.min(.84, 2 * Math.min(f.x, 100 - f.x) / 100 * .94), long = f.k === 'txt' || f.k === 'msg';
+      let L2 = [s]; if (long) L2 = wrap(x, s, Math.min(room, W * .64), true); else while (x.measureText(s).width > room && z > z0 * .3) { z *= .97; x.font = fo(); }
+      const lh = z * 1.6, bw = Math.max(z, ...L2.map(l => x.measureText(l).width)), m = x.measureText('شهادة'), up = (m.fontBoundingBoxAscent - m.fontBoundingBoxDescent) / 2;
+      L2.forEach((l, i) => text(x, l, X, Y + (i - (L2.length - 1) / 2) * lh + up, fo(), f.c || '#0F2F33', 'center', f.k === 'no' || f.k === 'id' ? 'ltr' : 'rtl'));
+      return [X, Y, bw, lh * L2.length]; });
+  }
+  const fld = (k, x, y, z, c, f, t) => ({ k, x, y, z, c: c || '#0F2F33', f: f || 'plex', ...(t != null ? { t } : {}) });
+  // بطاقة التهنئة المعتمدة 1080×1920. {ه} تصير «ها» للطالبة
+  const CX = {
+    line: 'تهنئ منصة حفّاظ التابعة لجمعية سنن التعليمية {الطالب}', hadith: '«نضّر الله امرأً سمع منا حديثًا فحفظه حتى يبلّغه»',
+    wish: 'والمنصة إذ تفخر به في هذا التفوق والتميز؛ تتمنى له مزيدًا من الإنجاز والنجاح في مسيرته العلمية.',
+    wish_f: 'والمنصة إذ تفخر بها في هذا التفوق والتميز؛ تتمنى لها مزيدًا من الإنجاز والنجاح في مسيرتها العلمية.'
+  };
+  const LEAD = { graduate: 'على ختم{ه} حفظ', stage: 'على اجتياز{ه}', half: 'على بلوغ{ه} نصف', top: 'على المركز الأول في لوحة الشرف', other: '' };
+  const bare = s => String(s || '').replace(/^حفظ\s+/, '');
+  async function drawCong(x, d, o) {
+    const [bg, rib, huf, sun, ttl] = await Promise.all(['congrats-bg.svg', 'congrats-ribbon.svg', 'huffaz-white.png', 'sunan-logo.png', 'tahnia.svg'].map(asset));
+    const fem = d.gender === 'f', tx = { ...CX, ...Object.fromEntries(Object.entries(o.tx || {}).filter(([, v]) => v)) }, sub = s => s.replace(/{ه}/g, fem ? 'ها' : 'ه').replace(/{الطالب}/g, fem ? 'الطالبة' : 'الطالب').replace(/{الاسم}/g, d.name);
+    x.drawImage(bg, 0, 0, 1080, 1920); x.strokeStyle = C.gold; x.lineWidth = 2; x.strokeRect(37, 37, 1006, 1822); x.fillStyle = C.gold; x.fillRect(0, 1895, 1080, 5); x.fillStyle = C.green; x.fillRect(0, 1900, 1080, 20);
+    x.drawImage(rib, 736, 0, 252, 590); contain(x, huf, 760, 392, 204, 130); contain(x, sun, 92, 100, 232, 132); contain(x, ttl, 312, 262, 364, 328);
+    const fit = (s, y, w, z, fam, color) => { const f = () => x.font = `${w} ${z}px ${fam}`; f(); while (x.measureText(s).width > 896 && z > 36) { z--; f(); } text(x, s, 988, y, x.font, color, 'right'); };
+    fit(sub(tx.line), 724, 400, 46, F.amiri, C.ink); fit(d.name, 918.6, 700, 128, F.ruqaa, C.green); x.fillStyle = C.soft; x.fillRect(92, 989.6, 896, 2);
+    if (d.lead) fit(sub(d.lead), 1075.6, 400, 46, F.amiri, C.ink); fit(d.ach, 1178.2, 700, 74, F.amiri, C.green);
+    text(x, 'بتاريخ ', 988, 1269.2, `400 34px ${F.plex}`, C.muted, 'right'); const w = x.measureText('بتاريخ ').width; text(x, hijNum(d.date) + ' هـ', 988 - w, 1269.2, `600 34px ${F.plex}`, C.ink, 'right');
+    let z = 42, L; do { x.font = `400 ${z}px ${F.amiri}`; L = wrap(x, sub(d.custom && d.msg ? d.msg : fem ? tx.wish_f : tx.wish), 880, true); } while (L.length > 3 && (z -= 2) > 24);
+    L.forEach((l, i) => text(x, l, 988, 1374.2 + i * z * 1.7, x.font, C.muted, 'right'));
+    x.fillStyle = C.soft; x.fillRect(92, 1606, 896, 2); fit(tx.hadith, 1686, 400, 46, F.amiri, '#80591A');
+    if (o.email) text(x, o.email, 92, 1812.5, `600 27px ${F.plex}`, C.ink, 'left', 'ltr'); if (o.phone) text(x, o.phone, 988, 1812.5, `600 27px ${F.plex}`, C.ink, 'right', 'ltr');
+  }
+  // يرسم الوثيقة كاملة ويعيد اللوحة، ومعها مواضع الحقول للمصمم
+  async function draw(kind, d, tpl, width) {
+    await fonts(); const up = tpl?.mode === 'up' && tpl.img_url, r = up ? +tpl.ratio || 1.414 : kind === 'cert' ? 1123 / 794 : 1080 / 1920;
+    const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = Math.round(width); c.height = Math.round(width / r); x.textRendering = 'optimizeLegibility';
+    let boxes = [];
+    if (up) { const im = await loadImg(tpl.img_url); if (tpl.fields.some(f => f.k === 'qr')) await qrLib(); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height); boxes = drawFields(x, c.width, c.height, tpl.fields || [], d); }
+    else if (kind === 'cert') { x.scale(width / 1123, width / 1123); await drawDef(x, d, tpl?.opts || {}); }
+    else { x.scale(width / 1080, width / 1080); await drawCong(x, d, tpl?.opts || {}); }
+    c._boxes = boxes; return c;
+  }
+  const SAMPLE = () => ({ name: 'عبدالله بن محمد بن علي الأحمد', gender: 'm', id_label: 'رقم الهوية الوطنية', id_number: '0000000000', title: 'حفظ الجمع بين الصحيحين - المجلد الأول', grade: 'ممتاز', no: 'HFZ-0000-0000', code: 'SAMPLE', issued_on: todayM(), done_on: todayM(), dabt: 97, il: 91, ex_avg: 92, teacher: 'اسم المعلم', last_ok: true, occ: 'ختم الخطة', msg: CX.wish, lead: LEAD.graduate, ach: 'المجلد الأول من الجمع بين الصحيحين', date: todayM() });
+  const certData = (c, p) => ({ ...c.data, name: c.name, title: c.title, no: c.no, code: c.code, done_on: c.done_on, issued_on: dayOf(c.issued_at), id_label: p?.id_label, id_number: p?.id_number });
+  const congData = g => { const f = g.data.gender === 'f', T = bare(g.title), ach = g.data.ach ?? (g.occasion === 'graduate' ? T : g.occasion === 'half' ? T : g.label), day = g.data.date || dayOf(g.created_at);
+    return { ...g.data, name: g.name, title: g.title, occ: g.data.ach || (g.occasion === 'graduate' ? 'ختم ' + T : g.occasion === 'half' ? 'نصف ' + T : g.label), msg: g.data.custom && g.msg ? g.msg : f ? CX.wish_f : CX.wish, lead: g.data.lead ?? LEAD[g.occasion], ach, date: day, done_on: day, issued_on: dayOf(g.created_at) }; };
+
+  // ============ الملفات ============
+  const blobOf = (c, t, q) => new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(new Error('تعذّر تجهيز الملف')), t, q));
+  async function pdf(c) {
+    const jpg = new Uint8Array(await (await blobOf(c, 'image/jpeg', .94)).arrayBuffer()), r = c.width / c.height, w = r >= 1 ? 841.89 : 595.28, h = +(w / r).toFixed(2), enc = new TextEncoder(), parts = [], off = []; let n = 0;
+    const add = b => { const u = typeof b === 'string' ? enc.encode(b) : b; parts.push(u); n += u.length; }, obj = (i, s) => { off[i] = n; add(`${i} 0 obj\n${s}`); }, body = `q ${w} 0 0 ${h} 0 0 cm /I Do Q`;
+    add('%PDF-1.4\n%\u00e2\u00e3\n'); obj(1, '<</Type/Catalog/Pages 2 0 R>>\nendobj\n'); obj(2, '<</Type/Pages/Kids[3 0 R]/Count 1>>\nendobj\n');
+    obj(3, `<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${w} ${h}]/Resources<</XObject<</I 4 0 R>>>>/Contents 5 0 R>>\nendobj\n`);
+    obj(4, `<</Type/XObject/Subtype/Image/Width ${c.width}/Height ${c.height}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${jpg.length}>>\nstream\n`); add(jpg); add('\nendstream\nendobj\n');
+    obj(5, `<</Length ${body.length}>>\nstream\n${body}\nendstream\nendobj\n`); const xr = n;
+    add(`xref\n0 6\n0000000000 65535 f \n${[1, 2, 3, 4, 5].map(i => String(off[i]).padStart(10, '0') + ' 00000 n \n').join('')}trailer\n<</Size 6/Root 1 0 R>>\nstartxref\n${xr}\n%%EOF`);
+    return new Blob(parts, { type: 'application/pdf' });
+  }
+  const save = (b, name) => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); };
+  const FULL = { cert: 3369, cong: 1080 };
+  const TPL = {}; // التصميم الحالي للتهنئة (العام ولكل خطة)
+  const tplOf = async (kind, plan) => { const L = await (TPL[kind] ||= db().from('cert_templates').select('*').eq('kind', kind).then(must).catch(e => { delete TPL[kind]; throw e; })); return L.find(t => t.plan_id === plan) || L.find(t => !t.plan_id) || null; };
+
+  // عرض وثيقة في نافذة مع التحميل والمشاركة
+  async function view(kind, d, tpl) {
+    css(); $('#ctView')?.remove(); const w = document.createElement('div'); w.id = 'ctView'; w.className = 'ct-view'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-modal', 'true'); w.setAttribute('aria-label', kind === 'cert' ? 'الشهادة' : 'التهنئة');
+    const L = kind === 'cert' ? 'شهادة' : 'تهنئة', fn = `${L} ${d.name}`.replace(/[\\/:*?"<>|]/g, ' ');
+    w.innerHTML = `<div class="ct-box${kind === 'cong' ? ' sq' : ''}"><div class="ct-doc"><p class="hint">جارٍ التجهيز…</p></div><div class="ct-acts">${kind === 'cert' ? '<button type="button" class="btn" data-a="pdf">تحميل PDF</button>' : ''}<button type="button" class="btn${kind === 'cert' ? ' ghost' : ''}" data-a="png">حفظ صورة</button>${navigator.canShare ? '<button type="button" class="btn ghost" data-a="share">مشاركة</button>' : ''}<button type="button" class="btn ghost" data-a="x">إغلاق</button></div></div>`;
+    const back = document.activeElement, close = () => { w.remove(); document.removeEventListener('keydown', key); back?.focus?.(); }, key = e => { if (e.key === 'Escape') close(); };
+    document.addEventListener('keydown', key); w.onclick = e => { if (e.target === w) close(); }; document.body.append(w); $('[data-a=x]', w).focus();
+    const box = $('.ct-doc', w), full = () => draw(kind, d, tpl, FULL[kind]);
+    try { const c = await draw(kind, d, tpl, kind === 'cert' ? 1684 : 1080); c.setAttribute('role', 'img'); c.setAttribute('aria-label', `${L} ${d.name}`); box.replaceChildren(c); } catch (e) { box.innerHTML = `<div class="error">${esc(e.message)}</div>`; }
+    $$('[data-a]', w).forEach(b => b.onclick = async () => { const a = b.dataset.a; if (a === 'x') return close(); b.disabled = true;
+      try { const c = await full(); if (a === 'pdf') save(await pdf(c), fn + '.pdf'); else { const g = await blobOf(c, 'image/png'); if (a === 'png') save(g, fn + '.png'); else { const f = new File([g], fn + '.png', { type: 'image/png' }); if (navigator.canShare({ files: [f] })) await navigator.share({ files: [f], title: L }); else save(g, fn + '.png'); } } }
+      catch (e) { if (e.name !== 'AbortError') toast(e.message, true); } b.disabled = false; });
+  }
+  const openCert = async c => { try { const p = await db().from('certificate_private').select('*').eq('certificate_id', c.id).maybeSingle(); await view('cert', certData(c, p.data), c.tpl); } catch (e) { toast(e.message, true); } };
+  const openCong = async g => { try { await view('cong', congData(g), await tplOf('cong', g.plan_id)); } catch (e) { toast(e.message, true); } };
+
+  // ============ المعايير ============
+  const CR = [
+    ['khatm', 'ختم مقرر الخطة', 'المهمة الأساسية كما تُحسب في «الطريق إلى الختم»', 'pct', 100], ['exams', 'اجتياز الاختبارات', 'اختبارات مراحل الخطة', 'ex', 'all'], ['exam_avg', 'متوسط درجات الاختبارات', 'لا يقل عن', 'pct', 80],
+    ['dabt', 'الضبط', 'لا يقل عن', 'pct', 80], ['il_t', 'الالتزام اليومي في التسميع', 'لا يقل عن', 'pct', 70], ['il_s', 'الالتزام اليومي في تنفيذ الطالب', 'لا يقل عن', 'pct', 50],
+    ['ach', 'الإنجاز الكلي للمهام', 'كل مهام الخطة بأوزانها، لا يقل عن', 'pct', 85], ['stumbles', 'أيام التعثر', 'من بداية الخطة حتى الختم، لا تزيد عن', 'n', 10], ['level', 'نظام الانضباط', 'ألا يبلغ هذا المستوى أو ما فوقه', 'lv', '']];
+  const CN = Object.fromEntries(CR.map(c => [c[0], c[1]]));
+  const itemTxt = (i, forStu) => i.k === 'exams' ? (i.need === 0 ? 'لا اختبارات مطلوبة' : i.v === 'last' ? (i.ok ? 'اجتاز الاختبار الأخير' : 'لم يُجتز الاختبار الأخير') : `${i.have} من ${i.need}${i.miss?.length ? '، الباقي: ' + i.miss.join('، ') : ''}`)
+    : i.k === 'stumbles' ? `${num(i.have)}، والحد ${num(i.need)}` : i.k === 'level' ? (i.ok ? 'لا شيء يمنع' : 'صدر: ' + i.have) : i.k === 'khatm' ? `${num(i.have)}٪ من ${num(i.need)}٪` : i.have == null ? 'لم يُحسب بعد' : `${num(i.have)}٪، والمطلوب ${num(i.need)}٪`;
+  const OCC = [['graduate', 'ختم الخطة', 'مع إصدار الشهادة'], ['stage', 'اجتياز اختبار مرحلة', 'بعد كل مرحلة'], ['half', 'بلوغ نصف الخطة', 'مرة واحدة'], ['top', 'المركز الأول في لوحة الشرف', 'أول كل شهر عن الشهر الذي قبله']];
+  const congT = g => g.occasion === 'graduate' ? 'تهنئة ختم الخطة' : g.occasion === 'half' ? 'تهنئة بلوغ نصف الخطة' : g.occasion === 'top' ? 'الأول في لوحة الشرف ' + g.label : g.occasion === 'other' ? 'تهنئة: ' + (g.data.ach || g.label) : 'تهنئة اجتياز ' + g.label;
+  const DEF_PC = { enabled: false, mode: 'approve', criteria: { khatm: { on: true, v: 100 }, exams: { on: true, v: 'all' } }, title: '', show_student: true, free_room: true, grades: [{ min: 90, name: 'ممتاز' }, { min: 80, name: 'جيد جدًا' }, { min: 70, name: 'جيد' }, { min: 0, name: 'مقبول' }], congrats: { graduate: { on: true } }, next_plan: null };
+  // تبويب الخطة: واحد في محرر الخطة وفي قسم الشهادات. o = { plan, plans, canEdit }
+  async function planTab(el, o) {
+    css(); const P = o.plan, dis = o.canEdit === false ? ' disabled' : ''; el.innerHTML = '<div class="loading">جارٍ التحميل…</div>';
+    const row = must(await db().from('plan_cert').select('*').eq('plan_id', P.id).maybeSingle()), S = structuredClone({ ...DEF_PC, ...(row || {}) });
+    const LV = Object.entries(P.discipline_rules?.levels || {}).flatMap(([t, L]) => Array.isArray(L) ? L.map((l, i) => [`${t}:${i}`, `${l.name || 'المستوى ' + (i + 1)}${Object.keys(P.discipline_rules.levels).length > 1 ? (t === 'recitation' ? ' (التسميع)' : ' (التنفيذ)') : ''}`]) : []);
+    const usable = CR.filter(([k]) => !(['dabt', 'il_t'].includes(k) && P.recitation_mode === 'none') && !(k === 'il_s' && P.student_execution === 'none') && !(k === 'level' && !LV.length));
+    const vIn = ([k, l, , t, dv]) => { const v = S.criteria[k]?.v ?? dv; return t === 'ex' ? `<select data-v="${k}" aria-label="${l}"${dis}><option value="all"${v === 'all' ? ' selected' : ''}>كل الاختبارات</option><option value="last"${v === 'last' ? ' selected' : ''}>الاختبار الأخير فقط</option></select>`
+      : t === 'lv' ? `<select data-v="${k}" aria-label="${l}"${dis}>${LV.map(([a, b]) => `<option value="${esc(a)}"${v === a ? ' selected' : ''}>${esc(b)}</option>`).join('')}</select>` : `<input type="number" min="0" max="${t === 'pct' ? 100 : 999}" value="${esc(v)}" data-v="${k}" aria-label="${l}"${dis}><span>${t === 'pct' ? '٪' : 'أيام'}</span>`; };
+    const rowH = (id, on, t, h, v) => `<div class="ct-r${on ? '' : ' off'}"><input type="checkbox" class="ct-sw" data-${id} ${on ? 'checked' : ''} aria-label="${esc(t)}"${dis}><div><b>${esc(t)}</b><div class="hint">${esc(h)}</div></div><div class="ct-v">${v}</div></div>`;
+    el.innerHTML = `<div class="stack ct">
+      <section class="card"><label class="ct-main"><input type="checkbox" class="ct-sw" id="ctOn" ${S.enabled ? 'checked' : ''}${dis}><span><b>إصدار الشهادات لهذه الخطة</b><span class="hint">ما دام مطفأ لا تصدر شهادة ولا يتغير حال أي طالب.</span></span></label></section>
+      <div class="ct-two"><section class="card"><h3>معايير التخرج</h3><p class="hint">فعّل ما تريد وحدد قيمته. المطفأ لا يُنظر إليه.</p><div id="ctCr">${usable.map(c => rowH(`c="${c[0]}"`, S.criteria[c[0]]?.on, c[1], c[2], vIn(c))).join('')}</div></section>
+      <div class="stack"><section class="card"><h3>الخلاصة</h3><div class="ct-sum" id="ctSum"></div></section>
+        <section class="card"><h3>طريقة الإصدار</h3><div class="seg" id="ctMode"><button type="button" data-m="approve"${dis}>بموافقتي</button><button type="button" data-m="auto"${dis}>تلقائيًا</button></div><p class="hint" id="ctModeH"></p></section>
+        <section class="card"><h3>الخيارات</h3>${rowH('o="show_student"', S.show_student, 'يرى الطالب ما ينقصه', 'بطاقة «الطريق إلى الشهادة» في صفحته', '')}${rowH('o="free_room"', S.free_room, 'إخلاء فترته بعد الختم', 'يتاح مقعده لطالب آخر', '')}</section></div></div>
+      <section class="card"><h3>من يستحق بهذه المعايير؟</h3><p class="hint">أقرب ثمانية طلاب إلى الختم، بالمعايير المعروضة أعلاه قبل حفظها.</p><div><button type="button" class="btn ghost" id="ctTry">اعرض النتيجة</button></div><div id="ctWho"></div></section>
+      <section class="card"><h3>ما يُكتب في الشهادة</h3><div class="ct-g"><label>اسم البرنامج<input type="text" id="ctTitle" maxlength="120" placeholder="${esc(P.name)}" value="${esc(S.title || '')}"${dis}><span class="hint">اتركه فارغًا ليُكتب اسم الخطة.</span></label>
+        <label>الخطة التالية المقترحة للخاتم<select id="ctNext"${dis}><option value="">بلا اقتراح</option>${(o.plans || []).filter(p => p.id !== P.id && p.status === 'active').map(p => `<option value="${p.id}"${S.next_plan === p.id ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select><span class="hint">تظهر له إن كان التسجيل فيها مفتوحًا.</span></label></div>
+        <h4>التقدير بحسب نسبة الضبط</h4><div class="ct-gr" id="ctGr">${S.grades.map((g, i) => `<div><input type="text" data-gn="${i}" value="${esc(g.name)}" aria-label="اسم التقدير ${i + 1}"${dis}><span class="hint">من</span><input type="number" min="0" max="100" data-gm="${i}" value="${g.min}" aria-label="أقل نسبة للتقدير ${i + 1}"${dis}><span>٪</span></div>`).join('')}</div></section>
+      <section class="card"><h3>متى تُرسل التهنئة؟</h3><p class="hint">تصل الطالب في صفحته وإشعاراته، وتبدأ مما يحدث بعد تشغيلها. اترك النص فارغًا ليبقى نص البطاقة المعتمد، أو اكتب غيره، وتضع المنصة القيم مكان {الاسم} و{الخطة} و{المناسبة}.</p>${OCC.map(([k, l, h]) => rowH(`q="${k}"`, S.congrats[k]?.on, l, h, '') + `<textarea rows="2" data-qt="${k}" placeholder="${esc(CX.wish)}" aria-label="نص تهنئة: ${l}"${dis}${S.congrats[k]?.on ? '' : ' hidden'}>${esc(S.congrats[k]?.text || '')}</textarea>`).join('')}</section>
+      ${o.canEdit === false ? '' : '<div class="ct-save"><button type="button" class="btn" id="ctSave">حفظ إعدادات الشهادة</button><span class="hint" id="ctDirty"></span></div>'}</div>`;
+    const read = () => { usable.forEach(([k, , , t]) => S.criteria[k] = { on: $(`[data-c="${k}"]`, el).checked, v: (v => t === 'pct' || t === 'n' ? Math.max(0, +v || 0) : v)($(`[data-v="${k}"]`, el).value) }); S.enabled = $('#ctOn', el).checked;
+      $$('[data-o]', el).forEach(x => S[x.dataset.o] = x.checked); S.title = $('#ctTitle', el).value.trim() || null; S.next_plan = $('#ctNext', el).value || null; S.grades = S.grades.map((g, i) => ({ name: $(`[data-gn="${i}"]`, el).value.trim(), min: +$(`[data-gm="${i}"]`, el).value || 0 }));
+      OCC.forEach(([k]) => S.congrats[k] = { ...S.congrats[k], on: $(`[data-q="${k}"]`, el).checked, text: $(`[data-qt="${k}"]`, el).value.trim() }); };
+    const paint = () => { read(); $$('.ct-r', el).forEach(r => r.classList.toggle('off', !$('.ct-sw', r).checked)); OCC.forEach(([k]) => $(`[data-qt="${k}"]`, el).hidden = !S.congrats[k].on);
+      const L = usable.filter(c => S.criteria[c[0]].on).map(([k, l, , t]) => { const v = S.criteria[k].v; return k === 'exams' ? (v === 'last' ? 'اجتاز الاختبار الأخير' : 'اجتاز كل الاختبارات') : k === 'khatm' ? `ختم ${v}٪ من المقرر` : k === 'stumbles' ? `كانت أيام تعثره ${v} أو أقل` : t === 'lv' ? `لم يبلغ «${(LV.find(x => x[0] === v) || [])[1] || ''}» في الانضباط` : `${l} ${v}٪ أو أكثر`; });
+      const base = S.criteria.khatm.on || S.criteria.exams.on; $('#ctSum', el).innerHTML = !base ? '<b class="ct-bad">فعّل «ختم مقرر الخطة» أو «اجتياز الاختبارات»، وإلا استحق كل طالب الشهادة من أول يوم.</b>' : '<b>يستحق الطالب الشهادة إذا:</b><br>• ' + L.map(esc).join('<br>• ');
+      $$('[data-m]', el).forEach(b => b.setAttribute('aria-pressed', b.dataset.m === S.mode)); $('#ctModeH', el).textContent = S.mode === 'auto' ? 'تصدر خلال ساعة من استيفاء المعايير، ويصلك إشعار، ويصير الطالب خاتمًا.' : 'يصلك إشعار، ويبقى الطالب في قائمة الانتظار حتى تعتمده، ثم يصير خاتمًا.'; };
+    paint(); el.oninput = () => { paint(); const x = $('#ctDirty', el); if (x) x.textContent = 'تغييرات غير محفوظة'; };
+    $$('[data-m]', el).forEach(b => b.onclick = () => { S.mode = b.dataset.m; el.oninput(); });
+    const preview = async () => must(await db().rpc('cert_preview', { p_plan: P.id, p_crit: S.criteria }));
+    $('#ctTry', el).onclick = async e => { const b = e.target, w = $('#ctWho', el); read(); b.disabled = true; w.innerHTML = '<p class="hint">جارٍ الحساب…</p>';
+      try { const L = await preview(); w.innerHTML = L.length ? `<div class="ct-scroll"><table><thead><tr><th>الطالب</th>${L[0].items.map(i => `<th>${CN[i.k]}</th>`).join('')}<th>النتيجة</th></tr></thead><tbody>${L.map(r => `<tr><td><b>${esc(r.name)}</b></td>${r.items.map(i => `<td class="${i.ok ? 'ct-ok' : 'ct-bad'}">${esc(itemTxt(i))}</td>`).join('')}<td><span class="pill ${r.ok ? 'ok' : 'plain'}">${r.ok ? 'يستحق' : 'لم يستوفِ'}</span></td></tr>`).join('')}</tbody></table></div>` : '<p class="hint">لا طلاب منتظمون في هذه الخطة.</p>'; } catch (x) { w.innerHTML = `<div class="error">${esc(x.message)}</div>`; } b.disabled = false; };
+    const sv = $('#ctSave', el); if (sv) sv.onclick = async () => { read(); if (S.grades.some(g => !g.name)) return toast('اكتب اسم كل تقدير', true); if (S.enabled && !S.criteria.khatm.on && !S.criteria.exams.on) return toast('فعّل الختم أو اجتياز الاختبارات أولًا', true);
+      sv.disabled = true;
+      try { if (S.enabled && S.mode === 'auto' && !(row?.enabled && row.mode === 'auto') && sv.dataset.sure !== '1') { const n = (await preview()).filter(r => r.ok).length; sv.dataset.sure = '1'; sv.disabled = false; $('#ctDirty', el).innerHTML = `<b class="ct-bad">الإصدار التلقائي يجعل كل من استوفى المعايير خاتمًا دون الرجوع إليك${n ? `، ومنهم الآن ${n} ممن عُرض` : ''}. اضغط الحفظ مرة أخرى للتأكيد.</b>`; return; }
+        const { plan_id, enabled, mode, criteria, title, show_student, free_room, grades, congrats, next_plan } = { ...S, plan_id: P.id }; must(await db().from('plan_cert').upsert({ plan_id, enabled, mode, criteria, title, show_student, free_room, grades, congrats, next_plan })); toast('حُفظت إعدادات الشهادة'); await planTab(el, o); o.onSave?.(); }
+      catch (e) { toast('لم تُحفظ: ' + e.message, true); sv.disabled = false; } };
+  }
+
+  // بطاقة تهنئة بيد المشرف: معاينة وتعديل، ثم تنزيل أو إصدار إلى صفحة الطالب
+  function congForm(D, g, done, sid) {
+    const A = window.App, S = D.students.filter(s => !s.is_archived && (s.assign || s.status === 'graduated')), d0 = g ? congData(g) : null, opt = s => `${s.name} (${s.plan !== '—' ? s.plan : 'خاتم'})`;
+    A.drawer(g ? 'تعديل بطاقة التهنئة' : 'بطاقة تهنئة لطالب', `<div class="stack ct">${g ? '' : `<label>الطالب<input type="text" id="cgS" list="cgL" placeholder="اكتب اسم الطالب واختره" autocomplete="off"><datalist id="cgL">${S.map(s => `<option value="${esc(opt(s))}"></option>`).join('')}</datalist></label><label>المناسبة<select id="cgO"><option value="graduate">ختم مجلد أو برنامج</option><option value="stage">اجتياز مرحلة</option><option value="other">مناسبة أخرى</option></select></label>`}
+      <div class="ct-doc ct-tall" id="cgD"></div><label>الاسم في البطاقة<input type="text" id="cgN" maxlength="120" value="${esc(g?.name || '')}"></label><div class="ct-g"><label>السطر قبل الإنجاز<input type="text" id="cgA" maxlength="80" value="${esc((d0?.lead ?? LEAD.graduate).replace('{ه}', d0?.gender === 'f' ? 'ها' : 'ه'))}"></label><label>سطر الإنجاز<input type="text" id="cgB" maxlength="120" value="${esc(d0?.ach || '')}"></label><label>التاريخ<input type="date" id="cgT" value="${d0?.date || todayM()}"></label><label>صيغة النص<select id="cgG"><option value="m">للطالب</option><option value="f"${d0?.gender === 'f' ? ' selected' : ''}>للطالبة</option></select></label></div>
+      <label>نص التهنئة<textarea id="cgM" rows="3" maxlength="400" placeholder="${esc(CX.wish)}">${esc(g?.data.custom ? g.msg : '')}</textarea><span class="hint">اتركه فارغًا ليبقى النص المعتمد.</span></label><div class="ct-bar"><button type="button" class="btn" id="cgGo">${g ? 'حفظ التعديل' : 'إصدار إلى صفحة الطالب'}</button><button type="button" class="btn ghost" id="cgP">تنزيل الصورة</button></div><p class="hint">التنزيل لا يُصدر شيئًا للطالب ولا ينشر البطاقة في أي مكان.</p></div>`, m => {
+      let s = g ? D.studentById[g.student_id] : null; const v = q => $(q, m).value.trim(), gen = () => v('#cgG') === 'f' ? 'ها' : 'ه';
+      const data = () => ({ name: v('#cgN') || '—', title: s?.planObj?.name || g?.title || '', occ: v('#cgB'), lead: v('#cgA'), ach: v('#cgB') || '—', date: v('#cgT') || todayM(), done_on: v('#cgT') || todayM(), issued_on: todayM(), gender: v('#cgG'), custom: !!v('#cgM'), msg: v('#cgM') || (v('#cgG') === 'f' ? CX.wish_f : CX.wish) }), tpl = () => tplOf('cong', g ? g.plan_id : s?.assign?.plan_id);
+      let t; const paint = async () => { try { const c = await draw('cong', data(), await tpl(), 720); $('#cgD', m)?.replaceChildren(c); } catch (e) { const b = $('#cgD', m); if (b) b.innerHTML = `<div class="error">${esc(e.message)}</div>`; } };
+      const pick = x => { s = x; $('#cgN', m).value = s.name; $('#cgG', m).value = s.gender === 'أنثى' || s.gender === 'امرأة' ? 'f' : 'm'; fill(); }, fill = () => { const k = $('#cgO', m).value; $('#cgA', m).value = LEAD[k].replace('{ه}', gen()); $('#cgB', m).value = k === 'graduate' ? bare(s?.planObj?.name) : ''; };
+      if (!g) { $('#cgS', m).onchange = $('#cgS', m).oninput = e => { const x = S.find(z => opt(z) === e.target.value); if (x && x !== s) pick(x); }; $('#cgO', m).onchange = fill; $('#cgG', m).onchange = () => { const a = $('#cgA', m); a.value = a.value.replace(/^(على (?:ختم|اجتياز|بلوغ))(?:ها|ه)(?= |$)/, '$1' + gen()); }; if (sid) { const x = S.find(z => z.id === sid); if (x) { $('#cgS', m).value = opt(x); pick(x); } } }
+      paint(); m.addEventListener('input', () => { clearTimeout(t); t = setTimeout(paint, 250); }); m.addEventListener('change', () => { clearTimeout(t); t = setTimeout(paint, 60); });
+      const ok = () => (!g && !s) ? 'اختر الطالب من القائمة' : !v('#cgN') ? 'اكتب اسم الطالب' : !v('#cgB') ? 'اكتب سطر الإنجاز' : '';
+      $('#cgP', m).onclick = async () => { if (ok()) return toast(ok(), true); try { save(await blobOf(await draw('cong', data(), await tpl(), 1080), 'image/png'), `تهنئة ${v('#cgN')}.png`); } catch (e) { toast(e.message, true); } };
+      $('#cgGo', m).onclick = async e => { if (ok()) return toast(ok(), true); e.target.disabled = true; const x = await db().rpc('congrat_save', { p_id: g?.id || null, p_student: s?.id || null, p_name: v('#cgN'), p_data: { lead: v('#cgA'), ach: v('#cgB'), date: v('#cgT'), gender: v('#cgG'), msg: v('#cgM') } });
+        if (x.error) { e.target.disabled = false; return toast(x.error.message, true); } A.closeDrawer(); toast(g ? 'حُفظ التعديل' : 'صدرت البطاقة إلى صفحة الطالب'); done?.(); }; });
+  }
+
+  // ============ قسم الإدارة ============
+  let TAB = 'queue';
+  async function admin(el, o) { // o = { D, head, canEdit, refresh }
+    css(); const A = window.App, D = o.D; el.innerHTML = `${o.head}<div class="seg ct-tabs" role="tablist">${[['queue', 'بانتظار الموافقة'], ['log', 'سجل الشهادات'], ['cong', 'سجل التهاني'], ['plans', 'معايير الخطط'], ['design', 'التصاميم']].map(([k, l]) => `<button type="button" role="tab" data-t="${k}">${l}</button>`).join('')}</div><div id="ctB"></div>`;
+    const box = $('#ctB', el), go = async t => { TAB = t; $$('[data-t]', el).forEach(b => { b.setAttribute('aria-pressed', b.dataset.t === t); b.setAttribute('aria-selected', b.dataset.t === t); }); const h = document.createElement('div'); h.innerHTML = '<div class="loading">جارٍ التحميل…</div>'; box.replaceChildren(h); try { await V[t](h); } catch (e) { h.innerHTML = `<div class="error">${esc(e.message)}</div>`; } };
+    $$('[data-t]', el).forEach(b => b.onclick = () => go(b.dataset.t));
+    const pn = id => D.planById[id]?.name || '—', reload = async () => { await o.refresh?.(); await go(TAB); };
+    const V = {
+      async queue(h) {
+        const [Q, pc] = await Promise.all([db().rpc('cert_queue').then(must), db().from('plan_cert').select('plan_id, enabled, mode').then(must)]), on = pc.filter(p => p.enabled);
+        Q.sort((a, b) => b.ok - a.ok || (a.done_on || '') .localeCompare(b.done_on || ''));
+        h.innerHTML = !on.length ? '<section class="card"><b>لم تُفعَّل الشهادات في أي خطة بعد</b><p>افتح «معايير الخطط»، واختر الخطة، وحدد معاييرها، ثم شغّل الإصدار.</p><div><button type="button" class="btn" id="ctGo">معايير الخطط</button></div></section>'
+          : Q.length ? `<section class="card"><div class="ct-scroll"><table><thead><tr><th>الطالب</th><th>الخطة</th><th>أتم المقرر</th><th>المعايير</th><th></th></tr></thead><tbody>${Q.map((r, i) => `<tr><td><b>${esc(r.name)}</b>${r.dup ? `<br><span class="pill warn">له شهادة سابقة في الخطة ${esc(r.dup)}</span>` : ''}</td><td>${esc(pn(r.plan_id))}</td><td>${r.done_on ? hijTxt(r.done_on) : '—'}</td><td>${r.ok ? '<span class="pill ok">استوفى الكل</span>' : r.items.filter(x => !x.ok).map(x => `<div class="ct-bad">ينقصه: ${CN[x.k]} (${esc(itemTxt(x))})</div>`).join('')}</td><td>${o.canEdit ? `<button type="button" class="btn${r.ok ? '' : ' ghost'}" data-i="${i}">${r.ok ? 'مراجعة وإصدار' : 'منح باستثناء'}</button>` : ''}</td></tr>`).join('')}</tbody></table></div></section>`
+          : `<section class="card"><b>لا أحد بانتظار الموافقة الآن</b><p class="hint">يظهر هنا كل طالب أتم مقرر خطته، ومعه ما استوفاه وما ينقصه. الإصدار مفعّل في: ${on.map(p => esc(pn(p.plan_id))).join('، ')}.</p></section>`;
+        const g = $('#ctGo', h); if (g) g.onclick = () => go('plans'); $$('[data-i]', h).forEach(b => b.onclick = () => form(Q[b.dataset.i]));
+      },
+      async log(h) {
+        const L = await A.fetchAll(() => db().from('certificates').select('*').order('issued_at', { ascending: false }).order('id')); let q = '', st = '';
+        const cur = await db().from('cert_templates').select('plan_id, updated_at').eq('kind', 'cert').then(must);
+        h.innerHTML = `<section class="card"><div class="ct-bar"><input type="search" id="ctQ" placeholder="ابحث بالاسم أو رقم الشهادة" aria-label="بحث"><select id="ctS" aria-label="الحالة"><option value="">كل الحالات</option><option value="valid">صالحة</option><option value="revoked">ملغاة</option></select>${o.canEdit && L.some(c => c.status === 'valid') && cur.length ? '<button type="button" class="btn ghost" id="ctAll">تطبيق التصميم الحالي على ما سبق</button>' : ''}</div><div id="ctL"></div></section>`;
+        const paint = () => { const R = L.filter(c => (!st || c.status === st) && (!q || (A.norm ? A.norm(c.name + ' ' + c.no) : c.name + ' ' + c.no).includes(A.norm ? A.norm(q) : q))); $('#ctL', h).innerHTML = R.length ? `<div class="ct-scroll"><table><thead><tr><th>الرقم</th><th>الاسم</th><th>البرنامج</th><th>الإصدار</th><th>الحالة</th><th></th></tr></thead><tbody>${R.map(c => `<tr><td dir="ltr">${esc(c.no)}</td><td><b>${esc(c.name)}</b>${c.exception ? `<br><span class="hint">باستثناء: ${esc(c.exception)}</span>` : ''}</td><td>${esc(c.title)}</td><td>${hijTxt(dayOf(c.issued_at))}<br><span class="hint">${c.auto ? 'تلقائيًا' : esc(D.userById?.[c.issued_by]?.name || 'الإدارة')}</span></td><td>${c.status === 'valid' ? '<span class="pill ok">صالحة</span>' : `<span class="pill bad">ملغاة</span><br><span class="hint">${esc(c.revoke_reason)}</span>`}</td><td class="ct-act">${c.status === 'valid' ? `<button type="button" class="btn ghost" data-w="${c.id}">عرض</button>${o.canEdit ? `<button type="button" class="btn ghost" data-e="${c.id}">تعديل</button><button type="button" class="btn ghost ct-bad" data-r="${c.id}">إلغاء</button>` : ''}` : ''}</td></tr>`).join('')}</tbody></table></div>` : '<p class="hint">لا توجد شهادات.</p>';
+          const by = id => L.find(c => c.id === id); $$('[data-w]', h).forEach(b => b.onclick = () => openCert(by(b.dataset.w))); $$('[data-e]', h).forEach(b => b.onclick = () => form(null, by(b.dataset.e))); $$('[data-r]', h).forEach(b => b.onclick = () => revoke(by(b.dataset.r))); };
+        $('#ctQ', h).oninput = e => { q = e.target.value.trim(); paint(); }; $('#ctS', h).onchange = e => { st = e.target.value; paint(); }; paint();
+        const all = $('#ctAll', h); if (all) all.onclick = async () => { const V2 = L.filter(c => c.status === 'valid'); if (!await A.confirmBox(`سيتغير شكل ${V2.length} من الشهادات الصادرة إلى التصميم الحالي. البيانات والأرقام لا تتغير.`, 'تطبيق', false)) return; let bad = 0; for (const c of V2) { const r = await db().rpc('cert_update', { p_id: c.id, p_retemplate: true }); if (r.error) bad++; } toast(bad ? `تعذّر تطبيقه على ${bad}` : 'طُبّق التصميم على كل الشهادات الصالحة', !!bad); go('log'); };
+      },
+      async cong(h) {
+        const L = must(await db().from('congrats').select('*').eq('hidden', false).order('created_at', { ascending: false }).limit(300));
+        h.innerHTML = `<section class="card"><div class="ct-bar">${o.canEdit ? '<button type="button" class="btn" id="cgNew">بطاقة تهنئة لطالب</button>' : ''}<span class="hint">${L.length ? `أحدث ${L.length} بطاقة.` : 'لم تصدر بطاقات بعد. التهاني التلقائية تشغّلها من «معايير الخطط».'}</span></div>${L.length ? `<div class="ct-scroll"><table><thead><tr><th>الطالب</th><th>المناسبة</th><th>الخطة</th><th>التاريخ</th><th>رآها</th><th></th></tr></thead><tbody>${L.map((g, i) => `<tr><td><b>${esc(g.name)}</b></td><td>${esc(congT(g))}</td><td>${esc(g.title)}</td><td>${hijTxt(g.data.date || dayOf(g.created_at))}</td><td>${g.seen_at ? 'نعم' : 'لا'}</td><td class="ct-act"><button type="button" class="btn ghost" data-i="${i}">عرض</button>${o.canEdit ? `<button type="button" class="btn ghost" data-ge="${i}">تعديل</button><button type="button" class="btn ghost ct-bad" data-gx="${i}">سحب</button>` : ''}</td></tr>`).join('')}</tbody></table></div>` : ''}</section>`;
+        $$('[data-i]', h).forEach(b => b.onclick = () => openCong(L[b.dataset.i])); const n = $('#cgNew', h); if (n) n.onclick = () => congForm(D, null, () => go('cong')); $$('[data-ge]', h).forEach(b => b.onclick = () => congForm(D, L[b.dataset.ge], () => go('cong')));
+        $$('[data-gx]', h).forEach(b => b.onclick = async () => { const g = L[b.dataset.gx]; if (!await A.confirmBox(`تُسحب بطاقة «${g.name}» من صفحة الطالب، ولا تصدر له مرة أخرى للمناسبة نفسها.`, 'سحب البطاقة', true)) return; const x = await db().rpc('congrat_hide', { p_id: g.id }); toast(x.error ? x.error.message : 'سُحبت البطاقة', !!x.error); go('cong'); });
+      },
+      async plans(h) {
+        const L = D.plans.filter(p => p.status === 'active'), pc = Object.fromEntries((await db().from('plan_cert').select('plan_id, enabled, mode').then(must)).map(x => [x.plan_id, x])); if (!L.some(p => p.id === V.pid)) V.pid = L[0]?.id;
+        if (!L.length) { h.innerHTML = '<p class="hint">لا توجد خطط مفعّلة.</p>'; return; }
+        h.innerHTML = `<label class="ct-pick">الخطة<select id="ctP">${L.map(p => `<option value="${p.id}"${p.id === V.pid ? ' selected' : ''}>${esc(p.name)} (${pc[p.id]?.enabled ? (pc[p.id].mode === 'auto' ? 'مفعّل تلقائيًا' : 'مفعّل بالموافقة') : 'مطفأ'})</option>`).join('')}</select></label><div id="ctPB"></div>`;
+        const show = () => planTab($('#ctPB', h), { plan: D.planById[V.pid], plans: D.plans, canEdit: o.canEdit, onSave: () => { o.refresh?.(); go('plans'); } }).catch(e => { $('#ctPB', h).innerHTML = `<div class="error">${esc(e.message)}</div>`; }); $('#ctP', h).onchange = e => { V.pid = e.target.value; show(); }; await show();
+      },
+      design: h => designer(h, { D, canEdit: o.canEdit })
+    };
+    // الإصدار (من القائمة) أو التعديل (لشهادة صدرت)
+    async function form(r, c) {
+      const pr = c ? (await db().from('certificate_private').select('*').eq('certificate_id', c.id).maybeSingle()).data : r.ident && { id_label: r.ident.label, id_number: r.ident.number }, plan = c ? c.plan_id : r.plan_id, tpl = c ? c.tpl : await tplOf('cert', plan);
+      const pcf = c ? null : must(await db().from('plan_cert').select('title, grades').eq('plan_id', plan).single()), v = c ? c.data : r.vals, gr = c ? c.data.grade : [...pcf.grades].sort((a, b) => b.min - a.min).find(g => v.dabt != null && v.dabt >= g.min)?.name;
+      const IDL = ['رقم الهوية الوطنية', 'رقم الإقامة', 'رقم جواز السفر', 'رقم الهوية'], canId = c ? !!pr : !!r.ident;
+      A.drawer(c ? 'تعديل الشهادة' : r.ok ? 'مراجعة وإصدار' : 'منح باستثناء', `<div class="stack ct">
+        ${r?.dup ? `<div class="hintbox">لهذا الطالب شهادة صالحة في الخطة نفسها برقم <span dir="ltr">${esc(r.dup)}</span>.</div>` : ''}<div class="ct-doc" id="cfDoc"></div>
+        <label>الاسم في الشهادة<input type="text" id="cfN" maxlength="120" value="${esc(c ? c.name : r.name_req || r.name)}">${r?.name_req && r.name_req !== r.name ? `<span class="hint">كتبه الطالب لشهادته. اسمه في الحساب: ${esc(r.name)}</span>` : ''}</label>
+        <div class="ct-g">${canId ? `<label>نوع الإثبات<select id="cfL">${[...new Set([...IDL, pr.id_label || IDL[3]])].map(l => `<option${l === pr.id_label ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label><label>رقم الإثبات<input type="text" id="cfI" dir="ltr" maxlength="40" value="${esc(pr.id_number || '')}">${pr.id_number ? '' : '<span class="hint">غير مسجّل، فلا يُكتب في الشهادة.</span>'}</label>` : ''}
+        <label>التقدير<input type="text" id="cfG" maxlength="30" value="${esc(gr || '')}"></label><label>صيغة النص<select id="cfS"><option value="m">للطالب</option><option value="f"${(c ? c.data.gender : r.gender) === 'f' ? ' selected' : ''}>للطالبة</option></select></label></div>
+        ${c ? '<label class="ct-main"><input type="checkbox" class="ct-sw" id="cfT"><span><b>تطبيق التصميم الحالي</b><span class="hint">الشهادة تحتفظ بالتصميم الذي صدرت به ما لم تشغّل هذا.</span></span></label>'
+          : `${r.items.map(i => `<div class="${i.ok ? 'ct-ok' : 'ct-bad'}">${i.ok ? '✓' : '✕'} ${CN[i.k]}: ${esc(itemTxt(i))}</div>`).join('')}${r.ok ? '' : '<label>سبب الاستثناء<textarea id="cfE" rows="2" maxlength="500"></textarea><span class="hint">يُحفظ في السجل، ولا يظهر في الشهادة.</span></label>'}<p class="hint">بعد الإصدار تنتهي خطة الطالب ويصير «خاتمًا»، وتصله الشهادة وإشعار بها.</p>`}
+        <div class="ct-bar"><button type="button" class="btn" id="cfGo">${c ? 'حفظ التعديل' : 'اعتماد وإصدار'}</button></div></div>`, m => {
+        const data = () => ({ ...SAMPLE(), ...v, last_ok: v.last_ok, gender: $('#cfS', m).value, grade: $('#cfG', m).value.trim(), name: $('#cfN', m).value.trim() || '—', title: c ? c.title : pcf.title || pn(plan), no: c?.no || 'HFZ-0000-0000', code: c?.code || 'SAMPLE', done_on: (c || r).done_on || todayM(), issued_on: c ? dayOf(c.issued_at) : todayM(), id_label: canId ? $('#cfL', m).value : null, id_number: canId ? $('#cfI', m).value.trim() : null, teacher: c ? c.data.teacher : D.studentById[r.student_id]?.teacher });
+        let t; const paint = async () => { try { const cv = await draw('cert', data(), $('#cfT', m)?.checked ? await tplOf('cert', plan) : tpl, 1123); $('#cfDoc', m).replaceChildren(cv); } catch (e) { $('#cfDoc', m).innerHTML = `<div class="error">${esc(e.message)}</div>`; } }; paint(); m.oninput = () => { clearTimeout(t); t = setTimeout(paint, 250); };
+        $('#cfGo', m).onclick = async e => { const b = e.target, over = { grade: $('#cfG', m).value.trim(), gender: $('#cfS', m).value, ...(canId ? { id_label: $('#cfL', m).value, id_number: $('#cfI', m).value.trim() } : {}) }, ex = $('#cfE', m)?.value.trim(); if (r && !r.ok && !ex) return toast('اكتب سبب الاستثناء', true); b.disabled = true;
+          const x = c ? await db().rpc('cert_update', { p_id: c.id, p_name: $('#cfN', m).value.trim(), p_retemplate: $('#cfT', m).checked, p_over: over }) : await db().rpc('cert_issue', { p_student: r.student_id, p_name: $('#cfN', m).value.trim(), p_exception: ex || null, p_over: over });
+          if (x.error) { b.disabled = false; return toast(x.error.message, true); } A.closeDrawer(); toast(c ? 'حُفظ التعديل' : 'صدرت الشهادة، وصار الطالب خاتمًا'); if (!c) { TAB = 'log'; } reload(); }; });
+    }
+    async function revoke(c) {
+      const can = (await db().from('students').select('status').eq('id', c.student_id).maybeSingle()).data?.status === 'graduated';
+      A.drawer('إلغاء الشهادة', `<div class="stack ct"><p>تُلغى شهادة <b>${esc(c.name)}</b> رقم <span dir="ltr">${esc(c.no)}</span>، ويظهر لمن يتحقق منها أنها ملغاة. يبقى سجلها محفوظًا.</p><label>سبب الإلغاء<textarea id="rvR" rows="2" maxlength="500"></textarea></label>
+        ${can ? '<label class="ct-main"><input type="checkbox" class="ct-sw" id="rvB" checked><span><b>إعادة الطالب إلى خطته</b><span class="hint">يرجع منتظمًا من حيث وقف، وإلى فترته إن بقي فيها مقعد. الأيام بين الختم والعودة لا تُحسب عليه.</span></span></label>' : ''}<div><button type="button" class="btn danger" id="rvGo">إلغاء الشهادة</button></div></div>`, m => { $('#rvGo', m).onclick = async e => { const t = $('#rvR', m).value.trim(); if (!t) return toast('اكتب سبب الإلغاء', true); e.target.disabled = true; const x = await db().rpc('cert_revoke', { p_id: c.id, p_reason: t, p_back: !!$('#rvB', m)?.checked }); if (x.error) { e.target.disabled = false; return toast(x.error.message, true); } A.closeDrawer(); toast('أُلغيت الشهادة'); reload(); }; });
+    }
+    await go(TAB);
+  }
+
+  // ============ التصاميم ============
+  const FD = { name: 'اسم الطالب', plan: 'اسم البرنامج', grade: 'التقدير', hij: 'تاريخ الختم هجري', greg: 'تاريخ الختم ميلادي', ihij: 'تاريخ الإصدار هجري', igreg: 'تاريخ الإصدار ميلادي', dabt: 'نسبة الضبط', il: 'الالتزام اليومي', ex: 'متوسط الاختبارات', teacher: 'اسم المعلم', id: 'رقم الإثبات', no: 'رقم الشهادة', qr: 'رمز التحقق', occ: 'المناسبة', msg: 'نص التهنئة' };
+  const ONLY = { cert: ['id', 'no', 'qr', 'ihij', 'igreg'], cong: ['occ', 'msg'] };
+  async function shrink(file, max, type) { // تصغير الصورة قبل رفعها
+    if (!/^image\/(png|jpeg|webp)$/.test(file.type)) throw new Error('الصورة بصيغة PNG أو JPG أو WebP فقط'); const u = URL.createObjectURL(file); let im; try { im = await loadImg(u); } catch (e) { throw new Error('تعذّر فتح الصورة'); }
+    const s = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas'); c.width = Math.round(im.naturalWidth * s); c.height = Math.round(im.naturalHeight * s); const x = c.getContext('2d'); if (type === 'image/jpeg') { x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); } x.drawImage(im, 0, 0, c.width, c.height);
+    return { blob: await blobOf(c, type, .93), ratio: c.width / c.height };
+  }
+  const put = async (bucket, name, blob) => { must(await db().storage.from(bucket).upload(name, blob, { contentType: blob.type, upsert: false })); return name; };
+  async function designer(el, o) {
+    const all = must(await db().from('cert_templates').select('*')), dis = o.canEdit === false ? ' disabled' : ''; let kind = 'cert', plan = '', T, sel = null, files = {}, urls = {}, dirty = false;
+    const own = () => all.find(t => t.kind === kind && (t.plan_id || '') === plan), glob = () => all.find(t => t.kind === kind && !t.plan_id);
+    const load = () => { const s = own() || glob(); T = structuredClone(s ? { mode: s.mode, img_url: s.img_url, ratio: +s.ratio, fields: s.fields, opts: s.opts || {} } : { mode: 'def', img_url: null, ratio: kind === 'cert' ? 1.414 : .5625, fields: [], opts: {} }); sel = null; files = {}; urls = {}; dirty = false; };
+    el.innerHTML = `<div class="ct"><div class="ct-bar"><div class="seg">${[['cert', 'الشهادة'], ['cong', 'التهنئة']].map(([k, l]) => `<button type="button" data-k="${k}">${l}</button>`).join('')}</div><label class="ct-pick">يُطبَّق على<select id="dsP"><option value="">كل الخطط</option>${o.D.plans.filter(p => p.status === 'active').map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('')}</select></label></div><div class="ct-two ds"><div><div class="ct-doc" id="dsDoc"></div><p class="hint" id="dsH"></p></div><section class="card" id="dsS"></section></div></div>`;
+    const doc = $('#dsDoc', el), side = $('#dsS', el); let seq = 0;
+    const paint = async () => { const my = ++seq; try { let tpl = T; if (kind === 'cert' && T.mode === 'def' && (Object.keys(files).length || T.opts._re)) { const im = {}; for (const k of ['a', 'b', 'stamp']) im[k] = files[k] ? await loadImg(urls[k]) : T.opts[k] ? await privImg(T.opts[k]) : null; tpl = { ...T, opts: { ...T.opts, _strip: await drawStrip(T.opts, im) } }; }
+        const c = await draw(kind, SAMPLE(), tpl, 1123); if (my !== seq) return; const wrapE = document.createElement('div'); wrapE.className = 'ds-w' + (kind === 'cong' ? ' sq' : ''); wrapE.append(c);
+        if (T.mode === 'up' && !dis) c._boxes.forEach(([X, Y, w, h], i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'ds-f' + (sel === i ? ' sel' : ''); b.dataset.f = i; b.setAttribute('aria-label', T.fields[i].k === 'txt' ? 'نص' : FD[T.fields[i].k]); b.style.cssText = `left:${X / c.width * 100}%;top:${Y / c.height * 100}%;width:${w / c.width * 100 + 1}%;height:${h / c.height * 100}%`; wrapE.append(b); });
+        doc.replaceChildren(wrapE); $$('[data-f]', wrapE).forEach(drag); } catch (e) { if (my === seq) doc.innerHTML = `<div class="error">${esc(e.message)}</div>`; } };
+    const ch = () => { dirty = true; const x = $('#dsD', el); if (x) x.textContent = 'تغييرات غير محفوظة'; };
+    const drag = b => { const f = T.fields[b.dataset.f], i = +b.dataset.f; b.onpointerdown = e => { e.preventDefault(); if (sel !== i) { sel = i; $$('[data-f]', doc).forEach(x => x.classList.toggle('sel', x === b)); panel(); } b.setPointerCapture(e.pointerId); const r = doc.firstChild.getBoundingClientRect(), sx = e.clientX, sy = e.clientY, ox = f.x, oy = f.y; let moved = false;
+        b.onpointermove = m => { moved = true; f.x = Math.max(3, Math.min(97, ox + (m.clientX - sx) / r.width * 100)); f.y = Math.max(3, Math.min(97, oy + (m.clientY - sy) / r.height * 100)); if (Math.abs(f.x - 50) < .8) f.x = 50; b.style.left = f.x + '%'; b.style.top = f.y + '%'; }; b.onpointerup = b.onpointercancel = () => { b.onpointermove = b.onpointerup = null; if (moved) { ch(); paint(); } }; };
+      b.onkeydown = e => { const m = { ArrowUp: [0, -.5], ArrowDown: [0, .5], ArrowLeft: [-.5, 0], ArrowRight: [.5, 0] }[e.key]; if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); sel = i; panel(); return paint(); } if (!m) return; e.preventDefault(); sel = i; f.x += m[0]; f.y += m[1]; ch(); paint().then(() => $(`[data-f="${i}"]`, doc)?.focus()); }; };
+    const panel = () => {
+      const f = T.fields[sel], used = T.fields.map(x => x.k), L = kind === 'cert' ? 'الشهادة' : 'التهنئة', O = T.opts, tx = O.tx || {};
+      side.innerHTML = `<h3>تصميم ${L}</h3>${plan && !own() ? '<p class="hint">تستخدم هذه الخطة التصميم العام. إن عدّلت وحفظت صار لها تصميم خاص.</p>' : ''}
+        <label class="ct-opt"><input type="radio" name="dsM" value="def" ${T.mode === 'def' ? 'checked' : ''}${dis}><span><b>نموذج المنصة</b><span class="hint">${kind === 'cert' ? 'النموذج المعتمد للجمعية' : 'البطاقة المعتمدة للجمعية'}</span></span></label><label class="ct-opt"><input type="radio" name="dsM" value="up" ${T.mode === 'up' ? 'checked' : ''}${dis}><span><b>تصميم مرفوع</b><span class="hint">صورة PNG أو JPG، مكتوبة أو فارغة</span></span></label><input type="file" id="dsF" accept="image/png,image/jpeg,image/webp" hidden>
+        ${T.mode === 'up' ? `<div><button type="button" class="btn ghost" id="dsU"${dis}>${T.img_url ? 'تغيير الصورة' : 'اختيار الصورة'}</button></div>${T.img_url ? `<h4>ماذا تكتب المنصة عليه؟</h4><div class="ct-chips">${Object.entries(FD).filter(([k]) => !ONLY[kind === 'cert' ? 'cong' : 'cert'].includes(k)).map(([k, l]) => `<button type="button" data-add="${k}" aria-pressed="${used.includes(k)}"${dis}>${used.includes(k) ? '✓ ' : '+ '}${l}</button>`).join('')}<button type="button" data-add="txt"${dis}>+ نص تكتبه أنت</button></div>
+          <h4>الحقل المحدد</h4>${f ? `<div class="ct-sel"><b>${f.k === 'txt' ? 'نص' : FD[f.k]}</b>${f.k === 'txt' ? `<textarea id="dsT" rows="2" aria-label="النص">${esc(f.t)}</textarea>` : ''}<label>الحجم<input type="range" id="dsZ" min="1" max="${f.k === 'qr' ? 25 : 14}" step=".1" value="${f.z}"></label>${f.k === 'qr' ? '' : `<label>الخط<select id="dsN">${[['ruqaa', 'رقعة'], ['amiri', 'نسخ'], ['plex', 'حديث']].map(([k, l]) => `<option value="${k}"${f.f === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>`}<label>اللون<input type="color" id="dsC" value="${esc(f.c)}"></label><button type="button" class="btn ghost ct-bad" id="dsX">إزالة الحقل</button></div>` : '<p class="hint">اضغط على حقل فوق التصميم لتعديله، واسحبه إلى مكانه.</p>'}` : ''}`
+          : kind === 'cert' ? `<h4>التوقيعان والختم</h4>${[['a', 'رئيس مجلس الإدارة'], ['b', 'المدير التنفيذي']].map(([k, r]) => `<div class="ct-sel"><label>الاسم<input type="text" data-o="${k}_name" maxlength="60" value="${esc(O[k + '_name'] || '')}"${dis}></label><label>الصفة<input type="text" data-o="${k}_role" maxlength="60" placeholder="${r}" value="${esc(O[k + '_role'] || '')}"${dis}></label><button type="button" class="btn ghost" data-im="${k}"${dis}>${files[k] || O[k] ? 'تغيير صورة التوقيع' : 'رفع صورة التوقيع'}</button></div>`).join('')}<div class="ct-sel"><button type="button" class="btn ghost" data-im="stamp"${dis}>${files.stamp || O.stamp ? 'تغيير صورة الختم' : 'رفع صورة الختم'}</button><span class="hint">PNG بخلفية شفافة. تُحفظ الصور في مخزن خاص لا يُفتح برابط عام.</span></div>
+          <h4>النص</h4><label class="ct-main"><input type="checkbox" class="ct-sw" id="dsId" ${O.show_id !== false ? 'checked' : ''}${dis}><span><b>كتابة رقم الإثبات</b></span></label>${[['intro', 'السطر الأول'], ['program', 'سطر البرنامج'], ['terms', 'سطر الاستيفاء'], ['advice', 'الوصية (للطالب)'], ['advice_f', 'الوصية (للطالبة)']].map(([k, l]) => `<label>${l}<textarea rows="${k.startsWith('adv') ? 4 : 2}" data-tx="${k}"${dis}>${esc(tx[k] || TX[k])}</textarea></label>`).join('')}<p class="hint">تكتب المنصة القيم مكان ما بين الأقواس. ومن لم يجتز اختبارًا نهائيًا تسقط من شهادته عبارة «واجتياز الاختبار النهائي».</p>`
+          : `<h4>بيانات التواصل</h4><label>البريد<input type="email" dir="ltr" data-oc="email" maxlength="80" value="${esc(O.email || '')}"${dis}></label><label>الهاتف<input type="text" dir="ltr" data-oc="phone" maxlength="30" value="${esc(O.phone || '')}"${dis}></label><h4>النص</h4>${[['line', 'السطر الأول'], ['wish', 'التهنئة (للطالب)'], ['wish_f', 'التهنئة (للطالبة)'], ['hadith', 'الحديث']].map(([k, l]) => `<label>${l}<textarea rows="${k.startsWith('w') ? 4 : 2}" data-tx="${k}"${dis}>${esc(tx[k] || CX[k])}</textarea></label>`).join('')}<p class="hint">ولكل مناسبة نص خاص بها إن شئت، تكتبه في «معايير الخطط».</p>`}
+        ${dis ? '' : `<div class="ct-bar"><button type="button" class="btn" id="dsGo">حفظ التصميم</button>${plan && own() ? '<button type="button" class="btn ghost" id="dsDel">الرجوع إلى التصميم العام</button>' : ''}</div><span class="hint" id="dsD">${dirty ? 'تغييرات غير محفوظة' : ''}</span>`}`;
+      $('#dsH', el).textContent = 'الأسماء والأرقام هنا للعرض فقط.' + (T.mode === 'up' && T.img_url ? ' اسحب كل حقل إلى مكانه.' : '');
+      const fi = $('#dsF', side); let want = 'img';
+      $$('[name=dsM]', side).forEach(r => r.onchange = () => { T.mode = r.value; ch(); panel(); if (T.mode === 'def' || T.img_url) paint(); else { want = 'img'; $('#dsF', side).click(); } });
+      const u = $('#dsU', side); if (u) u.onclick = () => { want = 'img'; fi.click(); }; $$('[data-im]', side).forEach(b => b.onclick = () => { want = b.dataset.im; fi.click(); });
+      fi.onchange = async () => { const x = fi.files[0]; if (!x) return; try { if (want === 'img') { const r = await shrink(x, kind === 'cert' ? 3508 : 1920, 'image/jpeg'); if (r.blob.size > 5e6) throw new Error('الصورة كبيرة جدًا'); files.img = r.blob; T.img_url = URL.createObjectURL(r.blob); T.ratio = +r.ratio.toFixed(4); T.mode = 'up'; if (!T.fields.length) { T.fields = [fld('name', 50, 50, 5, '#0A3B2C', 'ruqaa')]; sel = 0; } } else { const r = await shrink(x, 1200, 'image/png'); files[want] = r.blob; urls[want] = URL.createObjectURL(r.blob); } ch(); panel(); paint(); } catch (e) { toast(e.message, true); } };
+      $$('[data-add]', side).forEach(b => b.onclick = () => { const k = b.dataset.add, i = used.indexOf(k); if (k !== 'txt' && i >= 0) { T.fields.splice(i, 1); sel = null; } else { T.fields.push(fld(k, 50, Math.max(10, 92 - (T.fields.length * 8) % 40), k === 'qr' ? 10 : k === 'name' ? 5 : 2.6, '#0F2F33', 'plex', k === 'txt' ? 'اكتب النص هنا' : null)); sel = T.fields.length - 1; } ch(); panel(); paint(); });
+      if (f) { const w = (id, p, n) => { const e = $(id, side); if (e) e.oninput = () => { f[p] = n ? +e.value : e.value; ch(); paint(); }; }; w('#dsT', 't'); w('#dsZ', 'z', 1); w('#dsN', 'f'); w('#dsC', 'c'); const x = $('#dsX', side); if (x) x.onclick = () => { T.fields.splice(sel, 1); sel = null; ch(); panel(); paint(); }; }
+      let tm; const later = () => { ch(); clearTimeout(tm); tm = setTimeout(paint, 250); };
+      $$('[data-o]', side).forEach(i => i.oninput = () => { O[i.dataset.o] = i.value.trim(); O._re = 1; later(); }); $$('[data-tx]', side).forEach(i => i.oninput = () => { const v = i.value.trim(); O.tx = { ...O.tx, [i.dataset.tx]: v === (kind === 'cert' ? TX : CX)[i.dataset.tx] ? '' : v }; later(); }); $$('[data-oc]', side).forEach(i => i.oninput = () => { O[i.dataset.oc] = i.value.trim(); later(); }); const si = $('#dsId', side); if (si) si.onchange = () => { O.show_id = si.checked; ch(); paint(); };
+      const del = $('#dsDel', side); if (del) del.onclick = async () => { const x = own(); try { must(await db().from('cert_templates').delete().eq('id', x.id)); all.splice(all.indexOf(x), 1); delete TPL[kind]; load(); panel(); paint(); toast('رجعت الخطة إلى التصميم العام'); } catch (e) { toast(e.message, true); } };
+      const go = $('#dsGo', side); if (go) go.onclick = async () => { if (T.mode === 'up' && !T.img_url) return toast('اختر صورة التصميم أولًا', true); go.disabled = true;
+        try { const id = () => crypto.randomUUID(); if (files.img) { const n = await put('certs', `${kind}-${id()}.jpg`, files.img); T.img_url = db().storage.from('certs').getPublicUrl(n).data.publicUrl; }
+          if (kind === 'cert' && (O._re || files.a || files.b || files.stamp)) { const im = {}; for (const k of ['a', 'b', 'stamp']) { if (files[k]) O[k] = await put('certs-private', `asset-${id()}.png`, files[k]); im[k] = O[k] ? await privImg(O[k]) : null; } O.strip = await put('certs-private', `strip-${id()}.png`, await blobOf(await drawStrip(O, im), 'image/png')); delete O._re; }
+          const row = { kind, plan_id: plan || null, mode: T.mode, img_url: T.img_url, ratio: T.ratio, fields: T.fields, opts: O, updated_at: new Date().toISOString() }, x = own(), r = must(await (x ? db().from('cert_templates').update(row).eq('id', x.id) : db().from('cert_templates').insert(row)).select().single()); if (x) all[all.indexOf(x)] = r; else all.push(r); delete TPL[kind]; load(); panel(); paint(); toast('حُفظ التصميم'); }
+        catch (e) { toast('لم يُحفظ: ' + e.message, true); go.disabled = false; } };
+    };
+    const pick = () => { $$('[data-k]', el).forEach(b => b.setAttribute('aria-pressed', b.dataset.k === kind)); load(); panel(); paint(); };
+    $$('[data-k]', el).forEach(b => b.onclick = () => { kind = b.dataset.k; pick(); }); $('#dsP', el).onchange = e => { plan = e.target.value; pick(); }; pick();
+  }
+
+  // ============ صفحة الطالب ============
+  async function mine(sid) { const [c, g] = await Promise.all([db().from('certificates').select('*').eq('student_id', sid).eq('status', 'valid').order('issued_at', { ascending: false }).then(must), db().from('congrats').select('*').eq('student_id', sid).eq('hidden', false).order('created_at', { ascending: false }).then(must)]); return { certs: c, congs: g }; }
+  const list = M => `${M.certs.map(c => `<div class="ct-it"><div><b>خاتم: ${esc(c.title)}</b><span class="hint">${hijTxt(c.done_on)}${c.data.grade ? ' · ' + esc(c.data.grade) : ''} · <span dir="ltr">${esc(c.no)}</span></span></div><button type="button" class="btn" data-cc="${c.id}">الشهادة</button></div>`).join('')}${M.congs.map(g => `<div class="ct-it"><div><b>${esc(congT(g))}</b><span class="hint">${esc(g.title)} · ${hijTxt(dayOf(g.created_at))}</span></div><button type="button" class="btn ghost" data-cg="${g.id}">التهنئة</button></div>`).join('')}`;
+  const wire = (el, M) => { $$('[data-cc]', el).forEach(b => b.onclick = () => openCert(M.certs.find(c => c.id === b.dataset.cc))); $$('[data-cg]', el).forEach(b => b.onclick = () => openCong(M.congs.find(c => c.id === b.dataset.cg))); };
+  // بطاقات الرئيسية: الخاتم، أو ما ينقصه للشهادة، ورابط الإنجازات. وتفتح التهنئة الجديدة مرة واحدة
+  async function home(el, s, asg) {
+    css(); try {
+      const [M, pr] = await Promise.all([mine(s.id), asg ? db().rpc('my_cert_progress').then(must) : null]); let h = '';
+      if (s.status === 'graduated' && M.certs[0]) { const c = M.certs[0], nx = must(await db().rpc('my_next_plan')); h = `<section class="card ct-win"><span class="pill info">خاتم</span><b>مبارك، ختمت ${esc(c.title.replace(/^حفظ /, ''))}</b><span class="hint">${hijTxt(c.done_on)}${c.data.grade ? ' · التقدير: ' + esc(c.data.grade) : ''}</span><div class="ct-doc" id="chDoc"></div><div class="ct-bar"><button type="button" class="btn" data-cc="${c.id}">عرض الشهادة وتحميلها</button>${M.congs[0] ? `<button type="button" class="btn ghost" data-cg="${M.congs[0].id}">بطاقة التهنئة</button>` : ''}</div>${nx ? `<p>الخطة التالية: <b>${esc(nx.name)}</b></p><a class="btn block" href="apply.html?plan=${nx.id}">التسجيل فيها</a>` : ''}</section>`; }
+      if (pr?.items) h += `<section class="card ct-prog"><div class="row"><b>الطريق إلى الشهادة</b><span class="hint">${pr.items.filter(i => i.ok).length} من ${pr.items.length}</span></div>${pr.items.map(i => `<div class="ct-st ${i.ok ? 'ok' : ''}"><i aria-hidden="true">${i.ok ? '✓' : ''}</i><span><b>${CN[i.k]}</b><span class="hint">${esc(itemTxt(i))}</span></span></div>`).join('')}${pr.ok ? `<p class="okbox">${pr.mode === 'auto' ? 'استوفيت المعايير، وتصدر شهادتك قريبًا.' : 'استوفيت المعايير، وشهادتك بانتظار اعتماد الإدارة.'}</p>` : ''}${pr.mode !== 'auto' && (pr.pct >= 80 || pr.ok) ? `<label>اسمك في الشهادة<input type="text" id="chN" maxlength="120" value="${esc(pr.name)}"><span class="hint">راجعه واكتبه كاملًا، ثم تعتمده الإدارة.</span></label><button type="button" class="btn ghost" id="chS">حفظ الاسم</button>` : ''}</section>`;
+      if (M.certs.length + M.congs.length && s.status !== 'graduated') h += `<a class="ct-link" href="#certs"><b>إنجازاتي</b><span>${[M.certs.length && 'الشهادات ' + M.certs.length, M.congs.length && 'التهاني ' + M.congs.length].filter(Boolean).join(' · ')}</span></a>`;
+      el.innerHTML = h; wire(el, M);
+      if ($('#chDoc', el)) { const c = M.certs[0], p = (await db().from('certificate_private').select('*').eq('certificate_id', c.id).maybeSingle()).data; draw('cert', certData(c, p), c.tpl, 1123).then(v => { v.setAttribute('role', 'img'); v.setAttribute('aria-label', 'شهادتك'); $('#chDoc', el)?.replaceChildren(v); }).catch(() => $('#chDoc', el)?.remove()); }
+      const sv = $('#chS', el); if (sv) sv.onclick = async () => { sv.disabled = true; const r = await db().rpc('my_cert_name', { p_name: $('#chN', el).value }); toast(r.error ? r.error.message : 'حُفظ الاسم', !!r.error); sv.disabled = false; };
+      const nw = M.congs.find(g => !g.seen_at); if (nw) { for (const g of M.congs.filter(g => !g.seen_at)) db().rpc('congrat_seen', { p_id: g.id }).then(() => {}); openCong(nw); }
+    } catch (e) { console.warn('cert', e); el.innerHTML = ''; }
+  }
+  async function page(el, s) { css(); const M = await mine(s.id); el.innerHTML = `<div class="h3row"><h3>إنجازاتي</h3><span></span></div>${M.certs.length + M.congs.length ? `<section class="card">${list(M)}</section>` : '<div class="empty">تظهر هنا شهاداتك وتهانيك حين تختم خطتك أو تبلغ مرحلة منها.</div>'}<a class="btn ghost block" href="#home">الرجوع إلى الرئيسية</a>`; wire(el, M); }
+  // ملف الطالب عند الإدارة، وبطاقة الخاتمين عند المعلم
+  async function fileBlock(el, sid) { css(); const M = await mine(sid); if (!(M.certs.length + M.congs.length)) return el.remove(); el.innerHTML = `<h3>الشهادات والتهاني</h3>${list(M)}`; wire(el, M); }
+  async function teacher(el) { css(); try { const L = must(await db().from('certificates').select('*').eq('status', 'valid').order('issued_at', { ascending: false })); if (!L.length) return el.remove(); el.innerHTML = `<section class="card"><div class="row"><b>طلابي الخاتمون</b><span class="hint">${L.length}</span></div>${list({ certs: L, congs: [] }).replaceAll('<b>خاتم: ', '<b>')}</section>`; $$('.ct-it', el).forEach((x, i) => $('b', x).textContent = `${L[i].name} · ${L[i].title}`); wire(el, { certs: L, congs: [] }); } catch (e) { el.remove(); } }
+
+  function css() {
+    if ($('#ctCss')) return; const s = document.createElement('style'); s.id = 'ctCss';
+    s.textContent = `.ct.stack{display:grid;gap:12px}.ct .seg{display:flex;flex-wrap:wrap;gap:6px}.ct .seg button{border:1px solid var(--line);background:#fff;border-radius:20px;padding:6px 16px;font:inherit;font-size:13px;font-weight:700;color:var(--muted);cursor:pointer}.ct .seg button[aria-pressed=true]{background:#0F2F33;color:#fff;border-color:#0F2F33}.ct h3,.ct-two h3{font-size:14.5px;margin:0 0 4px}.ct h4{font-size:12.5px;margin:12px 0 4px}.ct .hint{display:block;line-height:1.6}.ct label:not(.ct-main):not(.ct-opt),.ct-prog label,.ct-pick{display:grid;gap:3px;font-weight:700;font-size:12.5px}.ct .card{display:grid;gap:8px;align-content:start}
+.ct-two{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:12px;align-items:start}.ct-two.ds{grid-template-columns:minmax(0,1fr) 320px}.ct-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}.ct-tabs{margin:0 0 12px}.ct-pick{max-width:420px;margin-bottom:10px}
+.ct-r{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding:8px 2px;border-bottom:1px dashed var(--line)}.ct-r:last-child{border:0}.ct-r .ct-v{display:flex;gap:5px;align-items:center}.ct-r .ct-v input{width:70px}.ct-r .ct-v select{width:auto;max-width:190px}.ct-r.off .ct-v{opacity:.4}.ct-r.off b{color:var(--muted)}
+.ct-sw{appearance:none;-webkit-appearance:none;width:38px;height:22px;border-radius:20px;background:#B9C8C8;position:relative;margin:0;cursor:pointer;flex:none;border:0;padding:0}.ct-sw::after{content:"";position:absolute;top:3px;right:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:right .15s}.ct-sw:checked{background:var(--green)}.ct-sw:checked::after{right:19px}.ct-sw:focus-visible,.ds-f:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.ct-main,.ct-opt{display:flex;gap:10px;align-items:center;cursor:pointer}.ct-opt{border:1px solid var(--line);border-radius:10px;padding:7px 10px}.ct-opt:has(:checked){border-color:var(--teal);background:#EFF7F7}.ct-opt input{width:auto}.ct-sum{background:#F4F8F8;border-radius:8px;padding:9px 12px;line-height:1.9}.ct-bad{color:#A32D38}.ct-ok{color:#1F6A4A}
+.ct-gr{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:8px}.ct-gr>div{display:flex;gap:5px;align-items:center}.ct-gr input[type=number]{width:68px;flex:none}.ct-save{position:sticky;bottom:0;background:var(--bg,#E9EFEF);padding:10px 0;display:flex;gap:12px;align-items:center;flex-wrap:wrap;z-index:2}.ct-bar{display:flex;gap:8px;align-items:end;flex-wrap:wrap;margin-bottom:10px}.ct-bar input[type=search]{width:260px;max-width:100%}.ct-bar>select{width:auto}
+.ct-scroll{overflow-x:auto}.ct-scroll table{width:100%}.ct-scroll td{vertical-align:middle}.ct-act{white-space:nowrap}.ct-act .btn{margin-inline-start:4px}.ct-doc canvas{display:block;width:100%;height:auto;box-shadow:0 4px 18px rgba(15,47,51,.18);background:#fff}.ct-chips{display:flex;flex-wrap:wrap;gap:5px}.ct-chips button{border:1px solid var(--line);background:#fff;border-radius:16px;padding:3px 10px;font-size:12px;font-weight:700}.ct-chips [aria-pressed=true]{background:#E2F4EB;border-color:#9BD3B8;color:#1C6A47}
+.ct-sel{display:grid;gap:7px;background:#F4F8F8;border-radius:10px;padding:9px 11px}.ct-sel input[type=color]{width:56px;height:30px;padding:2px}.ds-w{position:relative}.ds-w.sq{max-width:440px;margin:auto}.ct-tall{max-width:270px;margin:auto}.ds-f{position:absolute;transform:translate(-50%,-50%);border:1px dashed rgba(42,140,140,.8);background:transparent;cursor:grab;touch-action:none;padding:0}.ds-f.sel{border:2px solid var(--red)}
+.ct-view{position:fixed;inset:0;z-index:60;background:rgba(8,26,28,.82);display:grid;place-items:center;padding:12px;overflow:auto}.ct-box{width:min(1100px,100%);display:grid;gap:12px}.ct-box.sq{width:min(440px,100%,46dvh)}.ct-view .hint{color:#fff;text-align:center}.ct-view .ct-doc canvas{max-height:none}.ct-acts{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}.ct-acts .btn.ghost{background:#fff}
+.ct-it{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-bottom:1px dashed var(--line)}.ct-it:last-child{border:0}.ct-it .hint{display:block}.ct-win,.ct-prog{margin-bottom:10px;gap:9px}.ct-win>.pill{align-self:start}.ct-win .ct-bar{margin:0}.ct-st{display:flex;gap:9px;align-items:center}.ct-st i{width:20px;height:20px;border-radius:50%;background:#C4D1D1;color:#fff;display:grid;place-items:center;font-style:normal;font-size:12px;font-weight:700;flex:none}.ct-st.ok i{background:var(--green)}.ct-st .hint{display:block}
+.ct-link{display:flex;justify-content:space-between;align-items:center;background:#fff;border:1px solid var(--line);border-radius:12px;padding:11px 13px;margin-bottom:10px;color:inherit;text-decoration:none}.ct-link span{color:var(--muted);font-size:12.5px;font-weight:700}
+@media(max-width:900px){.ct-two,.ct-two.ds{grid-template-columns:minmax(0,1fr)}}@media(max-width:560px){.ct-r{grid-template-columns:auto 1fr}.ct-r .ct-v{grid-column:2}.ct-r .ct-v:empty{display:none}}@media print{.ct-it .btn{display:none}}`;
+    document.head.append(s);
+  }
+  return { congForm, use: o => Object.assign(CTX, o), admin, planTab, home, page, fileBlock, teacher, draw, drawStrip, pdf, view, openCert, SAMPLE };
+})();

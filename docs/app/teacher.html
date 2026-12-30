@@ -21,10 +21,11 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261230f">
+<link rel="stylesheet" href="app.css?v=20261230g">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=20261230f"></script>
-<script src="forum.js?v=20261230f"></script>
+<script src="app.js?v=20261230g"></script>
+<script src="forum.js?v=20261230g"></script>
+<script src="cert.js?v=20261230g"></script>
 <style>
 .wa-ic{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:50%;background:#25D366;color:#fff;flex:none;text-decoration:none;box-shadow:0 1px 3px rgba(0,0,0,.15)}.wa-ic:hover{background:#1ebe5a}
 .wrap{max-width:1200px;margin:0 auto;padding:12px max(14px,env(safe-area-inset-left,0px)) calc(90px + env(safe-area-inset-bottom,0px))}
@@ -151,6 +152,7 @@ SECTIONS.reports = async el => {
       ${mini('متوسط درجات طلابي', sc.length ? fmtNum(sc.reduce((a, b) => a + b, 0) / sc.length, 2) : '—', 'violet')}
     </div></div>
     <div class="card c-red" style="margin-bottom:10px"><div class="head"><h3>متابعة طلابي</h3><span class="hint">مرتّبون بالأحوج للمتابعة. الحساب نفسه في لوحة المشرف وصفحة الطالب.</span></div><div id="myTbl" class="tbl-wrap" style="max-height:420px"><div class="loading">جارٍ الحساب…</div></div></div>
+    <div id="certT" style="margin-bottom:10px"></div>
     <div class="grid">
       <div class="card span6 c-teal"><div class="head"><h3>طلابي حسب الخطة</h3></div>${A.donut(planCount, 'طالب')}</div>
       <div class="card span6 c-blue"><div class="head"><h3>الجنسيات</h3></div>${A.donut(nat, 'طالب')}</div>
@@ -159,7 +161,7 @@ SECTIONS.reports = async el => {
       <div class="card span6 c-green"><div class="head"><h3>مقدار حفظ القرآن</h3></div>${A.donut(quran, 'طالب')}</div>
       <div class="card span6" id="hbCard"><div class="head"><h3>لوحة الشرف</h3></div><div id="hb"></div></div>
     </div>`;
-  honor($('#hb', el));
+  honor($('#hb', el)); window.Cert.teacher($('#certT', el));
   // متابعة طلابي: يوم الخطة والإنجاز والالتزام والضبط والتعثر والختم المتوقع
   const mx = act.length <= 15 ? (await Promise.all(act.map(x => db.rpc('plan_metrics', { p_plan: null, p_from: null, p_to: null, p_student: x.id })))).flatMap(r => r.data || [])
     : (await db.rpc('plan_metrics', { p_plan: null, p_from: null, p_to: null, p_student: null })).data;

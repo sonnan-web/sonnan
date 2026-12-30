@@ -11,6 +11,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="cert.js?v=20261230g"></script>
 <style>
 :root{color-scheme:only light}
 /* نفس لغة تصميم «لوحة تقارير التعليم عن بعد»: شريط علوي داكن بحد ذهبي، رؤوس أقسام داكنة بحد ملوّن، بطاقات بحد علوي ملوّن */
@@ -202,6 +203,7 @@ function taskName(c) { return c.task === 'custom' ? (c.task_label || 'مهمة �
 // ============ الدخول ============
 const QS = new URLSearchParams(location.search);
 const EMBED = QS.get('embed') === '1';
+let CERT_EDIT = true;
 if (EMBED) { document.getElementById('topbar').style.display = 'none'; document.body.style.background = 'transparent'; }
 function tellParent(type, extra) { if (EMBED && window.parent !== window) window.parent.postMessage(Object.assign({ source: 'plans', type }, extra || {}), location.origin); }
 async function boot() {
@@ -212,7 +214,7 @@ async function boot() {
   if (me.role === 'staff') { const { data: acc } = await db.rpc('my_access');
     if (!acc?.active || acc.perms?.plans !== 'edit') { $('#app').innerHTML = '<div class="empty">ليس لك صلاحية «تعديل» في «خطط البرامج». يضيفها المشرف لمجموعة صلاحياتك من «الحسابات والصلاحيات».</div>'; return; }
     // من نطاقه خطط محددة لا ينشئ خطة جديدة (لا تدخل في نطاقه)
-    S.noNew = !!acc.plan_ids; }
+    S.noNew = !!acc.plan_ids; CERT_EDIT = acc.perms?.certs === 'edit' || acc.perms?.plans === 'edit'; }
   S.user = me;
   $('#who').textContent = me.name;
   $('#logout').hidden = false;
@@ -298,7 +300,7 @@ function render() {
         <div class="row" style="gap:6px">${S.dirty ? '<span class="pill warn">تغييرات غير محفوظة</span>' : P.id ? '<span class="pill ok">محفوظة</span>' : ''}<button class="btn" type="button" id="savePlan">حفظ الخطة</button></div>
       </div>
       <div class="tabs" role="tablist">
-        ${[['rules', '١. القواعد'], ['columns', '٢. المهام والأعمدة'], ['days', '٣. أيام الخطة والإكسل'], ['exams', '٤. الاختبارات'], ['discipline', '٥. نظام الانضباط'], ['preview', '٦. المعاينة'], ['assign', '٧. الإسناد للطلاب']].map(t => `<button type="button" role="tab" data-tab="${t[0]}" aria-selected="${S.tab === t[0]}">${t[1]}</button>`).join('')}
+        ${[['rules', '١. القواعد'], ['columns', '٢. المهام والأعمدة'], ['days', '٣. أيام الخطة والإكسل'], ['exams', '٤. الاختبارات'], ['discipline', '٥. نظام الانضباط'], ['preview', '٦. المعاينة'], ['cert', '٧. الشهادة والتهنئة'], ['assign', '٨. الإسناد للطلاب']].map(t => `<button type="button" role="tab" data-tab="${t[0]}" aria-selected="${S.tab === t[0]}">${t[1]}</button>`).join('')}
       </div>
       <div id="tab"></div>
     </section></div>`;
@@ -308,8 +310,11 @@ function render() {
   $$('[data-open]').forEach(b => b.onclick = () => { if (S.dirty && !confirmLeave()) return; openPlan(b.dataset.open); });
   $$('[data-tab]').forEach(b => b.onclick = () => { S.tab = b.dataset.tab; render(); });
   $('#savePlan').onclick = savePlan;
-  ({ rules: tabRules, columns: tabColumns, days: tabDays, exams: tabExams, discipline: tabDiscipline, preview: tabPreview, assign: tabAssign })[S.tab]();
+  ({ rules: tabRules, columns: tabColumns, days: tabDays, exams: tabExams, discipline: tabDiscipline, preview: tabPreview, cert: tabCert, assign: tabAssign })[S.tab]();
 }
+// الشهادة والتهنئة: تُحفظ بزرها وحدها (في ملف cert.js)
+function tabCert() { const el = $('#tab'); if (!S.plan.id) { el.innerHTML = '<p class="muted">احفظ الخطة أولًا، ثم حدّد معايير شهادتها.</p>'; return; }
+  Cert.use({ db, toast }); return Cert.planTab(el, { plan: S.plan, plans: S.plans || [], canEdit: CERT_EDIT }).catch(e => { el.innerHTML = `<p class="muted">${esc(e.message)}</p>`; }); }
 let leaveWarned = false;
 function confirmLeave() { if (leaveWarned) { leaveWarned = false; return true; } leaveWarned = true; toast('لديك تغييرات غير محفوظة. اضغط مرة أخرى للمتابعة دون حفظ.', true); setTimeout(() => leaveWarned = false, 4000); return false; }
 function markDirty() { if (!S.dirty) { S.dirty = true; const h = $('.layout section .row .row'); if (h && !h.querySelector('.pill.warn')) h.insertAdjacentHTML('afterbegin', '<span class="pill warn">تغييرات غير محفوظة</span>'); } }
@@ -929,7 +934,7 @@ const stageBoundsP = st => { const num = v => v != null && v !== '' && !isNaN(+v
   const e = st.end_column_id && num(st.end_value) != null ? days.find(d => num(d.vals?.[st.end_column_id]) != null && num(d.vals[st.end_column_id]) >= +st.end_value) : null; if (!e) return {};
   if (!st.hold_enabled) return { end: e.day_number }; const sc = st.stop_column_id || st.end_column_id;
   const s = st.stop_value != null ? days.find(d => num(d.vals?.[sc]) != null && num(d.vals[sc]) >= +st.stop_value) : days.find(d => d.day_number > e.day_number && d.vals?.[sc] != null && d.vals[sc] !== '' && d.vals[sc] !== false);
-  return { end: e.day_number, stop: s?.day_number }; };
+  return { end: e.day_number, stop: s?.day_number ?? (st.stop_value == null ? days[days.length - 1].day_number + 1 : undefined) }; };
 async function tabExams() {
   const P = S.plan;
   if (!P.id) { $('#tab').innerHTML = '<div class="empty">احفظ الخطة أولًا، ثم أضف مراحلها واختباراتها.</div>'; return; }

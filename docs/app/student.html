@@ -21,10 +21,11 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261230f">
+<link rel="stylesheet" href="app.css?v=20261230g">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=20261230f"></script>
-<script src="forum.js?v=20261230f"></script>
+<script src="app.js?v=20261230g"></script>
+<script src="forum.js?v=20261230g"></script>
+<script src="cert.js?v=20261230g"></script>
 <style>
 /* تصميم الجوال أولًا: بطاقات مضغوطة، مهام اليوم في الأعلى، والتنقل أسفل الشاشة */
 body{font-size:14px;-webkit-tap-highlight-color:transparent}
@@ -361,7 +362,7 @@ SECTIONS.exam = async el => {
   const hold = A.holdOn(asg, TODAY), e = hold && EXM[hold.stage_id];
   if (!e || e.mode !== 'online') { location.hash = 'home'; return; }
   const mine = ATT.filter(a => a.exam_id === e.id), cur0 = mine.find(a => a.status === 'in_progress');
-  const resultHtml = (r, left) => `<div class="card" style="text-align:center;padding:20px">${left ? '<div class="error" style="text-align:start">خرجت من صفحة الاختبار، فسُلّم بما أجبت عنه.</div>' : ''}${r && r.status === 'graded' ? `<h2>${r.passed ? '🎉 مبارك! اجتزت الاختبار' : 'لم تجتز هذه المرة'}</h2><p style="font-size:28px;margin:10px 0"><b>${fmtNum(r.score, 1)}٪</b></p><p class="small">${r.passed ? 'استُؤنفت خطتك، وتظهر مهامك من جديد.' : 'راجع جيدًا، ويمكنك الإعادة حسب المحاولات المتاحة.'}</p>`
+  const resultHtml = (r, left) => `<div class="card" style="text-align:center;padding:20px">${left ? '<div class="error" style="text-align:start">خرجت من صفحة الاختبار، فسُلّم بما أجبت عنه.</div>' : ''}${r && r.status === 'graded' ? `<h2>${r.passed ? '🎉 مبارك! اجتزت الاختبار' : 'لم تجتز هذه المرة'}</h2><p style="font-size:28px;margin:10px 0"><b>${fmtNum(r.score, 1)}٪</b></p><p class="small">${r.passed ? (STG.length && e.stage_id === STG[STG.length - 1].id ? 'أتممت بذلك اختبارات خطتك.' : 'استُؤنفت خطتك، وتظهر مهامك من جديد.') : 'راجع جيدًا، ويمكنك الإعادة حسب المحاولات المتاحة.'}</p>`
       : r && r.status === 'submitted' ? '<h2>سُلّم الاختبار</h2><p class="small">في الاختبار أسئلة يصححها المعلم، ويصلك إشعار بالنتيجة.</p>' : '<h2>سُلّم الاختبار</h2>'}<a class="btn block" href="#home" style="margin-top:10px">العودة للرئيسية</a></div>`;
   if (!cur0) {
     el.innerHTML = '<div class="card"><p class="small">اقرأ التعليمات قبل البدء.</p><a class="btn ghost block" href="#home">رجوع</a></div>';
@@ -415,7 +416,8 @@ SECTIONS.exam = async el => {
   A.examMissClear($('#exf', el));
   const timer = paper.deadline ? setInterval(() => { const ms = new Date(paper.deadline) - Date.now(); if (!$('#tmr')) return clearInterval(timer); if (ms <= 0) { $('#tmr').textContent = 'انتهى الوقت'; return submit(true); } const m = Math.floor(ms / 60000), sec = Math.floor(ms / 1000) % 60, txt = `${m}:${String(sec).padStart(2, '0')}`; $('#tmr').textContent = txt; $('#tmr').classList.toggle('bad', ms < 5 * 60000); }, 1000) : null;
 };
-SECTIONS.home = el => dash(el, 'home');
+SECTIONS.home = async el => { await dash(el, 'home'); const h = $('#certH', el); if (h) window.Cert.home(h, stu, asg); };
+SECTIONS.certs = el => window.Cert.page(el, stu);
 SECTIONS.plan = el => dash(el, 'plan');
 // الرئيسية والخطة تشتركان في الحساب، وتعرض كلٌّ جزءها
 async function dash(el, view) {
@@ -452,7 +454,7 @@ async function dash(el, view) {
     <section class="hello"><div style="min-width:0">
         <div class="date">${A.dayName(TODAY)} · ${A.hijri(TODAY)}</div>
         <h2>السلام عليكم، ${esc(me.name.split(' ')[0])}</h2>
-        <div class="chipsm"><span title="الخطة">${ico('plan')}${esc(P?.name || 'لم تُسند خطة')}</span><span title="المعلم">${ico('teacher')}${esc(teacherName)}</span>${room ? `<span title="الفترة">${ico('room')}${esc(room.name)} · ${(room.start_time || '').slice(0, 5)}</span>` : ''}</div>
+        <div class="chipsm"><span title="الخطة">${ico('plan')}${esc(P?.name || (stu.status === 'graduated' ? 'خاتم' : 'لم تُسند خطة'))}</span><span title="المعلم">${ico('teacher')}${esc(teacherName)}</span>${room ? `<span title="الفترة">${ico('room')}${esc(room.name)} · ${(room.start_time || '').slice(0, 5)}</span>` : ''}</div>
       </div>
       <div class="ringw"><div class="ring" style="--p:${M.iltizam || 0}" aria-label="الالتزام اليومي"><div><span><b>${M.iltizam == null ? '—' : M.iltizam + '٪'}</b><br><small>الالتزام اليومي</small></span></div></div><small class="ringcap">أداء مهام كل يوم</small></div>
     </section>
@@ -465,7 +467,7 @@ async function dash(el, view) {
       <div class="st" style="--c:var(--red)" title="أيام لم تُسمِّع فيها شيئًا من واجبك الأساسي${M.sb?.window ? ' في ' + M.sb.window : ''}"><b>${M.sb?.inWin ?? 0}</b><span>${(sb => { const k = sb?.rules?.period; return k === 'program' ? 'أيام التعثر منذ بداية الخطة' : k === 'days' ? `أيام التعثر في المدة الحالية<br><small style="opacity:.8">${esc(sb.per.label)}</small>` : `أيام التعثر في ${esc(sb?.window || 'هذا الشهر')}`; })(M.sb)}</span></div>
     ` : ''}</div>
     ${A.enableBanner()}
-    ${sessionCard()}${finishCard()}
+    ${stu.status === 'graduated' ? '<div id="certH"></div>' + sessionCard() : sessionCard() + '<div id="certH"></div>'}${finishCard()}
     ${planLive ? `<a class="plancta" href="#plan"><div><b>${hold ? 'خطتك متوقفة حتى تختبر' : workToday ? 'مهام اليوم' : 'خطتك'}</b><span>${hold ? 'افتح الخطة لترى الاختبار' : workToday && onXL ? 'مستأذن اليوم عن التنفيذ' : workToday && execN && canExec ? `أنجزت ${doneN} من ${execN}` : `اليوم ${dayN} من ${nDays}`}</span></div><i>افتح الخطة ←</i></a>${nextRecCard()}` : ''}` : ''}${view === 'plan' ? `
     <div class="planhead"><div><b>${esc(P?.name || 'الخطة')}</b>${P?.book_name ? `<span>${esc(P.book_name)}</span>` : ''}</div>
       ${execN && canExec && !future && !(hold && isCur) && !(onXL && isCur) ? `<div class="pbar"><div class="row"><span>أنجزت ${doneN} من ${execN}</span><b>${Math.round(doneN / execN * 100)}٪</b></div><i><s style="width:${Math.round(doneN / execN * 100)}%"></s></i></div>` : ''}</div>
@@ -478,7 +480,7 @@ async function dash(el, view) {
     ${planLive && nDays ? `<div class="daynav"><button type="button" class="dbtn" data-dn="-1"${vN <= 1 ? ' disabled' : ''}>→ اليوم السابق</button><div class="dmid"><b>اليوم ${vN} من ${nDays}</b><span>${vDayDate ? A.dayName(vDayDate) + ' ' + A.greg(vDayDate) : ''}</span>${!isCur ? '<button type="button" class="dlink" data-dn="0">العودة لليوم</button>' : ''}</div><button type="button" class="dbtn" data-dn="1"${vN >= nDays ? ' disabled' : ''}>اليوم التالي ←</button></div>` : ''}
     ${future ? '<p class="hint" style="margin:0 4px 6px">للاطلاع فقط: لا يُعلَّم على يوم لم يأتِ بعد.</p>' : extra ? '<p class="hint" style="margin:0 4px 6px">ورد إضافي مفتوح لك اليوم: علّم على ما تنجزه منه.</p>' : JUMP.has(vN) && !doneN ? '<p class="hint" style="margin:0 4px 6px">سمّعت هذا اليوم عند معلمك، فلا يلزمك تنفيذه. ويمكنك تعليم ما نفّذته منه.</p>' : !isCur ? '<p class="hint" style="margin:0 4px 6px">يوم سابق: يمكنك تعليم ما أنجزته منه ولم تعلّمه.</p>' : ''}
     ${hold && isCur ? examCard(hold)
-      : !P ? '<div class="empty">لم تُسند لك خطة بعد. تواصل مع إدارة البرنامج.</div>'
+      : !P ? (stu.status === 'graduated' ? (view === 'home' ? '' : '<div class="empty">ختمت خطتك، ولا مهام عليك الآن.</div>') : '<div class="empty">لم تُسند لك خطة بعد. تواصل مع إدارة البرنامج.</div>')
       : !planLive ? '<div class="empty">خطتك لم تُفعَّل بعد.</div>'
       : !workToday && isCur ? '<div class="empty">اليوم ليس من أيام الخطة. استرح وراجع ما سبق.</div>'
       : isCur && onXL ? xlCard()
