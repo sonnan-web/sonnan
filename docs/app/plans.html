@@ -174,6 +174,11 @@ function progressBy(T) {
   if (T.executor === 'both') return !rec ? 'student' : ex === 'counts' ? 'both' : 'teacher';
   return 'either';
 }
+// سؤال الأوراد: يظهر مع «مستقلان»، وفي الخطط التي بلا تسميع
+function wirdBox() { const P = S.plan; return `<div><b class="small">كم وردًا ينفّذ الطالب في اليوم الواحد؟</b> <span class="hint">الورد = مهام يوم واحد من الخطة.</span>
+      <div class="choices" style="margin-top:6px">${[['one', 'ورد واحد', 'يُفتح الورد التالي في يوم الخطة القادم.'], ['catchup', 'تعويض المتأخر فقط', 'المتأخر ينفّذ أكثر من ورد حتى يصل إلى يومه المفترض، ولا يسبقه.'], ['open', 'أكثر من ورد لكل طالب', 'يستطيع أن يسبق خطته حتى الحد الذي تكتبه.']].map(([k, l, h]) => `<label><input type="radio" name="wMode" value="${k}"${(P.wird_mode || 'one') === k ? ' checked' : ''}>${l} <span class="hint">${h}</span></label>`).join('')}</div></div>
+      ${(P.wird_mode || 'one') !== 'one' ? `<label class="f" for="wMax" style="max-width:260px;margin-top:8px">كم وردًا في اليوم؟ <span class="hint">من 2 إلى 10، ومعها ورد اليوم نفسه</span><input id="wMax" type="number" min="2" max="10" step="1" value="${P.wird_max ?? 2}"></label>` : ''}
+      <p class="hint">الورد الإضافي لا يمحو تعثر يوم مضى، ولا يعفي من يوم قادم، ولا يتجاوز نهاية مرحلة لم يُختبر فيها.</p>`; }
 const EXEC = { student: 'للطالب', teacher: 'للمعلم', both: 'للمعلم والطالب', none: 'لا أحد (للحساب فقط)' };
 const EXEC_OLD = { info: 'للطالب (عرض فقط)' };
 const todayMakkah = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Riyadh' }).format(new Date());
@@ -186,7 +191,7 @@ function blankPlan() {
     id: null, name: '', description: '', book_name: '', audio_url: '', book_url: '', whatsapp_url: '', extra_links: [], status: 'draft',
     workdays: [0, 1, 2, 3, 4], recitation_mode: 'days', recitation_days: [0, 2],
     student_execution: 'counts', execution_weight: null, recitation_weight: null,
-    catchup_from: todayMakkah(), wird_mode: 'one', wird_max: 2,
+    wird_mode: 'one', wird_max: 2,
     score_rules: { max: 10, deductions: [{ key: 'full', label: 'خطأ كامل', value: 1 }, { key: 'half', label: 'نصف خطأ', value: 0.5 }, { key: 'quarter', label: 'ربع خطأ', value: 0.25 }] },
     discipline_rules: { period: 'month' }
   };
@@ -374,20 +379,13 @@ function tabRules() {
     ${(rec && ex) ? `<fieldset class="c-green"><legend>تقدّم يوم الطالب</legend>
       <div><b class="small">يتقدّم يوم الطالب بـ…</b>
       <div class="choices" style="margin-top:6px">${[['auto', 'تلقائي (مؤشر واحد)', 'يوم واحد للطالب والمعلم معًا، ويتقدّم حسب من ينفّذ المهمة الأساسية.'], ['separate', 'مستقلان', 'الطالب يمشي في خطته بتعليمه وحده، والمعلم يمشي في التسميع برصده وحده. مثال: نفّذ الطالب الأحد والاثنين والثلاثاء، ففي تسميع الثلاثاء يُطلب منه واجب الأحد.']].map(([k, l, h]) => `<label><input type="radio" name="ptrMode" value="${k}"${(P.pointer_mode || 'auto') === k ? ' checked' : ''}>${l} <span class="hint">${h}</span></label>`).join('')}</div></div>
+      ${P.pointer_mode === 'separate' ? `<div style="margin-top:8px">${wirdBox()}</div>` : ''}
       ${P.pointer_mode === 'separate' ? `<div style="margin-top:8px"><b class="small">يُحسب الإنجاز والختم وتوقف المرحلة والاختبار على…</b>
       <div class="choices" style="margin-top:6px">${[['recitation', 'التسميع عند المعلم', 'ما سمّعه الطالب فعلًا.'], ['execution', 'التنفيذ عند الطالب', 'ما علّم عليه الطالب أنه نفّذه.']].map(([k, l, h]) => `<label><input type="radio" name="measBy" value="${k}"${(P.measure_by || 'recitation') === k ? ' checked' : ''}>${l} <span class="hint">${h}</span></label>`).join('')}</div>
-      <p class="hint">التعثر والانضباط والسجلات لا تتغير: تُحسب من رصد كل يوم كما هي.</p></div>
-      <div style="margin-top:8px"><b class="small">إذا سمّع الطالب أبعد مما نفّذه في صفحته…</b>
-      <div class="choices" style="margin-top:6px">${[['1', 'يلحق يومه بتسميعه', 'ينتقل يومه إلى ما بعد آخر ما سمّعه، ولا يُكتب أنه نفّذ ما تجاوزه. مثال: سمّع إلى 312 وصفحته عند 300، فيبدأ واجبه من 313.'], ['', 'يبقى على ما نفّذه', 'لا يتقدم إلا بتعليمه، ولو سبقه تسميعه.']].map(([k, l, h]) => `<label><input type="radio" name="catchUp" value="${k}"${!!P.catchup_from === !!k ? ' checked' : ''}>${l} <span class="hint">${h}</span></label>`).join('')}</div>
-      ${P.catchup_from ? `<p class="hint">يعمل من ${esc(P.catchup_from)}، ولا يغيّر سجلات الأيام التي قبله.</p>` : ''}</div>` : ''}
+      <p class="hint">التعثر والانضباط والسجلات لا تتغير: تُحسب من رصد كل يوم كما هي.</p></div>` : ''}
     </fieldset>` : ''}
 
-    ${ex && (!rec || P.pointer_mode === 'separate') ? `<fieldset class="c-blue"><legend>أوراد الطالب في اليوم</legend>
-      <div><b class="small">كم وردًا ينفّذ الطالب في اليوم الواحد؟</b> <span class="hint">الورد = مهام يوم واحد من الخطة.</span>
-      <div class="choices" style="margin-top:6px">${[['one', 'ورد واحد', 'يُفتح الورد التالي في يوم الخطة القادم.'], ['catchup', 'تعويض المتأخر فقط', 'المتأخر ينفّذ أكثر من ورد حتى يصل إلى يومه المفترض، ولا يسبقه.'], ['open', 'أكثر من ورد لكل طالب', 'يستطيع أن يسبق خطته حتى الحد الذي تكتبه.']].map(([k, l, h]) => `<label><input type="radio" name="wMode" value="${k}"${(P.wird_mode || 'one') === k ? ' checked' : ''}>${l} <span class="hint">${h}</span></label>`).join('')}</div></div>
-      ${(P.wird_mode || 'one') !== 'one' ? `<label class="f" for="wMax" style="max-width:260px;margin-top:8px">أكثر عدد في اليوم <span class="hint">من 2 إلى 10، ومعه ورد اليوم نفسه</span><input id="wMax" type="number" min="2" max="10" step="1" value="${P.wird_max ?? 2}"></label>` : ''}
-      <p class="hint">الورد الإضافي لا يمحو تعثر يوم مضى، ولا يعفي من يوم قادم، ولا يتجاوز نهاية مرحلة لم يُختبر فيها.</p>
-    </fieldset>` : ''}
+    ${ex && !rec ? `<fieldset class="c-green"><legend>تقدّم يوم الطالب</legend>${wirdBox()}</fieldset>` : ''}
 
     ${rec ? `<fieldset class="c-violet"><legend>درجة التسميع</legend>
       <p class="hint">الدرجة = الدرجة الكاملة − (عدد كل نوع خطأ × قيمة خصمه). يرى المعلم هذه الأنواع في نموذج الرصد ويضغط + لكل خطأ.</p>
@@ -449,7 +447,6 @@ function tabRules() {
   $$('[name=recMode]').forEach(r => r.onchange = () => { P.recitation_mode = r.value; if (r.value === 'none') P.recitation_weight = null; markDirty(); tabRules(); });
   $$('[name=sIn]').forEach(r => r.onchange = () => { P.student_input = r.value; markDirty(); });
   $$('[name=ptrMode]').forEach(r => r.onchange = () => { P.pointer_mode = r.value; markDirty(); tabRules(); });
-  $$('[name=catchUp]').forEach(r => r.onchange = () => { if (P._cf === undefined) P._cf = P.catchup_from || null; P.catchup_from = r.value ? (P._cf || todayMakkah()) : null; markDirty(); tabRules(); });
   $$('[name=wMode]').forEach(r => r.onchange = () => { P.wird_mode = r.value; P.wird_max ??= 2; markDirty(); tabRules(); });
   $('#wMax') && ($('#wMax').onchange = e => { P.wird_max = Math.min(10, Math.max(2, Math.round(+e.target.value) || 2)); e.target.value = P.wird_max; markDirty(); });
   $$('[name=measBy]').forEach(r => r.onchange = () => { P.measure_by = r.value; markDirty(); });
@@ -1135,7 +1132,7 @@ async function savePlan() {
     const row = { name: P.name.trim(), description: P.description || null, logo_url: P.logo_url || null, book_name: P.book_name || null, audio_url: P.audio_url || null, book_url: P.book_url || null, whatsapp_url: P.whatsapp_url || null, extra_links: (P.extra_links || []).filter(l => (l.url || '').trim()).map(l => ({ label: (l.label || '').trim() || 'رابط', url: l.url.trim() })), status: P.status,
       workdays: P.workdays, recitation_mode: P.recitation_mode, progress_by: progressBy(), recitation_days: P.recitation_days, student_execution: P.student_execution, student_input: P.student_input || 'check',
       pointer_mode: P.recitation_mode !== 'none' && P.student_execution !== 'none' ? (P.pointer_mode || 'auto') : 'auto', measure_by: P.measure_by || 'recitation',
-      catchup_from: P.catchup_from || null, wird_mode: P.wird_mode || 'one', wird_max: P.wird_max || 2,
+      wird_mode: P.recitation_mode === 'none' || P.pointer_mode === 'separate' ? P.wird_mode || 'one' : 'one', wird_max: P.wird_max || 2,
       execution_weight: P.execution_weight, recitation_weight: P.recitation_weight, score_rules: P.score_rules, discipline_rules: P.discipline_rules };
     let planId = P.id;
     if (planId) { const r = await db.from('program_plans').update(row).eq('id', planId); if (r.error) throw r.error; }
