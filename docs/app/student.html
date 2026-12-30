@@ -162,6 +162,9 @@ const today = dayN ? (DUE ? { ...days[dayN], vals: { ...days[dayN].vals, [DUE.mc
 const SEP = planLive && A.sepMode(P) && P.recitation_mode !== 'none';
 const TDAY = SEP ? A.planDayFor(asg, P, nDays, TODAY, true, 't') : null;
 const TDUE = TDAY ? A.dueRange(asg, { ...P, cols, days }, TDAY, TODAY, true, 't') : null;
+// اللحاق بالتسميع: أيام تجاوزها لأنه سمّعها، وهل انتقل بها اليوم
+const JUMP = planLive ? A.jumpedDays(asg) : new Set();
+const JUMPED_NOW = planLive && (t => t.length > 1 && t[t.length - 1].day_n > t[t.length - 2].day_n + t[t.length - 2].adv)((asg.tl || []).filter(r => r.dt <= TODAY));
 function nextRecCard() {
   if (!SEP || !TDAY || !days[TDAY]) return '';
   const mt = A.groupTasks(cols, () => true).find(t => t.cols.some(c => c.is_progress && !c.detail_of));
@@ -417,7 +420,10 @@ SECTIONS.plan = el => dash(el, 'plan');
 // الرئيسية والخطة تشتركان في الحساب، وتعرض كلٌّ جزءها
 async function dash(el, view) {
   let progress = new Set(), pvals = {};
-  const vN = planLive && VDAY ? VDAY : dayN, isCur = vN === dayN, vDay = isCur ? today : days[vN], future = vN > dayN;
+  // الأوراد الإضافية: حسب إعداد الخطة، والخادم يحدد آخر يوم يحق له تنفيذه اليوم
+  const WX = view === 'plan' && planLive && P.student_execution !== 'none' && (P.wird_mode || 'one') !== 'one' ? (await db.rpc('exec_wird_info')).data || null : null;
+  const vN = planLive && VDAY ? VDAY : dayN, isCur = vN === dayN, vDay = isCur ? today : days[vN], extra = vN > dayN && !!WX && vN <= Math.min(WX.limit, WX.next), future = vN > dayN && !extra;
+  const nextOpen = WX && WX.next > dayN && WX.next <= WX.limit ? WX.next : null;
   // تاريخ اليوم المعروض: اليوم، أو من مسار الطالب للأيام السابقة، أو بعدّ أيام الخطة للقادمة
   const vDayDate = !planLive ? null : isCur ? TODAY : vN < dayN ? ((asg.tl || []).find(r => r.day_n === vN && r.kind === 'work') || {}).dt || null : (() => { let d = TODAY, n = vN - dayN, g = 0; while (n > 0 && g++ < 400) { d = A.addDays(d, 1); if (wd.includes(new Date(d + 'T12:00:00Z').getUTCDay())) n--; } return d; })();
   if (planLive && vDay) { const { data } = await db.from('plan_progress').select('column_id, vals').eq('student_id', stu.id).eq('plan_day_id', vDay.id); (data || []).forEach(x => { progress.add(x.column_id); if (x.vals) pvals[x.column_id] = x.vals; }); }
@@ -463,11 +469,14 @@ async function dash(el, view) {
     ${planLive ? `<a class="plancta" href="#plan"><div><b>${hold ? 'خطتك متوقفة حتى تختبر' : workToday ? 'مهام اليوم' : 'خطتك'}</b><span>${hold ? 'افتح الخطة لترى الاختبار' : workToday && onXL ? 'مستأذن اليوم عن التنفيذ' : workToday && execN && canExec ? `أنجزت ${doneN} من ${execN}` : `اليوم ${dayN} من ${nDays}`}</span></div><i>افتح الخطة ←</i></a>${nextRecCard()}` : ''}` : ''}${view === 'plan' ? `
     <div class="planhead"><div><b>${esc(P?.name || 'الخطة')}</b>${P?.book_name ? `<span>${esc(P.book_name)}</span>` : ''}</div>
       ${execN && canExec && !future && !(hold && isCur) && !(onXL && isCur) ? `<div class="pbar"><div class="row"><span>أنجزت ${doneN} من ${execN}</span><b>${Math.round(doneN / execN * 100)}٪</b></div><i><s style="width:${Math.round(doneN / execN * 100)}%"></s></i></div>` : ''}</div>
-    <div class="h3row"><h3>${isCur ? 'مهام اليوم' : future ? 'مهام يوم قادم' : 'مهام يوم سابق'}</h3><span></span></div>
+    <div class="h3row"><h3>${isCur ? 'مهام اليوم' : extra ? 'ورد إضافي اليوم' : future ? 'مهام يوم قادم' : 'مهام يوم سابق'}</h3><span></span></div>
     ${view !== 'home' ? nextRecCard() : ''}
-    ${isCur && execN && canExec && doneN === execN && workToday && !hold && !onXL ? `<div class="notice green" style="margin-bottom:6px"><span>أنجزت مهام اليوم ${dayN}، وينتقل لك اليوم ${Math.min(dayN + 1, nDays)} في يوم الخطة القادم.</span></div>` : ''}
+    ${isCur && JUMPED_NOW ? `<div class="notice blue" style="margin-bottom:6px"><span>انتقلت إلى اليوم ${dayN} لأنك سمّعت ما قبله عند معلمك، فلا يلزمك تنفيذه.</span></div>` : ''}
+    ${(isCur || extra) && execN && canExec && doneN === execN && workToday && !hold && !onXL ? (nextOpen && nextOpen !== vN
+      ? `<div class="notice green" style="margin-bottom:6px"><span>أنجزت مهام اليوم ${vN}. ${WX.mode === 'catchup' ? 'وعليك ورد متأخر تستطيع تعويضه اليوم.' : 'وتستطيع تنفيذ ورد إضافي اليوم.'}</span></div><button type="button" class="btn block" id="wxGo" style="margin-bottom:8px">نفّذ ورد اليوم ${nextOpen} الآن</button>`
+      : `<div class="notice green" style="margin-bottom:6px"><span>أنجزت مهام اليوم ${vN}، وينتقل لك اليوم ${Math.min(Math.max(vN + 1, WX?.next || 0), nDays)} في يوم الخطة القادم.</span></div>`) : ''}
     ${planLive && nDays ? `<div class="daynav"><button type="button" class="dbtn" data-dn="-1"${vN <= 1 ? ' disabled' : ''}>→ اليوم السابق</button><div class="dmid"><b>اليوم ${vN} من ${nDays}</b><span>${vDayDate ? A.dayName(vDayDate) + ' ' + A.greg(vDayDate) : ''}</span>${!isCur ? '<button type="button" class="dlink" data-dn="0">العودة لليوم</button>' : ''}</div><button type="button" class="dbtn" data-dn="1"${vN >= nDays ? ' disabled' : ''}>اليوم التالي ←</button></div>` : ''}
-    ${future ? '<p class="hint" style="margin:0 4px 6px">للاطلاع فقط: لا يُعلَّم على يوم لم يأتِ بعد.</p>' : !isCur ? '<p class="hint" style="margin:0 4px 6px">يوم سابق: يمكنك تعليم ما أنجزته منه ولم تعلّمه.</p>' : ''}
+    ${future ? '<p class="hint" style="margin:0 4px 6px">للاطلاع فقط: لا يُعلَّم على يوم لم يأتِ بعد.</p>' : extra ? '<p class="hint" style="margin:0 4px 6px">ورد إضافي مفتوح لك اليوم: علّم على ما تنجزه منه.</p>' : JUMP.has(vN) && !doneN ? '<p class="hint" style="margin:0 4px 6px">سمّعت هذا اليوم عند معلمك، فلا يلزمك تنفيذه. ويمكنك تعليم ما نفّذته منه.</p>' : !isCur ? '<p class="hint" style="margin:0 4px 6px">يوم سابق: يمكنك تعليم ما أنجزته منه ولم تعلّمه.</p>' : ''}
     ${hold && isCur ? examCard(hold)
       : !P ? '<div class="empty">لم تُسند لك خطة بعد. تواصل مع إدارة البرنامج.</div>'
       : !planLive ? '<div class="empty">خطتك لم تُفعَّل بعد.</div>'
@@ -492,6 +501,7 @@ async function dash(el, view) {
       ${isCur && A.isRecitationDay(P, TODAY) ? `<div class="notice gold">اليوم يوم تسميع${room ? ' في ' + esc(room.name) + ' الساعة ' + (room.start_time || '').slice(0, 5) + ' بتوقيت مكة' : ''}.</div>` : ''}`}
     ${hold ? '' : stageMeter()}${examResults()}${(() => { const L = `      
       ${P?.audio_url ? `<a href="${esc(P.audio_url)}" target="_blank" rel="noopener">${ico('mic')}السماع</a>` : ''}${P?.book_url ? `<a href="${esc(P.book_url)}" target="_blank" rel="noopener">${ico('book')}الكتاب</a>` : ''}${P?.whatsapp_url ? `<a href="${esc(P.whatsapp_url)}" target="_blank" rel="noopener">${ico('users')}مجموعة البرنامج</a>` : ''}${(P?.extra_links || []).filter(l => /^https?:\/\//i.test(l.url || '')).map(l => `<a href="${esc(l.url)}" target="_blank" rel="noopener">${ico('book')}${esc(l.label || 'رابط')}</a>`).join('')}`; return L.trim() ? `<div class="h3row"><h3>روابط</h3></div><div class="links">${L}</div>` : ''; })()}` : ''}`;
+  $('#wxGo', el)?.addEventListener('click', () => { VDAY = nextOpen; route(true); });
   $$('[data-dn]', el).forEach(b => b.onclick = () => { const d = +b.dataset.dn; VDAY = d === 0 ? null : Math.min(nDays, Math.max(1, vN + d)); if (VDAY === dayN) VDAY = null; route(true); });
   $$('[data-cnt]', el).forEach(b => b.onclick = () => { const i = b.parentElement.querySelector('input'); i.value = Math.max(0, (+i.value || 0) + +b.dataset.d); });
   // علامة الإنجاز: تُوضع ولا تُلغى

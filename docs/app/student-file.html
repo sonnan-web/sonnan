@@ -127,8 +127,8 @@ if (P && P.student_execution !== 'none') {
   const dm = Object.fromEntries(days.map(d => [d.day_number, d])); const done = new Set(prog2.map(p => p.plan_day_id + '|' + p.column_id));
   const curDay = A.planDayFor(cur, P, days.length, A.addDays(TODAY, -1));
   const tasks = A.groupTasks(cols, c => c.executor === 'student' || c.executor === 'both');
-  let e = 0, d = 0;
-  for (let k = cur.start_day; k <= curDay; k++) { const day = dm[k]; if (!day) continue; tasks.forEach(t => { if (A.fmtTaskVal(t, day.vals) == null) return; e++; if (t.cols.some(c => done.has(day.id + '|' + c.id))) d++; }); }
+  let e = 0, d = 0; const jump = A.jumpedDays(cur);
+  for (let k = cur.start_day; k <= curDay; k++) { const day = dm[k]; if (!day || (jump.has(k) && !tasks.some(t => t.cols.some(c => done.has(day.id + '|' + c.id))))) continue; tasks.forEach(t => { if (A.fmtTaskVal(t, day.vals) == null) return; e++; if (t.cols.some(c => done.has(day.id + '|' + c.id))) d++; }); }
   execPct = e ? Math.round(d / e * 100) : null;
 }
 let evalScore = null;

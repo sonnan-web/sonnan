@@ -871,9 +871,9 @@ function execOf(s) {
   const days = D.planDays[P.id] || {}, n = Object.keys(days).length;
   const cur = A.planDayFor(s.assign, P, n, A.addDays(TODAY, -1));
   const tasks = A.execTasks({ ...P, cols: D.planCols[P.id] || [] });
-  const prog = D.progByStu[s.id] || new Set();
+  const prog = D.progByStu[s.id] || new Set(), jump = A.jumpedDays(s.assign);
   let sum = 0, n2 = 0;
-  for (let k = s.assign.start_day; k <= cur; k++) { const day = days[k]; if (!day) continue; const done = new Set(tasks.flatMap(t => t.cols).filter(c => prog.has(day.id + '|' + c.id)).map(c => c.id)); const r = A.dayExec(tasks, day.vals, done); if (!r) continue; sum += r.ratio; n2++; }
+  for (let k = s.assign.start_day; k <= cur; k++) { const day = days[k]; if (!day) continue; const done = new Set(tasks.flatMap(t => t.cols).filter(c => prog.has(day.id + '|' + c.id)).map(c => c.id)); if (!done.size && jump.has(k)) continue; const r = A.dayExec(tasks, day.vals, done); if (!r) continue; sum += r.ratio; n2++; }
   return n2 ? Math.round(sum / n2 * 100) : null;
 }
 // التقييم المركب حسب أوزان الخطة
@@ -2561,7 +2561,7 @@ SECTIONS.plans = async el => {
       <div class="dc-b">
         <div class="pc-nums">${[[r.students, 'طالب'], [r.days, 'يوم'], [r.cols, 'عمود'], [r.stages, 'مرحلة']].map(([v, l]) => `<div><b>${fmtNum(v)}</b><span>${l}</span></div>`).join('')}</div>
         <div class="dtrack"><div class="dt-h"><b>الدراسة والتسميع</b></div>
-          ${rule('أيام الدراسة', (p.workdays || []).map(i => A.DAYS[i]).join('، ') || '—')}${rule('التسميع', rec)}${rule('تنفيذ الطالب', exe)}</div>
+          ${rule('أيام الدراسة', (p.workdays || []).map(i => A.DAYS[i]).join('، ') || '—')}${rule('التسميع', rec)}${rule('تنفيذ الطالب', exe)}${p.student_execution !== 'none' && (p.recitation_mode === 'none' || A.sepMode(p)) ? rule('أوراد الطالب في اليوم', { catchup: `تعويض المتأخر، حتى ${p.wird_max}`, open: `حتى ${p.wird_max}` }[p.wird_mode] || 'ورد واحد') : ''}${A.sepMode(p) && p.recitation_mode !== 'none' && p.student_execution !== 'none' ? rule('لحاق الطالب بالتسميع', p.catchup_from ? 'مفعّل' : 'متوقف') : ''}</div>
         <div class="dtrack"><div class="dt-h"><b>الاختبارات</b>${r.stages ? `<span>${r.ready} من ${r.stages} جاهزة</span>` : ''}</div>
           ${r.stages ? `${rule('نماذج بأسئلة', r.ready === r.stages ? `<span class="pill ok">كلها جاهزة</span>` : `<span class="pill warn">${r.stages - r.ready} بلا أسئلة</span>`)}${pass.length ? rule('نسبة النجاح', pass.map(x => x + '٪').join('، ')) : ''}${tries.length ? rule('المحاولات', tries.join('، ')) : ''}` : '<span class="small muted">لا مراحل في هذه الخطة</span>'}</div>
         <div class="dtrack"><div class="dt-h"><b>نظام الانضباط</b><span>مدة العدّ: ${esc(A.periodName(R))}</span></div>
