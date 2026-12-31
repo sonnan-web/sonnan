@@ -21,9 +21,9 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261231c">
+<link rel="stylesheet" href="app.css?v=20261231d">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=20261231c"></script>
+<script src="app.js?v=20261231d"></script>
 <style>
 .pwbox{position:relative;display:block}.pwbox input{padding-left:44px}
 .pweye{position:absolute;left:6px;top:50%;transform:translateY(-50%);width:34px;height:34px;border:0;background:transparent;color:#5b6b6d;cursor:pointer;display:grid;place-items:center;border-radius:8px}
@@ -41,7 +41,7 @@ body{min-height:100vh;display:flex;flex-direction:column;background:linear-gradi
 </style>
 </head>
 <body>
-<script src="splash.js?v=20261231c" data-login></script>
+<script src="splash.js?v=20261231d" data-login></script>
 <div class="wrap"><div class="box">
   <div class="logo"><span class="m">سنن</span><h1 data-brand="platform">منصة سنن للتعليم عن بعد</h1><p data-brand="org">جمعية سنن التعليمية</p></div>
   <form class="card" id="f" novalidate>

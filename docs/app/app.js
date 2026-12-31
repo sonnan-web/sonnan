@@ -983,7 +983,7 @@
 
 
   // ===== الملف الشخصي مع الصورة (للمعلم والطالب) =====
-  const GENDERS = ['ذكر', 'أنثى'], ID_TYPES = ['هوية وطنية', 'إقامة', 'جواز سفر', 'أخرى'];
+  const GENDERS = ['ذكر', 'أنثى'], ID_TYPES = ['هوية وطنية', 'إقامة', 'جواز سفر', 'زيارة', 'بطاقة شخصية', 'أخرى'];
   async function resizeImage(file, max = 320) {
     const url = URL.createObjectURL(file);
     try {
