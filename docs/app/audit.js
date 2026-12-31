@@ -11,7 +11,7 @@ const TBL = {
   plan_admission: 'إعداد التسجيل', program_sections: 'قسم برامج', landing_page: 'الصفحة التعريفية', site_brand: 'هوية المنصة', program_plans: 'خطة', plan_columns: 'مهمة في خطة',
   plan_days: 'يوم في خطة', plan_stages: 'مرحلة خطة', holidays: 'إجازة عامة', exams: 'نموذج اختبار', exam_questions: 'سؤال اختبار',
   exam_attempts: 'محاولة اختبار', teachers: 'معلم', audio_rooms: 'فترة/غرفة صوتية', room_assignments: 'إسناد فترة', room_requests: 'طلب فترة',
-  room_reminder_settings: 'تذكير الفترات', notification_templates: 'قالب إشعار', access_roles: 'مجموعة صلاحيات', staff_access: 'صلاحية عضو إدارة',
+  room_reminder_settings: 'تذكير الفترات', usage_settings: 'إعدادات حساب الدقائق', notification_templates: 'قالب إشعار', access_roles: 'مجموعة صلاحيات', staff_access: 'صلاحية عضو إدارة',
   plan_cert: 'معايير شهادة', certificates: 'شهادة', cert_templates: 'تصميم شهادة أو تهنئة'
 };
 const VERB = { insert: 'أضاف', update: 'عدّل', delete: 'حذف' };

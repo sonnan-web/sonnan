@@ -1008,7 +1008,7 @@
           <b>${esc(me.name)}</b><span class="hint">${me.role === 'teacher' ? 'معلم' : 'طالب'}</span>
           ${noAv ? '' : `<label class="btn ghost sm" for="avFile" style="cursor:pointer">${p.avatar_url ? 'تغيير الصورة' : 'إضافة صورة'}</label><input id="avFile" type="file" accept="image/*" hidden>
           ${p.avatar_url ? '<button class="btn danger sm" id="avDel" type="button">حذف الصورة</button>' : ''}`}
-          <p class="hint" style="margin:0">تسجّل المنصة يوم دخولك ونوع جهازك ومنطقتك الزمنية، وهل ثبّتّ التطبيق وفعّلت الإشعارات، لمتابعة البرنامج فقط.</p>
+          <p class="hint" style="margin:0">تسجّل المنصة يوم دخولك ومدة استعمالك ونوع جهازك ومنطقتك الزمنية، وهل ثبّتّ التطبيق وفعّلت الإشعارات، لمتابعة البرنامج فقط.</p>
         </div>
         <div class="card span8"><div class="head"><h3>بياناتي</h3><span class="hint">تستطيع تعديلها متى شئت</span></div>
           <div class="g2">
@@ -1030,6 +1030,7 @@
           <li>إذن الإشعارات: <b>${{ granted: 'مسموح', denied: 'مرفوض', default: 'لم يُحدَّد', 'needs-install': 'يحتاج تثبيت التطبيق', unsupported: 'غير مدعوم' }[pushState()] || pushState()}</b></li>
           <li>الوضع الليلي في الجوال: <b>${darkPref() ? 'مفعّل' : 'غير مفعّل'}</b></li><li>نسخة المنصة: <b dir="ltr">${APP_VER || '-'}</b></li></ul></div>
       </div>`;
+    if (me.role === 'teacher') myUsageCard(el).catch(() => {});
     const v = id => $('#' + id, el)?.value.trim() || null;
     $('#pfSave', el).onclick = async () => {
       const b = $('#pfSave', el); b.disabled = true;
@@ -1496,7 +1497,54 @@
     try { let tz = ''; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) {}
       await db.rpc('log_visit', { p_standalone: isStandalone(), p_push: pushState(), p_platform: devicePlatform(), p_tz: tz }); logDiag(null); } catch (e) {}
   }
-  function startTracking() { trackVisit(); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') trackVisit(); }); }
+  function startTracking() { trackVisit(); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') trackVisit(); }); countUsage(); }
+  // دقائق الاستعمال: تُحسب ما دامت الصفحة ظاهرة ولم تمضِ مدة الخمول بلا حركة، وتُرسل مجمّعة كل 3 دقائق وعند مغادرة الصفحة
+  const USE_KEY = 'sonnan-use', USE_IDLE = 'sonnan-use-idle';
+  let useOn = false;
+  function countUsage() {
+    if (useOn) return; useOn = true;
+    const day = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Riyadh' }).format(new Date());
+    const get = k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, put = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} };
+    let uid = null, idle = Math.max(1, +get(USE_IDLE) || 5), secs = 0, of = day(), last = Date.now(), moved = Date.now(), sent = Date.now(), busy = false, stop = false, timer = null;
+    // بقية لم تُرسل من صفحة سابقة لصاحب الحساب نفسه
+    const take = () => { let o = null; try { o = JSON.parse(get(USE_KEY) || 'null'); } catch (e) {} if (!o || o.u !== uid) return; put(USE_KEY, null); if (o.d === of) secs += o.s; else if (o.s >= 20) db.rpc('log_active', { p_secs: Math.round(o.s), p_day: o.d }).then(() => {}, () => {}); };
+    const save = () => { if (uid && secs >= 1) { take(); put(USE_KEY, JSON.stringify({ u: uid, d: of, s: Math.round(secs) })); secs = 0; } };
+    async function send() {
+      if (busy || stop || !uid || secs < 20) return;
+      const n = Math.min(900, Math.round(secs)), d = of; secs -= n; busy = true; sent = Date.now();
+      try { const { data, error } = await db.rpc('log_active', { p_secs: n, p_day: d }); if (error) throw error;
+        if (data && data.on === false) { stop = true; clearInterval(timer); } else if (data?.idle) { idle = data.idle; put(USE_IDLE, idle); } }
+      catch (e) { if (d === of) secs += n; }
+      busy = false;
+    }
+    function tick() {
+      const now = Date.now(), gap = (now - last) / 1000; last = now;
+      if (stop || document.visibilityState !== 'visible') return;
+      const d = day(); if (d !== of) { send(); of = d; secs = 0; }
+      if (now - moved < idle * 60e3) secs += Math.min(gap, 20);  // فجوة أطول = الجهاز كان نائمًا
+      if (now - sent > 180e3) send();
+    }
+    ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart', 'input'].forEach(t => addEventListener(t, () => { moved = Date.now(); }, { passive: true, capture: true }));
+    addEventListener('scroll', () => { moved = Date.now(); }, { passive: true, capture: true });
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') { last = moved = Date.now(); take(); return; }
+      const now = Date.now(); if (!stop && now - moved < idle * 60e3) secs += Math.min((now - last) / 1000, 20); last = now;
+      if (secs >= 60) send().then(save); else save();
+    });
+    addEventListener('pagehide', save);
+    db.auth.getSession().then(({ data }) => { uid = data?.session?.user?.id || null; if (!uid) return; take(); timer = setInterval(tick, 15e3); }).catch(() => {});
+  }
+  // «دقائقي» للمعلم في ملفه الشخصي، إن سمحت الإدارة من «نشاط المستخدمين»
+  const durTxt = s => { if (s == null) return '—'; const m = Math.round(s / 60); return s > 0 && m < 1 ? 'أقل من دقيقة' : m < 60 ? m + ' د' : Math.floor(m / 60) + ' س' + (m % 60 ? ' ' + m % 60 + ' د' : ''); };
+  async function myUsageCard(el) {
+    const to = todayMakkah(), from = addDays(to, -6), { data: u } = await db.rpc('my_usage', { p_from: from, p_to: to });
+    if (!u || !$('.grid', el)) return;
+    const S = Object.fromEntries(u.days.map(d => [d.day, d.secs])), R = {};
+    u.spans.forEach(x => { const o = R[x.day] ||= { s: null, n: 0 }; if (x.secs != null) o.s = (o.s || 0) + x.secs; o.n += x.students; });
+    const c = document.createElement('div'); c.className = 'card span12 c-teal';
+    c.innerHTML = `<div class="head"><h3>دقائقي على المنصة</h3><span class="hint">آخر 7 أيام، ويراها المعلم نفسه والإدارة</span></div><div class="tbl-wrap"><table><thead><tr><th>اليوم</th><th>على المنصة</th><th>مدة الرصد</th><th>الطلاب</th></tr></thead><tbody>${Array.from({ length: 7 }, (_, i) => addDays(to, -i)).map(d => `<tr><td>${esc(dayName(d))} ${greg(d)}</td><td>${d in S ? durTxt(S[d]) : 'لم تدخل'}</td><td>${durTxt(R[d]?.s)}</td><td>${R[d]?.n || '—'}</td></tr>`).join('')}</tbody></table></div><p class="hint" style="margin:8px 0 0">مدة الرصد من أول رصد إلى آخر رصد داخل وقت الفترة، وهي تقريبية.</p>`;
+    $('.grid', el).append(c);
+  }
 
   // ===== التحديث التلقائي =====
   // عند الرجوع للتطبيق: إن نُشرت نسخة أحدث، أو طال الغياب (staleMin دقيقة) فالبيانات قديمة، تُعاد الصفحة بهدوء.
@@ -1617,7 +1665,7 @@
     return { text: 'البريد الإلكتروني أو كلمة المرور غير صحيحة. راجعهما، وإن نسيت كلمة المرور فتواصل مع الإدارة لتعيين كلمة جديدة.' };
   }
 
-  window.App = { loginWhy, SUPABASE_URL, SUPABASE_KEY, setBrand, paintBrand, brandUrl: () => brandUrl, setBrandNames, brandNames: () => ({ ...brandNames }), exportXlsx, recordWidget, loadPlansFull, setupPWA, installSheet, pushSheet, enableFlow, enableBanner, enablePush, pushState, isIOS, isAndroid, isMobile, isStandalone, donut, tally, PALETTE, topIcons, refreshBell, openInbox, profileSection, ICON, db, $, $$, esc, norm, fmtNum, todayMakkah, nowMakkahHM, meetHref, dowMakkah, addDays, daysBetween, hijri, greg, dayName, DAYS, workdaysBetween,
+  window.App = { durTxt, loginWhy, SUPABASE_URL, SUPABASE_KEY, setBrand, paintBrand, brandUrl: () => brandUrl, setBrandNames, brandNames: () => ({ ...brandNames }), exportXlsx, recordWidget, loadPlansFull, setupPWA, installSheet, pushSheet, enableFlow, enableBanner, enablePush, pushState, isIOS, isAndroid, isMobile, isStandalone, donut, tally, PALETTE, topIcons, refreshBell, openInbox, profileSection, ICON, db, $, $$, esc, norm, fmtNum, todayMakkah, nowMakkahHM, meetHref, dowMakkah, addDays, daysBetween, hijri, greg, dayName, DAYS, workdaysBetween,
     STATUS, statusPill, recStatus, STU_STATUS, toast, setReadOnly, staffGate, cleanEmail, fetchAll, requireRole, guardSession, sessionExpired, passMe, homeOf, logout, dataTable, resetTables, keepPlace, fullscreenBtn, drawer, closeDrawer, copyText, waBox, confirmBox, examIntro, examGuard, rpcBeacon, logView, examBar, examSubmitCheck, examMissClear, pwaSheet: sheet, closePwaSheet: closeSheet,
     linkify, markStepper, wireSteppers, unionCount, planDayFor, loadTimeline, timelineRows, tlAt, tView, sepMode, jumpedDays, dueOn, achTotal, measureSide, dueRange, capDue, holdOn, stageBounds, stageStatus, stagePanelHtml, daysAr, duePhrase, levelColor, levelPill, preTaskFor, preRange, preNote, oralExam, formName, studentPanel, finishDate, finishText, stumbleInfo, discRules, periodFor, periodName, ladder, ladderExample, discStatus, leaveInfo, ordinal, ACT_MSG_VARS, ACT_MSG_DEFAULT, fillActMsg, trackVisit, startTracking, autoFresh, zoneCountry, devicePlatform, BASIS, isRecitationDay, TASKS, taskName, unitOf, mainTask, groupTasks, fmtTaskVal, taskAmount, taskDetails, normWeights, taskWeight, gradeWeight, isViewOnly, gradedTasks, commitParties, commitTasks, dayDegrees, execTasks, dayExec, sessionScore, svg };
 })();

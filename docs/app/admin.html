@@ -21,19 +21,19 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261230k">
+<link rel="stylesheet" href="app.css?v=20261231a">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="app.js?v=20261230k"></script>
-<link rel="stylesheet" href="intro.css?v=20261230k">
-<script src="intro.js?v=20261230k"></script>
-<script src="sections.js?v=20261230k"></script>
-<script src="admissions.js?v=20261230k"></script>
-<script src="repprint.js?v=20261230k"></script>
-<script src="forum.js?v=20261230k"></script>
-<script src="cert.js?v=20261230k"></script>
-<script src="accounts.js?v=20261230k"></script>
-<script src="audit.js?v=20261230k"></script>
+<script src="app.js?v=20261231a"></script>
+<link rel="stylesheet" href="intro.css?v=20261231a">
+<script src="intro.js?v=20261231a"></script>
+<script src="sections.js?v=20261231a"></script>
+<script src="admissions.js?v=20261231a"></script>
+<script src="repprint.js?v=20261231a"></script>
+<script src="forum.js?v=20261231a"></script>
+<script src="cert.js?v=20261231a"></script>
+<script src="accounts.js?v=20261231a"></script>
+<script src="audit.js?v=20261231a"></script>
 <style>
 .plan-frame{width:100%;min-height:80vh;border:0;border-radius:12px;background:transparent}
 .cols-chart{display:flex;gap:3px;height:150px;align-items:stretch;overflow-x:auto;padding-bottom:2px}
@@ -59,7 +59,7 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
 </style>
 </head>
 <body>
-<script src="splash.js?v=20261230k"></script>
+<script src="splash.js?v=20261231a"></script>
 <header class="topbar">
   <div class="brand"><button class="pillbtn menu-btn" type="button" id="menuBtn" aria-label="القائمة">☰</button><span class="mark">سنن</span><h1>لوحة المشرف<span class="sep">|</span><span class="prog" id="secTitle">الرئيسية</span></h1></div>
   <div class="tools"><span id="today"></span><span id="who"></span><div class="icons" id="icons"></div></div>
@@ -1400,7 +1400,7 @@ SECTIONS.exams = el => {
   EX.tab = 'stages';
   if (EX.edit) { const sid = EX.edit, tab = EX.editTab || 'settings'; EX.edit = null;
     el.innerHTML = `${secHead('محرر الاختبار', 'الإعدادات والأسئلة والاستيراد من الإكسل والمعاينة', 'amber', `<button class="btn ghost sm" id="back">‹ كل الاختبارات</button>`)}
-      <iframe class="plan-frame" id="ef" src="exam.html?v=20261230k&embed=1&${String(sid).startsWith('adm:') ? (sid === 'adm:new' ? 'admission=1' : 'exam=' + encodeURIComponent(sid.slice(4))) : 'stage=' + encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
+      <iframe class="plan-frame" id="ef" src="exam.html?v=20261231a&embed=1&${String(sid).startsWith('adm:') ? (sid === 'adm:new' ? 'admission=1' : 'exam=' + encodeURIComponent(sid.slice(4))) : 'stage=' + encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#ef'), fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
     f.onload = () => { fit(); try { new ResizeObserver(fit).observe(f.contentDocument.body); } catch (e) {} };
@@ -2539,7 +2539,7 @@ SECTIONS.plans = async el => {
   const edit = SECTIONS.plans.edit, tab = SECTIONS.plans.tab; SECTIONS.plans.edit = null; SECTIONS.plans.tab = null;
   if (edit) {
     el.innerHTML = `${secHead(edit === 'new' ? 'خطة جديدة' : tab === 'assign' ? 'إضافة طلاب للخطة' : 'تعديل الخطة', 'التعديلات لا تؤثر على ما رُصد سابقًا', 'gold', `<button class="btn ghost sm" id="back">رجوع لقائمة الخطط</button>`)}
-      <iframe class="plan-frame" id="pf" src="plans.html?v=20261230k&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
+      <iframe class="plan-frame" id="pf" src="plans.html?v=20261231a&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#pf');
     const fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
@@ -3895,9 +3895,79 @@ async function drawStudentCal(box, s, P, month) {
 
 // ============ الملف الشخصي ============
 // ============ نشاط المستخدمين: من دخل ومتى، ومن ثبّت التطبيق وفعّل الإشعارات ============
-const ACT = { tab: 'students', kf: '', sel: new Set() };
+const ACT = { tab: 'students', kf: '', sel: new Set(), view: 'in', per: 'week', from: '', to: '' };
+const actViews = () => `<div class="seg"><button type="button" data-av="in" aria-pressed="${ACT.view === 'in'}">الدخول والأجهزة</button><button type="button" data-av="min" aria-pressed="${ACT.view === 'min'}">الدقائق</button></div>`;
+const actWire = el => { $$('[data-av]', el).forEach(b => b.onclick = () => { ACT.view = b.dataset.av; route(); }); $$('[data-at]', el).forEach(b => b.onclick = () => { ACT.tab = b.dataset.at; ACT.kf = ''; ACT.sel.clear(); route(); }); };
+// ===== الدقائق: وقت الاستعمال + مدة الرصد للمعلمين =====
+async function actMinutes(el) {
+  const isT = ACT.tab === 'teachers', dur = A.durTxt;
+  if (ACT.per !== 'custom') { ACT.to = TODAY; ACT.from = ACT.per === 'day' ? TODAY : ACT.per === 'week' ? A.addDays(TODAY, -A.dowMakkah()) : TODAY.slice(0, 8) + '01'; }
+  if (ACT.to > TODAY) ACT.to = TODAY; if (ACT.from > ACT.to) ACT.from = ACT.to;
+  const { from, to } = ACT;
+  const [vis, spans, S] = await Promise.all([
+    fetchAll(() => db.from('app_visits').select('user_id, day, active_secs').gte('day', from).lte('day', to).order('id')),
+    isT ? fetchAll(() => db.rpc('teacher_rec_spans', { p_from: from, p_to: to }).order('rec_date').order('teacher_id').order('room_id')) : [],
+    db.from('usage_settings').select('*').eq('id', 1).single().then(r => { if (r.error) throw r.error; return r.data; })]);
+  const on = isT ? S.teachers : S.students, since = isT ? S.teachers_since : S.students_since;
+  const byU = {}, byT = {}; vis.forEach(v => (byU[v.user_id] ||= []).push(v)); spans.forEach(x => (byT[x.teacher_id] ||= []).push(x));
+  const isBulk = x => S.bulk_on && x.secs != null && x.inside >= S.bulk_students && x.secs < S.bulk_min * 60;
+  const add = (a, f) => a.reduce((n, x) => n + (f(x) || 0), 0);
+  const base = isT ? D.teachers.filter(t => !t.is_archived && t.user_id) : D.students.filter(s => s.user_id && s.status !== 'archived');
+  const rows = base.map(x => { const vs = byU[x.user_id] || [], cs = vs.filter(v => v.active_secs != null), sp = isT ? byT[x.id] || [] : [], ins = sp.filter(y => y.secs != null), secs = cs.length ? add(cs, v => v.active_secs) : null;
+    return { x, name: x.name, plan: x.plan || '—', teacher: x.teacher, room: x.room, vs, sp, secs, days: vs.length, avg: cs.length ? Math.round(secs / cs.length) : null, rec: ins.length ? add(ins, y => y.secs) : null, studs: add(sp, y => y.students), out: add(sp, y => y.outside), bulk: sp.filter(isBulk).length }; });
+  const act = rows.filter(r => r.secs != null), none = rows.filter(r => !r.days).length, mx = Math.max(1, ...rows.map(r => r.secs || 0)), mr = Math.max(1, ...rows.map(r => r.rec || 0));
+  const list = []; for (let d = from; d <= to && list.length < 400; d = A.addDays(d, 1)) list.push(d);
+  const ids = new Set(rows.map(r => r.x.user_id)), pd = {}; vis.forEach(v => { if (ids.has(v.user_id)) pd[v.day] = (pd[v.day] || 0) + (v.active_secs || 0); });
+  const md = Math.max(1, ...list.map(d => pd[d] || 0)), few = list.length <= 7, chart = list.slice(-62);
+  const bar = (v, m, c) => `<span style="display:inline-flex;align-items:center;gap:8px"><b style="min-width:62px">${dur(v)}</b><i style="display:inline-block;height:8px;border-radius:4px;background:var(--${c});width:${Math.round((v || 0) / m * 70)}px"></i></span>`;
+  const who = isT ? 'المعلم' : 'الطالب', editable = !IS_STAFF || ACC.perms?.activity === 'edit';
+  el.innerHTML = `${secHead('نشاط المستخدمين', 'كم يستعمل كل شخص المنصة', 'teal', `${editable ? '<button class="btn ghost sm" id="amSet">إعدادات الحساب</button>' : ''}<button class="btn ghost sm" id="amExp">تصدير الجدول</button>`)}
+    <div class="card" style="--a:var(--teal);margin-bottom:10px"><div class="tbl-tools" style="margin:0">${actViews()}
+      <div class="seg"><button type="button" data-at="students" aria-pressed="${!isT}">الطلاب</button><button type="button" data-at="teachers" aria-pressed="${isT}">المعلمون</button></div>
+      <div class="seg">${[['day', 'اليوم'], ['week', 'هذا الأسبوع'], ['month', 'هذا الشهر']].map(([k, l]) => `<button type="button" data-ap="${k}" aria-pressed="${ACT.per === k}">${l}</button>`).join('')}</div>
+      <label class="small">من <input type="date" id="amF" value="${from}" max="${TODAY}" style="width:auto"></label><label class="small">إلى <input type="date" id="amT" value="${to}" max="${TODAY}" style="width:auto"></label></div></div>
+    ${!on ? `<div class="notice" style="margin-bottom:10px">حساب دقائق ${isT ? 'المعلمين' : 'الطلاب'} متوقف الآن. تستطيع تشغيله من «إعدادات الحساب».</div>` : since && from < since ? `<div class="notice blue" style="margin-bottom:10px">بدأ حساب الوقت على المنصة يوم ${A.dayName(since)} ${A.greg(since)}، فلا دقائق قبله.${isT ? ' أما مدة الرصد فتظهر للأيام السابقة أيضًا.' : ''}</div>` : ''}
+    <div class="card" style="--a:var(--teal);margin-bottom:10px"><div class="minis">${mini('مجموع الوقت على المنصة', dur(act.length ? add(act, r => r.secs) : null), 'teal', isT ? 'لكل المعلمين' : 'لكل الطلاب')}${mini('متوسط ' + who + ' في اليوم', dur(act.length ? add(act, r => r.avg) / act.length : null), 'blue', 'في الأيام التي دخل فيها')}${isT ? mini('مجموع مدة الرصد', dur(add(rows, r => r.rec)), 'gold', 'داخل أوقات الفترات') : ''}${mini('لم يدخلوا', fmtNum(none), 'red', 'من ' + fmtNum(rows.length))}</div></div>
+    <div class="grid">
+      ${list.length > 1 ? `<div class="card span12 c-teal"><div class="head"><h3>الوقت على المنصة كل يوم</h3><span class="hint">${chart.length < list.length ? 'آخر 62 يومًا من الفترة' : isT ? 'مجموع المعلمين' : 'مجموع الطلاب'}</span></div><div style="display:flex;align-items:flex-end;gap:${few ? 8 : 3}px;height:150px;padding-top:16px">${chart.map(d => { const n = pd[d] || 0; return `<div title="${esc(A.dayName(d) + ' ' + A.greg(d) + ': ' + dur(n))}" style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;min-width:0">${few ? `<small style="font-size:10.5px;color:var(--muted);white-space:nowrap">${n ? dur(n) : ''}</small>` : ''}<div style="width:100%;max-width:60px;height:${n / md * 100}%;min-height:${n ? 3 : 1}px;background:${d === TODAY ? 'var(--gold)' : 'var(--teal)'};border-radius:3px 3px 0 0;opacity:${n ? 1 : .25}"></div>${few ? `<small style="font-size:10.5px;color:var(--muted)">${esc(A.dayName(d))}</small>` : ''}</div>`; }).join('')}</div>${few ? '' : `<div class="small muted" style="display:flex;justify-content:space-between;margin-top:4px"><span>${A.greg(chart[0])}</span><span>${A.greg(to)}</span></div>`}</div>` : ''}
+      <div class="card span12 c-teal"><div class="head"><h3>${isT ? 'المعلمون' : 'الطلاب'}</h3><span class="hint">اضغط على الاسم لترى أيامه</span></div><div id="amTbl"></div>
+        <p class="hint" style="margin:10px 0 0"><b>على المنصة:</b> الوقت الذي كانت فيه الصفحة ظاهرة أمامه وهو يستعملها. وعلامة «—» تعني أنه دخل ولم يُحسب وقته. ${isT ? `<b>مدة الرصد:</b> من أول رصد إلى آخر رصد داخل وقت كل فترة (من قبلها بربع ساعة إلى بعدها بنصف ساعة)، ثم تُجمع الفترات. وهي تقريبية، لأن التسميع يجري في الغرفة الصوتية.` : 'ولا يدخل فيه وقت التسميع، لأنه في الغرفة الصوتية.'}</p></div>
+    </div>`;
+  actWire(el);
+  $$('[data-ap]', el).forEach(b => b.onclick = () => { ACT.per = b.dataset.ap; route(); });
+  $('#amF').onchange = e => { if (!e.target.value) return; ACT.per = 'custom'; ACT.from = e.target.value; if (ACT.to < ACT.from) ACT.to = ACT.from; route(); };
+  $('#amT').onchange = e => { if (!e.target.value) return; ACT.per = 'custom'; ACT.to = e.target.value; if (ACT.from > ACT.to) ACT.from = ACT.to; route(); };
+  const bulkPill = r => r.bulk ? ` <span class="pill warn" title="${S.bulk_students} طلاب فأكثر في أقل من ${S.bulk_min} دقائق">رصد دفعة واحدة${r.bulk > 1 ? ' · ' + r.bulk : ''}</span>` : '';
+  const tm = t => new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Riyadh', hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(t)).replace(/\s?am/i, ' ص').replace(/\s?pm/i, ' م');
+  const tbl = dataTable($('#amTbl'), { rows, sortKey: isT && !act.length ? 'rec' : 'secs', dir: -1, pageSize: 200, cols: [
+    { key: 'name', label: 'الاسم', html: r => `<b>${esc(r.name)}</b>` },
+    ...(isT ? [] : [{ key: 'plan', label: 'الخطة', filter: true }, { key: 'teacher', label: 'المعلم', filter: true }, { key: 'room', label: 'الفترة', filter: true }]),
+    { key: 'secs', label: 'على المنصة', num: true, html: r => !r.days ? '<span class="pill bad">لم يدخل</span>' : r.secs == null ? '—' : bar(r.secs, mx, 'teal') },
+    ...(isT ? [{ key: 'rec', label: 'مدة الرصد', num: true, html: r => (r.rec == null ? '—' : !r.rec ? '<span class="muted">رصد مفرد</span>' : bar(r.rec, mr, 'gold')) + bulkPill(r) }, { key: 'studs', label: 'رصود الطلاب', num: true, html: r => r.studs || '—' }] : []),
+    { key: 'avg', label: 'المتوسط في اليوم', num: true, html: r => dur(r.avg) },
+    { key: 'days', label: 'أيام الدخول', num: true }],
+    onRow: r => {
+      const V = Object.fromEntries(r.vs.map(v => [v.day, v.active_secs])), days = [...new Set([...r.vs.map(v => v.day), ...r.sp.map(x => x.rec_date)])].sort().reverse();
+      drawer(r.name, `<div class="stack"><div class="minis">${mini('على المنصة', dur(r.secs), 'teal', 'في الفترة المختارة')}${isT ? mini('مدة الرصد', dur(r.rec), 'gold', 'داخل أوقات الفترات') : ''}${mini('أيام الدخول', fmtNum(r.days), 'blue', 'من ' + fmtNum(list.length))}</div>
+        ${days.length ? days.map(d => { const sp = r.sp.filter(x => x.rec_date === d); return `<div class="card" style="--a:var(--teal)"><div class="head"><h3>${esc(A.dayName(d))} ${A.greg(d)}</h3><span>${d in V ? 'على المنصة: <b>' + dur(V[d]) + '</b>' : '<span class="muted">لم يُسجَّل دخول</span>'}</span></div>${sp.map(x => { const rm = D.rooms.find(q => q.id === x.room_id); return `<div class="small" style="line-height:1.9"><b>الفترة ${esc(rmTime(rm))}</b> · ${x.secs == null ? 'لا رصد داخل وقتها' : !x.secs ? `رصد واحد ${tm(x.first_at)}` : `أول رصد ${tm(x.first_at)}، وآخر رصد ${tm(x.last_at)} · المدة <b>${dur(x.secs)}</b>`} · الطلاب: ${x.students}${x.outside ? ` · <span class="muted">خارج وقت الفترة: ${x.outside}</span>` : ''}${isBulk(x) ? ' <span class="pill warn">رصد دفعة واحدة</span>' : ''}</div>`; }).join('') || (isT ? '<div class="small muted">لا رصد في هذا اليوم</div>' : '')}</div>`; }).join('') : '<p class="muted small">لا دخول في هذه الفترة</p>'}</div>`); } });
+  $('#amExp').onclick = () => { const mn = s => s == null ? '' : Math.round(s / 60); A.exportXlsx(`دقائق ${isT ? 'المعلمين' : 'الطلاب'} - ${from}${from === to ? '' : ' - ' + to}`, 'الدقائق', [['الاسم', r => r.name], ...(isT ? [] : [['الخطة', r => r.plan], ['المعلم', r => r.teacher], ['الفترة', r => r.room]]), ['الدقائق على المنصة', r => r.days ? mn(r.secs) : 'لم يدخل'],
+    ...(isT ? [['مدة الرصد بالدقائق', r => mn(r.rec)], ['رصود الطلاب', r => r.studs], ['خارج وقت الفترة', r => r.out], ...(S.bulk_on ? [['مرات الرصد دفعة واحدة', r => r.bulk]] : [])] : []), ['المتوسط في اليوم بالدقائق', r => mn(r.avg)], ['أيام الدخول', r => r.days]], tbl.getRows()); };
+  $('#amSet') && ($('#amSet').onclick = () => { const ck = (id, l, h, v) => `<label class="small" style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" id="${id}"${v ? ' checked' : ''} style="margin-top:4px"><span><b>${l}</b><br><span class="hint">${h}</span></span></label>`, nm = (id, v, a, b) => `<input type="number" id="${id}" value="${v}" min="${a}" max="${b}" style="width:70px;display:inline-block">`;
+    drawer('إعدادات حساب الدقائق', `<div class="stack">${ck('usT', 'حساب دقائق المعلمين', S.teachers_since ? 'بدأ يوم ' + A.greg(S.teachers_since) : '', S.teachers)}${ck('usS', 'حساب دقائق الطلاب', S.students_since ? 'بدأ يوم ' + A.greg(S.students_since) : '', S.students)}
+      <div class="small"><b>يتوقف العدّ بعد</b> ${nm('usI', S.idle_min, 1, 30)} دقائق بلا حركة، والصفحة مفتوحة</div>
+      ${ck('usV', 'يرى كل معلم دقائقه في «ملفي الشخصي»', 'إن لم تفعّله فلا يراها إلا أنت ومن تعطيه صلاحية «نشاط المستخدمين»', S.teacher_sees)}
+      ${ck('usB', 'إظهار علامة «رصد دفعة واحدة»', 'للانتباه فقط: قد يكون المعلم سمّع لطلابه ثم رصد لهم في آخر الجلسة', S.bulk_on)}
+      <div class="small">تظهر العلامة إذا رصد ${nm('usBn', S.bulk_students, 2, 30)} طلاب فأكثر في أقل من ${nm('usBm', S.bulk_min, 1, 60)} دقائق</div>
+      <button class="btn" id="usGo" type="button">حفظ الإعدادات</button></div>`, root => { $('#usGo', root).onclick = async () => {
+        const c = id => $('#' + id, root).checked, bad = ['usI', 'usBn', 'usBm'].map(id => $('#' + id, root)).find(i => !i.value || !i.checkValidity() || +i.value % 1); if (bad) { bad.focus(); return toast(`اكتب رقمًا صحيحًا من ${bad.min} إلى ${bad.max}`, true); }
+        const b = $('#usGo', root); b.disabled = true;
+        const { data, error } = await db.from('usage_settings').update({ teachers: c('usT'), students: c('usS'), idle_min: +$('#usI', root).value, teacher_sees: c('usV'), bulk_on: c('usB'), bulk_students: +$('#usBn', root).value, bulk_min: +$('#usBm', root).value, updated_at: new Date().toISOString() }).eq('id', 1).select('id');
+        if (error || !data?.length) { b.disabled = false; return toast(error?.message || 'ليست لديك صلاحية لهذا الإجراء', true); }
+        toast('حُفظت الإعدادات'); closeDrawer(); route(); }; }); });
+}
 const PUSH_L = { granted: 'مفعّلة', denied: 'مرفوضة', default: 'لم يُسأل/لم يقرّر', unsupported: 'غير مدعومة', 'needs-install': 'تحتاج تثبيت التطبيق' };
 SECTIONS.activity = async el => {
+  if (ACT.view === 'min') return actMinutes(el);
   const since = A.addDays(TODAY, -59);
   const [vis, ls, subs] = await Promise.all([
     fetchAll(() => db.from('app_visits').select('user_id, role, day, last_at, opens, standalone, push, platform, tz').gte('day', since).order('id')),
@@ -3938,7 +4008,7 @@ SECTIONS.activity = async el => {
   const cnt = (arr, f) => Object.entries(arr.reduce((m, r) => { const k = f(r); if (k) m[k] = (m[k] || 0) + 1; return m; }, {})).sort((a, b) => b[1] - a[1]).slice(0, 12);
   const tracked = rows.filter(r => r.tracked);
   el.innerHTML = `${secHead('نشاط المستخدمين', 'من دخل المنصة، ومن ثبّت التطبيق وفعّل الإشعارات', 'teal', '<button class="btn ghost sm" id="acExp">تصدير الجدول</button>')}
-    <div class="card" style="--a:var(--teal);margin-bottom:10px"><div class="tbl-tools" style="margin:0">
+    <div class="card" style="--a:var(--teal);margin-bottom:10px"><div class="tbl-tools" style="margin:0">${actViews()}
       <div class="seg"><button type="button" data-at="students" aria-pressed="${!isT}">الطلاب</button><button type="button" data-at="teachers" aria-pressed="${isT}">المعلمون</button></div>
       <span class="hint">بيانات الجهاز والتثبيت والإشعارات والدولة تُسجَّل من يوم تفعيل هذا القسم، وقبلها يظهر «آخر دخول» فقط. الدولة تقريبية من المنطقة الزمنية للجهاز.</span>
     </div></div>
@@ -3950,7 +4020,7 @@ SECTIONS.activity = async el => {
       <div class="card span6 c-gold"><div class="head"><h3>حسب الجهاز</h3></div>${tracked.length ? bars(cnt(tracked, r => r.platform), 'var(--gold)') : '<p class="muted small">لا بيانات بعد</p>'}</div>
       <div class="card span12 c-teal"><div class="head"><h3>${isT ? 'المعلمون' : 'الطلاب'}</h3><span class="hint" id="acSelN"></span><button class="btn sm" id="acSend" type="button" disabled>إرسال إشعار للمحدَّدين</button></div><div id="acTbl"></div></div>
     </div>`;
-  $$('[data-at]', el).forEach(b => b.onclick = () => { ACT.tab = b.dataset.at; ACT.kf = ''; ACT.sel.clear(); route(); });
+  actWire(el);
   $$('[data-kf]', el).forEach(b => b.onclick = () => { ACT.kf = ACT.kf === b.dataset.kf ? '' : b.dataset.kf; ACT.sel.clear(); route(); });
   $('#acClr') && ($('#acClr').onclick = () => { ACT.kf = ''; ACT.sel.clear(); route(); });
   ACT.sel.forEach(u => { if (!shown.some(r => r.uid === u)) ACT.sel.delete(u); });
