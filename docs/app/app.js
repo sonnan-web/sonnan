@@ -260,20 +260,24 @@
     function draw() {
       let rows = opts.rows.slice();
       if (st.q) { const q = norm(st.q); rows = rows.filter(r => opts.cols.some(c => norm(valOf(c, r)).includes(q))); }
-      Object.entries(st.filters).forEach(([k, v]) => { if (v !== '') { const c = opts.cols.find(c => c.key === k); rows = rows.filter(r => String(valOf(c, r) ?? '') === v); } });
+      // كل قائمة تعرض ما يوافق البحث والمختار في بقية القوائم فقط
+      const base = rows, onF = Object.entries(st.filters).filter(([, v]) => v !== '').map(([k, v]) => [k, v, opts.cols.find(c => c.key === k)]);
+      const pass = skip => { const F = onF.filter(([k]) => k !== skip); return F.length ? base.filter(r => F.every(([, v, c]) => String(valOf(c, r) ?? '') === v)) : base; };
+      rows = pass().slice();
       st.last = rows;
       if (st.sortKey) { const c = opts.cols.find(c => c.key === st.sortKey) || { key: st.sortKey, num: true }; rows.sort((a, b) => { let x = valOf(c, a), y = valOf(c, b); if (x == null || x === '') return 1; if (y == null || y === '') return -1; return (c.num ? (x - y) : String(x).localeCompare(String(y), 'ar')) * st.dir; }); }
       const filterCols = opts.cols.filter(c => c.filter);
       el.innerHTML = `<div class="tbl-tools"${opts.noTools ? ' hidden' : ''}>
           <input type="search" placeholder="بحث…" value="${esc(st.q)}" data-q aria-label="بحث">
-          ${filterCols.map(c => { const cur = st.filters[c.key], all = opts.rows.map(r => valOf(c, r)); if (cur && !all.some(v => String(v ?? '') === cur)) all.push(cur); const vals = [...new Set(all.filter(v => v != null && v !== ''))].sort((a, b) => String(a).localeCompare(String(b), 'ar')); return `<select data-f="${c.key}" aria-label="${esc(c.label)}"><option value="">${esc(c.label)}: الكل</option>${vals.map(v => `<option value="${esc(v)}"${st.filters[c.key] === String(v) ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select>`; }).join('')}
-          ${opts.tools || ''}
+          ${filterCols.map(c => { const cur = st.filters[c.key], all = pass(c.key).map(r => valOf(c, r)); if (cur && !all.some(v => String(v ?? '') === cur)) all.push(cur); const vals = [...new Set(all.filter(v => v != null && v !== ''))].sort((a, b) => String(a).localeCompare(String(b), 'ar')); return `<select data-f="${c.key}" aria-label="${esc(c.label)}"><option value="">${esc(c.label)}: الكل</option>${vals.map(v => `<option value="${esc(v)}"${st.filters[c.key] === String(v) ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select>`; }).join('')}
+          ${onF.length ? '<button class="btn ghost sm" type="button" data-fclr>إلغاء التصفية</button>' : ''}${opts.tools || ''}
         </div>
         <div class="tbl-wrap"><table><thead>${opts.cols.some(c => c.group) ? `<tr class="grp-row">${opts.cols.reduce((a, c) => { const g = c.group || ''; if (a.length && a[a.length - 1].g === g) a[a.length - 1].n++; else a.push({ g, n: 1 }); return a; }, []).map(x => `<th colspan="${x.n}" class="${x.g ? 'tgrp' : ''}">${esc(x.g)}</th>`).join('')}</tr>` : ''}<tr>${opts.cols.map(c => `<th class="sortable${c.num ? ' num' : ''}" data-s="${c.key}">${esc(c.label)}${st.sortKey === c.key ? `<span class="arr">${st.dir > 0 ? '▲' : '▼'}</span>` : ''}</th>`).join('')}</tr></thead>
         <tbody>${rows.slice(0, st.shown).map((r, i) => `<tr${opts.onRow ? ' class="click"' : ''} data-i="${opts.rows.indexOf(r)}">${opts.cols.map(c => `<td class="${c.num ? 'num' : ''}">${c.html ? c.html(r) : esc(valOf(c, r) ?? '—')}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${opts.cols.length}" class="muted" style="text-align:center;padding:18px">لا توجد نتائج</td></tr>`}</tbody></table></div>
         <div class="tbl-foot"><span>${rows.length} من ${opts.rows.length}</span>${rows.length > st.shown ? `<button class="btn ghost sm" data-more>عرض المزيد</button>` : ''}</div>`;
       $('[data-q]', el).addEventListener('input', e => { st.q = e.target.value; keep({ q: st.q }); const pos = e.target.selectionStart; draw(); const i = $('[data-q]', el); i.focus(); i.setSelectionRange(pos, pos); });
       $$('[data-f]', el).forEach(s => s.onchange = () => { st.filters[s.dataset.f] = s.value; keep({ filters: { ...st.filters } }); draw(); });
+      const fx = $('[data-fclr]', el); if (fx) fx.onclick = () => { st.filters = {}; keep({ filters: {} }); draw(); };
       $$('th[data-s]', el).forEach(th => th.onclick = () => { const k = th.dataset.s; if (st.sortKey === k) st.dir *= -1; else { st.sortKey = k; st.dir = opts.cols.find(c => c.key === k).num ? -1 : 1; } keep({ sortKey: st.sortKey, dir: st.dir }); draw(); });
       const m = $('[data-more]', el); if (m) m.onclick = () => { st.shown += opts.pageSize || 100; keep({ shown: st.shown }); draw(); };
       if (opts.onRow) $$('tbody tr[data-i]', el).forEach(tr => tr.addEventListener('click', e => { if (e.target.closest('button,a,input,select')) return; opts.onRow(opts.rows[+tr.dataset.i]); }));

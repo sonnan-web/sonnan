@@ -21,19 +21,19 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261231e">
+<link rel="stylesheet" href="app.css?v=20261231f">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="app.js?v=20261231e"></script>
-<link rel="stylesheet" href="intro.css?v=20261231e">
-<script src="intro.js?v=20261231e"></script>
-<script src="sections.js?v=20261231e"></script>
-<script src="admissions.js?v=20261231e"></script>
-<script src="repprint.js?v=20261231e"></script>
-<script src="forum.js?v=20261231e"></script>
-<script src="cert.js?v=20261231e"></script>
-<script src="accounts.js?v=20261231e"></script>
-<script src="audit.js?v=20261231e"></script>
+<script src="app.js?v=20261231f"></script>
+<link rel="stylesheet" href="intro.css?v=20261231f">
+<script src="intro.js?v=20261231f"></script>
+<script src="sections.js?v=20261231f"></script>
+<script src="admissions.js?v=20261231f"></script>
+<script src="repprint.js?v=20261231f"></script>
+<script src="forum.js?v=20261231f"></script>
+<script src="cert.js?v=20261231f"></script>
+<script src="accounts.js?v=20261231f"></script>
+<script src="audit.js?v=20261231f"></script>
 <style>
 .plan-frame{width:100%;min-height:80vh;border:0;border-radius:12px;background:transparent}
 .cols-chart{display:flex;gap:3px;height:150px;align-items:stretch;overflow-x:auto;padding-bottom:2px}
@@ -59,7 +59,7 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
 </style>
 </head>
 <body>
-<script src="splash.js?v=20261231e"></script>
+<script src="splash.js?v=20261231f"></script>
 <header class="topbar">
   <div class="brand"><button class="pillbtn menu-btn" type="button" id="menuBtn" aria-label="القائمة">☰</button><span class="mark">سنن</span><h1>لوحة المشرف<span class="sep">|</span><span class="prog" id="secTitle">الرئيسية</span></h1></div>
   <div class="tools"><span id="today"></span><span id="who"></span><div class="icons" id="icons"></div></div>
@@ -296,9 +296,18 @@ function donut(parts, centerLabel, centerVal) {
 const expVal = (c, v) => v == null || v === '' ? null : c.value_type === 'number' && !isNaN(+v) ? +v : c.value_type === 'bool' ? (v ? 'نعم' : 'لا') : v;
 const taskExpCols = (tasks, valsOf) => tasks.flatMap(t => (t.single ? [t.single] : [t.from, t.to]).map(c => [String(c.header).trim(), x => expVal(c, (valsOf(x) || {})[c.id])]));
 const opt = (v, l, sel) => `<option value="${esc(v)}"${sel ? ' selected' : ''}>${esc(l)}</option>`;
-const teacherOpts = sel => D.teachers.filter(t => !t.is_archived).map(t => opt(t.id, t.name, t.id === sel)).join('');
-const roomOpts = sel => D.rooms.map(r => opt(r.id, r.name + (r.start_time ? ' (' + r.start_time.slice(0, 5) + ')' : ''), r.id === sel)).join('');
-const planOpts = sel => D.plans.filter(p => p.status !== 'archived').map(p => opt(p.id, p.name, p.id === sel)).join('');
+// القوائم المترابطة: كل قائمة تعرض ما يوافق المختار في بقية القوائم فقط.
+// ok مجموعة المسموح (أو null بلا تصفية)، والمختار يبقى ظاهرًا دائمًا
+const facetOk = (links, st, k, keys = ['teacher', 'room', 'plan']) => keys.some(j => j !== k && st[j]) ? new Set(links.filter(x => keys.every(j => j === k || !st[j] || x[j] === st[j])).map(x => x[k])) : null;
+// روابط المعلم والفترة والخطة: من الطلاب المعطين، ومن الفترات التي لا طلاب فيها بخططها ومعلميها
+const facetLinks = studs => { const used = new Set(actives().map(s => D.roomOfStudent[s.id]));
+  return [...studs.map(s => ({ teacher: s.teacher_id, room: D.roomOfStudent[s.id], plan: s.assign?.plan_id, sst: s.status })),
+    ...D.teachers.filter(t => !t.is_archived).flatMap(t => (D.roomsOfTeacher[t.id] || []).filter(id => !used.has(id)).flatMap(id => { const P = D.roomById[id]?.plan_ids || []; return (P.length ? P : [null]).map(plan => ({ teacher: t.id, room: id, plan })); }))]; };
+const facetClear = on => on ? '<button class="btn ghost sm" type="button" data-fclr>إلغاء التصفية</button>' : '';
+const refill = (sel, html) => { if (sel) sel.innerHTML = html; };
+const teacherOpts = (sel, ok) => D.teachers.filter(t => t.id === sel || !t.is_archived && (!ok || ok.has(t.id))).map(t => opt(t.id, t.name, t.id === sel)).join('');
+const roomOpts = (sel, ok) => D.rooms.filter(r => !ok || r.id === sel || ok.has(r.id)).map(r => opt(r.id, r.name + (r.start_time ? ' (' + r.start_time.slice(0, 5) + ')' : ''), r.id === sel)).join('');
+const planOpts = (sel, ok) => D.plans.filter(p => p.id === sel || p.status !== 'archived' && (!ok || ok.has(p.id))).map(p => opt(p.id, p.name, p.id === sel)).join('');
 
 // ============ الرئيسية ============
 // اليوم المعروض في المربعات ونشاط المعلمين (أمس افتراضيًا)، والقائمة المفتوحة، وترتيب جدول المتعثرين
@@ -1400,7 +1409,7 @@ SECTIONS.exams = el => {
   EX.tab = 'stages';
   if (EX.edit) { const sid = EX.edit, tab = EX.editTab || 'settings'; EX.edit = null;
     el.innerHTML = `${secHead('محرر الاختبار', 'الإعدادات والأسئلة والاستيراد من الإكسل والمعاينة', 'amber', `<button class="btn ghost sm" id="back">‹ كل الاختبارات</button>`)}
-      <iframe class="plan-frame" id="ef" src="exam.html?v=20261231e&embed=1&${String(sid).startsWith('adm:') ? (sid === 'adm:new' ? 'admission=1' : 'exam=' + encodeURIComponent(sid.slice(4))) : 'stage=' + encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
+      <iframe class="plan-frame" id="ef" src="exam.html?v=20261231f&embed=1&${String(sid).startsWith('adm:') ? (sid === 'adm:new' ? 'admission=1' : 'exam=' + encodeURIComponent(sid.slice(4))) : 'stage=' + encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#ef'), fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
     f.onload = () => { fit(); try { new ResizeObserver(fit).observe(f.contentDocument.body); } catch (e) {} };
@@ -2119,7 +2128,7 @@ SECTIONS.actions = async el => {
   $('#pF').onchange = e => { AC.from = e.target.value; if (AC.to && AC.to < AC.from) AC.to = AC.from; route(); };
   $('#pT').onchange = e => { AC.to = e.target.value; if (AC.from && AC.from > AC.to) AC.from = AC.to; route(); };
   $('#pAll') && ($('#pAll').onclick = () => { AC.from = AC.to = ''; route(); });
-  const filtered = () => rows.filter(r => (!AC.q || (r.name + ' ' + r.teacher).includes(AC.q)) && (!AC.teacher || r.teacher === AC.teacher)
+  const filtered = noT => rows.filter(r => (!AC.q || (r.name + ' ' + r.teacher).includes(AC.q)) && (noT || !AC.teacher || r.teacher === AC.teacher)
     && (!AC.lvl || r['top_' + AC.lvl[0]] === AC.lvl[1]) && (!AC.stF || r.sts.has(AC.stF)) && (!AC.xl || X.xl[r.s.id]) && (!AC.pnd || r.pnd) && (!AC.lv || (AC.lv === 'over' ? r.lv.over > 0 : !r.lv.over)));
   const ctx = { P, from, to, TR, xl: X.xl }, ctxOf = s => ({ ...ctx, ...(own ? { from: perOf(s).from, to: perOf(s).to } : {}) });
   if ($('#acPnd')) $('#acPnd').onclick = () => { AC.pnd = !AC.pnd; AC.keep = true; route(true); };
@@ -2132,7 +2141,7 @@ SECTIONS.actions = async el => {
       return `<span title="${esc((d?.dates || []).map(x => A.greg(x)).join('، ') || 'لا تعثر في المدة')}"><b>${k}</b>${nx ? `<div class="hint">${esc(nx[1])} بعد ${nx[0] === 1 ? 'يوم واحد' : nx[0] === 2 ? 'يومين' : nx[0] < 11 ? nx[0] + ' أيام' : nx[0] + ' يومًا'}</div>` : ''}</span>`; } };
     return [nCol, ...t.levels.slice(0, last ? n - 1 : n).map((L, i) => ({ key: `L_${t.key}_${i}`, group: t.label, label: L.name, num: true, html: lvCell(t, i) })),
       ...(last ? [{ key: `L_${t.key}_${n - 1}`, group: t.label, label: last.name, val: r => r[`L_${t.key}_${n - 1}`] ? 'مستحق' : 'غير مستحق', html: r => r[`L_${t.key}_${n - 1}`] ? A.levelPill(n - 1, n, (/^مستحق/.test(last.name) ? '' : 'مستحق: ') + esc(last.name)) : '<span class="muted small">غير مستحق</span>' }] : [])]; });
-  const draw = () => dataTable($('#acTbl'), { noTools: true, rows: filtered(), sortKey: 'name', dir: 1, pageSize: 300, onRow: r => studentFile(r.s.id), cols: [
+  const draw = () => { refill($('#fTch'), `<option value="">كل المعلمين</option>${[...new Set(filtered(true).map(r => r.teacher).concat(AC.teacher || []))].sort((a, b) => a.localeCompare(b, 'ar')).map(t => opt(t, t, AC.teacher === t)).join('')}`); return dataTable($('#acTbl'), { noTools: true, rows: filtered(), sortKey: 'name', dir: 1, pageSize: 300, onRow: r => studentFile(r.s.id), cols: [
     { key: 'sel', label: '', html: r => `<input type="checkbox" class="selbox" data-sel="${r.s.id}"${AC.sel.has(r.s.id) ? ' checked' : ''} aria-label="تحديد ${esc(r.name)}">` },
     { key: 'name', label: 'الطالب', html: r => esc(r.name) + (X.xl[r.s.id] ? `<div class="hint" style="color:var(--red)">تجاوز مهلة الاختبار بـ${dlDaysJ(X.xl[r.s.id].late_days)}</div>` : '') }, { key: 'teacher', label: 'المعلم' }, ...trackCols,
     { key: 'lvU', label: 'الاستئذان', num: true, html: r => r.lv.max == null ? fmtNum(r.lv.used) : `<span class="pill ${r.lv.over ? 'bad' : r.lv.used >= r.lv.max ? 'warn' : 'ok'}">${r.lv.used} من ${r.lv.max}${r.lv.over ? ' · تجاوز ' + r.lv.over : ''}</span>` },
@@ -2142,7 +2151,7 @@ SECTIONS.actions = async el => {
     { key: 'last', label: 'آخر رصد', html: r => r.last ? A.greg(r.last) : '—' },
     { key: 'act', label: '', html: r => `<button class="btn sm ${TT.some(t => r['d_' + t.key]?.pend) ? 'gold' : 'ghost'}" type="button" data-take="${r.s.id}">اتخاذ إجراء</button>` }],
     after: root => { $$('[data-take]', root).forEach(b => b.onclick = e => { e.stopPropagation(); { const s = D.studentById[b.dataset.take]; actionPopup(s, ctxOf(s)); } });
-      $$('[data-sel]', root).forEach(c => { c.onclick = e => e.stopPropagation(); c.onchange = () => { c.checked ? AC.sel.add(c.dataset.sel) : AC.sel.delete(c.dataset.sel); syncSel(); }; }); } });
+      $$('[data-sel]', root).forEach(c => { c.onclick = e => e.stopPropagation(); c.onchange = () => { c.checked ? AC.sel.add(c.dataset.sel) : AC.sel.delete(c.dataset.sel); syncSel(); }; }); } }); };
   const syncSel = () => { const n = AC.sel.size; $('#fBulk').disabled = !n; $('#fBulk').textContent = n ? `اتخاذ إجراء (${n})` : 'اتخاذ إجراء'; $('#fSelNone').hidden = !n; };
   draw();
   $$('[data-lv]', box).forEach(b => b.onclick = () => { const [k, i] = b.dataset.lv.split('|'); AC.lvl = AC.lvl && AC.lvl[0] === k && AC.lvl[1] === +i ? null : [k, +i]; AC.keep = true; route(true); });
@@ -2266,8 +2275,9 @@ function actionDays(box, X, P) {
     const top = dues.slice().sort((a, b) => b.l.sev - a.l.sev || b.n - a.n)[0], laD = la ? (la.contact_date || la.created_at || '').slice(0, 10) : '';
     return { ...o, per, dues, top, name: s.name, teacher: s.teacher, plan: SP.name, tot: Math.max(0, ...dues.map(d => d.n)), sev: top ? top.l.sev * 1000 + top.n : 0, la, laD, acted: laD > hit[hit.length - 1], st: i.back ? 1000 + i.back : -i.run }; });
   const nb = rows.filter(r => r.i.back).length, na = rows.filter(r => r.acted).length, lvT = P ? A.discRules(P).tracks.filter(t => t.levels.length) : [];
-  const shown = () => rows.filter(r => (!AC.hb || !r.i.back) && (!AC.ha || !r.acted) && (!AC.teacher || r.teacher === AC.teacher) && (!AC.q || (r.name + ' ' + r.teacher).includes(AC.q))
-    && (!AC.dlv || (([k, i]) => r.dues.find(d => d.key === k)?.l.top === +i)(AC.dlv.split('|'))));
+  const inLv = (r, v) => (([k, i]) => r.dues.find(d => d.key === k)?.l.top === +i)(v.split('|'));
+  const shown = skip => rows.filter(r => (!AC.hb || !r.i.back) && (!AC.ha || !r.acted) && (skip === 'teacher' || !AC.teacher || r.teacher === AC.teacher) && (!AC.q || (r.name + ' ' + r.teacher).includes(AC.q))
+    && (skip === 'lv' || !AC.dlv || inLv(r, AC.dlv)));
   const stuN = n => n === 1 ? 'طالب واحد' : n === 2 ? 'طالبان' : n > 2 && n < 11 ? n + ' طلاب' : fmtNum(n) + ' طالبًا';
   const runTx = n => n === 1 ? 'متعثر يومًا واحدًا' : n === 2 ? 'متعثر يومين متتاليين' : n < 11 ? `متعثر ${n} أيام متتالية` : `متعثر ${n} يومًا متتاليًا`, KN = { hold: 'متوقف الآن حتى يختبر', leave: 'مستأذن اليوم', vacation: 'في إجازة اليوم' };
   const seg = (attr, cur, L) => `<div class="seg">${L.map(([k, l]) => `<button type="button" data-${attr}="${k}" aria-pressed="${cur === k}">${l}</button>`).join('')}</div>`;
@@ -2293,7 +2303,8 @@ function actionDays(box, X, P) {
   if (P) wireTabs(box); else $('[data-back]', box).onclick = () => { AC.all = false; AC.tab = 'stuck'; route(); };
   const ctxOf = r => ({ P: r.s.planObj, from: r.per.from, to: r.per.to, TR: X.tr, xl: X.xl, days: { hit: r.hit, by: r.i.by, back: r.i.back, YD } }), byId = Object.fromEntries(rows.map(r => [r.s.id, r]));
   const multi = lvT.length > 1 || !P;
-  const draw = () => { const L = shown(); $('#dCnt', box).textContent = stuN(L.length); [...AC.sel].forEach(id => { if (!L.some(r => r.s.id === id)) AC.sel.delete(id); });
+  const draw = () => { refill($('#dTch', box), `<option value="">كل المعلمين</option>${[...new Set(shown('teacher').map(r => r.teacher).concat(AC.teacher || []))].sort((a, b) => a.localeCompare(b, 'ar')).map(t => opt(t, t, AC.teacher === t)).join('')}`); const lr = shown('lv'); refill($('#dLv', box), `<option value="">كل المستويات</option>${lvT.map(t => t.levels.map((L, i) => AC.dlv !== t.key + '|' + i && !lr.some(r => inLv(r, t.key + '|' + i)) ? '' : opt(t.key + '|' + i, (lvT.length > 1 ? t.label + ': ' : '') + L.name, AC.dlv === t.key + '|' + i)).join('')).join('')}`);
+    const L = shown(); $('#dCnt', box).textContent = stuN(L.length); [...AC.sel].forEach(id => { if (!L.some(r => r.s.id === id)) AC.sel.delete(id); });
     dataTable($('#acTbl', box), { noTools: true, rows: L, sortKey: 'sev', dir: -1, pageSize: 300, onRow: r => studentFile(r.s.id), cols: [
       { key: 'sel', label: '', val: () => '', html: r => `<input type="checkbox" class="selbox" data-sel="${r.s.id}"${AC.sel.has(r.s.id) ? ' checked' : ''} aria-label="تحديد ${esc(r.name)}">` },
       { key: 'name', label: 'الطالب', html: r => `<b>${esc(r.name)}</b><div class="hint">${esc(r.teacher)}</div>` }, ...(P ? [] : [{ key: 'plan', label: 'الخطة' }]),
@@ -2355,10 +2366,11 @@ function actionsLog(box, X, only) {
   const tchs = [...new Set(rows.map(r => r.teacher).filter(x => x && x !== '—'))].sort((a, b) => a.localeCompare(b, 'ar')), mths = [...new Set(rows.flatMap(r => (r.method || '').split('، ')).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ar'));
   if (AC.lt && !tchs.includes(AC.lt)) AC.lt = ''; if (AC.lm && !mths.includes(AC.lm)) AC.lm = '';
   // البحث والمعلم وطريقة التواصل تحدد الصفوف وأعداد المربعات، وحالة الإجراء تصفّيها
-  const byName = () => rows.filter(r => (!AC.lq || r.name.includes(AC.lq)) && (!AC.lt || r.teacher === AC.lt) && (!AC.lm || (r.method || '').split('، ').includes(AC.lm))), list = () => byName().filter(r => !AC.status || r.status === AC.status);
-  const selects = () => { $('#lgS').innerHTML = `<option value="">حالة الإجراء: الكل</option>${sts.map(k => opt(k, k, AC.status === k)).join('')}`;
-    $('#lgT').innerHTML = `<option value="">المعلم: الكل</option>${tchs.map(k => opt(k, k, AC.lt === k)).join('')}`;
-    $('#lgM').innerHTML = `<option value="">طريقة التواصل: الكل</option>${mths.map(k => opt(k, k, AC.lm === k)).join('')}`; };
+  const byName = skip => rows.filter(r => (!AC.lq || r.name.includes(AC.lq)) && (skip === 't' || !AC.lt || r.teacher === AC.lt) && (skip === 'm' || !AC.lm || (r.method || '').split('، ').includes(AC.lm))), list = () => byName().filter(r => !AC.status || r.status === AC.status);
+  const selects = () => { const inS = r => !AC.status || r.status === AC.status, S = new Set(byName().map(r => r.status)), T = new Set(byName('t').filter(inS).map(r => r.teacher)), M = new Set(byName('m').filter(inS).flatMap(r => (r.method || '').split('، ')));
+    $('#lgS').innerHTML = `<option value="">حالة الإجراء: الكل</option>${sts.filter(k => S.has(k) || k === AC.status).map(k => opt(k, k, AC.status === k)).join('')}`;
+    $('#lgT').innerHTML = `<option value="">المعلم: الكل</option>${tchs.filter(k => T.has(k) || k === AC.lt).map(k => opt(k, k, AC.lt === k)).join('')}`;
+    $('#lgM').innerHTML = `<option value="">طريقة التواصل: الكل</option>${mths.filter(k => M.has(k) || k === AC.lm).map(k => opt(k, k, AC.lm === k)).join('')}`; };
   // مربعات حالة الإجراء: عدد كل حالة، والضغط عليها يعرض صفوفها فقط، والضغط ثانيةً يلغي ذلك
   const stColor = k => /انتظار/.test(k) ? 'amber' : /رد الطالب|ردّ الطالب/.test(k) ? 'green' : /مفصول/.test(k) ? 'red' : /منسحب/.test(k) ? 'orange' : /لم يتم التجاوب/.test(k) ? 'violet' : 'slate';
   const tiles = () => { const R = byName(), n = k => R.filter(r => r.status === k).length;
@@ -2374,10 +2386,10 @@ function actionsLog(box, X, only) {
     { key: 'status', label: 'حالة الإجراء', html: r => `<span class="pill ${r.cls || 'plain'}">${esc(r.status || '—')}</span>` },
     { key: 'closed', label: 'تاريخ الإغلاق', html: r => r.closed && lastOf[r.f.id] === r ? A.greg(r.closed) : '<span class="muted">—</span>' }] });
   selects(); tiles(); draw();
-  $('#lgQ').oninput = e => { AC.lq = e.target.value.trim(); tiles(); draw(); };
-  $('#lgS').onchange = e => { AC.status = e.target.value; tiles(); draw(); };
-  $('#lgT').onchange = e => { AC.lt = e.target.value; tiles(); draw(); };
-  $('#lgM').onchange = e => { AC.lm = e.target.value; tiles(); draw(); };
+  $('#lgQ').oninput = e => { AC.lq = e.target.value.trim(); selects(); tiles(); draw(); };
+  $('#lgS').onchange = e => { AC.status = e.target.value; selects(); tiles(); draw(); };
+  $('#lgT').onchange = e => { AC.lt = e.target.value; selects(); tiles(); draw(); };
+  $('#lgM').onchange = e => { AC.lm = e.target.value; selects(); tiles(); draw(); };
   $('#lgExp').onclick = () => A.exportXlsx('سجل إجراءات المشرف - ' + TODAY, 'سجل إجراءات المشرف', [['تاريخ الإجراء', r => r.date], ['اسم الطالب', r => r.name], ['المعلم', r => r.teacher], ['عدد الإجراءات', r => r.nAct], ['سبب التعثر', r => r.reason], ['طريقة التواصل', r => r.method], ['خلاصة اجراء المشرف', r => r.summary], ['خلاصة رد الطالب', r => r.reply], ['حالة الإجراء', r => r.status], ['تاريخ الإغلاق', r => lastOf[r.f.id] === r ? r.closed : '']], list());
   cardFull($('#lgCard'));
 }
@@ -2539,7 +2551,7 @@ SECTIONS.plans = async el => {
   const edit = SECTIONS.plans.edit, tab = SECTIONS.plans.tab; SECTIONS.plans.edit = null; SECTIONS.plans.tab = null;
   if (edit) {
     el.innerHTML = `${secHead(edit === 'new' ? 'خطة جديدة' : tab === 'assign' ? 'إضافة طلاب للخطة' : 'تعديل الخطة', 'التعديلات لا تؤثر على ما رُصد سابقًا', 'gold', `<button class="btn ghost sm" id="back">رجوع لقائمة الخطط</button>`)}
-      <iframe class="plan-frame" id="pf" src="plans.html?v=20261231e&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
+      <iframe class="plan-frame" id="pf" src="plans.html?v=20261231f&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#pf');
     const fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
@@ -2799,13 +2811,19 @@ function roomPeriods(box) {
   box.innerHTML = `<div class="rm-stats">${rmStat(rows.length, 'فترة')}${st('free', on.reduce((n, o) => n + Math.max(0, o.free || 0), 0), 'مقعدًا متبقيًا', 'g')}${st('full', full, 'فترات ممتلئة', 'r')}
       ${rmStat(rmNoRoom().length, 'طلاب بلا فترة', 'a', 'id="rmNo"')}${noT ? st('noT', noT, 'فترات بلا معلم', 'r') : ''}${off ? st('off', off, 'فترات معطلة') : ''}</div>
     <div class="rm-bar"><input type="search" id="rmQ" placeholder="ابحث بالوقت أو المعلم" aria-label="بحث في الفترات" value="${esc(RM.q)}">
-      <select id="rmP" aria-label="الخطة"><option value="">كل الخطط</option>${plans.map(p => opt(p.id, p.name, RM.plan === p.id)).join('')}${general ? opt('-', 'عامة (كل الخطط)', RM.plan === '-') : ''}</select>
-      <select id="rmT" aria-label="المعلم"><option value="">كل المعلمين</option>${teachers.map(t => opt(t.id, t.name, RM.teacher === t.id)).join('')}</select>
+      <select id="rmP" aria-label="الخطة"></select>
+      <select id="rmT" aria-label="المعلم"></select><span id="rmX"></span>
       <div class="rm-vw">${[['cards', 'بطاقات'], ['table', 'جدول']].map(([k, l]) => `<button type="button" data-rv="${k}" aria-pressed="${RM.view === k}">${l}</button>`).join('')}</div>
       <button class="btn gold" id="addR" type="button">+ إضافة فترة</button></div><div id="rmList"></div>`;
   const draw = () => {
     const q = norm(RM.q);
-    const L = rows.filter(o => (!RM.plan || (RM.plan === '-' ? !(o.r.plan_ids || []).length : (o.r.plan_ids || []).includes(RM.plan))) && (!RM.teacher || o.ts.some(t => t.id === RM.teacher))
+    const inP = o => !RM.plan || (RM.plan === '-' ? !(o.r.plan_ids || []).length : (o.r.plan_ids || []).includes(RM.plan)), inT = o => !RM.teacher || o.ts.some(t => t.id === RM.teacher);
+    // كل قائمة تتبع الأخرى
+    const pR = rows.filter(inT), tR = rows.filter(inP);
+    refill($('#rmP', box), `<option value="">كل الخطط</option>${plans.filter(p => p.id === RM.plan || pR.some(o => (o.r.plan_ids || []).includes(p.id))).map(p => opt(p.id, p.name, RM.plan === p.id)).join('')}${general && (RM.plan === '-' || pR.some(o => !(o.r.plan_ids || []).length)) ? opt('-', 'عامة (كل الخطط)', RM.plan === '-') : ''}`);
+    refill($('#rmT', box), `<option value="">كل المعلمين</option>${teachers.filter(t => t.id === RM.teacher || tR.some(o => o.ts.some(x => x.id === t.id))).map(t => opt(t.id, t.name, RM.teacher === t.id)).join('')}`);
+    $('#rmX', box).innerHTML = facetClear(RM.plan || RM.teacher); if ($('[data-fclr]', box)) $('[data-fclr]', box).onclick = () => { RM.plan = RM.teacher = ''; draw(); };
+    const L = rows.filter(o => inP(o) && inT(o)
       && (!RM.f || (RM.f === 'off' ? !o.r.active : o.r.active && (RM.f === 'full' ? o.free != null && o.free <= 0 : RM.f === 'free' ? o.free == null || o.free > 0 : o.used && !o.ts.length)))
       && (!q || norm([o.time, o.r.name, o.plan, ...o.ts.map(t => t.name)].join(' ')).includes(q)));
     $('#rmList', box).innerHTML = rmGroups(L).map(([name, G]) => { const cap = G.filter(o => o.r.active && o.free != null);
@@ -3397,11 +3415,14 @@ SECTIONS.reports = async el => {
   const rHalf = Math.ceil(rBars.length / 2), rMax = Math.max(1, ...rBars.map(x => x[1]));
   // بيانات الطلاب: كل غير المؤرشفين (مع فلتر الحالة وفلاتر المعلم والفترة والخطة)
   const SC = studentProfileCards(studs);
+  // بلا حالة محددة تُبنى القوائم من المنتظمين، فإن لم يوجد فمن كل الطلاب (كخطة انتهت)
+  const FK = ['teacher', 'room', 'plan', 'sst'], lkAll = facetLinks(D.students), lkAct = facetLinks(D.students.filter(s => !s.is_archived && s.status === (st.sst || 'active')));
+  const ok = k => { if (k === 'sst') return facetOk(lkAll, st, k, FK); const a = facetOk(st.sst ? lkAct.filter(x => x.sst) : lkAct, st, k, FK); return a && !a.size ? facetOk(lkAll, st, k, FK) : a; };
   el.innerHTML = `<div id="repRoot">${secHead('لوحة تقارير التعليم عن بعد', A.greg(st.from) + ' – ' + A.greg(st.to), 'gold', `${IS_STAFF ? '' : '<button class="btn ghost sm" id="repLinks">روابط الإحصائيات</button>'}<button class="btn sm" id="repPrint">طباعة / تصدير</button><button class="btn ghost sm" id="repFull">ملء الشاشة</button>`)}
     <div class="card" style="--a:var(--teal);margin-bottom:10px"><div class="tbl-tools" style="margin:0">
       <div class="seg" id="pre">${REP_PRE.map(([k, l]) => `<button type="button" data-p="${k}" aria-pressed="${st.preset === k}">${l}</button>`).join('')}</div>
       <input type="date" id="rF" value="${st.from}" style="width:auto"><input type="date" id="rT" value="${st.to}" style="width:auto">
-      <select id="fTe" style="width:auto"><option value="">كل المعلمين</option>${teacherOpts(st.teacher)}</select><select id="fRo" style="width:auto"><option value="">كل الفترات</option>${roomOpts(st.room)}</select><select id="fPl" style="width:auto"><option value="">كل الخطط</option>${D.plans.map(p => opt(p.id, p.name, p.id === st.plan)).join('')}</select><select id="fSs" style="width:auto"><option value="">كل الحالات</option>${Object.entries(STU_STATUS).map(([k, x]) => opt(k, x[0], k === st.sst)).join('')}</select>
+      <select id="fTe" style="width:auto"><option value="">كل المعلمين</option>${teacherOpts(st.teacher, ok('teacher'))}</select><select id="fRo" style="width:auto"><option value="">كل الفترات</option>${roomOpts(st.room, ok('room'))}</select><select id="fPl" style="width:auto"><option value="">كل الخطط</option>${(o => D.plans.filter(p => !o || o.has(p.id) || p.id === st.plan))(ok('plan')).map(p => opt(p.id, p.name, p.id === st.plan)).join('')}</select><select id="fSs" style="width:auto"><option value="">كل الحالات</option>${(o => Object.entries(STU_STATUS).filter(([k]) => !o || o.has(k) || k === st.sst))(ok('sst')).map(([k, x]) => opt(k, x[0], k === st.sst)).join('')}</select>${facetClear(st.teacher || st.room || st.plan || st.sst)}
     </div></div>
     <style>.m2 .minis{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}.m2 .mini{min-width:0}.rhalf{display:grid;grid-template-columns:1fr 1fr;gap:0 24px}.rhalf>div+div{border-inline-start:1px solid var(--soft-line,#e6eded);padding-inline-start:24px}.rhalf.sm .br{min-height:22px;padding:1px 0;font-size:11.5px}.rhalf.sm .br .t{height:6px}@media(max-width:700px){.rhalf{grid-template-columns:1fr}.rhalf>div+div{border:0;padding:0}}</style>
     <div class="sec-h" style="--c:var(--gold)"><b>بيانات الطلاب</b><span>كل طلاب الفلاتر</span></div>
@@ -3433,6 +3454,15 @@ SECTIONS.reports = async el => {
   repAchieve($('#repAch'), studsAll, recsAll, st, { ilT: spAvg('iltizam_t'), ilS: spAvg('iltizam_s'), dabt: spAvg('dabt'), ses: { n: nSess, present: by('present'), makeup: by('makeup'), catchup: by('catchup'), days: recDays, excused: by('excused') } }).catch(e => { $('#repAch').innerHTML = `<div class="card"><p class="hint">تعذّر الحساب: ${esc(e.message)}</p></div>`; });
   repExams($('#repEx'), studs, sIdsAll, st).catch(e => { $('#repEx').innerHTML = `<div class="card"><p class="hint">تعذّر الحساب: ${esc(e.message)}</p></div>`; });
   repActions($('#repAct'), sIdsAll, st).catch(e => { $('#repAct').innerHTML = `<div class="card"><p class="hint">تعذّر الحساب: ${esc(e.message)}</p></div>`; });
+  // المرشحات تعمل فور ظهورها، قبل اكتمال بقية الأرقام
+  $$('#pre [data-p]').forEach(b => b.onclick = () => { setPreset(b.dataset.p); route(); });
+  $('#rF').onchange = e => { st.preset = 'custom'; st.from = e.target.value; route(); };
+  $('#rT').onchange = e => { st.preset = 'custom'; st.to = e.target.value; route(); };
+  $('#fTe').onchange = e => { st.teacher = e.target.value; route(); };
+  $('#fRo').onchange = e => { st.room = e.target.value; route(); };
+  $('#fPl').onchange = e => { st.plan = e.target.value; route(); };
+  $('#fSs').onchange = e => { st.sst = e.target.value; route(); };
+  if ($('[data-fclr]', el)) $('[data-fclr]', el).onclick = () => { st.teacher = st.room = st.plan = st.sst = ''; route(); };
   const DCr = await loadDayCounts(st.from, st.to);
   const pcH = v => v == null ? '—' : `<b style="color:${pctColor(v)}">${v}٪</b>`, rnd = v => v == null ? null : Math.round(+v);
   const finOf = s => { const m = s.status === 'active' && !s.is_archived && s.planObj ? MXall?.[s.id] : null; if (!m) return null; const f = A.finishDate(m, s.planObj); return f?.date && (m.elapsed || 0) < 10 ? { early: true } : f; };
@@ -3472,13 +3502,6 @@ SECTIONS.reports = async el => {
       fileRange: st.from + ' إلى ' + st.to, filters });
   };
   $('#repFull').onclick = () => { const on = !root.classList.contains('is-full'); root.classList.toggle('is-full', on); root.style.background = on ? 'var(--bg)' : ''; root.style.padding = on ? '12px 16px' : ''; $('#repFull').textContent = on ? 'إغلاق ملء الشاشة' : 'ملء الشاشة'; document.body.style.overflow = on ? 'hidden' : ''; };
-  $$('#pre [data-p]').forEach(b => b.onclick = () => { setPreset(b.dataset.p); route(); });
-  $('#rF').onchange = e => { st.preset = 'custom'; st.from = e.target.value; route(); };
-  $('#rT').onchange = e => { st.preset = 'custom'; st.to = e.target.value; route(); };
-  $('#fTe').onchange = e => { st.teacher = e.target.value; route(); };
-  $('#fRo').onchange = e => { st.room = e.target.value; route(); };
-  $('#fPl').onchange = e => { st.plan = e.target.value; route(); };
-  $('#fSs').onchange = e => { st.sst = e.target.value; route(); };
 };
 // ============ لوحة التقارير: الإنجاز العلمي ============
 // المهام من أعمدة الخطط نفسها: مجموعة «رصد المعلم» للمهام التي ينفذها المعلم أو الاثنان،
@@ -3673,15 +3696,18 @@ SECTIONS.tsess = async el => {
     st.from = st.preset === 'week' ? A.addDays(TODAY, -A.dowMakkah()) : st.preset === 'month' ? TODAY.slice(0, 8) + '01' : st.preset === '30' ? A.addDays(TODAY, -29) : (D.recs.length ? D.recs[D.recs.length - 1].rec_date : TODAY);
   }
   const from = st.mode === 'day' ? st.day : st.from, to = st.mode === 'day' ? st.day : [st.to, TODAY].sort()[0];
+  // الروابط: الطلاب المنتظمون الآن، ومن سُمِّع لهم فعلًا في المدة المختارة
+  const links = [...facetLinks(actives()), ...new Map(D.recs.filter(r => r.rec_date >= from && r.rec_date <= to && SESS.includes(r.status)).map(r => [r.teacher_id + '|' + r.room_id + '|' + r.plan_id, { teacher: r.teacher_id, room: r.room_id, plan: r.plan_id }])).values()];
+  const ok = k => facetOk(links, st, k), okT = facetOk(links, { room: st.room, plan: st.plan }, 'teacher');
   el.innerHTML = `${secHead('جلسات المعلمين', st.mode === 'day' ? A.dayName(from) + ' ' + A.greg(from) + ' · ' + A.hijri(from) : A.greg(from) + ' – ' + A.greg(to), 'blue', `<button class="btn ghost sm" id="tsExp">تصدير الجدول</button>${st.mode === 'range' ? '<button class="btn ghost sm" id="tsExpM">تصدير الجدول اليومي</button>' : ''}`)}
     <div class="card" style="--a:var(--blue);margin-bottom:10px"><div class="tbl-tools" style="margin:0">
       <div class="seg"><button type="button" data-tm="day" aria-pressed="${st.mode === 'day'}">يوم</button><button type="button" data-tm="range" aria-pressed="${st.mode === 'range'}">فترة</button></div>
       ${st.mode === 'day' ? `<button class="btn ghost sm" id="tsPrev" type="button">السابق</button><input type="date" id="tsDay" value="${st.day}" style="width:auto"><button class="btn ghost sm" id="tsNext" type="button">التالي</button>`
         : `<div class="seg">${[['week', 'هذا الأسبوع'], ['month', 'هذا الشهر'], ['30', 'آخر 30 يومًا'], ['all', 'منذ البداية']].map(([k, l]) => `<button type="button" data-tp="${k}" aria-pressed="${st.preset === k}">${l}</button>`).join('')}</div>
            <label class="small">من <input type="date" id="tsF" value="${st.from}" style="width:auto"></label><label class="small">إلى <input type="date" id="tsT" value="${st.to}" style="width:auto"></label>`}
-      <select id="tsTe" style="width:auto"><option value="">كل المعلمين</option>${teacherOpts(st.teacher)}</select>
-      <select id="tsRo" style="width:auto"><option value="">كل الفترات</option>${roomOpts(st.room)}</select>
-      <select id="tsPl" style="width:auto"><option value="">كل البرامج</option>${planOpts(st.plan)}</select>
+      <select id="tsTe" style="width:auto"><option value="">كل المعلمين</option>${teacherOpts(st.teacher, ok('teacher'))}</select>
+      <select id="tsRo" style="width:auto"><option value="">كل الفترات</option>${roomOpts(st.room, ok('room'))}</select>
+      <select id="tsPl" style="width:auto"><option value="">كل الخطط</option>${planOpts(st.plan, ok('plan'))}</select>${facetClear(st.teacher || st.room || st.plan)}
     </div></div>
     <div class="card" style="--a:var(--blue);margin-bottom:10px" id="tsKpi"></div>
     <div class="grid">
@@ -3697,6 +3723,7 @@ SECTIONS.tsess = async el => {
   $('#tsNext') && ($('#tsNext').onclick = () => { st.day = A.addDays(st.day, 1); route(); });
   $('#tsF') && ($('#tsF').onchange = e => { st.preset = 'custom'; st.from = e.target.value; route(); });
   $('#tsT') && ($('#tsT').onchange = e => { st.preset = 'custom'; st.to = e.target.value; route(); });
+  if ($('[data-fclr]', el)) $('[data-fclr]', el).onclick = () => { st.teacher = st.room = st.plan = ''; route(); };
   [['#tsTe', 'teacher'], ['#tsRo', 'room'], ['#tsPl', 'plan']].forEach(([id, k]) => $(id).onchange = e => { st[k] = e.target.value; route(); });
   ['#tsCard', '#tsMCard'].forEach(id => $(id) && cardFull($(id)));
 
@@ -3712,7 +3739,9 @@ SECTIONS.tsess = async el => {
   };
   const recs = D.recs.filter(r => r.rec_date >= from && r.rec_date <= to && SESS.includes(r.status) && (!st.teacher || r.teacher_id === st.teacher) && (!st.room || r.room_id === st.room) && (!st.plan || r.plan_id === st.plan));
   recs.forEach(r => r._h = heardIn(r));
-  const teachers = D.teachers.filter(t => (!st.teacher || t.id === st.teacher) && (!t.is_archived || recs.some(r => r.teacher_id === t.id)));
+  const teachers = D.teachers.filter(t => (!st.teacher || t.id === st.teacher) && (!okT || okT.has(t.id) || t.id === st.teacher) && (!t.is_archived || recs.some(r => r.teacher_id === t.id)));
+  // فترات المعلم ضمن الخطة أو الفترة المختارة فقط
+  const roomsIn = t => { const f = st.room || st.plan ? new Set(links.filter(x => x.teacher === t.id && (!st.plan || x.plan === st.plan) && (!st.room || x.room === st.room)).map(x => x.room)) : null; return (D.roomsOfTeacher[t.id] || []).filter(id => !f || f.has(id)); };
   const nDays = datesBetween(from, to).length;
   // طلاب فترات المعلم (للمقارنة في عرض اليوم)
   const roomStuds = t => actives().filter(s => (D.roomsOfTeacher[t.id] || []).includes(D.roomOfStudent[s.id]) && (!st.plan || s.assign?.plan_id === st.plan) && (!st.room || D.roomOfStudent[s.id] === st.room));
@@ -3721,7 +3750,7 @@ SECTIONS.tsess = async el => {
     const days = new Set(rs.map(r => r.rec_date));
     const sc = rs.filter(r => r.score != null).map(r => +r.score);
     const times = rs.map(r => r.created_at).filter(Boolean).sort();
-    const o = { t, name: t.name, rooms: (D.roomsOfTeacher[t.id] || []).map(id => D.roomById[id]?.name).filter(Boolean).join('، ') || '—', rs,
+    const o = { t, name: t.name, rooms: roomsIn(t).map(id => D.roomById[id]?.name).filter(Boolean).join('، ') || '—', rs,
       sessions: rs.length, present: rs.filter(r => r.status === 'present').length, makeup: rs.filter(r => A.recStatus(r) === 'makeup').length, catchup: rs.filter(r => A.recStatus(r) === 'catchup').length,
       students: new Set(rs.map(r => r.student_id)).size, hadith: rs.reduce((a, r) => a + r._h, 0), days: days.size,
       perDay: days.size ? Math.round(rs.length / days.size * 10) / 10 : 0, avg: sc.length ? sc.reduce((a, b) => a + b, 0) / sc.length : null,
@@ -3737,7 +3766,7 @@ SECTIONS.tsess = async el => {
   const allSc = recs.filter(r => r.score != null).map(r => +r.score);
   const activeT = rows.filter(r => r.sessions).length;
   $('#tsKpi').innerHTML = `<div class="minis">${mini('جلسات التسميع', fmtNum(recs.length), 'blue')}${mini('طلاب سُمِّع لهم', fmtNum(new Set(recs.map(r => r.student_id)).size), 'teal')}${mini('المقدار المسمَّع', fmtNum(sum('hadith')), 'green')}
-    ${mini('معلمون سمّعوا', fmtNum(activeT), 'violet', 'من ' + fmtNum(D.teachers.filter(t => !t.is_archived).length))}
+    ${mini('معلمون سمّعوا', fmtNum(activeT), 'violet', 'من ' + fmtNum(teachers.length))}
     ${st.mode === 'range' ? mini('متوسط الجلسات يوميًا', fmtNum(nDays ? recs.length / Math.max(1, new Set(recs.map(r => r.rec_date)).size) : 0, 1), 'amber', 'في أيام العمل') : mini('طلاب فترات لم يُسمَّع لهم', fmtNum(sum('missing')), 'red')}
     ${mini('متوسط الدرجة', allSc.length ? fmtNum(allSc.reduce((a, b) => a + b, 0) / allSc.length, 2) : '—', 'orange')}</div>`;
   $('#tsBars').innerHTML = bars(rows.filter(r => r.sessions).sort((a, b) => b.sessions - a.sessions).map(r => [r.name, r.sessions]), 'var(--blue)', v => fmtNum(v) + ' جلسة');
