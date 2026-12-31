@@ -104,7 +104,7 @@
         <div class="sl-count"></div></section>`;
     const q = s => host.querySelector(s), tr = q('.sl-track'), W = () => tr.clientWidth, dots = [...host.querySelectorAll('.sl-dots button')];
     let cur = 0;
-    const paint = () => { q('[data-sl=prev]').disabled = cur === 0; q('[data-sl=next]').style.visibility = cur === N - 1 ? 'hidden' : ''; q('.sl-count').textContent = `${cur + 1} من ${N}`;
+    const paint = () => { if (!q('[data-sl=prev]')) return; q('[data-sl=prev]').disabled = cur === 0; q('[data-sl=next]').style.visibility = cur === N - 1 ? 'hidden' : ''; q('.sl-count').textContent = `${cur + 1} من ${N}`;
       dots.forEach((b, i) => { b.classList.toggle('on', i === cur); b.disabled = !preview && i > cur + 1; }); const g = q('#slGo'); if (g && !preview) g.disabled = cur !== N - 1; };
     const go = i => { cur = Math.max(0, Math.min(N - 1, i)); tr.scrollTo({ left: -cur * W(), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); paint(); };
     let t = null; tr.addEventListener('scroll', () => { clearTimeout(t); t = setTimeout(() => { const i = Math.round(Math.abs(tr.scrollLeft) / W()); if (i !== cur) { cur = i; paint(); } }, 80); });

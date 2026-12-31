@@ -21,19 +21,19 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261231d">
+<link rel="stylesheet" href="app.css?v=20261231e">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="app.js?v=20261231d"></script>
-<link rel="stylesheet" href="intro.css?v=20261231d">
-<script src="intro.js?v=20261231d"></script>
-<script src="sections.js?v=20261231d"></script>
-<script src="admissions.js?v=20261231d"></script>
-<script src="repprint.js?v=20261231d"></script>
-<script src="forum.js?v=20261231d"></script>
-<script src="cert.js?v=20261231d"></script>
-<script src="accounts.js?v=20261231d"></script>
-<script src="audit.js?v=20261231d"></script>
+<script src="app.js?v=20261231e"></script>
+<link rel="stylesheet" href="intro.css?v=20261231e">
+<script src="intro.js?v=20261231e"></script>
+<script src="sections.js?v=20261231e"></script>
+<script src="admissions.js?v=20261231e"></script>
+<script src="repprint.js?v=20261231e"></script>
+<script src="forum.js?v=20261231e"></script>
+<script src="cert.js?v=20261231e"></script>
+<script src="accounts.js?v=20261231e"></script>
+<script src="audit.js?v=20261231e"></script>
 <style>
 .plan-frame{width:100%;min-height:80vh;border:0;border-radius:12px;background:transparent}
 .cols-chart{display:flex;gap:3px;height:150px;align-items:stretch;overflow-x:auto;padding-bottom:2px}
@@ -59,7 +59,7 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
 </style>
 </head>
 <body>
-<script src="splash.js?v=20261231d"></script>
+<script src="splash.js?v=20261231e"></script>
 <header class="topbar">
   <div class="brand"><button class="pillbtn menu-btn" type="button" id="menuBtn" aria-label="القائمة">☰</button><span class="mark">سنن</span><h1>لوحة المشرف<span class="sep">|</span><span class="prog" id="secTitle">الرئيسية</span></h1></div>
   <div class="tools"><span id="today"></span><span id="who"></span><div class="icons" id="icons"></div></div>
@@ -804,7 +804,6 @@ function cancelRec(id, done) {
 
 // ============ الطلاب ============
 const GENDERS = ['ذكر', 'أنثى'];
-const ID_TYPES = ['هوية وطنية', 'إقامة', 'جواز سفر', 'زيارة', 'بطاقة شخصية', 'أخرى'];
 // حقول الاستيراد بالترتيب المطلوب، مع الأسماء البديلة المقبولة في رأس العمود
 const IMPORT_FIELDS = [
   { key: 'name', label: 'الاسم', req: true, alt: ['اسم الطالب', 'الاسم الكامل', 'الاسم الثلاثي'] },
@@ -986,8 +985,7 @@ async function studentForm(s) {
       <label class="f" for="sfGender">الجنس<select id="sfGender"><option value="">—</option>${GENDERS.map(g => opt(g, g, v.gender === g)).join('')}</select></label>
       <label class="f" for="sfNat">الجنسية<input id="sfNat" type="text" value="${esc(v.nationality || '')}"></label>
       <label class="f" for="sfRes">مكان الإقامة<input id="sfRes" type="text" value="${esc(v.residence || '')}"></label>
-      <label class="f" for="sfIdT">نوع الإثبات<input id="sfIdT" type="text" list="idTypes" value="${esc(priv.id_type || '')}"><datalist id="idTypes">${ID_TYPES.map(t => `<option value="${t}">`).join('')}</datalist></label>
-      <label class="f" for="sfIdN">رقم الإثبات <span class="hint">يظهر للمشرف فقط</span><input id="sfIdN" type="text" dir="ltr" value="${esc(priv.id_number || '')}"></label>
+      ${App.idFields('sfId', priv.id_type, priv.id_number, { hint: 'يُكتب في الشهادة، ولا يراه المعلم' })}
       <label class="f" for="sfBirth">تاريخ الميلاد<input id="sfBirth" type="date" value="${esc(v.birth_date || '')}"></label>
       <label class="f" for="sfEdu">التعليم<input id="sfEdu" type="text" value="${esc(v.education || '')}"></label>
       <label class="f" for="sfQ">حفظ القرآن <span class="hint">عدد الأجزاء</span><input id="sfQ" type="number" min="0" max="30" step="0.5" value="${v.quran_parts ?? ''}"></label>
@@ -1029,6 +1027,7 @@ async function studentForm(s) {
       n.textContent = past ? `هذا التاريخ ماضٍ: أيام الخطة من ${A.greg(d)} إلى أمس (${fmtNum(past)}) تُحسب عليه تعثرًا ما لم يُرصد له فيها.` : `خطة جديدة تبدأ ${d ? A.dayName(d) + ' ' + A.greg(d) : 'اليوم'}، ولا تُحسب عليه أيام خطته السابقة.`; };
     $('#sfP', root).addEventListener('change', () => { const same = $('#sfP', root).value === (a?.plan_id || ''); $('#sfPS', root).value = same && a ? a.start_date : TODAY; $('#sfPD', root).value = same && a ? a.start_day : 1; startNote(); });
     $('#sfPS', root).addEventListener('input', startNote);
+    App.idWire(root, 'sfId');
     $('#sfSave', root).onclick = async () => {
       const b = $('#sfSave', root); b.disabled = true;
       try {
@@ -1058,7 +1057,7 @@ async function studentForm(s) {
           const r = await db.from('students').update(row).eq('id', sid); if (r.error) throw r.error;
         }
         await db.from('users').update({ phone }).eq('id', uid);
-        if (val('sfIdN') || val('sfIdT') || priv.student_id) { const r = await db.from('student_private').upsert({ student_id: sid, id_number: val('sfIdN') || null, id_type: val('sfIdT') || null, updated_at: new Date().toISOString() }); if (r.error) throw r.error; }
+        const idv = App.idVal(document, 'sfId'); if (idv.number || idv.type || priv.student_id) { const r = await db.from('student_private').upsert({ student_id: sid, id_number: idv.number || null, id_type: idv.type || null, updated_at: new Date().toISOString() }); if (r.error) throw r.error; }
         if (viaRpc) {
           await statusRpc(sid, st1, st1 === 'active' ? (st0 === 'paused' ? {} : getRestore()) : { date: val('sfSD') || TODAY, reason: val('sfSR') || null });
         }
@@ -1401,7 +1400,7 @@ SECTIONS.exams = el => {
   EX.tab = 'stages';
   if (EX.edit) { const sid = EX.edit, tab = EX.editTab || 'settings'; EX.edit = null;
     el.innerHTML = `${secHead('محرر الاختبار', 'الإعدادات والأسئلة والاستيراد من الإكسل والمعاينة', 'amber', `<button class="btn ghost sm" id="back">‹ كل الاختبارات</button>`)}
-      <iframe class="plan-frame" id="ef" src="exam.html?v=20261231d&embed=1&${String(sid).startsWith('adm:') ? (sid === 'adm:new' ? 'admission=1' : 'exam=' + encodeURIComponent(sid.slice(4))) : 'stage=' + encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
+      <iframe class="plan-frame" id="ef" src="exam.html?v=20261231e&embed=1&${String(sid).startsWith('adm:') ? (sid === 'adm:new' ? 'admission=1' : 'exam=' + encodeURIComponent(sid.slice(4))) : 'stage=' + encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#ef'), fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
     f.onload = () => { fit(); try { new ResizeObserver(fit).observe(f.contentDocument.body); } catch (e) {} };
@@ -2540,7 +2539,7 @@ SECTIONS.plans = async el => {
   const edit = SECTIONS.plans.edit, tab = SECTIONS.plans.tab; SECTIONS.plans.edit = null; SECTIONS.plans.tab = null;
   if (edit) {
     el.innerHTML = `${secHead(edit === 'new' ? 'خطة جديدة' : tab === 'assign' ? 'إضافة طلاب للخطة' : 'تعديل الخطة', 'التعديلات لا تؤثر على ما رُصد سابقًا', 'gold', `<button class="btn ghost sm" id="back">رجوع لقائمة الخطط</button>`)}
-      <iframe class="plan-frame" id="pf" src="plans.html?v=20261231d&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
+      <iframe class="plan-frame" id="pf" src="plans.html?v=20261231e&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#pf');
     const fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
@@ -2688,8 +2687,7 @@ async function teacherForm(t) {
       ${f('tfPhone', 'رقم الجوال', p.phone || t?.phone || u.phone || '', 'tel', 'dir="ltr"')}
       <label class="f" for="tfGender">الجنس<select id="tfGender"><option value="">—</option>${GENDERS.map(g => opt(g, g, p.gender === g)).join('')}</select></label>
       ${f('tfNat', 'الجنسية', p.nationality)}${f('tfRes', 'مكان الإقامة', p.residence)}
-      <label class="f" for="tfIdT">نوع الإثبات<input id="tfIdT" type="text" list="idTypesT" value="${esc(p.id_type || '')}"><datalist id="idTypesT">${ID_TYPES.map(x => `<option value="${x}">`).join('')}</datalist></label>
-      ${f('tfIdN', 'رقم الإثبات', p.id_number, 'text', 'dir="ltr"')}${f('tfBirth', 'تاريخ الميلاد', p.birth_date, 'date')}
+      ${App.idFields('tfId', p.id_type, p.id_number)}${f('tfBirth', 'تاريخ الميلاد', p.birth_date, 'date')}
       ${f('tfEdu', 'التعليم', p.education)}${f('tfQ', 'حفظ القرآن', p.quran_memorization)}
       ${f('tfQual', 'المؤهل', p.qualifications)}${f('tfWork', 'جهة العمل', p.workplace)}
     </div><div class="chips" style="margin-top:8px"><label><input type="checkbox" id="tfWa"${t?.show_whatsapp === false ? '' : ' checked'}> إظهار زر الواتساب للطلاب (في بطاقة الجلسة وصفحة الاستئذان)</label></div><label class="f" for="tfBio" style="margin-top:8px">نبذة<textarea id="tfBio">${esc(p.bio || '')}</textarea></label></div>
@@ -2704,6 +2702,7 @@ async function teacherForm(t) {
     <button class="btn" id="tfSave">${isNew ? 'إنشاء حساب المعلم' : 'حفظ التعديلات'}</button>`, root => {
     wireRoomPicker(root);
     $$('[name=tfScope]', root).forEach(x => x.onchange = () => { $('#tfPlans', root).hidden = $('[name=tfScope]:checked', root)?.value !== 'plans'; });
+    App.idWire(root, 'tfId');
     $('#tfSave', root).onclick = async () => {
       const b = $('#tfSave', root); b.disabled = true;
       const v = id => $('#' + id, root).value.trim();
@@ -2726,7 +2725,7 @@ async function teacherForm(t) {
           { const { error } = await db.from('teachers').update({ phone: v('tfPhone') || null, show_whatsapp: $('#tfWa').checked, record_scope: scope, record_plan_ids: scPlans }).eq('id', tid); if (error) throw error; }
         }
         await db.from('users').update({ phone: v('tfPhone') || null }).eq('id', uid);
-        const { error } = await db.from('user_profiles').upsert({ id: uid, phone: v('tfPhone') || null, gender: v('tfGender') || null, nationality: v('tfNat') || null, residence: v('tfRes') || null, id_type: v('tfIdT') || null, id_number: v('tfIdN') || null, birth_date: v('tfBirth') || null, education: v('tfEdu') || null, quran_memorization: v('tfQ') || null, qualifications: v('tfQual') || null, workplace: v('tfWork') || null, bio: v('tfBio') || null, updated_at: new Date().toISOString() });
+        const { error } = await db.from('user_profiles').upsert({ id: uid, phone: v('tfPhone') || null, gender: v('tfGender') || null, nationality: v('tfNat') || null, residence: v('tfRes') || null, id_type: App.idVal(document, 'tfId').type || null, id_number: App.idVal(document, 'tfId').number || null, birth_date: v('tfBirth') || null, education: v('tfEdu') || null, quran_memorization: v('tfQ') || null, qualifications: v('tfQual') || null, workplace: v('tfWork') || null, bio: v('tfBio') || null, updated_at: new Date().toISOString() });
         if (error) throw error;
         toast(isNew ? 'أُنشئ حساب المعلم' : 'حُفظت التعديلات'); closeDrawer(); await loadCore(); route();
       } catch (e) { toast(e.message || String(e), true); b.disabled = false; }

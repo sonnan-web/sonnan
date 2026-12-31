@@ -468,6 +468,7 @@
             <div class="card c-amber"><h3>شروط التسجيل (فرز تلقائي)</h3><div class="g2" style="margin-top:8px">
               <label class="f">البرنامج مخصص لـ<select id="apGender">${[['all', 'الذكور والإناث'], ['ذكر', 'الذكور فقط'], ['أنثى', 'الإناث فقط']].map(([k, l]) => `<option value="${k}"${(v.gender_rule || 'all') === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
               <label class="f">أقل حفظ من القرآن <span class="hint">بالأجزاء، 0 = لا يُشترط</span><input type="number" id="apMinParts" min="0" max="30" step="0.5" value="${v.min_parts ?? 0}"></label>
+              <label class="f">نوع الإثبات ورقمه <span class="hint">في صفحة التسجيل، ويُكتبان في الشهادة</span><select id="apIdRule">${[['required', 'إلزامي'], ['optional', 'اختياري'], ['hidden', 'لا يظهر']].map(([k, l]) => `<option value="${k}"${(v.id_rule || 'required') === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
             </div><p class="hint" style="margin-top:6px">من لا يستوفي الشرط يُحفظ طلبه بحالة «غير مستوفٍ» (للإحصاء)، وتظهر له رسالة لطيفة بالسبب.</p>
               <label class="f" style="margin-top:8px">رابط قروب المرشحين <span class="hint">اختياري؛ يظهر للمتقدم المستوفي بعد إرسال طلبه</span><input type="url" id="apCand" dir="ltr" value="${esc(v.candidates_url || '')}" placeholder="https://chat.whatsapp.com/..."></label></div>
             <div class="card c-violet" style="margin-top:10px"><h3>عودة الطالب السابق</h3>
@@ -629,7 +630,7 @@
           const rec = { test_exam_id: tt === 'questions' ? tex : (v.test_exam_id || null), test_attempts: tries, test_teacher_id: $('#apTester', root).value || null, plan_id: p.id, listed: $('#apListed', root).checked, reg_mode: mode, opens_on: mode === 'scheduled' ? opens : null, closes_on: closes,
             title: clean($('#apTitle', root).value) || null, summary: clean($('#apSum', root).value) || null, test_type: tt,
             start_after_days: start, sort: v.sort ?? 0, updated_at: new Date().toISOString(), updated_by: ctx.me.id,
-            gender_rule: $('#apGender', root).value, min_parts: minParts, candidates_url: cand || null,
+            id_rule: $('#apIdRule', root).value, gender_rule: $('#apGender', root).value, min_parts: minParts, candidates_url: cand || null,
             withdrawn_wait_days: wdW, dismissed_wait_days: dsW, withdrawn_auto: $('#apWdAuto', root).value === '1', dismissed_auto: $('#apDsAuto', root).value === '1',
             room_ids: roomSel(), intro, faq, intro_opts: optsNow() };
           const { data: saved, error } = await db.from('plan_admission').upsert(rec).select().single(); if (error) throw new Error(arMsg(error));
@@ -663,12 +664,14 @@
   async function applications(el, ctx) {
     const place = $('#apxTbl', el) ? A.keepPlace(el) : null; if (place) el.style.minHeight = el.offsetHeight + 'px';
     el.innerHTML = secHead('طلبات التسجيل', 'المتقدمون من نموذج التسجيل العام (ليسوا طلابًا بعد)', 'blue') + '<div class="card"><div class="loading">جارٍ التحميل…</div></div>';
-    const [{ data: apps, error }, { data: adm }, { data: atts }, { data: admEx }] = await Promise.all([
+    const [{ data: apps, error }, { data: adm }, { data: atts }, { data: admEx }, { data: idp }] = await Promise.all([
       db.from('applications').select('*').order('created_at', { ascending: false }).limit(5000),
       db.from('plan_admission').select('*'),
       db.from('exam_attempts').select('id, application_id, exam_id, attempt_no, status, score, passed, started_at, submitted_at, notes').not('application_id', 'is', null).order('started_at'),
-      db.from('exams').select('id, title, mode').eq('kind', 'admission')
+      db.from('exams').select('id, title, mode').eq('kind', 'admission'),
+      db.from('application_private').select('app_id, id_type, id_number')
     ]);
+    const idOf = Object.fromEntries((idp || []).map(k => [k.app_id, k]));
     const exById = Object.fromEntries((admEx || []).map(e => [e.id, e]));
     const oralOf = x => { const a = admByPlan0[x.plan_id]; return exById[a?.test_exam_id]?.mode && exById[a.test_exam_id].mode !== 'online'; };
     // محاولات اختبار القبول لكل طلب، وملخصها: لم يبدأ / جارٍ / النسبة ونتيجتها
@@ -698,7 +701,7 @@
     $('#apxExp', el).onclick = () => A.exportXlsx('طلبات التسجيل', 'الطلبات', [
       ['رقم الطلب', r => r.x.code], ['الاسم', r => r.x.name], ['الخطة', r => r.plan], ['الحالة', r => r.st], ['السبب', r => r.x.status_note],
       ['الجوال', r => r.x.phone], ['البريد الإلكتروني', r => r.x.email], ['الجنس', r => r.x.gender], ['تاريخ الميلاد', r => r.x.birth_date], ['العمر', r => r.age],
-      ['الجنسية', r => r.x.nationality], ['مكان الإقامة', r => r.x.residence], ['التعليم', r => r.x.education], ['حفظ القرآن', r => r.x.quran_parts], ['العربية', r => r.x.arabic],
+      ['الجنسية', r => r.x.nationality], ['نوع الإثبات', r => idOf[r.x.id]?.id_type], ['رقم الإثبات', r => idOf[r.x.id]?.id_number], ['مكان الإقامة', r => r.x.residence], ['التعليم', r => r.x.education], ['حفظ القرآن', r => r.x.quran_parts], ['العربية', r => r.x.arabic],
       ['اختبار القبول', r => r.test?.t || ''], ['الفترة', r => ctx.D.roomById?.[r.x.room_id]?.name], ['تاريخ الطلب', r => r.day], ['تاريخ البدء', r => r.x.start_date], ['ملاحظة المشرف', r => r.x.admin_note], ['حساب موجود', r => r.x.existing_user_id ? 'نعم' : ''],
       ['اشتراك سابق', r => r.x.prior ? [(PRIOR[r.x.prior.status] || ['طالب سابق'])[0], r.x.prior.plan, r.x.prior.ended_on, r.x.prior.reason].filter(Boolean).join(' · ') : ''],
       ['جواله يطابق مفصولًا', r => r.x.phone_match ? matchTxt(r.x.phone_match) : '']], rows);
@@ -785,6 +788,7 @@
           ${line('الخطة', esc(plan))}${line('الجوال', `<a href="${esc(wa)}" target="_blank" rel="noopener" dir="ltr">+${esc(x.phone)}</a>`)}
           ${line('البريد', `<span dir="ltr">${esc(x.email)}</span>`)}${line('الجنس', esc(x.gender || '—'))}
           ${line('تاريخ الميلاد', x.birth_date ? `${esc(A.greg(x.birth_date))} (${age} سنة)` : '—')}${line('الجنسية', esc(x.nationality || '—'))}
+          ${idOf[x.id] ? line('نوع الإثبات', esc(idOf[x.id].id_type)) + line('رقم الإثبات', `<span dir="ltr">${esc(idOf[x.id].id_number)}</span>`) : ''}
           ${line('مكان الإقامة', esc(x.residence || '—'))}${line('التعليم', esc(x.education || '—'))}
           ${line('حفظ القرآن', x.quran_parts == null ? '—' : String(+x.quran_parts) + ' جزء')}${line('إجادة العربية', esc(x.arabic || '—'))}
           ${line('تاريخ الطلب', esc(A.hijri(atMakkah(x.created_at)) + ' · ' + A.greg(atMakkah(x.created_at))))}

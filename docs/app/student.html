@@ -21,11 +21,11 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261231d">
+<link rel="stylesheet" href="app.css?v=20261231e">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=20261231d"></script>
-<script src="forum.js?v=20261231d"></script>
-<script src="cert.js?v=20261231d"></script>
+<script src="app.js?v=20261231e"></script>
+<script src="forum.js?v=20261231e"></script>
+<script src="cert.js?v=20261231e"></script>
 <style>
 /* تصميم الجوال أولًا: بطاقات مضغوطة، مهام اليوم في الأعلى، والتنقل أسفل الشاشة */
 body{font-size:14px;-webkit-tap-highlight-color:transparent}
@@ -90,7 +90,7 @@ input,select,textarea{font-size:16px!important}
 </style>
 </head>
 <body>
-<script src="splash.js?v=20261231d"></script>
+<script src="splash.js?v=20261231e"></script>
 <header class="topbar">
   <div class="brand"><span class="mark">سنن</span><h1>لوحة الطالب</h1></div>
   <div class="icons" id="icons"></div>
@@ -417,7 +417,7 @@ SECTIONS.exam = async el => {
   A.examMissClear($('#exf', el));
   const timer = paper.deadline ? setInterval(() => { const ms = new Date(paper.deadline) - Date.now(); if (!$('#tmr')) return clearInterval(timer); if (ms <= 0) { $('#tmr').textContent = 'انتهى الوقت'; return submit(true); } const m = Math.floor(ms / 60000), sec = Math.floor(ms / 1000) % 60, txt = `${m}:${String(sec).padStart(2, '0')}`; $('#tmr').textContent = txt; $('#tmr').classList.toggle('bad', ms < 5 * 60000); }, 1000) : null;
 };
-SECTIONS.home = async el => { await dash(el, 'home'); const h = $('#certH', el); if (h) window.Cert.home(h, stu, asg); };
+SECTIONS.home = async el => { await dash(el, 'home'); const h = $('#certH', el); if (h) { window.Cert.home(h, stu, asg); const i = document.createElement('div'); h.before(i); A.identCard(i); } };
 SECTIONS.certs = el => window.Cert.page(el, stu);
 SECTIONS.plan = el => dash(el, 'plan');
 // الرئيسية والخطة تشتركان في الحساب، وتعرض كلٌّ جزءها

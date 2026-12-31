@@ -22,16 +22,16 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261231d">
+<link rel="stylesheet" href="app.css?v=20261231e">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=20261231d"></script>
-<link rel="stylesheet" href="apply.css?v=20261231d">
-<script src="apply.js?v=20261231d"></script>
-<link rel="stylesheet" href="intro.css?v=20261231d">
-<script src="intro.js?v=20261231d"></script>
+<script src="app.js?v=20261231e"></script>
+<link rel="stylesheet" href="apply.css?v=20261231e">
+<script src="apply.js?v=20261231e"></script>
+<link rel="stylesheet" href="intro.css?v=20261231e">
+<script src="intro.js?v=20261231e"></script>
 </head>
 <body>
-<script src="splash.js?v=20261231d"></script>
+<script src="splash.js?v=20261231e"></script>
 <header class="ap-top"><a class="mark" href="welcome.html" aria-label="الصفحة الرئيسية">سنن</a><b>التسجيل في برنامج</b><a class="lnk" href="request.html">طلبي</a></header>
 <main class="ap" id="page"><div class="skeleton">جارٍ التحميل…</div></main>
 <script>
@@ -95,6 +95,7 @@ $('#page').innerHTML = `
       <label class="f">تاريخ الميلاد<input id="fBirth" type="date" required max="${A.todayMakkah()}"></label>
       <div class="f" style="display:grid;gap:6px;font-weight:700;font-size:14px">الجنسية${P.pickField('fNat', 'nat', '', 'اختر أو ابحث')}</div>
     </div>
+    ${F.id_rule === 'hidden' ? '' : `<div class="row2" id="fIdBox">${A.idFields('fId', '', '', { req: F.id_rule !== 'optional' })}</div><p class="hint" style="margin:2px 0 0">يُكتب نوع الإثبات ورقمه في شهادتك عند ختم البرنامج، ولا يظهر إلا للإدارة${F.id_rule === 'optional' ? '. وتستطيع إضافته لاحقًا من ملفك' : ''}.</p>`}
     <label class="f">بلد الإقامة<input id="fRes" type="text" required maxlength="80" placeholder="مثل: السعودية — الرياض"></label>
     <div class="f" style="display:grid;gap:6px;font-weight:700;font-size:14px">رقم الجوال (واتساب)<div class="phone">${P.dialSelect('fDial')}<input id="fPhone" type="tel" inputmode="numeric" autocomplete="tel-national" required placeholder="5XXXXXXXX" aria-label="رقم الجوال"></div></div>
     <div class="row2">
@@ -114,7 +115,7 @@ $('#page').innerHTML = `
     </div>
   </form>`;
 
-P.pwEyes($('#fm'));
+P.pwEyes($('#fm')); A.idWire(document, 'fId');
 // شرط الحفظ: يظهر تحت الخانة من البداية، ويتحول إلى تنبيه أحمر إن كتب الطالب أقل منه (لا يمنع الإرسال)
 if (+F.min_parts > 0) {
   const MIN = +F.min_parts, box = $('#partsReq'), inp = $('#fParts');
@@ -138,6 +139,7 @@ const fill = M => {
   if (M.quran_parts != null) $('#fParts').value = String(+M.quran_parts); $('#fParts').dispatchEvent(new Event('input'));
   if (M.gender) { const g = document.querySelector(`input[name=g][value="${M.gender}"]`); if (g) g.checked = true; }
   if (M.nationality) { $('#fNat').value = M.nationality; const b = document.querySelector('[data-pick-for=fNat]'); if (b) b.textContent = M.nationality; }
+  if (M.id_number) A.idSet(document, 'fId', M.id_type, M.id_number);
   let ph = P.toWestern(String(M.phone || '')).replace(/\D/g, '');
   if (ph && !ph.startsWith('0') && ph.length >= 10) {
     const hit = P.DIAL.filter(([c]) => ph.startsWith(c)).sort((a, b) => b[0].length - a[0].length)[0];
@@ -215,6 +217,8 @@ $('#fm').onsubmit = async e => {
   if (!g) return show('اختر الجنس.');
   if (!v('fBirth')) return show('اكتب تاريخ ميلادك.');
   if (!v('fNat')) return show('اختر الجنسية.');
+  const idv = A.idVal(document, 'fId'), idm = F.id_rule === 'hidden' ? '' : A.idBad(idv, F.id_rule !== 'optional');
+  if (idm) return show(idm);
   if (!v('fRes')) return show('اكتب بلد الإقامة.');
   if (phone.length < 8 || phone.length > 15) return show('رقم الجوال غير صحيح.');
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v('fEmail'))) return show('البريد الإلكتروني غير صحيح.');
@@ -224,7 +228,7 @@ $('#fm').onsubmit = async e => {
   if (!($('#pT').checked && $('#pP').checked && $('#pD').checked)) return show('يلزم الإقرار بالبنود الثلاثة.');
   const b = $('#send'); b.disabled = true; b.textContent = 'جارٍ الإرسال…';
   const { data, error } = await db.rpc('apply_submit', { p: {
-    plan_id: planId, name: v('fName'), gender: g, birth_date: v('fBirth'), nationality: v('fNat'), residence: v('fRes'),
+    plan_id: planId, name: v('fName'), gender: g, birth_date: v('fBirth'), nationality: v('fNat'), residence: v('fRes'), id_type: idv.type, id_number: idv.number,
     phone, email: App.cleanEmail(v('fEmail')), password: MODE === 'returning' ? '' : $('#fPw').value, ticket: TICKET, education: v('fEdu'), arabic: v('fAr'), quran_parts: parts,
     pledges: { terms: true, phone: true, daily: true } } });
   if (error || !data) { b.disabled = false; b.textContent = 'إرسال الطلب'; return show(P.arMsg(error)); }

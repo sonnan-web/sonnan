@@ -983,7 +983,27 @@
 
 
   // ===== الملف الشخصي مع الصورة (للمعلم والطالب) =====
-  const GENDERS = ['ذكر', 'أنثى'], ID_TYPES = ['هوية وطنية', 'إقامة', 'جواز سفر', 'زيارة', 'بطاقة شخصية', 'أخرى'];
+  const GENDERS = ['ذكر', 'أنثى'];
+  // ===== نوع الإثبات ورقمه: خانتان موحدتان في التسجيل وملف الطالب والمعلم. النوع يحدد ما يُكتب في الشهادة =====
+  const ID_TYPES = ['هوية وطنية', 'إقامة', 'جواز سفر', 'زيارة', 'بطاقة شخصية', 'شهادة ميلاد', 'أخرى'];
+  const ID_NUM = { 'هوية وطنية': 'رقم الهوية الوطنية', 'إقامة': 'رقم الإقامة', 'جواز سفر': 'رقم جواز السفر', 'زيارة': 'رقم تأشيرة الزيارة', 'بطاقة شخصية': 'رقم البطاقة الشخصية', 'شهادة ميلاد': 'رقم شهادة الميلاد' };
+  // يوحّد ما كُتب قديمًا بصيغ مختلفة («الهوية الوطنية»، «اقامة»…)
+  const idCanon = t => { const x = String(t || '').trim().toLowerCase(); if (!x) return ''; if (/\d{4}|[٠-٩]{4}/.test(x)) return 'أخرى';
+    return /جواز|passport/.test(x) ? 'جواز سفر' : /زيار|تأشير|تاشير|visit|visa/.test(x) ? 'زيارة' : /قام|قاك|مقيم|iqama|residen/.test(x) ? 'إقامة' : /ميلاد|birth/.test(x) ? 'شهادة ميلاد' : /شخصي/.test(x) ? 'بطاقة شخصية' : /وطني|national|\bnin\b/.test(x) ? 'هوية وطنية' : 'أخرى'; };
+  const idFields = (p, type, number, { req = false, hint = '' } = {}) => { const c = idCanon(type), own = c === 'أخرى' && !/^(أخرى|اخرى)$/.test(String(type).trim()) ? type : '';
+    return `<label class="f" for="${p}T">نوع الإثبات${req ? ' *' : ''}<select id="${p}T"><option value="">اختر النوع</option>${ID_TYPES.map(t => `<option${t === c ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
+      <label class="f" for="${p}O" id="${p}OW"${c === 'أخرى' ? '' : ' hidden'}>اكتب نوع الإثبات<input id="${p}O" type="text" maxlength="40" value="${esc(own)}" placeholder="مثال: رخصة قيادة"></label>
+      <label class="f" for="${p}N"><span><span data-idl>${ID_NUM[c] || 'رقم الإثبات'}</span>${req ? ' *' : ''}${hint ? ` <span class="hint">${hint}</span>` : ''}</span><input id="${p}N" type="text" dir="ltr" maxlength="30" autocomplete="off" value="${esc(number || '')}"></label>`; };
+  const idWire = (root, p) => { const s = $('#' + p + 'T', root); if (s) s.onchange = () => { const o = s.value === 'أخرى'; $('#' + p + 'OW', root).hidden = !o; $('[data-idl]', $('#' + p + 'N', root).closest('label')).textContent = ID_NUM[s.value] || 'رقم الإثبات'; if (o) $('#' + p + 'O', root).focus(); }; };
+  const idSet = (root, p, type, number) => { const s = $('#' + p + 'T', root); if (!s) return; s.value = idCanon(type); s.onchange?.(); $('#' + p + 'O', root).value = s.value === 'أخرى' && type !== 'أخرى' ? type : ''; $('#' + p + 'N', root).value = number || ''; };
+  const idVal = (root, p) => { const t = $('#' + p + 'T', root)?.value || '', o = $('#' + p + 'O', root)?.value.trim() || ''; return { type: t === 'أخرى' ? o || t : t, number: ($('#' + p + 'N', root)?.value || '').trim().replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)) }; };
+  const idBad = ({ type, number }, req) => { if (!req && !type && !number) return ''; if (!type) return 'اختر نوع الإثبات.'; if (type === 'أخرى') return 'اكتب نوع الإثبات.'; if (!number) return `اكتب ${ID_NUM[type] || 'رقم الإثبات'}.`; return /^[A-Za-z0-9 \/.-]{5,30}$/.test(number) && number.replace(/\D/g, '').length >= 3 ? '' : 'رقم الإثبات غير صحيح: اكتبه بالأرقام والحروف الإنجليزية كما في الوثيقة.'; };
+  // بطاقة في رئيسية الطالب لمن لا رقم إثبات له، تختفي بعد الحفظ
+  async function identCard(el) {
+    const { data: i, error } = await db.rpc('my_ident'); if (error || !i?.ask) { el.innerHTML = ''; return; }
+    el.innerHTML = `<section class="card c-gold"><div class="head"><h3>أكمل بيانات الإثبات</h3></div><p class="hint">يُكتب نوع الإثبات ورقمه في شهادتك عند الختم. لا يراه إلا أنت وإدارة البرنامج.</p><div class="g2" style="margin-top:8px">${idFields('hi', '', '')}</div><button class="btn" type="button" id="hiGo" style="margin-top:10px;justify-self:start">حفظ</button></section>`;
+    idWire(el, 'hi'); $('#hiGo', el).onclick = async e => { const v = idVal(el, 'hi'), m = idBad(v, true); if (m) return toast(m, true); e.target.disabled = true; const r = await db.rpc('my_ident_save', { p_type: v.type, p_number: v.number }); if (r.error) { e.target.disabled = false; return toast(r.error.message, true); } el.innerHTML = ''; toast('حُفظت بيانات الإثبات'); };
+  }
   async function resizeImage(file, max = 320) {
     const url = URL.createObjectURL(file);
     try {
@@ -997,6 +1017,7 @@
   // seed: قيم أولية من سجل الطالب عند خلو الملف
   async function profileSection(el, me, { seed = {}, extra = false } = {}) {
     const { data: p0 } = await db.from('user_profiles').select('*').eq('id', me.id).maybeSingle();
+    const stI = me.role === 'student' ? (await db.rpc('my_ident')).data : null;
     const p = Object.assign({}, seed, Object.fromEntries(Object.entries(p0 || {}).filter(([, v]) => v != null && v !== '')));
     // صورة المعلم مخفية حاليًا: لا يرفع المعلم صورة
     const noAv = me.role === 'teacher';
@@ -1016,8 +1037,7 @@
             ${f('pfPhone', 'رقم الجوال', p.phone, 'tel', 'dir="ltr"')}
             <label class="f" for="pfGender">الجنس<select id="pfGender"><option value="">—</option>${GENDERS.map(g => `<option${p.gender === g ? ' selected' : ''}>${g}</option>`).join('')}</select></label>
             ${f('pfNat', 'الجنسية', p.nationality)}${f('pfRes', 'مكان الإقامة', p.residence)}
-            <label class="f" for="pfIdT">نوع الإثبات<input id="pfIdT" type="text" list="pfIdTypes" value="${esc(p.id_type ?? '')}"><datalist id="pfIdTypes">${ID_TYPES.map(t => `<option value="${t}">`).join('')}</datalist></label>
-            ${f('pfIdN', 'رقم الإثبات', p.id_number, 'text', 'dir="ltr"')}
+            ${stI && !stI.can_edit ? f('pfIdR', esc(stI.label) + ' <span class="hint">لتعديله تواصل مع الإدارة</span>', stI.number, 'text', 'dir="ltr" disabled') : stI ? idFields('pfId', stI.number ? 'أخرى' : '', stI.number) : idFields('pfId', p.id_type, p.id_number)}
             ${f('pfBirth', 'تاريخ الميلاد', p.birth_date, 'date')}${f('pfEdu', 'التعليم', p.education)}
             ${f('pfQ', 'حفظ القرآن', p.quran_memorization, 'text', 'placeholder="مثال: 15 جزءًا"')}
             ${extra ? f('pfQual', 'المؤهل', p.qualifications) + f('pfWork', 'جهة العمل', p.workplace) : ''}
@@ -1030,14 +1050,18 @@
           <li>إذن الإشعارات: <b>${{ granted: 'مسموح', denied: 'مرفوض', default: 'لم يُحدَّد', 'needs-install': 'يحتاج تثبيت التطبيق', unsupported: 'غير مدعوم' }[pushState()] || pushState()}</b></li>
           <li>الوضع الليلي في الجوال: <b>${darkPref() ? 'مفعّل' : 'غير مفعّل'}</b></li><li>نسخة المنصة: <b dir="ltr">${APP_VER || '-'}</b></li></ul></div>
       </div>`;
+    idWire(el, 'pfId');
     if (me.role === 'teacher') myUsageCard(el).catch(() => {});
     const v = id => $('#' + id, el)?.value.trim() || null;
     $('#pfSave', el).onclick = async () => {
-      const b = $('#pfSave', el); b.disabled = true;
+      const b = $('#pfSave', el), idv = idVal(el, 'pfId'), idm = $('#pfIdT', el) && !(stI?.number && idv.type === 'أخرى' && idv.number === stI.number) ? idBad(idv, false) : '';
+      if (idm) return toast(idm, true); b.disabled = true;
       try {
         const name = v('pfName');
         if (name && name !== me.name) { const { error } = await db.rpc('update_my_name', { p_name: name }); if (error) throw error; me.name = name; }
-        const row = { id: me.id, phone: v('pfPhone'), gender: v('pfGender'), nationality: v('pfNat'), residence: v('pfRes'), id_type: v('pfIdT'), id_number: v('pfIdN'), birth_date: v('pfBirth'), education: v('pfEdu'), quran_memorization: v('pfQ'), updated_at: new Date().toISOString() };
+        const row = { id: me.id, phone: v('pfPhone'), gender: v('pfGender'), nationality: v('pfNat'), residence: v('pfRes'), birth_date: v('pfBirth'), education: v('pfEdu'), quran_memorization: v('pfQ'), updated_at: new Date().toISOString() };
+        if (!stI) Object.assign(row, { id_type: idv.type || null, id_number: idv.number || null });
+        else if (stI.can_edit && idv.type && idv.type !== 'أخرى') { const r = await db.rpc('my_ident_save', { p_type: idv.type, p_number: idv.number }); if (r.error) throw r.error; }
         if (extra) Object.assign(row, { qualifications: v('pfQual'), workplace: v('pfWork'), bio: v('pfBio') });
         const { error } = await db.from('user_profiles').upsert(row); if (error) throw error;
         toast('حُفظت بياناتك');
@@ -1665,7 +1689,7 @@
     return { text: 'البريد الإلكتروني أو كلمة المرور غير صحيحة. راجعهما، وإن نسيت كلمة المرور فتواصل مع الإدارة لتعيين كلمة جديدة.' };
   }
 
-  window.App = { durTxt, loginWhy, SUPABASE_URL, SUPABASE_KEY, setBrand, paintBrand, brandUrl: () => brandUrl, setBrandNames, brandNames: () => ({ ...brandNames }), exportXlsx, recordWidget, loadPlansFull, setupPWA, installSheet, pushSheet, enableFlow, enableBanner, enablePush, pushState, isIOS, isAndroid, isMobile, isStandalone, donut, tally, PALETTE, topIcons, refreshBell, openInbox, profileSection, ICON, db, $, $$, esc, norm, fmtNum, todayMakkah, nowMakkahHM, meetHref, dowMakkah, addDays, daysBetween, hijri, greg, dayName, DAYS, workdaysBetween,
+  window.App = { durTxt, idFields, idWire, idSet, idVal, idBad, identCard, loginWhy, SUPABASE_URL, SUPABASE_KEY, setBrand, paintBrand, brandUrl: () => brandUrl, setBrandNames, brandNames: () => ({ ...brandNames }), exportXlsx, recordWidget, loadPlansFull, setupPWA, installSheet, pushSheet, enableFlow, enableBanner, enablePush, pushState, isIOS, isAndroid, isMobile, isStandalone, donut, tally, PALETTE, topIcons, refreshBell, openInbox, profileSection, ICON, db, $, $$, esc, norm, fmtNum, todayMakkah, nowMakkahHM, meetHref, dowMakkah, addDays, daysBetween, hijri, greg, dayName, DAYS, workdaysBetween,
     STATUS, statusPill, recStatus, STU_STATUS, toast, setReadOnly, staffGate, cleanEmail, fetchAll, requireRole, guardSession, sessionExpired, passMe, homeOf, logout, dataTable, resetTables, keepPlace, fullscreenBtn, drawer, closeDrawer, copyText, waBox, confirmBox, examIntro, examGuard, rpcBeacon, logView, examBar, examSubmitCheck, examMissClear, pwaSheet: sheet, closePwaSheet: closeSheet,
     linkify, markStepper, wireSteppers, unionCount, planDayFor, loadTimeline, timelineRows, tlAt, tView, sepMode, jumpedDays, dueOn, achTotal, measureSide, dueRange, capDue, holdOn, stageBounds, stageStatus, stagePanelHtml, daysAr, duePhrase, levelColor, levelPill, preTaskFor, preRange, preNote, oralExam, formName, studentPanel, finishDate, finishText, stumbleInfo, discRules, periodFor, periodName, ladder, ladderExample, discStatus, leaveInfo, ordinal, ACT_MSG_VARS, ACT_MSG_DEFAULT, fillActMsg, trackVisit, startTracking, autoFresh, zoneCountry, devicePlatform, BASIS, isRecitationDay, TASKS, taskName, unitOf, mainTask, groupTasks, fmtTaskVal, taskAmount, taskDetails, normWeights, taskWeight, gradeWeight, isViewOnly, gradedTasks, commitParties, commitTasks, dayDegrees, execTasks, dayExec, sessionScore, svg };
 })();
