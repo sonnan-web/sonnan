@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="cert.js?v=20261231b"></script>
+<script src="cert.js?v=20261231c"></script>
 <style>
 :root{color-scheme:only light}
 /* نفس لغة تصميم «لوحة تقارير التعليم عن بعد»: شريط علوي داكن بحد ذهبي، رؤوس أقسام داكنة بحد ملوّن، بطاقات بحد علوي ملوّن */
@@ -135,7 +135,7 @@ td.emptyc{background:#FDE8E7;box-shadow:inset 0 0 0 1px #F1B9B5}
 </style>
 </head>
 <body>
-<script src="splash.js?v=20261231b"></script>
+<script src="splash.js?v=20261231c"></script>
 
 <header class="top" id="topbar">
   <div class="brand"><span class="mark">سنن</span><div><b>خطط البرامج</b><small data-brand="platform">منصة سنن</small></div></div>
@@ -301,7 +301,7 @@ function render() {
         <div class="row" style="gap:6px">${S.dirty ? '<span class="pill warn">تغييرات غير محفوظة</span>' : P.id ? '<span class="pill ok">محفوظة</span>' : ''}<button class="btn" type="button" id="savePlan">حفظ الخطة</button></div>
       </div>
       <div class="tabs" role="tablist">
-        ${[['rules', '١. القواعد'], ['columns', '٢. المهام والأعمدة'], ['days', '٣. أيام الخطة والإكسل'], ['exams', '٤. الاختبارات'], ['discipline', '٥. نظام الانضباط'], ['preview', '٦. المعاينة'], ['cert', '٧. الشهادة والتهنئة'], ['assign', '٨. الإسناد للطلاب']].map(t => `<button type="button" role="tab" data-tab="${t[0]}" aria-selected="${S.tab === t[0]}">${t[1]}</button>`).join('')}
+        ${[['rules', '١. القواعد'], ['columns', '٢. المهام والأعمدة'], ['days', '٣. أيام الخطة والإكسل'], ['exams', '٤. الاختبارات'], ['discipline', '٥. نظام الانضباط'], ['preview', '٦. المعاينة'], ['cert', '٧. الشهادة'], ['cong', '٨. التهنئة'], ['assign', '٩. الإسناد للطلاب']].map(t => `<button type="button" role="tab" data-tab="${t[0]}" aria-selected="${S.tab === t[0]}">${t[1]}</button>`).join('')}
       </div>
       <div id="tab"></div>
     </section></div>`;
@@ -311,9 +311,11 @@ function render() {
   $$('[data-open]').forEach(b => b.onclick = () => { if (S.dirty && !confirmLeave()) return; openPlan(b.dataset.open); });
   $$('[data-tab]').forEach(b => b.onclick = () => { S.tab = b.dataset.tab; render(); });
   $('#savePlan').onclick = savePlan;
-  ({ rules: tabRules, columns: tabColumns, days: tabDays, exams: tabExams, discipline: tabDiscipline, preview: tabPreview, cert: tabCert, assign: tabAssign })[S.tab]();
+  ({ rules: tabRules, columns: tabColumns, days: tabDays, exams: tabExams, discipline: tabDiscipline, preview: tabPreview, cert: tabCert, cong: tabCong, assign: tabAssign })[S.tab]();
 }
-// الشهادة والتهنئة: تُحفظ بزرها وحدها (في ملف cert.js)
+// الشهادة والتهنئة: كل واحدة تُحفظ بزرها وحدها (في ملف cert.js)
+function tabCong() { const el = $('#tab'); if (!S.plan.id) { el.innerHTML = '<p class="muted">احفظ الخطة أولًا، ثم اختر تهانيها.</p>'; return; }
+  Cert.use({ db, toast }); return Cert.congPlanTab(el, { plan: S.plan, canEdit: CERT_EDIT }).catch(e => { el.innerHTML = `<p class="muted">${esc(e.message)}</p>`; }); }
 function tabCert() { const el = $('#tab'); if (!S.plan.id) { el.innerHTML = '<p class="muted">احفظ الخطة أولًا، ثم حدّد معايير شهادتها.</p>'; return; }
   Cert.use({ db, toast }); return Cert.planTab(el, { plan: S.plan, plans: S.plans || [], canEdit: CERT_EDIT }).catch(e => { el.innerHTML = `<p class="muted">${esc(e.message)}</p>`; }); }
 let leaveWarned = false;

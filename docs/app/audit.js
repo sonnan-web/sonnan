@@ -12,7 +12,7 @@ const TBL = {
   plan_days: 'يوم في خطة', plan_stages: 'مرحلة خطة', holidays: 'إجازة عامة', exams: 'نموذج اختبار', exam_questions: 'سؤال اختبار',
   exam_attempts: 'محاولة اختبار', teachers: 'معلم', audio_rooms: 'فترة/غرفة صوتية', room_assignments: 'إسناد فترة', room_requests: 'طلب فترة',
   room_reminder_settings: 'تذكير الفترات', usage_settings: 'إعدادات حساب الدقائق', notification_templates: 'قالب إشعار', access_roles: 'مجموعة صلاحيات', staff_access: 'صلاحية عضو إدارة',
-  plan_cert: 'معايير شهادة', certificates: 'شهادة', cert_templates: 'تصميم شهادة أو تهنئة'
+  plan_cert: 'إعدادات شهادة أو تهنئة', certificates: 'شهادة', cert_templates: 'تصميم شهادة أو تهنئة'
 };
 const VERB = { insert: 'أضاف', update: 'عدّل', delete: 'حذف' };
 const ROLE = { admin: 'مشرف', staff: 'عضو إدارة', teacher: 'معلم' };

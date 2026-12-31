@@ -21,19 +21,19 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261231b">
+<link rel="stylesheet" href="app.css?v=20261231c">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="app.js?v=20261231b"></script>
-<link rel="stylesheet" href="intro.css?v=20261231b">
-<script src="intro.js?v=20261231b"></script>
-<script src="sections.js?v=20261231b"></script>
-<script src="admissions.js?v=20261231b"></script>
-<script src="repprint.js?v=20261231b"></script>
-<script src="forum.js?v=20261231b"></script>
-<script src="cert.js?v=20261231b"></script>
-<script src="accounts.js?v=20261231b"></script>
-<script src="audit.js?v=20261231b"></script>
+<script src="app.js?v=20261231c"></script>
+<link rel="stylesheet" href="intro.css?v=20261231c">
+<script src="intro.js?v=20261231c"></script>
+<script src="sections.js?v=20261231c"></script>
+<script src="admissions.js?v=20261231c"></script>
+<script src="repprint.js?v=20261231c"></script>
+<script src="forum.js?v=20261231c"></script>
+<script src="cert.js?v=20261231c"></script>
+<script src="accounts.js?v=20261231c"></script>
+<script src="audit.js?v=20261231c"></script>
 <style>
 .plan-frame{width:100%;min-height:80vh;border:0;border-radius:12px;background:transparent}
 .cols-chart{display:flex;gap:3px;height:150px;align-items:stretch;overflow-x:auto;padding-bottom:2px}
@@ -59,7 +59,7 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
 </style>
 </head>
 <body>
-<script src="splash.js?v=20261231b"></script>
+<script src="splash.js?v=20261231c"></script>
 <header class="topbar">
   <div class="brand"><button class="pillbtn menu-btn" type="button" id="menuBtn" aria-label="القائمة">☰</button><span class="mark">سنن</span><h1>لوحة المشرف<span class="sep">|</span><span class="prog" id="secTitle">الرئيسية</span></h1></div>
   <div class="tools"><span id="today"></span><span id="who"></span><div class="icons" id="icons"></div></div>
@@ -78,7 +78,8 @@ if (!me) return;
 const IS_STAFF = me.role === 'staff';
 const ACC = await A.staffGate(me);
 if (!ACC) return;
-const canSee = k => !IS_STAFF || k === 'profile' || (k !== 'accounts' && ['view', 'edit'].includes(ACC.perms?.[k]));
+const permKey = k => k === 'congs' ? 'certs' : k; // «الشهادات» و«التهاني» قسمان بصلاحية واحدة
+const canSee = k => !IS_STAFF || k === 'profile' || (k !== 'accounts' && ['view', 'edit'].includes(ACC.perms?.[permKey(k)]));
 if (IS_STAFF) {
   const scope = ACC.plan_ids ? 'خطط محددة' : 'كل الخطط';
   $('.shell').insertAdjacentHTML('beforebegin', `<div class="staff-bar" role="note"><span id="staffMode">مشاهدة فقط</span> · ${esc(ACC.group || '')} · ${scope}${ACC.expires_on ? ' · ينتهي ' + esc(A.hijri(ACC.expires_on)) : ''}</div>`);
@@ -94,7 +95,7 @@ const NAV = [
   ['التشغيل اليومي', [['home', 'الرئيسية', 'home'], ['daily', 'المتابعة اليومية للتسميع', 'mic'], ['dexec', 'المتابعة اليومية للواجب', 'exam'], ['recs', 'سجل رصد المعلم', 'list'], ['srecs', 'سجل رصد الطالب', 'book']]],
   ['الطلاب', [['students', 'الطلاب وملفاتهم', 'users'], ['leaves', 'الإجازات', 'leave'], ['actions', 'إجراءات المشرف', 'bell'], ['honor', 'لوحة الشرف', 'star']]],
   ['القبول والتسجيل', [['apps', 'طلبات التسجيل', 'users'], ['landing', 'الصفحة التعريفية', 'book'], ['admplans', 'برامج التسجيل', 'plan']]],
-  ['البرامج', [['plans', 'خطط البرامج', 'plan'], ['certs', 'الشهادات والتهاني', 'star']]],
+  ['البرامج', [['plans', 'خطط البرامج', 'plan'], ['certs', 'الشهادات', 'star'], ['congs', 'التهاني', 'star']]],
   ['الاختبارات', [['exams', 'نماذج الاختبارات', 'exam'], ['examScores', 'درجات الاختبارات', 'list']]],
   ['المعلمون والفترات', [['teachers', 'المعلمون', 'teacher'], ['rooms', 'الفترات والغرف الصوتية', 'room']]],
   ['التواصل', [['forums', 'الملتقيات', 'chat']]],
@@ -211,7 +212,7 @@ async function route() {
   if (!again) { place = null; A.resetTables(); }
   current = sec;
   // عضو الإدارة: التعديل مسموح في القسم الذي له «تعديل» فقط (والملف الشخصي دائمًا)
-  if (IS_STAFF) { const ed = sec === 'profile' || ACC.perms?.[sec] === 'edit'; A.setReadOnly(!ed); const m = $('#staffMode'); if (m) m.textContent = sec === 'profile' ? 'ملفي' : ed ? 'مشاهدة وتعديل' : 'مشاهدة فقط'; }
+  if (IS_STAFF) { const ed = sec === 'profile' || ACC.perms?.[permKey(sec)] === 'edit'; A.setReadOnly(!ed); const m = $('#staffMode'); if (m) m.textContent = sec === 'profile' ? 'ملفي' : ed ? 'مشاهدة وتعديل' : 'مشاهدة فقط'; }
   // الرئيسية: بياناتها لا تعتمد على البيانات الأساسية، فتبدأ معها بالتوازي
   if (!D.loaded && sec === 'home') [loadRecs(), loadMetrics(), loadTracks()].forEach(p => p.catch(() => {}));
   if (!D.loaded) await loadCore();
@@ -1400,7 +1401,7 @@ SECTIONS.exams = el => {
   EX.tab = 'stages';
   if (EX.edit) { const sid = EX.edit, tab = EX.editTab || 'settings'; EX.edit = null;
     el.innerHTML = `${secHead('محرر الاختبار', 'الإعدادات والأسئلة والاستيراد من الإكسل والمعاينة', 'amber', `<button class="btn ghost sm" id="back">‹ كل الاختبارات</button>`)}
-      <iframe class="plan-frame" id="ef" src="exam.html?v=20261231b&embed=1&${String(sid).startsWith('adm:') ? (sid === 'adm:new' ? 'admission=1' : 'exam=' + encodeURIComponent(sid.slice(4))) : 'stage=' + encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
+      <iframe class="plan-frame" id="ef" src="exam.html?v=20261231c&embed=1&${String(sid).startsWith('adm:') ? (sid === 'adm:new' ? 'admission=1' : 'exam=' + encodeURIComponent(sid.slice(4))) : 'stage=' + encodeURIComponent(sid)}&tab=${tab}" title="محرر الاختبار"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#ef'), fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
     f.onload = () => { fit(); try { new ResizeObserver(fit).observe(f.contentDocument.body); } catch (e) {} };
@@ -2539,7 +2540,7 @@ SECTIONS.plans = async el => {
   const edit = SECTIONS.plans.edit, tab = SECTIONS.plans.tab; SECTIONS.plans.edit = null; SECTIONS.plans.tab = null;
   if (edit) {
     el.innerHTML = `${secHead(edit === 'new' ? 'خطة جديدة' : tab === 'assign' ? 'إضافة طلاب للخطة' : 'تعديل الخطة', 'التعديلات لا تؤثر على ما رُصد سابقًا', 'gold', `<button class="btn ghost sm" id="back">رجوع لقائمة الخطط</button>`)}
-      <iframe class="plan-frame" id="pf" src="plans.html?v=20261231b&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
+      <iframe class="plan-frame" id="pf" src="plans.html?v=20261231c&embed=1&${edit === 'new' ? 'new=1' : 'id=' + encodeURIComponent(edit)}${tab ? '&tab=' + tab : ''}" title="محرر الخطة"></iframe>`;
     $('#back').onclick = () => route();
     const f = $('#pf');
     const fit = () => { try { f.style.height = Math.max(600, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) {} };
@@ -4106,10 +4107,12 @@ SECTIONS.audit = async el => {
 SECTIONS.forums = el => window.Forum.list(el, { me, admin: true, head: secHead('الملتقيات', 'مساحة نقاش لطلاب كل خطة؛ العضوية تلقائية لكل طالب منتظم', 'teal'),
   plans: D.plans, canManage: !IS_STAFF || (ACC.perms?.forums === 'edit' && !ACC.plan_ids) });
 // الشهادات والتهاني (في ملف cert.js)
-SECTIONS.certs = el => window.Cert.admin(el, { D, canEdit: CERT_ED, head: secHead('الشهادات والتهاني', 'المعايير تختارها لكل خطة، والإصدار بموافقتك أو تلقائيًا', 'gold'),
+SECTIONS.congs = el => window.Cert.admin(el, { kind: 'cong', D, canEdit: CERT_ED, head: secHead('التهاني', 'بطاقة تصدرها بيدك، أو تصل الطالب تلقائيًا عند مناسبة تختارها لكل خطة', 'gold'), refresh: () => { D.loaded = false; return loadCerts(); } });
+SECTIONS.certs = el => window.Cert.admin(el, { kind: 'cert', D, canEdit: CERT_ED, head: secHead('الشهادات', 'المعايير تختارها لكل خطة، والإصدار بموافقتك أو تلقائيًا', 'gold'),
   // تتغير حال الطالب وفترته بعد الإصدار: تُحمّل البيانات من جديد عند فتح القسم التالي
   refresh: () => { D.loaded = false; return loadCerts(); } });
-SECTIONS.accounts = el => window.Accounts.section(el, { me, D, NAV });
+// في الصلاحيات سطر واحد للقسمين
+SECTIONS.accounts = el => window.Accounts.section(el, { me, D, NAV: NAV.map(([g, it]) => [g, it.filter(x => x[0] !== 'congs').map(x => x[0] === 'certs' ? ['certs', 'الشهادات والتهاني', x[2]] : x)]) });
 // قسم القبول والتسجيل (في ملف admissions.js)
 SECTIONS.landing = el => window.Admissions.landing(el, { me, D });
 SECTIONS.admplans = el => window.Admissions.admPlans(el, { me, D, canSections: !IS_STAFF || (ACC.perms?.admplans === 'edit' && !ACC.plan_ids) });

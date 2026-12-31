@@ -219,21 +219,19 @@ window.Cert = (() => {
         <label>الخطة التالية المقترحة للخاتم<select id="ctNext"${dis}><option value="">بلا اقتراح</option>${(o.plans || []).filter(p => p.id !== P.id && p.status === 'active').map(p => `<option value="${p.id}"${S.next_plan === p.id ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select><span class="hint">تظهر له إن كان التسجيل فيها مفتوحًا.</span></label></div>
         ${rowH('o="grade_on"', S.grade_on, 'كتابة التقدير', 'مطفأ: لا يُكتب تقدير، وتبقى النسب في النص. مفعّل: يُكتب «بتقدير …» بعد اسم البرنامج.', '')}
         <div id="ctGrW"><label class="ct-pick">يُبنى التقدير على<select id="ctGb"${dis}>${BASIS.map(([k, l]) => `<option value="${k}"${S.grade_basis === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label><div class="ct-gr" id="ctGr"></div><p class="hint" id="ctGh"></p>${dis ? '' : '<button type="button" class="btn ghost" id="ctGa">إضافة تقدير</button>'}</div></section>
-      <section class="card"><h3>متى تُرسل التهنئة؟</h3><p class="hint" id="ctCgH"></p><p class="hint">تصل الطالب في صفحته وإشعاراته، وتبدأ مما يحدث بعد تشغيلها. اترك النص فارغًا ليبقى نص البطاقة المعتمد، أو اكتب غيره، وتضع المنصة القيم مكان {الاسم} و{الخطة} و{المناسبة}.</p>${OCC.map(([k, l, h]) => `<div${k === 'graduate' ? ' data-on' : ''}>` + rowH(`q="${k}"`, S.congrats[k]?.on, l, h, '') + `<textarea rows="2" data-qt="${k}" placeholder="${esc(CX.wish)}" aria-label="نص تهنئة: ${l}"${dis}${S.congrats[k]?.on ? '' : ' hidden'}>${esc(S.congrats[k]?.text || '')}</textarea></div>`).join('')}</section>
       ${o.canEdit === false ? '' : '<div class="ct-save"><button type="button" class="btn" id="ctSave">حفظ إعدادات الشهادة</button><span class="hint" id="ctDirty"></span></div>'}</div>`;
     const read = () => { usable.forEach(([k, , , t]) => S.criteria[k] = { on: $(`[data-c="${k}"]`, el).checked, v: (v => t === 'pct' || t === 'n' ? Math.max(0, +v || 0) : v)($(`[data-v="${k}"]`, el).value) }); S.enabled = $('#ctOn', el).checked;
       $$('[data-o]', el).forEach(x => S[x.dataset.o] = x.checked); S.title = $('#ctTitle', el).value.trim() || null; S.next_plan = $('#ctNext', el).value || null; S.grade_basis = $('#ctGb', el).value; S.grades = S.grades.map((g, i) => ({ name: $(`[data-gn="${i}"]`, el).value.trim(), min: Math.min(100, Math.max(0, +$(`[data-gm="${i}"]`, el).value || 0)) }));
-      OCC.forEach(([k]) => S.congrats[k] = { ...S.congrats[k], on: $(`[data-q="${k}"]`, el).checked, text: $(`[data-qt="${k}"]`, el).value.trim() }); };
+    };
     const drawG = () => { $('#ctGr', el).innerHTML = S.grades.map((g, i) => `<div><input type="text" data-gn="${i}" maxlength="30" value="${esc(g.name)}" aria-label="اسم التقدير ${i + 1}"${dis}><span class="hint">من</span><input type="number" min="0" max="100" data-gm="${i}" value="${g.min}" aria-label="أقل نسبة للتقدير ${i + 1}"${dis}><span class="hint" data-gt="${i}"></span>${dis || S.grades.length < 2 ? '' : `<button type="button" class="btn ghost ct-bad" data-gd="${i}" aria-label="حذف التقدير ${i + 1}">حذف</button>`}</div>`).join('');
       $$('[data-gd]', el).forEach(b => b.onclick = () => { read(); S.grades.splice(+b.dataset.gd, 1); drawG(); el.oninput(); }); };
     drawG(); const ga = $('#ctGa', el); if (ga) ga.onclick = () => { read(); S.grades.push({ name: '', min: 0 }); drawG(); el.oninput(); $(`[data-gn="${S.grades.length - 1}"]`, el).focus(); };
     const paintG = () => { $('#ctGrW', el).hidden = !S.grade_on; const L = [...S.grades].sort((a, b) => b.min - a.min); S.grades.forEach((g, i) => { const up = L.filter(x => x.min > g.min).pop(); $(`[data-gt="${i}"]`, el).textContent = up ? `إلى أقل من ${up.min}٪` : 'إلى 100٪'; });
       const lo = L[L.length - 1]?.min; $('#ctGh', el).textContent = S.grades.some((g, i) => S.grades.findIndex(x => x.min === g.min) !== i) ? 'يوجد تقديران يبدآن من النسبة نفسها.' : lo > 0 ? `من كان دون ${lo}٪ لا يُكتب له تقدير.` : ''; };
     const paint = () => { read(); paintG();
-      // الإصدار مطفأ: تختفي إعدادات الشهادة كلها، وتبقى التهاني التي تعمل دون شهادة
+      // الإصدار مطفأ: تختفي إعدادات الشهادة كلها
       $$('[data-on]', el).forEach(x => x.style.display = S.enabled ? '' : 'none');
-      $('#ctOnH', el).textContent = S.enabled ? 'اضبط الإعدادات أدناه ثم احفظ، ولا يبدأ الإصدار إلا بعد الحفظ.' : row?.enabled ? 'بعد الحفظ يتوقف الإصدار لهذه الخطة، وتبقى إعداداتها محفوظة.' : 'مطفأ: لا تصدر شهادة ولا يتغير حال أي طالب. شغّله لتظهر إعداداته.';
-      $('#ctCgH', el).textContent = S.enabled ? '' : 'هذه التهاني تعمل وحدها ولو كان إصدار الشهادات مطفأ.'; $$('.ct-r', el).forEach(r => r.classList.toggle('off', !$('.ct-sw', r).checked)); OCC.forEach(([k]) => $(`[data-qt="${k}"]`, el).hidden = !S.congrats[k].on);
+      $('#ctOnH', el).textContent = S.enabled ? 'اضبط الإعدادات أدناه ثم احفظ، ولا يبدأ الإصدار إلا بعد الحفظ.' : row?.enabled ? 'بعد الحفظ يتوقف الإصدار لهذه الخطة، وتبقى إعداداتها محفوظة.' : 'مطفأ: لا تصدر شهادة ولا يتغير حال أي طالب. شغّله لتظهر إعداداته.'; $$('.ct-r', el).forEach(r => r.classList.toggle('off', !$('.ct-sw', r).checked));
       const L = usable.filter(c => S.criteria[c[0]].on).map(([k, l, , t]) => { const v = S.criteria[k].v; return k === 'exams' ? (v === 'last' ? 'اجتاز الاختبار الأخير' : 'اجتاز كل الاختبارات') : k === 'khatm' ? `ختم ${v}٪ من المقرر` : k === 'stumbles' ? `كانت أيام تعثره ${v} أو أقل` : t === 'lv' ? `لم يبلغ «${(LV.find(x => x[0] === v) || [])[1] || ''}» في الانضباط` : `${l} ${v}٪ أو أكثر`; });
       const base = S.criteria.khatm.on || S.criteria.exams.on; $('#ctSum', el).innerHTML = !base ? '<b class="ct-bad">فعّل «ختم مقرر الخطة» أو «اجتياز الاختبارات»، وإلا استحق كل طالب الشهادة من أول يوم.</b>' : '<b>يستحق الطالب الشهادة إذا:</b><br>• ' + L.map(esc).join('<br>• ');
       $$('[data-m]', el).forEach(b => b.setAttribute('aria-pressed', b.dataset.m === S.mode)); $('#ctModeH', el).textContent = S.mode === 'auto' ? 'تصدر خلال ساعة من استيفاء المعايير، ويصلك إشعار، ويصير الطالب خاتمًا.' : 'يصلك إشعار، ويبقى الطالب في قائمة الانتظار حتى تعتمده، ثم يصير خاتمًا.'; };
@@ -245,8 +243,22 @@ window.Cert = (() => {
     const sv = $('#ctSave', el); if (sv) sv.onclick = async () => { read(); if (S.enabled && S.grade_on && S.grades.some(g => !g.name)) return toast('اكتب اسم كل تقدير', true); if (S.enabled && S.grade_on && new Set(S.grades.map(g => g.min)).size < S.grades.length) return toast('لكل تقدير نسبة بداية مختلفة', true); S.grades = S.grades.filter(g => g.name).sort((a, b) => b.min - a.min); if (S.enabled && !S.criteria.khatm.on && !S.criteria.exams.on) return toast('فعّل الختم أو اجتياز الاختبارات أولًا', true);
       sv.disabled = true;
       try { if (S.enabled && S.mode === 'auto' && !(row?.enabled && row.mode === 'auto') && sv.dataset.sure !== '1') { const n = (await preview()).filter(r => r.ok).length; sv.dataset.sure = '1'; sv.disabled = false; $('#ctDirty', el).innerHTML = `<b class="ct-bad">الإصدار التلقائي يجعل كل من استوفى المعايير خاتمًا دون الرجوع إليك${n ? `، ومنهم الآن ${n} ممن عُرض` : ''}. اضغط الحفظ مرة أخرى للتأكيد.</b>`; return; }
-        const { plan_id, enabled, mode, criteria, title, show_student, free_room, grade_on, grade_basis, grades, congrats, next_plan } = { ...S, plan_id: P.id }; must(await db().from('plan_cert').upsert({ plan_id, enabled, mode, criteria, title, show_student, free_room, grade_on, grade_basis, grades, congrats, next_plan })); toast('حُفظت إعدادات الشهادة'); await planTab(el, o); o.onSave?.(); }
+        const { plan_id, enabled, mode, criteria, title, show_student, free_room, grade_on, grade_basis, grades, next_plan } = { ...S, plan_id: P.id }; must(await db().from('plan_cert').upsert({ plan_id, enabled, mode, criteria, title, show_student, free_room, grade_on, grade_basis, grades, next_plan })); toast('حُفظت إعدادات الشهادة'); await planTab(el, o); o.onSave?.(); }
       catch (e) { toast('لم تُحفظ: ' + e.message, true); sv.disabled = false; } };
+  }
+
+  // تهاني الخطة: مستقلة عن معايير الشهادة، وتُحفظ وحدها
+  async function congPlanTab(el, o) {
+    css(); const P = o.plan, dis = o.canEdit === false ? ' disabled' : ''; el.innerHTML = '<div class="loading">جارٍ التحميل…</div>';
+    const row = must(await db().from('plan_cert').select('enabled, congrats').eq('plan_id', P.id).maybeSingle()), C = structuredClone(row?.congrats || DEF_PC.congrats);
+    const hint = (k, h) => k !== 'graduate' ? h : row?.enabled ? 'تصدر مع الشهادة' : 'تصدر مع الشهادة. وإصدار الشهادات مطفأ في هذه الخطة، فلا تصل حتى تشغّله من «الشهادات».';
+    el.innerHTML = `<div class="stack ct"><section class="card"><h3>متى تُرسل التهنئة؟</h3><p class="hint">تصل الطالب في صفحته وإشعاراته، وتبدأ مما يحدث بعد تشغيلها. اترك النص فارغًا ليبقى نص البطاقة المعتمد، أو اكتب غيره، وتضع المنصة القيم مكان {الاسم} و{الخطة} و{المناسبة}.</p>
+      ${OCC.map(([k, l, h]) => `<div><div class="ct-r"><input type="checkbox" class="ct-sw" data-q="${k}" ${C[k]?.on ? 'checked' : ''} aria-label="${l}"${dis}><div><b>${l}</b><div class="hint">${hint(k, h)}</div></div><div class="ct-v"></div></div><textarea rows="2" data-qt="${k}" placeholder="${esc(CX.wish)}" aria-label="نص تهنئة: ${l}"${dis}>${esc(C[k]?.text || '')}</textarea></div>`).join('')}</section>
+      ${dis ? '' : '<div class="ct-save"><button type="button" class="btn" id="cpSave">حفظ إعدادات التهنئة</button><span class="hint" id="cpDirty"></span></div>'}</div>`;
+    const paint = () => OCC.forEach(([k]) => { const on = $(`[data-q="${k}"]`, el).checked; $(`[data-qt="${k}"]`, el).hidden = !on; $(`[data-q="${k}"]`, el).closest('.ct-r').classList.toggle('off', !on); });
+    paint(); el.oninput = () => { paint(); const x = $('#cpDirty', el); if (x) x.textContent = 'تغييرات غير محفوظة'; };
+    const sv = $('#cpSave', el); if (sv) sv.onclick = async () => { sv.disabled = true; OCC.forEach(([k]) => C[k] = { ...C[k], on: $(`[data-q="${k}"]`, el).checked, text: $(`[data-qt="${k}"]`, el).value.trim() });
+      try { must(await db().from('plan_cert').upsert({ plan_id: P.id, congrats: C })); toast('حُفظت إعدادات التهنئة'); await congPlanTab(el, o); o.onSave?.(); } catch (e) { toast('لم تُحفظ: ' + e.message, true); sv.disabled = false; } };
   }
 
   // بطاقة تهنئة بيد المشرف: معاينة وتعديل، ثم تنزيل أو إصدار إلى صفحة الطالب
@@ -268,12 +280,15 @@ window.Cert = (() => {
   }
 
   // ============ قسم الإدارة ============
-  let TAB = 'queue';
-  async function admin(el, o) { // o = { D, head, canEdit, refresh }
-    css(); const A = window.App, D = o.D; el.innerHTML = `${o.head}<div class="seg ct-tabs" role="tablist">${[['queue', 'بانتظار الموافقة'], ['log', 'سجل الشهادات'], ['cong', 'سجل التهاني'], ['plans', 'معايير الخطط'], ['design', 'التصاميم']].map(([k, l]) => `<button type="button" role="tab" data-t="${k}">${l}</button>`).join('')}</div><div id="ctB"></div>`;
-    const box = $('#ctB', el), go = async t => { TAB = t; $$('[data-t]', el).forEach(b => { b.setAttribute('aria-pressed', b.dataset.t === t); b.setAttribute('aria-selected', b.dataset.t === t); }); const h = document.createElement('div'); h.innerHTML = '<div class="loading">جارٍ التحميل…</div>'; box.replaceChildren(h); try { await V[t](h); } catch (e) { h.innerHTML = `<div class="error">${esc(e.message)}</div>`; } };
+  // قسمان مستقلان: «الشهادات» (kind = cert) و«التهاني» (kind = cong)
+  const TABS = { cert: [['queue', 'بانتظار الموافقة'], ['log', 'سجل الشهادات'], ['plans', 'معايير الخطط'], ['design', 'تصميم الشهادة']], cong: [['cong', 'سجل التهاني'], ['cplans', 'التهاني التلقائية'], ['design', 'تصميم التهنئة']] };
+  const LAST = { cert: 'queue', cong: 'cong' };
+  async function admin(el, o) { // o = { kind, D, head, canEdit, refresh }
+    const KIND = o.kind || 'cert';
+    css(); const A = window.App, D = o.D; el.innerHTML = `${o.head}<div class="seg ct-tabs" role="tablist">${TABS[KIND].map(([k, l]) => `<button type="button" role="tab" data-t="${k}">${l}</button>`).join('')}</div><div id="ctB"></div>`;
+    const box = $('#ctB', el), go = async t => { LAST[KIND] = t; $$('[data-t]', el).forEach(b => { b.setAttribute('aria-pressed', b.dataset.t === t); b.setAttribute('aria-selected', b.dataset.t === t); }); const h = document.createElement('div'); h.innerHTML = '<div class="loading">جارٍ التحميل…</div>'; box.replaceChildren(h); try { await V[t](h); } catch (e) { h.innerHTML = `<div class="error">${esc(e.message)}</div>`; } };
     $$('[data-t]', el).forEach(b => b.onclick = () => go(b.dataset.t));
-    const pn = id => D.planById[id]?.name || '—', reload = async () => { await o.refresh?.(); await go(TAB); };
+    const pn = id => D.planById[id]?.name || '—', reload = async () => { await o.refresh?.(); await go(LAST[KIND]); };
     const V = {
       async queue(h) {
         const [Q, pc] = await Promise.all([db().rpc('cert_queue').then(must), db().from('plan_cert').select('plan_id, enabled, mode').then(must)]), on = pc.filter(p => p.enabled);
@@ -294,9 +309,18 @@ window.Cert = (() => {
       },
       async cong(h) {
         const L = must(await db().from('congrats').select('*').eq('hidden', false).order('created_at', { ascending: false }).limit(300));
-        h.innerHTML = `<section class="card"><div class="ct-bar">${o.canEdit ? '<button type="button" class="btn" id="cgNew">بطاقة تهنئة لطالب</button>' : ''}<span class="hint">${L.length ? `أحدث ${L.length} بطاقة.` : 'لم تصدر بطاقات بعد. التهاني التلقائية تشغّلها من «معايير الخطط».'}</span></div>${L.length ? `<div class="ct-scroll"><table><thead><tr><th>الطالب</th><th>المناسبة</th><th>الخطة</th><th>التاريخ</th><th>رآها</th><th></th></tr></thead><tbody>${L.map((g, i) => `<tr><td><b>${esc(g.name)}</b></td><td>${esc(congT(g))}</td><td>${esc(g.title)}</td><td>${hijTxt(g.data.date || dayOf(g.created_at))}</td><td>${g.seen_at ? 'نعم' : 'لا'}</td><td class="ct-act"><button type="button" class="btn ghost" data-i="${i}">عرض</button>${o.canEdit ? `<button type="button" class="btn ghost" data-ge="${i}">تعديل</button><button type="button" class="btn ghost ct-bad" data-gx="${i}">سحب</button>` : ''}</td></tr>`).join('')}</tbody></table></div>` : ''}</section>`;
+        h.innerHTML = `<section class="card"><div class="ct-bar">${o.canEdit ? '<button type="button" class="btn" id="cgNew">بطاقة تهنئة لطالب</button>' : ''}<span class="hint">${L.length ? `أحدث ${L.length} بطاقة.` : 'لم تصدر بطاقات بعد. تشغّل الإرسال التلقائي من «التهاني التلقائية».'}</span></div>${L.length ? `<div class="ct-scroll"><table><thead><tr><th>الطالب</th><th>المناسبة</th><th>الخطة</th><th>التاريخ</th><th>رآها</th><th></th></tr></thead><tbody>${L.map((g, i) => `<tr><td><b>${esc(g.name)}</b></td><td>${esc(congT(g))}</td><td>${esc(g.title)}</td><td>${hijTxt(g.data.date || dayOf(g.created_at))}</td><td>${g.seen_at ? 'نعم' : 'لا'}</td><td class="ct-act"><button type="button" class="btn ghost" data-i="${i}">عرض</button>${o.canEdit ? `<button type="button" class="btn ghost" data-ge="${i}">تعديل</button><button type="button" class="btn ghost ct-bad" data-gx="${i}">سحب</button>` : ''}</td></tr>`).join('')}</tbody></table></div>` : ''}</section>`;
         $$('[data-i]', h).forEach(b => b.onclick = () => openCong(L[b.dataset.i])); const n = $('#cgNew', h); if (n) n.onclick = () => congForm(D, null, () => go('cong')); $$('[data-ge]', h).forEach(b => b.onclick = () => congForm(D, L[b.dataset.ge], () => go('cong')));
         $$('[data-gx]', h).forEach(b => b.onclick = async () => { const g = L[b.dataset.gx]; if (!await A.confirmBox(`تُسحب بطاقة «${g.name}» من صفحة الطالب، ولا تصدر له مرة أخرى للمناسبة نفسها.`, 'سحب البطاقة', true)) return; const x = await db().rpc('congrat_hide', { p_id: g.id }); toast(x.error ? x.error.message : 'سُحبت البطاقة', !!x.error); go('cong'); });
+      },
+      async cplans(h) {
+        const L = D.plans.filter(p => p.status === 'active'), pc = Object.fromEntries((await db().from('plan_cert').select('plan_id, enabled, congrats').then(must)).map(x => [x.plan_id, x])); if (!L.some(p => p.id === V.pid)) V.pid = L[0]?.id;
+        if (!L.length) { h.innerHTML = '<p class="hint">لا توجد خطط مفعّلة.</p>'; return; }
+        // ما يعمل فعلًا الآن: تهنئة الختم لا تصدر ما دام إصدار الشهادات مطفأ
+        const n = p => OCC.filter(([k]) => pc[p.id]?.congrats?.[k]?.on && (k !== 'graduate' || pc[p.id].enabled)).length;
+        h.innerHTML = `<label class="ct-pick">الخطة<select id="ctP">${L.map(p => `<option value="${p.id}"${p.id === V.pid ? ' selected' : ''}>${esc(p.name)} (${n(p) ? 'تعمل: ' + n(p) : 'لا شيء يعمل'})</option>`).join('')}</select></label><div id="ctPB"></div>`;
+        const show = () => congPlanTab($('#ctPB', h), { plan: D.planById[V.pid], canEdit: o.canEdit, onSave: () => go('cplans') }).catch(e => { $('#ctPB', h).innerHTML = `<div class="error">${esc(e.message)}</div>`; });
+        $('#ctP', h).onchange = e => { V.pid = e.target.value; show(); }; show();
       },
       async plans(h) {
         const L = D.plans.filter(p => p.status === 'active'), pc = Object.fromEntries((await db().from('plan_cert').select('plan_id, enabled, mode').then(must)).map(x => [x.plan_id, x])); if (!L.some(p => p.id === V.pid)) V.pid = L[0]?.id;
@@ -304,7 +328,7 @@ window.Cert = (() => {
         h.innerHTML = `<label class="ct-pick">الخطة<select id="ctP">${L.map(p => `<option value="${p.id}"${p.id === V.pid ? ' selected' : ''}>${esc(p.name)} (${pc[p.id]?.enabled ? (pc[p.id].mode === 'auto' ? 'مفعّل تلقائيًا' : 'مفعّل بالموافقة') : 'مطفأ'})</option>`).join('')}</select></label><div id="ctPB"></div>`;
         const show = () => planTab($('#ctPB', h), { plan: D.planById[V.pid], plans: D.plans, canEdit: o.canEdit, onSave: () => { o.refresh?.(); go('plans'); } }).catch(e => { $('#ctPB', h).innerHTML = `<div class="error">${esc(e.message)}</div>`; }); $('#ctP', h).onchange = e => { V.pid = e.target.value; show(); }; await show();
       },
-      design: h => designer(h, { D, canEdit: o.canEdit })
+      design: h => designer(h, { kind: KIND, D, canEdit: o.canEdit })
     };
     // الإصدار (من القائمة) أو التعديل (لشهادة صدرت)
     async function form(r, c) {
@@ -330,7 +354,7 @@ window.Cert = (() => {
       A.drawer('إلغاء الشهادة', `<div class="stack ct"><p>تُلغى شهادة <b>${esc(c.name)}</b> رقم <span dir="ltr">${esc(c.no)}</span>، ويظهر لمن يتحقق منها أنها ملغاة. يبقى سجلها محفوظًا.</p><label>سبب الإلغاء<textarea id="rvR" rows="2" maxlength="500"></textarea></label>
         ${can ? '<label class="ct-main"><input type="checkbox" class="ct-sw" id="rvB" checked><span><b>إعادة الطالب إلى خطته</b><span class="hint">يرجع منتظمًا من حيث وقف، وإلى فترته إن بقي فيها مقعد. الأيام بين الختم والعودة لا تُحسب عليه.</span></span></label>' : ''}<div><button type="button" class="btn danger" id="rvGo">إلغاء الشهادة</button></div></div>`, m => { $('#rvGo', m).onclick = async e => { const t = $('#rvR', m).value.trim(); if (!t) return toast('اكتب سبب الإلغاء', true); e.target.disabled = true; const x = await db().rpc('cert_revoke', { p_id: c.id, p_reason: t, p_back: !!$('#rvB', m)?.checked }); if (x.error) { e.target.disabled = false; return toast(x.error.message, true); } A.closeDrawer(); toast('أُلغيت الشهادة'); reload(); }; });
     }
-    await go(TAB);
+    await go(LAST[KIND]);
   }
 
   // ============ التصاميم ============
@@ -343,10 +367,10 @@ window.Cert = (() => {
   }
   const put = async (bucket, name, blob) => { must(await db().storage.from(bucket).upload(name, blob, { contentType: blob.type, upsert: false })); return name; };
   async function designer(el, o) {
-    const [all, GP] = await Promise.all([db().from('cert_templates').select('*').then(must), db().from('plan_cert').select('plan_id, grade_on, grades').then(must)]), dis = o.canEdit === false ? ' disabled' : ''; let kind = 'cert', plan = '', T, sel = null, files = {}, urls = {}, dirty = false;
+    const [all, GP] = await Promise.all([db().from('cert_templates').select('*').then(must), db().from('plan_cert').select('plan_id, grade_on, grades').then(must)]), dis = o.canEdit === false ? ' disabled' : ''; let kind = o.kind || 'cert', plan = '', T, sel = null, files = {}, urls = {}, dirty = false;
     const own = () => all.find(t => t.kind === kind && (t.plan_id || '') === plan), glob = () => all.find(t => t.kind === kind && !t.plan_id);
     const load = () => { const s = own() || glob(); T = structuredClone(s ? { mode: s.mode, img_url: s.img_url, ratio: +s.ratio, fields: s.fields, opts: s.opts || {} } : { mode: 'def', img_url: null, ratio: kind === 'cert' ? 1.414 : .5625, fields: [], opts: {} }); sel = null; files = {}; urls = {}; dirty = false; };
-    el.innerHTML = `<div class="ct"><div class="ct-bar"><div class="seg">${[['cert', 'الشهادة'], ['cong', 'التهنئة']].map(([k, l]) => `<button type="button" data-k="${k}">${l}</button>`).join('')}</div><label class="ct-pick">يُطبَّق على<select id="dsP"><option value="">كل الخطط</option>${o.D.plans.filter(p => p.status === 'active').map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('')}</select></label></div><div class="ct-two ds"><div><div class="ct-doc" id="dsDoc"></div><p class="hint" id="dsH"></p></div><section class="card" id="dsS"></section></div></div>`;
+    el.innerHTML = `<div class="ct"><div class="ct-bar"><label class="ct-pick">يُطبَّق على<select id="dsP"><option value="">كل الخطط</option>${o.D.plans.filter(p => p.status === 'active').map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('')}</select></label></div><div class="ct-two ds"><div><div class="ct-doc" id="dsDoc"></div><p class="hint" id="dsH"></p></div><section class="card" id="dsS"></section></div></div>`;
     const doc = $('#dsDoc', el), side = $('#dsS', el); let seq = 0;
     const paint = async () => { const my = ++seq; try { let tpl = T; if (kind === 'cert' && T.mode === 'def' && (Object.keys(files).length || T.opts._re)) { const im = {}; for (const k of ['a', 'b', 'stamp']) im[k] = files[k] ? await loadImg(urls[k]) : T.opts[k] ? await privImg(T.opts[k]) : null; tpl = { ...T, opts: { ...T.opts, _strip: await drawStrip(T.opts, im) } }; }
         const c = await draw(kind, { ...SAMPLE(), grade: T.mode === 'up' ? 'ممتاز' : (g => g?.grade_on ? [...g.grades].sort((a, b) => b.min - a.min)[0]?.name : '')(GP.find(g => g.plan_id === plan)) }, tpl, 1123); if (my !== seq) return; const wrapE = document.createElement('div'); wrapE.className = 'ds-w' + (kind === 'cong' ? ' sq' : ''); wrapE.append(c);
@@ -365,7 +389,7 @@ window.Cert = (() => {
           : kind === 'cert' ? `<h4>التوقيعان والختم</h4>${[['a', 'رئيس مجلس الإدارة'], ['b', 'المدير التنفيذي']].map(([k, r]) => `<div class="ct-sel"><label>الاسم<input type="text" data-o="${k}_name" maxlength="60" value="${esc(O[k + '_name'] || '')}"${dis}></label><label>الصفة<input type="text" data-o="${k}_role" maxlength="60" placeholder="${r}" value="${esc(O[k + '_role'] || '')}"${dis}></label><button type="button" class="btn ghost" data-im="${k}"${dis}>${files[k] || O[k] ? 'تغيير صورة التوقيع' : 'رفع صورة التوقيع'}</button></div>`).join('')}<div class="ct-sel"><button type="button" class="btn ghost" data-im="stamp"${dis}>${files.stamp || O.stamp ? 'تغيير صورة الختم' : 'رفع صورة الختم'}</button><span class="hint">PNG بخلفية شفافة. تُحفظ الصور في مخزن خاص لا يُفتح برابط عام.</span></div>
           <h4>النص</h4><label class="ct-main"><input type="checkbox" class="ct-sw" id="dsId" ${O.show_id !== false ? 'checked' : ''}${dis}><span><b>كتابة رقم الإثبات</b></span></label>${[['intro', 'السطر الأول'], ['program', 'سطر البرنامج'], ['terms', 'سطر النسب'], ['advice', 'الوصية (للطالب)'], ['advice_f', 'الوصية (للطالبة)']].map(([k, l]) => `<label>${l}<textarea rows="${k.startsWith('adv') ? 4 : 2}" data-tx="${k}"${dis}>${esc(tx[k] || TX[k])}</textarea></label>`).join('')}<div class="ct-sel"><b>الأرقام التي تستطيع كتابتها</b><div class="ct-chips">${[['الانضباط', 'الالتزام اليومي'], ['الاختبارات', 'متوسط الاختبارات المرحلية'], ['الضبط', 'درجات المعلم في التسميع'], ['التقدير', 'إن كان مفعّلًا للخطة']].map(([k, h]) => `<button type="button" data-ins="{${k}}" title="${h}"${dis}>{${k}}</button>`).join('')}</div><span class="hint">اضغط على الرقم ليُضاف في موضع المؤشر من «سطر البرنامج» أو «سطر النسب». الانضباط هو الالتزام اليومي، والاختبارات متوسط المرحلية، والضبط درجات المعلم.</span>
             <b>أقل نسبة تُكتب</b><div class="ct-mn">${MINS.map(([k, l]) => `<label>${l}<input type="number" min="0" max="100" data-mn="${k}" value="${O.min?.[k] ?? 80}"${dis}></label>`).join('')}</div><span class="hint">من كانت نسبته دونها يُكتب له السطر بلا رقم. ومن لم يجتز كل اختباراته لا تُذكر الاختبارات في شهادته.</span></div><p class="hint">يسري التغيير على الشهادات الجديدة، وتبقى الصادرة كما هي.</p>`
-          : `<h4>بيانات التواصل</h4><label>البريد<input type="email" dir="ltr" data-oc="email" maxlength="80" value="${esc(O.email || '')}"${dis}></label><label>الهاتف<input type="text" dir="ltr" data-oc="phone" maxlength="30" value="${esc(O.phone || '')}"${dis}></label><h4>النص</h4>${[['line', 'السطر الأول'], ['wish', 'التهنئة (للطالب)'], ['wish_f', 'التهنئة (للطالبة)'], ['hadith', 'الحديث']].map(([k, l]) => `<label>${l}<textarea rows="${k.startsWith('w') ? 4 : 2}" data-tx="${k}"${dis}>${esc(tx[k] || CX[k])}</textarea></label>`).join('')}<p class="hint">ولكل مناسبة نص خاص بها إن شئت، تكتبه في «معايير الخطط».</p>`}
+          : `<h4>بيانات التواصل</h4><label>البريد<input type="email" dir="ltr" data-oc="email" maxlength="80" value="${esc(O.email || '')}"${dis}></label><label>الهاتف<input type="text" dir="ltr" data-oc="phone" maxlength="30" value="${esc(O.phone || '')}"${dis}></label><h4>النص</h4>${[['line', 'السطر الأول'], ['wish', 'التهنئة (للطالب)'], ['wish_f', 'التهنئة (للطالبة)'], ['hadith', 'الحديث']].map(([k, l]) => `<label>${l}<textarea rows="${k.startsWith('w') ? 4 : 2}" data-tx="${k}"${dis}>${esc(tx[k] || CX[k])}</textarea></label>`).join('')}<p class="hint">ولكل مناسبة نص خاص بها إن شئت، تكتبه في «التهاني التلقائية».</p>`}
         ${dis ? '' : `<div class="ct-bar"><button type="button" class="btn" id="dsGo">حفظ التصميم</button>${plan && own() ? '<button type="button" class="btn ghost" id="dsDel">الرجوع إلى التصميم العام</button>' : ''}</div><span class="hint" id="dsD">${dirty ? 'تغييرات غير محفوظة' : ''}</span>`}`;
       $('#dsH', el).textContent = 'الأسماء والأرقام هنا للعرض فقط.' + (T.mode === 'up' && T.img_url ? ' اسحب كل حقل إلى مكانه.' : '');
       const fi = $('#dsF', side); let want = 'img';
@@ -385,13 +409,14 @@ window.Cert = (() => {
           const row = { kind, plan_id: plan || null, mode: T.mode, img_url: T.img_url, ratio: T.ratio, fields: T.fields, opts: O, updated_at: new Date().toISOString() }, x = own(), r = must(await (x ? db().from('cert_templates').update(row).eq('id', x.id) : db().from('cert_templates').insert(row)).select().single()); if (x) all[all.indexOf(x)] = r; else all.push(r); delete TPL[kind]; load(); panel(); paint(); toast('حُفظ التصميم'); }
         catch (e) { toast('لم يُحفظ: ' + e.message, true); go.disabled = false; } };
     };
-    const pick = () => { $$('[data-k]', el).forEach(b => b.setAttribute('aria-pressed', b.dataset.k === kind)); load(); panel(); paint(); };
-    $$('[data-k]', el).forEach(b => b.onclick = () => { kind = b.dataset.k; pick(); }); $('#dsP', el).onchange = e => { plan = e.target.value; pick(); }; pick();
+    const pick = () => { load(); panel(); paint(); };
+    $('#dsP', el).onchange = e => { plan = e.target.value; pick(); }; pick();
   }
 
   // ============ صفحة الطالب ============
   async function mine(sid) { const [c, g] = await Promise.all([db().from('certificates').select('*').eq('student_id', sid).eq('status', 'valid').order('issued_at', { ascending: false }).then(must), db().from('congrats').select('*').eq('student_id', sid).eq('hidden', false).order('created_at', { ascending: false }).then(must)]); return { certs: c, congs: g }; }
   const list = M => `${M.certs.map(c => `<div class="ct-it"><div><b>خاتم: ${esc(c.title)}</b><span class="hint">${hijTxt(c.done_on)}${c.data.grade ? ' · ' + esc(c.data.grade) : ''} · <span dir="ltr">${esc(c.no)}</span></span></div><button type="button" class="btn" data-cc="${c.id}">الشهادة</button></div>`).join('')}${M.congs.map(g => `<div class="ct-it"><div><b>${esc(congT(g))}</b><span class="hint">${esc(g.title)} · ${hijTxt(dayOf(g.created_at))}</span></div><button type="button" class="btn ghost" data-cg="${g.id}">التهنئة</button></div>`).join('')}`;
+  const two = (M, f) => [['الشهادات', { certs: M.certs, congs: [] }, M.certs.length], ['التهاني', { certs: [], congs: M.congs }, M.congs.length]].filter(x => x[2]).map(([t, m]) => f(t, list(m))).join('');
   const wire = (el, M) => { $$('[data-cc]', el).forEach(b => b.onclick = () => openCert(M.certs.find(c => c.id === b.dataset.cc))); $$('[data-cg]', el).forEach(b => b.onclick = () => openCong(M.congs.find(c => c.id === b.dataset.cg))); };
   // بطاقات الرئيسية: الخاتم، أو ما ينقصه للشهادة، ورابط الإنجازات. وتفتح التهنئة الجديدة مرة واحدة
   async function home(el, s, asg) {
@@ -406,9 +431,9 @@ window.Cert = (() => {
       const nw = M.congs.find(g => !g.seen_at); if (nw) { for (const g of M.congs.filter(g => !g.seen_at)) db().rpc('congrat_seen', { p_id: g.id }).then(() => {}); openCong(nw); }
     } catch (e) { console.warn('cert', e); el.innerHTML = ''; }
   }
-  async function page(el, s) { css(); const M = await mine(s.id); el.innerHTML = `<div class="h3row"><h3>إنجازاتي</h3><span></span></div>${M.certs.length + M.congs.length ? `<section class="card">${list(M)}</section>` : '<div class="empty">تظهر هنا شهاداتك وتهانيك حين تختم خطتك أو تبلغ مرحلة منها.</div>'}<a class="btn ghost block" href="#home">الرجوع إلى الرئيسية</a>`; wire(el, M); }
+  async function page(el, s) { css(); const M = await mine(s.id); el.innerHTML = `<div class="h3row"><h3>إنجازاتي</h3><span></span></div>${M.certs.length + M.congs.length ? two(M, (t, h) => `<section class="card" style="margin-bottom:10px"><b>${t}</b>${h}</section>`) : '<div class="empty">تظهر هنا شهاداتك وتهانيك حين تختم خطتك أو تبلغ مرحلة منها.</div>'}<a class="btn ghost block" href="#home">الرجوع إلى الرئيسية</a>`; wire(el, M); }
   // ملف الطالب عند الإدارة، وبطاقة الخاتمين عند المعلم
-  async function fileBlock(el, sid) { css(); const M = await mine(sid); if (!(M.certs.length + M.congs.length)) return el.remove(); el.innerHTML = `<h3>الشهادات والتهاني</h3>${list(M)}`; wire(el, M); }
+  async function fileBlock(el, sid) { css(); const M = await mine(sid); if (!(M.certs.length + M.congs.length)) return el.remove(); el.innerHTML = two(M, (t, h) => `<h3>${t}</h3>${h}`); wire(el, M); }
   async function teacher(el) { css(); try { const L = must(await db().from('certificates').select('*').eq('status', 'valid').order('issued_at', { ascending: false })); if (!L.length) return el.remove(); el.innerHTML = `<section class="card"><div class="row"><b>طلابي الخاتمون</b><span class="hint">${L.length}</span></div>${list({ certs: L, congs: [] }).replaceAll('<b>خاتم: ', '<b>')}</section>`; $$('.ct-it', el).forEach((x, i) => $('b', x).textContent = `${L[i].name} · ${L[i].title}`); wire(el, { certs: L, congs: [] }); } catch (e) { el.remove(); } }
 
   function css() {
@@ -427,5 +452,5 @@ window.Cert = (() => {
 @media(max-width:900px){.ct-two,.ct-two.ds{grid-template-columns:minmax(0,1fr)}}@media(max-width:560px){.ct-r{grid-template-columns:auto 1fr}.ct-r .ct-v{grid-column:2}.ct-r .ct-v:empty{display:none}}@media print{.ct-it .btn{display:none}}`;
     document.head.append(s);
   }
-  return { congForm, use: o => Object.assign(CTX, o), admin, planTab, home, page, fileBlock, teacher, draw, drawStrip, pdf, view, openCert, SAMPLE };
+  return { congForm, use: o => Object.assign(CTX, o), admin, planTab, congPlanTab, home, page, fileBlock, teacher, draw, drawStrip, pdf, view, openCert, SAMPLE };
 })();
