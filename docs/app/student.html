@@ -21,11 +21,11 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261231k">
+<link rel="stylesheet" href="app.css?v=20261231l">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=20261231k"></script>
-<script src="forum.js?v=20261231k"></script>
-<script src="cert.js?v=20261231k"></script>
+<script src="app.js?v=20261231l"></script>
+<script src="forum.js?v=20261231l"></script>
+<script src="cert.js?v=20261231l"></script>
 <style>
 /* تصميم الجوال أولًا: بطاقات مضغوطة، مهام اليوم في الأعلى، والتنقل أسفل الشاشة */
 body{font-size:14px;-webkit-tap-highlight-color:transparent}
@@ -90,7 +90,7 @@ input,select,textarea{font-size:16px!important}
 </style>
 </head>
 <body>
-<script src="splash.js?v=20261231k"></script>
+<script src="splash.js?v=20261231l"></script>
 <header class="topbar">
   <div class="brand"><span class="mark">سنن</span><h1>لوحة الطالب</h1></div>
   <div class="icons" id="icons"></div>
@@ -631,10 +631,14 @@ SECTIONS.leave = async el => {
 
 SECTIONS.profile = el => A.profileSection(el, me, { seed: { phone: stu.phone, gender: stu.gender, nationality: stu.nationality, residence: stu.residence, birth_date: stu.birth_date, education: stu.education, quran_memorization: stu.quran_parts != null ? stu.quran_parts + ' جزء' : null } });
 
+// زر «إنجازاتي» يظهر من أول شهادة أو تهنئة
+let ACH = false;
+const drawTabs = key => { $('#tabbar').innerHTML = [...TABS, ...(ACH || key === 'certs' ? [['certs', 'إنجازاتي', 'award']] : [])].map(([h, l, ic]) => `<a href="#${h}" aria-current="${h === key ? 'page' : 'false'}">${svg(ic)}${l}</a>`).join(''); };
+const loadAch = () => window.Cert.has(stu.id).then(v => { if (v !== ACH) { ACH = v; const k = (location.hash || '#home').slice(1); drawTabs(SECTIONS[k] ? k : 'home'); } }).catch(() => {});
 function route(keepScroll) {
   const k = (location.hash || '#home').slice(1);
   const key = SECTIONS[k] ? k : 'home';
-  $('#tabbar').innerHTML = TABS.map(([h, l, ic]) => `<a href="#${h}" aria-current="${h === key ? 'page' : 'false'}">${svg(ic)}${l}</a>`).join('');
+  drawTabs(key);
   const y = window.scrollY;
   const host = document.createElement('div');
   host.innerHTML = '<div class="loading">جارٍ التحميل…</div>';
@@ -643,8 +647,9 @@ function route(keepScroll) {
   if (keepScroll !== true) window.scrollTo(0, 0);
 }
 window.addEventListener('hashchange', () => route());
-document.addEventListener('sonnan-push', () => { if ((location.hash || '#home') === '#home') route(true); });
+document.addEventListener('sonnan-push', () => { loadAch(); if ((location.hash || '#home') === '#home') route(true); });
 route();
+loadAch();
 // أول فتح من الجوال: يطلب التثبيت، وبعد التثبيت يطلب تفعيل الإشعارات
 A.setupPWA({ ask: true });
 A.startTracking();

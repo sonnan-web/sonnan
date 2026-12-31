@@ -22,10 +22,10 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261231k">
+<link rel="stylesheet" href="app.css?v=20261231l">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=20261231k"></script>
-<script src="sections.js?v=20261231k"></script>
+<script src="app.js?v=20261231l"></script>
+<script src="sections.js?v=20261231l"></script>
 <style>
 body{background:var(--bg);font-size:15px;-webkit-tap-highlight-color:transparent}
 .wl-top{position:sticky;top:0;z-index:20;background:rgba(15,47,51,.96);backdrop-filter:blur(8px);color:#fff;border-bottom:2px solid var(--gold);padding:max(8px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-left,0px)) 8px;display:flex;align-items:center;gap:10px}
@@ -90,7 +90,7 @@ body{background:var(--bg);font-size:15px;-webkit-tap-highlight-color:transparent
 </style>
 </head>
 <body>
-<script src="splash.js?v=20261231k"></script>
+<script src="splash.js?v=20261231l"></script>
 <div id="pv"></div>
 <header class="wl-top">
   <span class="mark">سنن</span><b>التعليم عن بعد</b>
