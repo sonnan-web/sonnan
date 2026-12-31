@@ -21,17 +21,17 @@ document.addEventListener('DOMContentLoaded', function () { try { var l = docume
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { t = (t || '').trim(); if (!t || t === cur || t.length > 20) return;
     var k = 'sonnan-vr-' + t; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); var u = new URL(location.href); u.searchParams.set('_v', t); location.replace(u.toString()); }).catch(function () {}); } catch (e) {} });
 </script>
-<link rel="stylesheet" href="app.css?v=20261231l">
+<link rel="stylesheet" href="app.css?v=20261231m">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=20261231l"></script>
-<script src="forum.js?v=20261231l"></script>
+<script src="app.js?v=20261231m"></script>
+<script src="forum.js?v=20261231m"></script>
 <style>
 .wrap{max-width:900px;margin:0 auto;padding:10px max(10px,env(safe-area-inset-left,0px)) 0}
 @media (max-width:700px){.wrap{padding:0}}
 </style>
 </head>
 <body>
-<script src="splash.js?v=20261231l"></script>
+<script src="splash.js?v=20261231m"></script>
 <header class="topbar">
   <div class="brand"><a class="icbtn" id="homeBtn" href="#" title="العودة لصفحتي" aria-label="العودة لصفحتي" style="margin-inline-end:6px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a><span class="mark">سنن</span><h1>الملتقى<span class="sep">|</span><span class="prog" id="who"></span></h1></div>
   <div class="icons" id="icons"></div>

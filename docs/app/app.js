@@ -155,7 +155,7 @@
   const STU_STATUS = { active: ['منتظم', 'ok'], paused: ['موقوف', 'warn'], graduated: ['خاتم', 'info'], withdrawn: ['منسحب', 'bad'], dismissed: ['مفصول', 'bad'] };
 
   let toastT;
-  function toast(msg, bad) { let t = $('#toast'); if (!t) { t = document.createElement('div'); t.id = 'toast'; document.body.appendChild(t); } t.textContent = msg; t.className = 'toast' + (bad ? ' bad' : ''); t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 3400); }
+  function toast(msg, bad) { if (/statement timeout/i.test(msg)) msg = 'الخادم مشغول الآن فلم تكتمل العملية ولم يُحفظ شيء. انتظر لحظات ثم أعد المحاولة.'; let t = $('#toast'); if (!t) { t = document.createElement('div'); t.id = 'toast'; document.body.appendChild(t); } t.textContent = msg; t.className = 'toast' + (bad ? ' bad' : ''); t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 3400); }
 
   // جلب كل الصفوف رغم حد الألف صف
   // جلب كل الصفوف: الصفحة الأولى، ثم الصفحات التالية خمسًا خمسًا بالتوازي (بدل واحدة بعد واحدة)
